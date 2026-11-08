@@ -113,3 +113,26 @@ class TestChunkReplacement:
         assert str(rejected) == (
             "A Chunk result requires exactly one Chunk argument"
         )
+
+
+class CallableOperation:
+    async def __call__(self) -> str:
+        return "called"
+
+
+class TestCallableInvocation:
+    async def test_callable_metadata(self) -> None:
+        # given
+        operations: list[str] = []
+
+        def record(operation: str) -> None:
+            operations.append(operation)
+
+        run = with_dependencies(CallableOperation(), [Depends(record)])
+
+        # when
+        result = await run()
+
+        # then
+        assert result == "called"
+        assert operations == ["CallableOperation"]

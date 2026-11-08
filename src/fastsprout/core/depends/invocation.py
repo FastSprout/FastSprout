@@ -15,6 +15,7 @@ from inspect import (
     isasyncgenfunction,
     isgeneratorfunction,
     signature,
+    unwrap,
 )
 from typing import Protocol, runtime_checkable
 from uuid import UUID, uuid4
@@ -38,16 +39,19 @@ class DependencyOwnable(Protocol):
 
 
 class InvocationBindings:
-    def __init__(
+    def __init__[**P, R](
         self,
         arguments: BoundArguments,
-        operation: str,
+        function: Callable[P, R],
     ) -> None:
         self.token: UUID = uuid4()
         self.providers: set[Hashable] = set()
         self.cache_keys: set[Hashable] = set()
         self.arguments: BoundArguments = arguments
         self.arguments.apply_defaults()
+        operation = getattr(unwrap(function), "__name__", None)
+        if not isinstance(operation, str):
+            operation = type(function).__name__
         self.arguments.arguments.setdefault("operation", operation)
 
     def bind(self, arguments: BoundArguments) -> None:
@@ -93,7 +97,7 @@ def with_dependencies[**P, R](
     @wraps(function)
     async def call(*args: P.args, **kwargs: P.kwargs) -> R:
         bindings = InvocationBindings(
-            parameters.bind_partial(*args, **kwargs), function.__name__
+            parameters.bind_partial(*args, **kwargs), function
         )
         owner = bindings.arguments.arguments.get("self")
         inherited = (
