@@ -1,32 +1,200 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Language
+  - Write OpenSpec context, proposals, designs, specifications, tasks, and operation
+    guidance in English. The conversation language does not determine the language
+    of repository documentation.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Project purpose and priorities
+  - FastSprout should support starting with a working modular monolith, with modules
+    distributed as separate pip packages. The standard resolver manages versions
+    and dependencies; do not introduce a custom package manager.
+  - Before 1.0.0, the same complete module source and artifact must also work in a
+    separate process. Host configuration and implementation bindings change, while
+    business logic stays the same. Verify this with an actual two-process test.
+  - A Go/Rust core is planned only after 1.0.0, based on measurements and preserving
+    the Python API, typing, async behavior, streams, and ordinary wheel installation.
+  - The overall plan is one modular epic with subtasks. Do not implement the entire
+    roadmap in a single increment or create duplicate epics for the same requirements.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Current phase and reliability of existing code
+  - Decision recorded on 2026-11-13: the current increment covers only Boot protocols,
+    their exports, typing tests, and import boundaries. Runtime and adapter
+    implementations require subsequent, separately requested increments.
+  - The repository contains large, unaccepted prototypes of Boot, DI, actions,
+    examples, and the generator. File presence, high coverage, or historical test
+    results do not establish an accepted design. Inspect the current diff, index,
+    and change scope.
+  - TODO.md contains the current plan followed by an explicitly marked archive of
+    earlier designs. The archive does not reinstate rejected APIs. Later user
+    decisions take precedence; update this context as the phase changes.
+  - The old Operation mechanism, @operation, Facade.operation(), Operationable,
+    OperationBindable, Module.bind(), Boot.bind(), and operation-name registry are
+    not the target model. Do not carry them from prototypes into new implementations.
+  - Module.configure, module.provide(...), and facade fields using Depends() were
+    proposals or prototypes. Do not assume they are accepted provider-registration
+    APIs.
+
+  Agreed responsibilities of Boot and adapters
+  - Boot registers modules, prepares their configuration and native DI, starts
+    resources, invokes the adapter, and closes resources on completion, error, or
+    cancellation.
+  - The agreed entry contract is async run[R](adapter: Callable[[Hostable],
+    Awaitable[R]]) -> R. An ordinary async function or an object with async __call__
+    is sufficient; do not replace this callable with a separate adapter hierarchy.
+  - The adapter receives an active Hostable exposing active and
+    get[F: Facadeable](type[F]) -> F. The public contract passed to an adapter does
+    not expose host startup or shutdown methods. Boot owns those responsibilities.
+  - R must preserve the adapter's actual result, such as an int CLI exit code or
+    None. The contract rejects synchronous adapters; integration with a particular
+    synchronous tool belongs to its adapter.
+  - The adapter creates and runs the concrete application: web/FastAPI, CLI, TUI,
+    MCP, gRPC, events, or another interface. Boot has no closed list of transports
+    or branches such as if transport == "web". Do not publish build(), start(),
+    build_web(), or similar alternatives to the agreed entry point.
+  - Multiple adapters may share a runtime through one entry point. The web adapter
+    composes MCP embedded in FastAPI; this does not require a second module host.
+  - include(module, settings=...) accepts an optional explicit settings instance for
+    an activation, including in tests. Without one, Boot creates settings at startup.
+    The module declaration identifies the settings class. Do not rely solely on
+    changing global environment variables to isolate concurrent hosts, or construct
+    settings during imports.
+
+  Modules, public facades, and package boundaries
+  - The layer names are fastsprout.modular and fastsprout.boot. Modus was only an
+    example name, not the agreed abstraction name. Start with a shared Module object
+    containing organized elements, without a separate module framework in each package.
+  - The facade exposes typed, existing Service and DataS objects and individual use
+    cases. Exposing a group does not require redeclaring every method as an operation.
+    Native Service methods are already actions.
+  - The facade's public namespace also explicitly exports contracts, domain schemas,
+    constants, enums, events, errors, and utilities. Do not reduce it to a dispatcher
+    or a list of callables without their public domain types.
+  - Consumers import only explicitly exposed elements of another module, including
+    in TYPE_CHECKING. A .facade path segment alone does not make a symbol public.
+    Consumers must not import another module's declaration or implementation under
+    the pretext of composition.
+  - The class identifies the facade; standard distribution metadata supplies the
+    package name and version. Avoid distribution_name, operation_names, and duplicate
+    version declarations.
+  - __help__() and standard help() are sufficient; do not restore an additional
+    __docs__(). ModuleInfo(display_name, enabled) and describe() are not mandatory
+    public APIs.
+  - Protocols must allow structural implementations without inheriting FastSprout
+    classes. Do not impose a constructor on the general facade or redeclare every
+    service's methods. Preserve facade, settings, input, and result types in IDEs.
+  - A consumer depends on the provider's base package. The host chooses the local
+    runtime and its extras; B's runtime must not automatically require A[runtime].
+    An extra selects dependencies, not an alternative set of module source files.
+  - Facades must remain lightweight and importable without local implementations
+    or transport/SQL/events dependencies. Do not create a separate contracts package.
+  - Discovery uses standard entry points. Discovering a contract, choosing a provider,
+    and activating resources are separate responsibilities. Choosing a remote
+    provider should not import the local implementation. The new discovery and
+    transport details remain to be designed; do not assume HTTP or NATS.
+  - Pip checks local dependencies but does not verify the version of an actually
+    deployed remote provider. Schema, error, and context compatibility across a
+    process boundary require separate decisions and tests before 1.0.0.
+
+  Execution, context, and middleware
+  - Module business code does not know whether it runs in a monolith or microservice.
+    It neither selects transports nor starts other modules, and does not duplicate
+    business logic for web, CLI, or events.
+  - An adapter may expose a group, a selected subset of actions, or an individual use
+    case. One element may have multiple interfaces. Ordinary pure utilities remain
+    local imports and do not have to become remote operations.
+  - Reuse existing actions, Service, DataS, Depends, Context, schemas, and resource
+    scopes. Avoid a second DI system, context mechanism, cache, action executor, or
+    artificial forwarding layers. A core change must accompany a concrete use.
+  - Each activation needs its own settings, dependencies, and resources. Nested calls
+    preserve the appropriate context; independent requests and hosts are isolated.
+    Restarting must not revive old facades or saved methods.
+  - The module boundary must cover dependency resolution, groups, and individual
+    actions. Resources for lazy results and streams remain alive until consumption
+    finishes or is interrupted. Testing an ordinary service does not replace testing
+    DataS within a Boot activation.
+  - Middleware needs defined ordering, result/error/cancellation handling, and cleanup.
+    Adapters must neither bypass nor execute the same middleware boundary twice.
+    EventBus middleware alone does not establish module middleware support.
+  - Only explicitly agreed context data crosses process boundaries. Injectors,
+    caches, and runtime resources stay local. The context transport format has not
+    been selected.
+  - Later Boot scope includes environment configuration, named connections and session
+    factories, health/readiness, and graceful shutdown. A generator or local runtime
+    sketch does not complete these capabilities; add them in separate needed increments.
+
+  Structure, examples, and tooling
+  - Follow applicable AGENTS.md files and dependency directions in .importlinter.
+    New components use protocols/, implementation/, and explicit __init__.py exports.
+    Protocols do not import their own implementations, including for typing only.
+  - Within these boundaries, keep the default structure flat and readable, grouping
+    files by responsibility. Avoid empty layers, giant files, and a mechanical
+    one-function-or-class-per-file rule. LayersFactory is a reference to inspect,
+    not a reason to copy its entire hierarchy.
+  - Preserve native Schema contracts and dataclass/typed_dataclass from fastsprout.core,
+    protocol names ending in able, and precise typing. Do not introduce Any/object,
+    casts, suppressions, local imports, or generated stubs to work around design
+    problems or type-checker limitations.
+  - Examples A/B are separate installable projects with tests and lint-imports. They
+    demonstrate an actual business flow B -> A through public APIs, not two describe()
+    calls. Put real .py files inside module packages, not .py.example files or shared
+    startup scripts outside them. Importing a package must not perform startup.
+  - The module project generator is an explicitly requested Boot feature: an exception
+    for scaffolding, not permission to generate runtime code, clients, or typing stubs.
+    The CLI belongs to fastsprout.boot, uses Typer, and names its object boot.
+    Command groups follow layers, such as fastsprout boot and fastsprout modular.
+  - The generator handles distribution/import names, compatible Python ranges,
+    selected layers and their structure, other module dependencies, and runtime-only
+    dependencies. Extras and version constraints come from metadata rather than
+    duplicated magic lists. Output includes useful settings, a facade, an implementation,
+    a lockfile, tests, import-linter, GitLab CI, and GitHub Actions. Verify generation
+    from an installed wheel.
+  - Git and standard prek hooks must work by default after generation, without manual
+    prek install. Reuse an existing repository's root; avoid nested .git directories
+    and custom hook dispatchers. Each example retains its own configuration.
+  - Install packages available on PyPI from the index, not from Git by default.
+    Local sources are explicit development configuration. Projects must work without
+    the parent's environment or unavailable local paths. Ordinary installation
+    instructions should not repeat manual pins for the current release version.
+  - Prefer standard tool capabilities over custom replacements. Documentation is
+    optional during generation, installation, and CI. When selected, it includes a
+    usable structure, API reference, guides, and assets. pydantic-settings-export
+    generates configuration.md and environment examples; do not write them manually.
+  - Dependency graphs are also optional and independent of documentation. Use
+    import-linter/Grimp and module declarations, without a second parser. Distinguish
+    package dependencies from actual imports/usage; installing a package alone does
+    not create a usage edge. Docs/graph generation must not activate services or read
+    secrets.
+  - Basic GitLab CI and GitHub Actions check changes before merge. Do not repeat full
+    tests for already verified development -> main merges or tags. Documentation CI
+    remains opt-in. Local checks do not establish remote pipeline success.
+
+rules:
+  proposal:
+    - "State the concrete need, the scope of one increment, and deferred scope. Keep one modular epic; do not turn the entire roadmap into the current change."
+    - "Distinguish accepted decisions, existing protocols, proposed APIs, prototypes, and missing capabilities. Inspect the current code and Git state first."
+    - "Justify a new abstraction or dependency with a concrete use and compare it with the existing mechanism; prefer standard tools."
+  design:
+    - "Identify the owner of every changed responsibility: module declaration, public facade, Boot, adapter, or existing core. Preserve the agreed run(adapter), typed result, and Boot ownership of lifecycle."
+    - "Show minimal public API usage. For execution changes, cover settings, DI/context boundaries, errors, cancellation, and lazy-result resources within the relevant scope."
+    - "Do not entrench rejected prototype details or design a network transport or new DI engine unless the change requires them."
+  specs:
+    - "Preserve the active OpenSpec schema format. Requirements must define observable behavior and concrete success scenarios and relevant failures."
+    - "For changed contracts, cover precise types, structural implementations, and permitted imports. File presence or a passing lint check does not prove runtime behavior."
+    - "A B -> A scenario must execute actual logic through the facade. A remote scenario requires a real process boundary; a local provider substitution does not prove it."
+  tasks:
+    - "Split work into small, independently verifiable increments. Do not combine contracts, core changes, the entire lifecycle, adapters, examples, and the generator in one step. Stay within the scope explicitly requested by the user."
+    - "Each task needs a concrete result and appropriate verification. Plan core changes together with the use that requires them, and verify installation and generation using actual packages."
+    - "For typing, reuse the TypeChecker helper for mypy and basedpyright, with positive and negative cases. Choose other tests and checks according to changed behavior and repository configuration."
+    - "Check off a task only after implementing and appropriately verifying its scope. Protocol tests or results from an old prototype do not establish completed runtime tasks."
+
+operations:
+  apply:
+    guidance:
+      - "Read applicable AGENTS.md files. Implement the selected increment; architecture rules and precise typing also apply to examples and tests."
+      - "Stage only the agreed scope. When the index differs from the working tree, verify the exact staged version without relying on other prototypes. Preserve others' changes."
+      - "Commits, pushes, publication, and target branch selection require separate user instructions. Adding context and planning do not authorize implementation."
+  archive:
+    guidance:
+      - "Archive only completed and verified scope. Describe actual limitations and retain deferred requirements as further tasks within the same epic."
