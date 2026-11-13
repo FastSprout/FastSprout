@@ -15,6 +15,7 @@ containers =
     tests.fastsprout
 layers =
     testing
+    boot
     modular
     actions
     data
@@ -164,4 +165,16 @@ containers =
     tests.fastsprout.modular
 layers =
     implementation
+    protocols
+
+
+; === FastSprout-boot-level layers ===
+[importlinter:contract:FastSprout-boot-layers-architecture]
+name = FastSprout Boot Layers Architecture
+type = layers
+containers =
+    fastsprout.boot
+    tests.fastsprout.boot
+layers =
+    (implementation)
     protocols
