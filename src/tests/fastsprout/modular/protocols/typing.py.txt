@@ -1,0 +1,68 @@
+from typing import Protocol, assert_type
+
+from pydantic_settings import BaseSettings
+
+from fastsprout.core import (
+    Actionable,
+    ActionGroupable,
+    DependencyInjector,
+    Depends,
+    Schema,
+    dataclass,
+)
+from fastsprout.modular import Facade, Facadeable, Module, Moduleable
+
+
+@dataclass(frozen=True)
+class Request(Schema):
+    value: str
+
+
+@dataclass(frozen=True)
+class Result(Schema):
+    value: int
+
+
+class Settings(BaseSettings):
+    name: str = "example"
+
+
+class Serviceable(ActionGroupable, Protocol):
+    async def read(self, payload: Request, /) -> Result: ...
+
+
+class UseCaseable(Actionable[Request, Result], Protocol):
+    pass
+
+
+class Public(Facade):
+    def __init__(
+        self,
+        service: Serviceable = Depends(),
+        use_case: UseCaseable = Depends(),
+    ) -> None:
+        self.service = service
+        self.use_case = use_case
+
+
+module = Module(facade=Public, settings=Settings)
+assert_type(module, Module[Public, Settings])
+declaration: Moduleable[Public, Settings] = module
+facade_contract: Facadeable = Public()
+assert_type(declaration.facade, type[Public])
+assert_type(declaration.settings, type[Settings])
+assert_type(DependencyInjector()(Public)(), Public)
+invalid_declaration: Moduleable[Public, Settings] = Public()  # error: reportAssignmentType; mypy: assignment
+invalid_facade: Facadeable = Settings()  # error: reportAssignmentType; mypy: assignment
+assert_type(Public.__help__(), str)
+assert_type(module.__help__(), str)
+invalid: int = Public.__help__()  # error: reportAssignmentType; mypy: assignment
+
+
+async def consumer(public: Public) -> None:
+    assert_type(public.service, Serviceable)
+    assert_type(public.use_case, UseCaseable)
+    assert_type(await public.service.read(Request("hello")), Result)
+    assert_type(await public.use_case(Request("hello")), Result)
+    await public.service.read(7)  # error: reportArgumentType; mypy: arg-type
+    await public.use_case(7)  # error: reportArgumentType; mypy: arg-type
