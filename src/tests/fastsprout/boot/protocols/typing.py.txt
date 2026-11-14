@@ -1,0 +1,159 @@
+from collections.abc import Sequence
+from typing import assert_type
+
+from pydantic_settings import BaseSettings
+
+from fastsprout.boot import Adapterable, Bootable, Hostable
+from fastsprout.modular import Facadeable, Module, Moduleable
+
+
+class Settings(BaseSettings):
+    prefix: str = "local"
+
+
+class OtherSettings(BaseSettings):
+    limit: int = 10
+
+
+class Public:
+    title: str = "Catalog"
+
+    @classmethod
+    def __help__(cls) -> str:
+        return "Public catalog contract."
+
+
+class OtherPublic:
+    count: int = 0
+
+    @classmethod
+    def __help__(cls) -> str:
+        return "Public orders contract."
+
+
+class IndependentDeclaration:
+    facade: type[Public] = Public
+    settings: type[Settings] = Settings
+
+    def __help__(self) -> str:
+        return self.facade.__help__()
+
+
+class IndependentHost:
+    active: bool = True
+
+    def get[F: Facadeable](self, facade: type[F]) -> F:
+        raise RuntimeError("No active facade")
+
+
+class ModuleSelection:
+    def __init__(self) -> None:
+        self._modules: tuple[Moduleable[Facadeable, BaseSettings], ...] = ()
+
+    @property
+    def modules(self) -> Sequence[Moduleable[Facadeable, BaseSettings]]:
+        return self._modules
+
+    def include(
+        self, *modules: Moduleable[Facadeable, BaseSettings]
+    ) -> None:
+        self._modules += modules
+
+
+class IndependentAdapter(ModuleSelection):
+    async def __call__(self, host: Hostable) -> None:
+        assert_type(host.active, bool)
+        assert_type(host.get(Public), Public)
+        assert_type(host.get(Public).title, str)
+        assert_type(host.get(OtherPublic).count, int)
+
+
+class SynchronousAdapter(ModuleSelection):
+    def __call__(self, host: Hostable) -> None:
+        pass
+
+
+class WrongHostAdapter(ModuleSelection):
+    async def __call__(self, host: Settings) -> None:
+        pass
+
+
+class ReturningAdapter(ModuleSelection):
+    async def __call__(self, host: Hostable) -> int:
+        return 0
+
+
+class WrongSelectionAdapter:
+    modules: tuple[int, ...] = ()
+
+    def include(self, *modules: int) -> None:
+        pass
+
+    async def __call__(self, host: Hostable) -> None:
+        pass
+
+
+class IndependentBoot:
+    def __init__(self, *adapters: Adapterable) -> None:
+        self.adapters = adapters
+
+    async def run(self) -> None:
+        pass
+
+
+class LegacyBoot:
+    async def run(self, adapter: Adapterable) -> None:
+        pass
+
+
+async def interface(host: Hostable) -> None:
+    pass
+
+
+first: Moduleable[Public, Settings] = IndependentDeclaration()
+second = Module(facade=OtherPublic, settings=OtherSettings)
+modules = (first, second)
+assert_type(first.facade, type[Public])
+assert_type(first.settings, type[Settings])
+assert_type(second, Module[OtherPublic, OtherSettings])
+
+adapter: Adapterable = IndependentAdapter()
+host: Hostable = IndependentHost()
+independent: Bootable = IndependentBoot(adapter)
+factory: type[Bootable] = IndependentBoot
+invalid_boot: Bootable = LegacyBoot()  # error: reportAssignmentType; mypy: assignment
+invalid_host: Hostable = IndependentBoot()  # error: reportAssignmentType; mypy: assignment
+invalid_adapter: Adapterable = SynchronousAdapter()  # error: reportAssignmentType; mypy: assignment
+wrong_host: Adapterable = WrongHostAdapter()  # error: reportAssignmentType; mypy: assignment
+wrong_result: Adapterable = ReturningAdapter()  # error: reportAssignmentType; mypy: assignment
+wrong_selection: Adapterable = WrongSelectionAdapter()  # error: reportAssignmentType; mypy: assignment
+missing_selection: Adapterable = interface  # error: reportAssignmentType; mypy: assignment
+
+
+def compose(constructor: type[Bootable], selected: Adapterable) -> Bootable:
+    assert_type(constructor(selected), Bootable)
+    assert_type(constructor(selected, IndependentAdapter()), Bootable)
+    adapters = (selected, IndependentAdapter())
+    assert_type(constructor(*adapters), Bootable)
+    constructor(7)  # error: reportArgumentType; mypy: arg-type
+    constructor(SynchronousAdapter())  # error: reportArgumentType; mypy: arg-type
+    return constructor(selected)
+
+
+def select(target: Adapterable) -> None:
+    target.include(first)
+    target.include(first, second)
+    target.include(*modules)
+    assert_type(target.modules, Sequence[Moduleable[Facadeable, BaseSettings]])
+    assert_type(target.modules[0].facade, type[Facadeable])
+    target.include(Settings())  # error: reportArgumentType; mypy: arg-type
+    target.include(first, settings=Settings())  # error: reportCallIssue; mypy: call-arg
+    target.modules = ()  # error: reportAttributeAccessIssue; mypy: misc
+
+
+async def caller(boot: Bootable, selected: Adapterable) -> None:
+    assert_type(await boot.run(), None)
+    assert_type(await selected(host), None)
+    await boot.run(selected)  # error: reportCallIssue; mypy: call-arg
+    boot.include(first)  # error: reportAttributeAccessIssue; mypy: attr-defined
+    host.get(Settings)  # error: reportArgumentType; mypy: type-var

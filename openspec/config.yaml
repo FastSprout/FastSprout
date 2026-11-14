@@ -22,13 +22,20 @@ context: |
   - Decision recorded on 2026-11-13: the current increment covers only Boot protocols,
     their exports, typing tests, and import boundaries. Runtime and adapter
     implementations require subsequent, separately requested increments.
+  - Decision updated on 2026-11-14: the accepted composition is
+    adapter.include(*modules), Boot(*adapters), and await boot.run(). The revised
+    Adapterable/Bootable/Hostable contracts and typing tests implement that call
+    shape; Boot.include and run(adapter) are removed from the target public API.
+    Concrete runtime and interface registration remain separate pending increments.
   - The repository contains large, unaccepted prototypes of Boot, DI, actions,
     examples, and the generator. File presence, high coverage, or historical test
     results do not establish an accepted design. Inspect the current diff, index,
     and change scope.
-  - TODO.md contains the current plan followed by an explicitly marked archive of
-    earlier designs. The archive does not reinstate rejected APIs. Later user
-    decisions take precedence; update this context as the phase changes.
+  - OpenSpec is the requirements and progress record; do not maintain a separate
+    root checklist. Change specs define behavior, design records decisions, and
+    tasks track verified work. Each code increment carries its matching specification
+    in the same stage and commit. Deferred roadmap changes stay outside that stage.
+    Later user decisions take precedence over historical prototypes.
   - The old Operation mechanism, @operation, Facade.operation(), Operationable,
     OperationBindable, Module.bind(), Boot.bind(), and operation-name registry are
     not the target model. Do not carry them from prototypes into new implementations.
@@ -37,29 +44,46 @@ context: |
     APIs.
 
   Agreed responsibilities of Boot and adapters
-  - Boot registers modules, prepares their configuration and native DI, starts
-    resources, invokes the adapter, and closes resources on completion, error, or
-    cancellation.
-  - The agreed entry contract is async run[R](adapter: Callable[[Hostable],
-    Awaitable[R]]) -> R. An ordinary async function or an object with async __call__
-    is sufficient; do not replace this callable with a separate adapter hierarchy.
-  - The adapter receives an active Hostable exposing active and
+  - An adapter explicitly selects its exposed modules through include(*modules),
+    accepting a single declaration or an unpacked collection of different module
+    declarations. Selection is passive and does not publish modules on other adapters.
+  - Boot accepts adapters at construction through Boot(*adapters). The sole lifecycle
+    entry is await boot.run() with no adapter argument. Do not retain run(adapter),
+    build(), start(), or transport-specific Boot entry methods as parallel APIs.
+  - Boot collects modules selected by its adapters and their configured dependencies,
+    validates the dependency composition, configures native DI, and activates each
+    shared module once per Boot run. Several adapters selecting one module share
+    its activation settings and resources, while invocation scopes remain isolated.
+  - Adapters run concurrently after module startup. Normal completion of one leaves
+    the others running. Failure or cancellation coordinates adapter termination
+    before shared module cleanup; partial startup must release acquired resources.
+  - Adapters receive an active Hostable exposing active and
     get[F: Facadeable](type[F]) -> F. The public contract passed to an adapter does
     not expose host startup or shutdown methods. Boot owns those responsibilities.
-  - R must preserve the adapter's actual result, such as an int CLI exit code or
-    None. The contract rejects synchronous adapters; integration with a particular
-    synchronous tool belongs to its adapter.
-  - The adapter creates and runs the concrete application: web/FastAPI, CLI, TUI,
-    MCP, gRPC, events, or another interface. Boot has no closed list of transports
-    or branches such as if transport == "web". Do not publish build(), start(),
-    build_web(), or similar alternatives to the agreed entry point.
-  - Multiple adapters may share a runtime through one entry point. The web adapter
-    composes MCP embedded in FastAPI; this does not require a second module host.
-  - include(module, settings=...) accepts an optional explicit settings instance for
-    an activation, including in tests. Without one, Boot creates settings at startup.
-    The module declaration identifies the settings class. Do not rely solely on
-    changing global environment variables to isolate concurrent hosts, or construct
-    settings during imports.
+  - Adapterable exposes a read-only modules sequence of
+    Moduleable[Facadeable, BaseSettings], variadic include, and async __call__(host)
+    returning None. Bootable declares construction with *adapters and async run()
+    returning None. There is no mandatory adapter base hierarchy or closed transport
+    enum. Existing read-only Moduleable properties permit heterogeneous declarations
+    without casts. A plain callable alone does not describe module selection.
+    Command results belong to their adapter; CLI integration must propagate failures
+    rather than return an ignored exit result. No aggregate Boot result API is implied.
+  - Ready adapters create and run the concrete web/FastAPI, MCP, Typer CLI, TUI,
+    events, or other interface and automatically register matching action declarations
+    from their selected modules. Users do not write per-action forwarding handlers.
+    A web application and mounted MCP may share the same concrete application and
+    module activation. Interactive CLI/TUI and stdio transports need explicit terminal
+    ownership rather than independent claims on the same input/output streams.
+  - Boot.include was rejected: module inclusion belongs to adapters only. Do not
+    keep a second Boot inclusion path for internal modules or settings, or replace
+    it with a renamed module registration method. Internal dependencies follow the
+    configured module composition without automatically becoming externally exposed.
+  - Explicit per-module settings remain required for isolated tests and independent
+    hosts, shared across adapters using one activation. The concrete settings entry
+    point must be designed with provider composition before runtime implementation;
+    it is not settled by the inclusion decision. Do not invent that API or duplicate
+    settings per adapter. Default settings are constructed at activation, not during
+    imports/inclusion; global environment mutation must not be the only test override.
 
   Modules, public facades, and package boundaries
   - The layer names are fastsprout.modular and fastsprout.boot. Modus was only an
@@ -99,8 +123,16 @@ context: |
 
   Execution, context, and middleware
   - Module business code does not know whether it runs in a monolith or microservice.
-    It neither selects transports nor starts other modules, and does not duplicate
-    business logic for web, CLI, or events.
+    It does not branch on transports, start other modules, or duplicate business
+    logic for web, CLI, or events. Interface annotations declare possible exposure;
+    deployment composition selects which interfaces actually run.
+  - Lightweight declarators such as @rest, @mcp, @cli, @tui, and @event attach
+    interface descriptions to the existing native action without changing its
+    signature, schemas, help, or direct-call behavior. They support function actions,
+    @action classes, Service, and DataS, with group defaults and member refinements.
+    Inspection does not start interfaces or require their concrete transport SDKs.
+    Ready adapters derive bindings from these declarations and native contracts;
+    the basic TUI uses type-driven input forms and result views, not inferred custom UI.
   - An adapter may expose a group, a selected subset of actions, or an individual use
     case. One element may have multiple interfaces. Ordinary pure utilities remain
     local imports and do not have to become remote operations.
@@ -176,7 +208,7 @@ rules:
     - "Distinguish accepted decisions, existing protocols, proposed APIs, prototypes, and missing capabilities. Inspect the current code and Git state first."
     - "Justify a new abstraction or dependency with a concrete use and compare it with the existing mechanism; prefer standard tools."
   design:
-    - "Identify the owner of every changed responsibility: module declaration, public facade, Boot, adapter, or existing core. Preserve the agreed run(adapter), typed result, and Boot ownership of lifecycle."
+    - "Identify the owner of every changed responsibility: module declaration, public facade, Boot, adapter, or existing core. Preserve explicit adapter.include(*modules), Boot(*adapters), parameterless async run, precise types, and Boot ownership of shared module lifecycle."
     - "Show minimal public API usage. For execution changes, cover settings, DI/context boundaries, errors, cancellation, and lazy-result resources within the relevant scope."
     - "Do not entrench rejected prototype details or design a network transport or new DI engine unless the change requires them."
   specs:
@@ -192,8 +224,9 @@ rules:
 operations:
   apply:
     guidance:
+      - "Track requirements and progress in the selected OpenSpec change's specs, design, and tasks. Do not create or maintain a parallel root checklist."
       - "Read applicable AGENTS.md files. Implement the selected increment; architecture rules and precise typing also apply to examples and tests."
-      - "Stage only the agreed scope. When the index differs from the working tree, verify the exact staged version without relying on other prototypes. Preserve others' changes."
+      - "Stage the agreed code increment and its matching OpenSpec change together in the same commit. Leave unrelated or deferred specs outside the index. Verify the exact staged version without relying on other prototypes; preserve others' changes."
       - "Commits, pushes, publication, and target branch selection require separate user instructions. Adding context and planning do not authorize implementation."
   archive:
     guidance:
