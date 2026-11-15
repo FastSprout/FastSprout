@@ -79,11 +79,21 @@ context: |
     it with a renamed module registration method. Internal dependencies follow the
     configured module composition without automatically becoming externally exposed.
   - Explicit per-module settings remain required for isolated tests and independent
-    hosts, shared across adapters using one activation. The concrete settings entry
-    point must be designed with provider composition before runtime implementation;
-    it is not settled by the inclusion decision. Do not invent that API or duplicate
-    settings per adapter. Default settings are constructed at activation, not during
-    imports/inclusion; global environment mutation must not be the only test override.
+    hosts, shared across adapters using one activation. Latest decision on 2026-11-15:
+    settings belong to their module, not Boot, web, or other adapters. The module
+    holds an optional, already constructed settings instance. Use Module(Facade,
+    settings) with settings: S | None = None; Moduleable.settings exposes S | None.
+    The caller supplies required values when constructing the settings model;
+    Module retains that exact instance. Omitting settings stores None without
+    creating a default object. Remove settings_factory and create_settings.
+    Module construction and inclusion do not create settings or start services.
+    Boot coordinates activation rather
+    than collecting or matching settings supplied from another layer. Reject the
+    previous Boot settings parameter, facade-keyed map, settings collection, and
+    SettingsMapable protocol. Do not add settings arguments to Boot or adapter.include,
+    or reintroduce Boot.include. Module-local test configuration must preserve
+    independent activations without global environment mutation; the concrete provider
+    composition API remains a separate pending runtime design.
 
   Modules, public facades, and package boundaries
   - The layer names are fastsprout.modular and fastsprout.boot. Modus was only an
@@ -152,9 +162,10 @@ context: |
   - Only explicitly agreed context data crosses process boundaries. Injectors,
     caches, and runtime resources stay local. The context transport format has not
     been selected.
-  - Later Boot scope includes environment configuration, named connections and session
-    factories, health/readiness, and graceful shutdown. A generator or local runtime
-    sketch does not complete these capabilities; add them in separate needed increments.
+  - Later activation work includes module-owned environment configuration and named
+    connection/session factories; Boot coordinates health/readiness and graceful
+    shutdown. A generator or local runtime sketch does not complete these capabilities;
+    add them in separate needed increments.
 
   Structure, examples, and tooling
   - Follow applicable AGENTS.md files and dependency directions in .importlinter.

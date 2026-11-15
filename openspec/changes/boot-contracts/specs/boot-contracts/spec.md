@@ -30,6 +30,32 @@ Public module inclusion SHALL belong to adapter contracts. Boot SHALL obtain tho
 - **THEN** mypy and basedpyright reject the call
 - **AND** adapter.include remains the public module selection operation
 
+### Requirement: Settings belong to the module
+Moduleable[F, S].settings SHALL expose the owning module's optional settings instance as S | None. Boot construction and adapter inclusion SHALL NOT accept separate module-settings arguments or require settings to be forwarded through a global collection, facade-keyed mapping, or configuration protocol.
+
+#### Scenario: Include modules carrying their own settings declaration
+- **WHEN** a consumer includes modules with different settings instances or no settings and composes their adapters through Boot
+- **THEN** mypy and basedpyright preserve each module's declared settings type
+- **AND** Boot construction accepts adapters without a settings argument
+- **AND** adding a separate settings argument to Boot construction or adapter inclusion is rejected
+
+### Requirement: Optional module settings instance
+Module SHALL accept Module(Facade, settings) with settings: S | None = None. It SHALL retain the supplied instance unchanged or store None when settings are omitted. Module construction, inspection, and inclusion SHALL NOT construct settings. Module and Moduleable SHALL NOT expose settings_factory or create_settings.
+
+#### Scenario: Settings require constructor arguments
+- **WHEN** a consumer passes a validated settings instance constructed with required arguments to Module(Facade, settings)
+- **THEN** Module.settings is that exact instance with its supplied values
+- **AND** mypy and basedpyright retain its concrete optional type and reject a settings class or an incompatible instance
+
+#### Scenario: A module needs no settings
+- **WHEN** a consumer constructs Module(Facade) or Module(Facade, None)
+- **THEN** Module.settings is None without creating or validating settings
+- **AND** the facade type and settings type remain known to both type checkers
+
+#### Scenario: Independent module declarations own their settings
+- **WHEN** two declarations receive different settings instances for the same facade
+- **THEN** each declaration retains its own supplied instance without a global settings lookup
+
 ### Requirement: Parameterless asynchronous lifecycle contract
 `Bootable` SHALL expose async run() -> None with no adapter argument after construction-time composition. This SHALL be the single lifecycle entry point, without build/start variants, transport-specific Boot methods, or arbitrary adapter-result aggregation. The superseded generic run(adapter) contract SHALL NOT remain a second supported public entry point.
 

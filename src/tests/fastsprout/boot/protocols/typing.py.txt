@@ -33,11 +33,10 @@ class OtherPublic:
 
 class IndependentDeclaration:
     facade: type[Public] = Public
-    settings: type[Settings] = Settings
+    settings: Settings | None = None
 
     def __help__(self) -> str:
         return self.facade.__help__()
-
 
 class IndependentHost:
     active: bool = True
@@ -111,11 +110,13 @@ async def interface(host: Hostable) -> None:
 
 
 first: Moduleable[Public, Settings] = IndependentDeclaration()
-second = Module(facade=OtherPublic, settings=OtherSettings)
-modules = (first, second)
+second = Module(OtherPublic, OtherSettings())
+without_settings = Module(Public)
+modules = (first, second, without_settings)
 assert_type(first.facade, type[Public])
-assert_type(first.settings, type[Settings])
+assert_type(first.settings, Settings | None)
 assert_type(second, Module[OtherPublic, OtherSettings])
+assert_type(second.settings, OtherSettings | None)
 
 adapter: Adapterable = IndependentAdapter()
 host: Hostable = IndependentHost()
@@ -135,6 +136,7 @@ def compose(constructor: type[Bootable], selected: Adapterable) -> Bootable:
     assert_type(constructor(selected, IndependentAdapter()), Bootable)
     adapters = (selected, IndependentAdapter())
     assert_type(constructor(*adapters), Bootable)
+    constructor(selected, settings=Settings())  # error: reportCallIssue; mypy: call-arg
     constructor(7)  # error: reportArgumentType; mypy: arg-type
     constructor(SynchronousAdapter())  # error: reportArgumentType; mypy: arg-type
     return constructor(selected)

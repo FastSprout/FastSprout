@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     unit_price: Decimal = Decimal("12.50")
 
 
+class RequiredSettings(BaseSettings):
+    tenant_id: int
+    namespace: str
+
+
 class PricingServiceable(ActionGroupable, Protocol):
     async def calculate(self, payload: QuoteRequest, /) -> Quote: ...
 
@@ -91,7 +96,7 @@ class IndependentFacade:
 @dataclass(frozen=True, kw_only=True)
 class IndependentModule:
     facade: type[IndependentFacade]
-    settings: type[Settings]
+    settings: Settings | None = None
 
     def __help__(self) -> str:
         return self.facade.__help__()
@@ -106,6 +111,34 @@ def injector() -> DependencyInjector:
 
 
 class TestModuleDeclaration:
+    def test_declaration_keeps_explicit_settings(self) -> None:
+        # given
+        settings = RequiredSettings(tenant_id=42, namespace="catalog")
+
+        # when
+        declaration = Module(Public, settings)
+
+        # then
+        assert declaration.facade is Public
+        assert declaration.settings is settings
+        assert declaration.settings is not None
+        assert declaration.settings.tenant_id == 42
+        assert declaration.settings.namespace == "catalog"
+
+    def test_independent_declarations_keep_their_own_settings(self) -> None:
+        # given
+        first_settings = Settings(unit_price=Decimal("7.25"))
+        second_settings = Settings(unit_price=Decimal("8.50"))
+
+        # when
+        first = Module(Public, first_settings)
+        second = Module(Public, second_settings)
+
+        # then
+        assert first.settings is first_settings
+        assert second.settings is second_settings
+        assert first.settings is not second.settings
+
     def test_declaration_does_not_construct_settings(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -113,12 +146,14 @@ class TestModuleDeclaration:
         monkeypatch.setenv("UNIT_PRICE", "not-a-price")
 
         # when
-        declaration = Module(facade=Public, settings=Settings)
+        declaration = Module(Public)
+        explicit_none = Module(Public, None)
         description = declaration.__help__()
 
         # then
         assert declaration.facade is Public
-        assert declaration.settings is Settings
+        assert declaration.settings is None
+        assert explicit_none.settings is None
         assert "QuoteRequest" in description
         assert "Quote" in description
         assert "Public pricing service" in description
@@ -127,9 +162,7 @@ class TestModuleDeclaration:
         self, injector: DependencyInjector
     ) -> None:
         # given
-        declaration: Moduleable[Public, Settings] = Module(
-            facade=Public, settings=Settings
-        )
+        declaration: Moduleable[Public, Settings] = Module(Public, Settings())
         request = QuoteRequest(quantity=3, budget=Decimal("40"))
 
         # when
@@ -161,7 +194,7 @@ class TestModuleDeclaration:
     def test_structural_contracts_need_no_framework_base(self) -> None:
         # given
         declaration: Moduleable[IndependentFacade, Settings] = (
-            IndependentModule(facade=IndependentFacade, settings=Settings)
+            IndependentModule(facade=IndependentFacade)
         )
         public: Facadeable = declaration.facade()
 

@@ -10,6 +10,10 @@ The previous Boot.include/run(adapter) contract is superseded. Completion below 
 - [x] 1.4 Verify the isolated revised contract code with relevant Boot/modular tests, Ruff, Pylint, mypy, basedpyright, type completeness, import contracts, and public imports that leave implementations unloaded; 11 tests pass, Boot type completeness is 100%, and all 13 import contracts are kept.
 - [x] 1.5 Validate the revised specification with OpenSpec --strict and stage it with matching revised code only; the 15-file stage contains the contracts, typing tests, matching change, and updated context, with all nine source/test blobs matching the isolated tested snapshot and the deferred roadmap outside the index.
 
+- [x] 1.6 Keep settings ownership in the module: Boot and adapter APIs reject separate settings arguments. Moduleable.settings and structural fixtures now expose optional settings instances, retaining exact settings types and heterogeneous adapter selections including modules without settings; both checkers pass.
+
+- [x] 1.7 Simplify Module to Module(Facade, settings) with settings: S | None = None; retain the exact instance or None and remove settings_factory/create_settings. All 13 isolated Boot/modular tests pass, covering required values, independent declarations, passive construction, precise optional types, and rejected settings classes. Ruff, Pylint, mypy, basedpyright, 100% Boot/modular type completeness, all 13 import contracts, strict OpenSpec validation, and exact stage/snapshot comparison pass; unrelated configure/lifespan prototypes remain unstaged.
+
 ## Workflow follow-up
 
 - Review the matching contract code and specification together. Commit, push, and archival require separate instructions; runtime and concrete adapter implementations remain subsequent increments under epic #65.

@@ -8,6 +8,8 @@ Adapters need explicit module selection and a shared Boot lifecycle without depe
 
 - Revise structural Boot contracts and their public exports for constructor-time adapter composition and parameterless asynchronous run.
 - Specify variadic adapter module selection and minimal typed host access, with no second module inclusion API on Boot.
+- Keep settings in the owning module as an optional, already constructed instance. Boot and adapters accept their declared composition without separate module-settings arguments or a global settings collection.
+- Use Module(Facade, settings) with settings: S | None = None. Preserve the supplied instance and its concrete type; remove settings_factory and create_settings.
 - Verify independent compatible adapters, unpacked heterogeneous module selections, and accepted/rejected composition calls with both type checkers.
 - Keep runtime activation, DI changes, lifecycle execution, concrete adapters, and tooling outside this change.
 
@@ -23,4 +25,4 @@ None. Runtime requirements remain deferred under the existing modular epic #65.
 
 ## Impact
 
-The increment contains the Adapterable, Bootable, and Hostable protocol exports, mirrored typing tests, and these OpenSpec artifacts. It replaces the superseded Boot.include and run(adapter) contracts without adding dependencies or runtime implementations. The broader modular/Boot runtime and adapter roadmap stays outside this code stage.
+The increment contains Adapterable, Bootable, and Hostable contracts, optional instance-based settings in Module and Moduleable, mirrored tests, and these OpenSpec artifacts. It replaces the superseded Boot.include and run(adapter) contracts without adding dependencies. Boot activation and concrete adapters remain outside this code stage.

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     name: str = "example"
 
 
+class RequiredSettings(BaseSettings):
+    tenant_id: int
+    namespace: str
+
+
 class Serviceable(ActionGroupable, Protocol):
     async def read(self, payload: Request, /) -> Result: ...
 
@@ -45,12 +50,34 @@ class Public(Facade):
         self.use_case = use_case
 
 
-module = Module(facade=Public, settings=Settings)
+settings = Settings()
+module = Module(Public, settings)
 assert_type(module, Module[Public, Settings])
 declaration: Moduleable[Public, Settings] = module
 facade_contract: Facadeable = Public()
 assert_type(declaration.facade, type[Public])
-assert_type(declaration.settings, type[Settings])
+assert_type(module.settings, Settings | None)
+assert_type(declaration.settings, Settings | None)
+without_settings = Module(Public)
+assert_type(without_settings, Module[Public, BaseSettings])
+assert_type(without_settings.settings, BaseSettings | None)
+explicit_none = Module(Public, None)
+assert_type(explicit_none, Module[Public, BaseSettings])
+assert_type(explicit_none.settings, BaseSettings | None)
+typed_without_settings = Module[Public, Settings](Public)
+assert_type(typed_without_settings.settings, Settings | None)
+configured = Module(
+    Public, RequiredSettings(tenant_id=42, namespace="catalog")
+)
+assert_type(configured, Module[Public, RequiredSettings])
+assert_type(configured.settings, RequiredSettings | None)
+configured_declaration: Moduleable[Public, RequiredSettings] = configured
+assert_type(configured_declaration.settings, RequiredSettings | None)
+invalid_class = Module[Public, Settings](Public, Settings)  # error: reportArgumentType; mypy: arg-type
+invalid_instance = Module[Public, Settings](Public, RequiredSettings(tenant_id=42, namespace="catalog"))  # error: reportArgumentType; mypy: arg-type
+if configured_declaration.settings is not None:
+    assert_type(configured_declaration.settings.tenant_id, int)
+    assert_type(configured_declaration.settings.namespace, str)
 assert_type(DependencyInjector()(Public)(), Public)
 invalid_declaration: Moduleable[Public, Settings] = Public()  # error: reportAssignmentType; mypy: assignment
 invalid_facade: Facadeable = Settings()  # error: reportAssignmentType; mypy: assignment
