@@ -1,9 +1,10 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import assert_type
 
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Adapterable, Bootable, Hostable
+from fastsprout.core import DependencyInjector
 from fastsprout.modular import Facadeable, Module, Moduleable
 
 
@@ -34,6 +35,7 @@ class OtherPublic:
 class IndependentDeclaration:
     facade: type[Public] = Public
     settings: Settings | None = None
+    configure: Callable[[DependencyInjector], None] | None = None
 
     def __help__(self) -> str:
         return self.facade.__help__()

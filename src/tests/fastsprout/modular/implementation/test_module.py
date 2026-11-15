@@ -1,5 +1,6 @@
 """Module facades expose native action groups and use cases through DI."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Protocol
 
@@ -97,17 +98,32 @@ class IndependentFacade:
 class IndependentModule:
     facade: type[IndependentFacade]
     settings: Settings | None = None
+    configure: Callable[[DependencyInjector], None] | None = None
 
     def __help__(self) -> str:
         return self.facade.__help__()
 
 
+def configure(dependencies: DependencyInjector) -> None:
+    dependencies.dependency_providers[PricingServiceable] = PricingService
+    dependencies.dependency_providers[PrepareQuoteable] = PrepareQuote
+
+
 @pytest.fixture
 def injector() -> DependencyInjector:
     dependencies = DependencyInjector()
-    dependencies.dependency_providers[PricingServiceable] = PricingService
-    dependencies.dependency_providers[PrepareQuoteable] = PrepareQuote
+    configure(dependencies)
     return dependencies
+
+
+def create_public(module: Moduleable[Public, Settings]) -> Public:
+    settings = module.settings
+    assert settings is not None
+    dependencies = DependencyInjector()
+    dependencies.dependency_providers[Settings] = lambda: settings
+    if module.configure is not None:
+        module.configure(dependencies)
+    return dependencies(module.facade)()
 
 
 class TestModuleDeclaration:
@@ -125,19 +141,28 @@ class TestModuleDeclaration:
         assert declaration.settings.tenant_id == 42
         assert declaration.settings.namespace == "catalog"
 
-    def test_independent_declarations_keep_their_own_settings(self) -> None:
+    async def test_independent_declarations_keep_their_own_settings(
+        self,
+    ) -> None:
         # given
         first_settings = Settings(unit_price=Decimal("7.25"))
         second_settings = Settings(unit_price=Decimal("8.50"))
+        request = QuoteRequest(quantity=2, budget=Decimal("40"))
 
         # when
-        first = Module(Public, first_settings)
-        second = Module(Public, second_settings)
+        first = Module(Public, first_settings, configure=configure)
+        second = Module(Public, second_settings, configure=configure)
+        first_public = create_public(first)
+        second_public = create_public(second)
+        first_quote = await first_public.prepare_quote(request)
+        second_quote = await second_public.prepare_quote(request)
 
         # then
         assert first.settings is first_settings
         assert second.settings is second_settings
         assert first.settings is not second.settings
+        assert first_quote.total == Decimal("14.50")
+        assert second_quote.total == Decimal("17.00")
 
     def test_declaration_does_not_construct_settings(
         self, monkeypatch: pytest.MonkeyPatch
@@ -145,8 +170,11 @@ class TestModuleDeclaration:
         # given
         monkeypatch.setenv("UNIT_PRICE", "not-a-price")
 
+        def fail_if_called(dependencies: DependencyInjector) -> None:
+            raise AssertionError("Declaration must not configure dependencies")
+
         # when
-        declaration = Module(Public)
+        declaration = Module(Public, configure=fail_if_called)
         explicit_none = Module(Public, None)
         description = declaration.__help__()
 
@@ -154,19 +182,21 @@ class TestModuleDeclaration:
         assert declaration.facade is Public
         assert declaration.settings is None
         assert explicit_none.settings is None
+        assert declaration.configure is fail_if_called
+        assert explicit_none.configure is None
         assert "QuoteRequest" in description
         assert "Quote" in description
         assert "Public pricing service" in description
 
-    async def test_native_group_and_use_case(
-        self, injector: DependencyInjector
-    ) -> None:
+    async def test_native_group_and_use_case(self) -> None:
         # given
-        declaration: Moduleable[Public, Settings] = Module(Public, Settings())
+        declaration: Moduleable[Public, Settings] = Module(
+            Public, Settings(), configure=configure
+        )
         request = QuoteRequest(quantity=3, budget=Decimal("40"))
 
         # when
-        public = injector(declaration.facade)()
+        public = create_public(declaration)
         calculated = await public.pricing.calculate(request)
         prepared = await public.prepare_quote(request)
 

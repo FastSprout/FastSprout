@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Protocol, assert_type
 
 from pydantic_settings import BaseSettings
@@ -50,14 +51,25 @@ class Public(Facade):
         self.use_case = use_case
 
 
+def configure(injector: DependencyInjector) -> None:
+    injector.dependency_providers.clear()
+
+
+def wrong_configuration(settings: Settings) -> None:
+    pass
+
+
 settings = Settings()
-module = Module(Public, settings)
+module = Module(Public, settings, configure=configure)
 assert_type(module, Module[Public, Settings])
 declaration: Moduleable[Public, Settings] = module
 facade_contract: Facadeable = Public()
 assert_type(declaration.facade, type[Public])
 assert_type(module.settings, Settings | None)
 assert_type(declaration.settings, Settings | None)
+assert_type(module.configure, Callable[[DependencyInjector], None] | None)
+assert_type(declaration.configure, Callable[[DependencyInjector], None] | None)
+invalid_configuration = Module(Public, settings, configure=wrong_configuration)  # error: reportArgumentType; mypy: arg-type
 without_settings = Module(Public)
 assert_type(without_settings, Module[Public, BaseSettings])
 assert_type(without_settings.settings, BaseSettings | None)

@@ -14,6 +14,8 @@ The previous Boot.include/run(adapter) contract is superseded. Completion below 
 
 - [x] 1.7 Simplify Module to Module(Facade, settings) with settings: S | None = None; retain the exact instance or None and remove settings_factory/create_settings. All 13 isolated Boot/modular tests pass, covering required values, independent declarations, passive construction, precise optional types, and rejected settings classes. Ruff, Pylint, mypy, basedpyright, 100% Boot/modular type completeness, all 13 import contracts, strict OpenSpec validation, and exact stage/snapshot comparison pass; unrelated configure/lifespan prototypes remain unstaged.
 
+- [x] 1.8 Add optional Module.configure using the existing DependencyInjector and a structural read-only contract. All 13 isolated Boot/modular tests verify passive declaration/help, typed callbacks, and native group/use-case composition with independent explicit settings. Ruff, Pylint, mypy, basedpyright, 100% Boot/modular type completeness, all 13 import contracts, strict OpenSpec validation, and exact stage/snapshot comparison pass. Matching code/specs are staged; Boot activation and lifespan prototypes remain outside the stage.
+
 ## Workflow follow-up
 
 - Review the matching contract code and specification together. Commit, push, and archival require separate instructions; runtime and concrete adapter implementations remain subsequent increments under epic #65.

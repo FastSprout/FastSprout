@@ -56,6 +56,20 @@ Module SHALL accept Module(Facade, settings) with settings: S | None = None. It 
 - **WHEN** two declarations receive different settings instances for the same facade
 - **THEN** each declaration retains its own supplied instance without a global settings lookup
 
+### Requirement: Module-owned dependency configuration declaration
+Module SHALL accept keyword-only configure: Callable[[DependencyInjector], None] | None = None. Moduleable SHALL expose the same optional callback as a read-only property. Declaration and help SHALL NOT invoke it. Bindings SHALL use the existing native injector without an operation registry or another registration API.
+
+#### Scenario: Declare configuration without starting dependencies
+- **WHEN** a module declares a configuration callback and its help is inspected
+- **THEN** that callback remains available without being invoked
+- **AND** omitting it retains None
+
+#### Scenario: Configure native groups and use cases independently
+- **WHEN** each module declaration's callback configures its own native injector with the public group/use-case providers and that declaration's explicit settings are bound
+- **THEN** native DI constructs the typed facade and preserves group/use-case calls and their distinct settings values
+- **AND** no settings argument is added to Boot or adapters
+- **AND** both type checkers accept a callback receiving DependencyInjector and reject an incompatible callback parameter
+
 ### Requirement: Parameterless asynchronous lifecycle contract
 `Bootable` SHALL expose async run() -> None with no adapter argument after construction-time composition. This SHALL be the single lifecycle entry point, without build/start variants, transport-specific Boot methods, or arbitrary adapter-result aggregation. The superseded generic run(adapter) contract SHALL NOT remain a second supported public entry point.
 

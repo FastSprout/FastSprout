@@ -39,9 +39,11 @@ context: |
   - The old Operation mechanism, @operation, Facade.operation(), Operationable,
     OperationBindable, Module.bind(), Boot.bind(), and operation-name registry are
     not the target model. Do not carry them from prototypes into new implementations.
-  - Module.configure, module.provide(...), and facade fields using Depends() were
-    proposals or prototypes. Do not assume they are accepted provider-registration
-    APIs.
+  - The provider-declaration increment adds optional Module.configure as a callback
+    receiving the existing DependencyInjector for module-local provider bindings.
+    Declaration and help store it without execution; Boot activation remains pending.
+    module.provide(...) and injected facade fields remain proposals or prototypes,
+    not accepted provider-registration APIs.
 
   Agreed responsibilities of Boot and adapters
   - An adapter explicitly selects its exposed modules through include(*modules),

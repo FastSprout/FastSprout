@@ -1,8 +1,11 @@
 """Read a module declaration without depending on its concrete class."""
 
+from collections.abc import Callable
 from typing import Protocol
 
 from pydantic_settings import BaseSettings
+
+from fastsprout.core import DependencyInjector
 
 from .facadeable import Facadeable
 
@@ -15,5 +18,8 @@ class Moduleable[F: Facadeable, S: BaseSettings](Protocol):
 
     @property
     def settings(self) -> S | None: ...
+
+    @property
+    def configure(self) -> Callable[[DependencyInjector], None] | None: ...
 
     def __help__(self) -> str: ...

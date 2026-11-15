@@ -19,7 +19,8 @@ The module/facade declaration baseline exists in commit 0660a9b. This increment 
 - Keep settings in the owning module. Moduleable[F, S].settings exposes S | None as a read-only property. Boot and adapter APIs do not receive separate settings values or collect them for type-based matching.
 - Use Module(Facade, settings) with settings: S | None = None. The caller constructs and validates settings with any required arguments using the existing BaseSettings model. Module stores that exact instance without constructing, copying, or replacing it. Omitting settings means no configuration, not an implicit BaseSettings instance. Remove settings_factory and create_settings from the implementation and protocol.
 - Preserve exact facade/settings types, including optional settings narrowing. Reuse the existing typing_extensions TypeVar default pattern for Python 3.12 compatibility: Module(Facade) has a known BaseSettings settings parameter without adding constructor overloads or losing types.
-- Boot coordinates module lifetime. Explicit test configuration belongs to module composition; its concrete provider-binding API remains part of the pending runtime design, not a reason to add a Boot settings parameter or a parallel configuration protocol.
+- Boot coordinates module lifetime. Explicit test configuration belongs to module composition. This increment declares module-owned native DI configuration; actual activation and binding remain pending, without a Boot settings parameter or a parallel configuration protocol.
+- Keep provider bindings in an optional module-owned configure(injector: DependencyInjector) -> None callback. It registers public group and use-case implementations through dependency_providers; declaring or inspecting the module only stores the callback. The runtime will bind the module's settings instance and then invoke this callback on its activation-local injector. There is no module.bind/provide method, second injector, or per-method facade declaration. Lifespan handling remains outside this increment.
 - Retain Hostable's activity and typed facade access. Adapters do not own host startup/shutdown. Boot collects their declarations, owns shared module activation, and coordinates adapter execution and cleanup.
 - Adapterable exposes include(*modules), a read-only modules sequence of Moduleable[Facadeable, BaseSettings], and async __call__(host: Hostable) -> None. The existing read-only Moduleable contract is covariant, so heterogeneous selections retain their original declaration types without Any, casts, or a second module protocol. The collected sequence exposes only the capabilities needed for activation planning.
 - Bootable declares construction with *adapters: Adapterable and async run() -> None. Constructor typing also works through type[Bootable]; compatible concrete adapters and Boot classes need no framework inheritance. Successful lifecycle completion returns None. Command results belong to their adapter; a CLI adapter must propagate failures rather than return an ignored exit result. Concrete CLI exit handling remains in its own adapter increment, without a generic or aggregate Boot result API.
@@ -54,6 +55,23 @@ boot = Boot(web)
 The explicit CatalogSettings(...) expression constructs and validates configuration before Module receives it. Module(CatalogFacade) and Module(CatalogFacade, None) both store None without constructing configuration. Tests can construct their own settings instance without changing the environment. Module construction, inspection, and adapter inclusion do not create settings or start services. Passing the module to adapters does not forward a separate settings object through the layers. Boot activation and DI binding remain deferred.
 
 The shared catalog declaration implies one catalog activation in that Boot runtime. Independent requests retain their own invocation scopes. These runtime guarantees are specified in the parent `boot` capability and remain outside this protocol increment.
+
+Provider configuration reuses the native group/use-case types demonstrated in the mirrored module tests:
+
+```python
+def configure(injector: DependencyInjector) -> None:
+    injector.dependency_providers[PricingServiceable] = PricingService
+    injector.dependency_providers[PrepareQuoteable] = PrepareQuote
+
+
+pricing_module = Module(
+    Public,
+    Settings(unit_price=Decimal("7.25")),
+    configure=configure,
+)
+```
+
+The tests bind each declaration's supplied settings to a separate native injector, invoke its callback, and resolve its facade. They exercise the existing service and use case with different prices, without a Boot runtime or global settings mutation. Ordinary Module(Facade, settings) remains valid when no additional provider bindings are needed.
 
 ## Risks / Trade-offs
 
