@@ -1,6 +1,14 @@
-from collections.abc import AsyncGenerator, AsyncIterator, Generator, Iterator
+from asyncio import CancelledError, create_task
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Callable,
+    Generator,
+    Iterator,
+)
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
+from functools import partial, wraps
 from typing import Any
 
 __all__ = [
@@ -8,12 +16,42 @@ __all__ = [
     "current_dependency_cache",
     "dependency_resources",
     "invocation_scope",
+    "isolate_stream",
     "resolve_yield",
 ]
 
 dependency_resources: ContextVar[AsyncExitStack | None] = ContextVar(
     "fastsprout_dependency_resources", default=None
 )
+
+
+def isolate_stream[**P, T](
+    function: Callable[P, AsyncGenerator[T, None]],
+) -> Callable[P, AsyncGenerator[T, None]]:
+    """Keep suspended scopes out of the consumer, including during cleanup."""
+
+    @wraps(function)
+    async def iterate(
+        *args: P.args, **kwargs: P.kwargs
+    ) -> AsyncGenerator[T, None]:
+        context = copy_context()
+        iterator = function(*args, **kwargs)
+        step = partial(iterator.asend, None)
+        try:
+            while True:
+                try:
+                    item = await create_task(step(), context=context)
+                except StopAsyncIteration:
+                    return
+                step = partial(iterator.asend, None)
+                try:
+                    yield item
+                except (Exception, CancelledError) as error:
+                    step = partial(iterator.athrow, error)
+        finally:
+            await create_task(iterator.aclose(), context=context)
+
+    return iterate
 
 
 async def resolve_yield[T](

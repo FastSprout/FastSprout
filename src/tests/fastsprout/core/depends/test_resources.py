@@ -1,10 +1,19 @@
+import asyncio
 from collections.abc import AsyncGenerator, Generator
+from contextlib import aclosing
 
 import pytest
 
 from fastsprout.core import Depends, inject_depends
-from fastsprout.core.depends.invocation import with_dependencies
-from fastsprout.core.depends.scope import resolve_yield
+from fastsprout.core.depends.invocation import (
+    stream_dependencies,
+    with_dependencies,
+)
+from fastsprout.core.depends.scope import (
+    current_dependency_cache,
+    dependency_resources,
+    resolve_yield,
+)
 from fastsprout.testing.core import given, then, when
 
 
@@ -95,3 +104,59 @@ async def test_injected_resource_is_cached_and_closed_per_invocation() -> None:
     assert calls == ["open", "execute", "close"]
     assert await execute() == 14
     assert calls == ["open", "execute", "close"] * 2
+
+
+class TestStreamResources:
+    @pytest.mark.parametrize("suppress", [False, True])
+    @pytest.mark.parametrize("error_type", [ValueError, asyncio.CancelledError])
+    async def test_consumer_error_reaches_the_resource(
+        self, suppress: bool, error_type: type[BaseException]
+    ) -> None:
+        # given
+        calls: list[str] = []
+
+        def resource() -> Generator[int, None, None]:
+            try:
+                yield 7
+            except error_type:
+                calls.append("rollback")
+                if not suppress:
+                    raise
+            finally:
+                calls.append("close")
+
+        @stream_dependencies
+        async def read(
+            value: int = Depends(resource),
+        ) -> AsyncGenerator[int, None]:
+            yield value
+
+        # when
+        async with aclosing(read()) as stream:
+            first = await anext(stream)
+            with pytest.raises(StopAsyncIteration if suppress else error_type):
+                await stream.athrow(error_type("abort"))
+
+        # then
+        assert first == 7
+        assert calls == ["rollback", "close"]
+
+
+async def test_suspended_stream_does_not_leak_its_scope() -> None:
+    # given
+    @stream_dependencies
+    async def read() -> AsyncGenerator[int, None]:
+        assert current_dependency_cache() is not None
+        assert dependency_resources.get() is not None
+        yield 7
+
+    # when
+    async with aclosing(read()) as stream:
+        value = await anext(stream)
+        cache = current_dependency_cache()
+        resources = dependency_resources.get()
+
+    # then
+    assert value == 7
+    assert cache is None
+    assert resources is None

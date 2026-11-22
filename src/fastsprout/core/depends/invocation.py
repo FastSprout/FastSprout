@@ -27,7 +27,7 @@ from fastsprout.core.types.protocols.ables import Hashable
 from .bindings import dependency_bindings
 from .injector import inject_depends
 from .marker import DependsClass
-from .scope import async_invocation_scope
+from .scope import async_invocation_scope, isolate_stream
 
 __all__ = ["DependencyOwnable", "stream_dependencies", "with_dependencies"]
 
@@ -141,4 +141,4 @@ def stream_dependencies[**P, T](
                 async for item in iterator:
                     yield item
 
-    return iterate
+    return isolate_stream(iterate)
