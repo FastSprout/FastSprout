@@ -88,8 +88,8 @@ dependency_cache: ContextVar[dict[object, Any] | None] = ContextVar(
 
 
 @contextmanager
-def invocation_scope() -> Iterator[None]:
-    if dependency_cache.get() is not None:
+def invocation_scope(*, isolate: bool = False) -> Iterator[None]:
+    if dependency_cache.get() is not None and not isolate:
         yield
         return
     token = dependency_cache.set({})

@@ -105,3 +105,8 @@ async def consumer(public: Public) -> None:
     assert_type(await public.use_case(Request("hello")), Result)
     await public.service.read(7)  # error: reportArgumentType; mypy: arg-type
     await public.use_case(7)  # error: reportArgumentType; mypy: arg-type
+
+
+async def module_context() -> None:
+    async with module as facade:
+        assert_type(facade, Public)
