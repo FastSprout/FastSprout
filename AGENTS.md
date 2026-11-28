@@ -17,3 +17,9 @@
 - Load the `antislop` core skill for every task and apply its instructions to UI
   work. Use the relevant Anti Slop companion skills when their scope applies.
 - The user's explicit instructions take precedence over skill defaults.
+
+## Framework errors
+
+- Use `FastSproutError` for configuration failures detected by the framework.
+  Include the expected and actual types for incompatible provider results.
+  Add a subclass only when callers need to handle the failure separately.
