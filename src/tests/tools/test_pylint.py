@@ -235,3 +235,33 @@ class TestTestingPhases:
         expected: list[tuple[str, int]],
     ) -> None:
         assert diagnostics == expected
+
+
+def test_framework_exceptions(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    import tools.pylint.exceptions as exceptions
+
+    monkeypatch.setattr(exceptions, "SOURCE", package)
+    path = package / "exceptions_case.py"
+    path.write_text(
+        "from fastsprout.core.exceptions import FastSproutError\n"
+        "from builtins import TypeError as BuiltinTypeError\n"
+        "class MixedError(FastSproutError, TypeError): pass\n"
+        "raise MixedError()\n"
+        "raise MixedError\n"
+        "raise BuiltinTypeError('bad')\n"
+        "raise ValueError\n"
+        "try: pass\n"
+        "except Exception: raise\n"
+    )
+
+    # when
+    messages = lint(path)
+
+    # then
+    assert messages == [
+        ("non-fastsprout-exception", 6),
+        ("non-fastsprout-exception", 7),
+    ]

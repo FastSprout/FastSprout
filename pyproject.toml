@@ -147,13 +147,14 @@ reportCallIssue = false
 
 [tool.pylint.main]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["tools.pylint.exports", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing"]
+load-plugins = ["tools.pylint.exports", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
 enable = [
     "too-many-lines",
     "import-outside-toplevel",
+    "non-fastsprout-exception",
     "missing-module-all",
     "import-outside-all",
     "private-name",
