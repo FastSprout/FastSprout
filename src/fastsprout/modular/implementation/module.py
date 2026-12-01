@@ -9,11 +9,10 @@ from typing import Generic
 from pydantic_settings import BaseSettings
 from typing_extensions import TypeVar
 
-from fastsprout.core import DependencyInjector, FastSproutError
-from fastsprout.core.depends import DependsClass
-from fastsprout.core.depends.scope import dependency_resources, invocation_scope
+from fastsprout.core import DependencyInjector
 
 from ..protocols import Facadeable
+from .activation import open_facade
 
 __all__ = ["Module"]
 
@@ -41,26 +40,7 @@ class Module(Generic[FacadeT, SettingsT]):
     async def __aenter__(self) -> FacadeT:
         injector = DependencyInjector()
         async with AsyncExitStack() as resources:
-            with invocation_scope(isolate=True):
-                token = dependency_resources.set(resources)
-                try:
-                    settings = self.settings
-                    if settings is not None:
-                        injector.dependency_providers[type(settings)] = lambda: (
-                            settings
-                        )
-                    if self.configure is not None:
-                        self.configure(injector)
-                    facade = await injector.aresolve(
-                        DependsClass(self.facade), self.facade
-                    )
-                finally:
-                    dependency_resources.reset(token)
-            if not isinstance(facade, self.facade):
-                raise FastSproutError(
-                    f"Module provider for {self.facade.__qualname__} "
-                    f"returned {type(facade).__qualname__}"
-                )
+            facade = await open_facade(self, injector, resources)
             self.activations.set((*self.activations.get(), resources.pop_all()))
         return facade
 

@@ -1,0 +1,71 @@
+from collections.abc import Sequence
+from typing import assert_type
+
+from pydantic_settings import BaseSettings
+
+from fastsprout.boot import Adapterable, Bootable, Hostable
+from fastsprout.boot.implementation import Boot
+from fastsprout.boot.protocols import CompositionHostable
+from fastsprout.boot.protocols.compositionable import ModuleGraphable
+from fastsprout.core import FastSproutError
+from fastsprout.modular import Facadeable, Module, Moduleable
+
+
+class Public:
+    name: str = "public"
+
+    @classmethod
+    def __help__(cls) -> str:
+        return "public"
+
+
+class IndependentHost:
+    active: bool = True
+
+    def get[F: Facadeable](self, facade: type[F]) -> F:
+        raise FastSproutError("no facade")
+
+    def resolve[F: Facadeable](self, facade: type[F]) -> F:
+        raise FastSproutError("no facade")
+
+    def register[F: Facadeable](self, facade: type[F], value: F) -> None:
+        pass
+
+
+class IndependentGraph:
+    def order(self) -> tuple[Moduleable[Facadeable, BaseSettings], ...]:
+        return (Module(Public),)
+
+    def dependencies(self, facade: type[Facadeable]) -> set[type[Facadeable]]:
+        return set()
+
+
+class Adapter:
+    modules: Sequence[Moduleable[Facadeable, BaseSettings]] = ()
+
+    def include(self, *modules: Moduleable[Facadeable, BaseSettings]) -> None:
+        self.modules = (*self.modules, *modules)
+
+    async def __call__(self, host: Hostable) -> None:
+        assert_type(host.get(Public), Public)
+        assert_type(host.get(Public).name, str)
+
+
+adapter: Adapterable = Adapter()
+host: CompositionHostable = IndependentHost()
+graph: ModuleGraphable = IndependentGraph()
+boot: Bootable = Boot(adapter)
+assert_type(Boot(adapter), Boot)
+assert_type(host.get(Public), Public)
+assert_type(host.resolve(Public).name, str)
+assert_type(graph.order(), tuple[Moduleable[Facadeable, BaseSettings], ...])
+host.register(Public, Public())
+host.register(Public, BaseSettings())  # error: reportArgumentType; mypy: type-var
+invalid_graph: ModuleGraphable = object()  # error: reportAssignmentType; mypy: assignment
+invalid_host: CompositionHostable = object()  # error: reportAssignmentType; mypy: assignment
+Boot(1)  # error: reportArgumentType; mypy: arg-type
+Boot(adapter, settings=BaseSettings())  # error: reportCallIssue; mypy: call-arg
+
+
+async def run() -> None:
+    assert_type(await boot.run(), None)

@@ -62,7 +62,7 @@ events-kafka = [
     "faststream[kafka]>=0.7.5,<0.8",
 ]
 
-modular = ["pydantic-settings>=2,<3"]
+modular = ["pydantic-settings>=2,<3", "packaging>=24"]
 
 [dependency-groups]
 dev = [

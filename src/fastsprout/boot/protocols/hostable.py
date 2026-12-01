@@ -14,5 +14,5 @@ class Hostable(Protocol):
     def active(self) -> bool: ...
 
     def get[F: Facadeable](self, facade: type[F]) -> F:
-        """Return the active facade; raise RuntimeError outside its lifetime."""
+        """Return the active facade; raise FastSproutError outside its lifetime."""
         ...

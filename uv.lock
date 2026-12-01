@@ -785,6 +785,7 @@ events-rabbit = [
     { name = "faststream", extra = ["rabbit"] },
 ]
 modular = [
+    { name = "packaging" },
     { name = "pydantic-settings" },
 ]
 standard = [
@@ -867,6 +868,7 @@ requires-dist = [
     { name = "faststream", extras = ["nats"], marker = "extra == 'events-nats'", specifier = ">=0.7.5,<0.8" },
     { name = "faststream", extras = ["rabbit"], marker = "extra == 'events-rabbit'", specifier = ">=0.7.5,<0.8" },
     { name = "hypothesis", marker = "extra == 'testing'", specifier = ">=6.0" },
+    { name = "packaging", marker = "extra == 'modular'", specifier = ">=24" },
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pydantic-settings", marker = "extra == 'modular'", specifier = ">=2,<3" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=9.0.3" },
