@@ -43,3 +43,12 @@ Boot SHALL validate loaded facade and module declarations before using them. Fac
 #### Scenario: Entry point is invalid or cannot be imported
 - **WHEN** a discovered entry point cannot be loaded or returns an incompatible facade or module
 - **THEN** Boot raises FastSproutError before resources are opened
+
+### Requirement: Adapter execution and shutdown
+
+Boot SHALL run adapters concurrently after startup succeeds. Normal completion of one adapter SHALL leave peers running. Adapter failure or cancellation of the Boot run SHALL stop and await running adapters before shared resources close.
+
+#### Scenario: An adapter fails or the Boot run is cancelled
+- **WHEN** an adapter fails or the caller cancels an active Boot run
+- **THEN** all running adapters finish cancellation before module resources close
+- **AND** Boot propagates the failure or cancellation
