@@ -13,6 +13,7 @@ from fastsprout.boot.protocols import (
 from fastsprout.boot.protocols.compositionable import ModuleGraphable
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends.bindings import dependency_bindings
+from fastsprout.core.depends.providers import separate_providers
 from fastsprout.core.depends.scope import separate_invocations
 from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import open_facade
@@ -92,7 +93,11 @@ class Boot:
                         graph.dependencies(module.facade),
                     )
                 host.active = True
-                with separate_invocations(), dependency_bindings(None):
+                with (
+                    separate_invocations(),
+                    dependency_bindings(None),
+                    separate_providers(),
+                ):
                     async with asyncio.TaskGroup() as group:
                         for adapter in self.adapters:
                             group.create_task(adapter(host))

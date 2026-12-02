@@ -7,6 +7,7 @@ from uuid import UUID
 
 from .bindings import bind_arguments, cache_key, dependency_key, enter_provider
 from .marker import DependsClass
+from .providers import provider_injectors, registered_provider
 from .resolver import DependencyResolvable
 from .scope import (
     async_invocation_scope,
@@ -56,12 +57,9 @@ class DependencyInjector:
             raise TypeError(
                 "Depends() needs a provider or a callable annotation"
             )
-        sources = (dependency, inspect.unwrap(dependency))
-        for providers in (self.dependency_overrides, self.dependency_providers):
-            for source in sources:
-                if source in providers:
-                    return providers[source]
-        return dependency
+        return registered_provider(
+            dependency, provider_injectors(self, ambient=self is inject_depends)
+        )
 
     def dependency_key[**P, R](
         self, provider: Callable[P, R], active: frozenset[int] = frozenset()

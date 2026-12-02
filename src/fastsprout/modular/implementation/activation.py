@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.depends.providers import provider_scope
 from fastsprout.core.depends.scope import dependency_resources, invocation_scope
 
 from ..protocols import Facadeable, Moduleable
@@ -18,7 +19,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     injector: DependencyInjector,
     resources: AsyncExitStack,
 ) -> F:
-    with invocation_scope(isolate=True):
+    with provider_scope(injector, resources), invocation_scope(isolate=True):
         token = dependency_resources.set(resources)
         try:
             settings = module.settings
