@@ -5,6 +5,7 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
+from packaging.requirements import InvalidRequirement
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot.implementation import Boot
@@ -101,6 +102,32 @@ async def test_missing_local_provider_fails_before_startup(
 
     # then
     assert import_module("example_a").events == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["example-a", "example-b"])
+async def test_invalid_dependency_metadata_fails_before_startup(
+    installed_modules: Path, name: str
+) -> None:
+    # given
+    metadata = (
+        installed_modules
+        / f"{name.replace('-', '_')}-1.0.dist-info"
+        / "METADATA"
+    )
+    metadata.write_text(metadata.read_text() + "Requires-Dist: invalid>=!\n")
+    selected = import_module("example_b").module
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        await Boot(Adapter(selected)).run()
+
+    # then
+    assert name in str(error.value)
+    assert "invalid>=!" in str(error.value)
+    assert isinstance(error.value.__cause__, InvalidRequirement)
+    assert import_module("example_a").events == []
+    assert import_module("example_b").events == []
 
 
 @pytest.mark.asyncio

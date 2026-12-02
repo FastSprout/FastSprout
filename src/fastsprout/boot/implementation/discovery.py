@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from graphlib import CycleError, TopologicalSorter
 from typing import NamedTuple, TypeGuard
 
-from packaging.requirements import Requirement
+from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from pydantic_settings import BaseSettings
 
@@ -55,7 +55,12 @@ def module_packages() -> dict[str, Package]:
 def dependencies(distribution: metadata.Distribution) -> list[str]:
     result: list[str] = []
     for text in distribution.requires or ():
-        requirement = Requirement(text)
+        try:
+            requirement = Requirement(text)
+        except InvalidRequirement as error:
+            raise FastSproutError(
+                f"Invalid dependency in {distribution.metadata['Name']}: {text}"
+            ) from error
         if requirement.marker is None or requirement.marker.evaluate():
             result.append(str(canonicalize_name(requirement.name)))
     return result
