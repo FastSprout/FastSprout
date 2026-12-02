@@ -37,14 +37,14 @@ current_bindings: ContextVar[DependencyBindable | None] = ContextVar(
 
 
 @contextmanager
-def dependency_bindings(bindings: DependencyBindable) -> Iterator[None]:
+def dependency_bindings(bindings: DependencyBindable | None) -> Iterator[None]:
     token = current_bindings.set(bindings)
     try:
         yield
     finally:
         current_bindings.reset(token)
         cache = current_dependency_cache()
-        if cache is not None:
+        if cache is not None and bindings is not None:
             for key in bindings.cache_keys:
                 cache.pop(key, None)
 

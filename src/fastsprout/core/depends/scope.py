@@ -18,6 +18,7 @@ __all__ = [
     "invocation_scope",
     "isolate_stream",
     "resolve_yield",
+    "separate_invocations",
 ]
 
 dependency_resources: ContextVar[AsyncExitStack | None] = ContextVar(
@@ -85,6 +86,17 @@ async def async_invocation_scope() -> AsyncIterator[None]:
 dependency_cache: ContextVar[dict[object, Any] | None] = ContextVar(
     "fastsprout_invocation_dependencies", default=None
 )
+
+
+@contextmanager
+def separate_invocations() -> Iterator[None]:
+    cache_token = dependency_cache.set(None)
+    resources_token = dependency_resources.set(None)
+    try:
+        yield
+    finally:
+        dependency_resources.reset(resources_token)
+        dependency_cache.reset(cache_token)
 
 
 @contextmanager

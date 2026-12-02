@@ -1,7 +1,7 @@
 """Verify that adapters stop before Boot releases shared resources."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from importlib import import_module
 from pathlib import Path
 from typing import Literal
@@ -9,9 +9,11 @@ from typing import Literal
 import pytest
 from pydantic_settings import BaseSettings
 
+from fastsprout.actions import action
 from fastsprout.boot import Hostable
 from fastsprout.boot.implementation import Boot
-from fastsprout.core import FastSproutError
+from fastsprout.core import Depends, FastSproutError
+from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.modular import Facadeable, Moduleable
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
@@ -22,7 +24,7 @@ class Adapter:
         self, run: Callable[[], Awaitable[None]], module: Declaration
     ) -> None:
         self.run = run
-        self.modules = (module,)
+        self.modules: tuple[Declaration, ...] = (module,)
 
     def include(self, *modules: Declaration) -> None:
         self.modules += modules
@@ -88,3 +90,70 @@ async def wait_for_boot(
 def finish_peer(exit_mode: Literal["normal", "failure", "cancel"]) -> None:
     if exit_mode == "failure":
         raise FastSproutError("adapter failed")
+
+
+class Lease:
+    def __init__(self) -> None:
+        self.closed = False
+
+
+async def lease() -> AsyncGenerator[Lease, None]:
+    value = Lease()
+    try:
+        yield value
+    finally:
+        value.closed = True
+
+
+@action
+async def use_lease(value: Lease = Depends(lease)) -> Lease:
+    await asyncio.sleep(0)
+    return value
+
+
+def label_provider(label: str = "default") -> str:
+    return label
+
+
+class RequestAdapter:
+    def __init__(self) -> None:
+        self.modules: tuple[Declaration, ...] = ()
+        self.leases: list[Lease] = []
+        self.closed_inside = False
+        self.label = ""
+
+    def include(self, *modules: Declaration) -> None:
+        self.modules += modules
+
+    async def __call__(self, host: Hostable) -> None:
+        self.leases = list(await asyncio.gather(use_lease(), use_lease()))
+        self.closed_inside = all(value.closed for value in self.leases)
+        value = await inject_depends.aresolve(DependsClass(label_provider), str)
+        assert isinstance(value, str)
+        self.label = value
+
+
+@action
+async def start_boot(adapter: RequestAdapter, label: str = "parent") -> str:
+    await Boot(adapter).run()
+    value = await inject_depends.aresolve(DependsClass(label_provider), str)
+    assert isinstance(value, str)
+    return value
+
+
+class TestAdapterInvocationScope:
+    async def test_adapter_requests_do_not_share_callers_dependencies(
+        self,
+    ) -> None:
+        # given
+        adapter = RequestAdapter()
+
+        # when
+        parent_label = await start_boot(adapter)
+
+        # then
+        assert len(adapter.leases) == 2
+        assert adapter.leases[0] is not adapter.leases[1]
+        assert adapter.closed_inside
+        assert adapter.label == "default"
+        assert parent_label == "parent"
