@@ -24,8 +24,13 @@ Native actions called while closing a module's constructor resources SHALL use t
 - **AND** the caller's provider scope remains unchanged
 
 #### Scenario: A resource handles an exception
-- **WHEN** a module resource suppresses an exception raised inside the module's lifetime
+- **WHEN** a module resource suppresses an exception raised inside a standalone Module body
 - **THEN** its cleanup uses the module's providers and the exception stays suppressed
+
+#### Scenario: Boot closes earlier modules after a failure
+- **WHEN** a module resource suppresses a later module's startup failure or an adapter failure
+- **THEN** Boot propagates that failure after closing its resources
+- **AND** earlier modules and earlier resources in the same module receive the failure
 
 #### Scenario: An active module is cancelled
 - **WHEN** the task running a module is cancelled

@@ -29,8 +29,16 @@ __all__ = ["open_facade"]
 class ModuleResources(AsyncExitStack):
     ready = False
 
+    def __init__(self, *, suppress_errors: bool) -> None:
+        super().__init__()
+        self.suppress_errors = suppress_errors
+
     def can_suppress(self, error: BaseException | None) -> bool:
-        return self.ready and not isinstance(error, CancelledError)
+        return (
+            self.ready
+            and self.suppress_errors
+            and not isinstance(error, CancelledError)
+        )
 
     async def enter_async_context[T](
         self, cm: AbstractAsyncContextManager[T]
@@ -69,8 +77,10 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     module: Moduleable[F, S],
     injector: DependencyInjector,
     resources: AsyncExitStack,
+    *,
+    suppress_errors: bool = True,
 ) -> F:
-    module_resources = ModuleResources()
+    module_resources = ModuleResources(suppress_errors=suppress_errors)
     with (
         provider_scope(injector, module_resources) as provider,
         invocation_scope(isolate=True),

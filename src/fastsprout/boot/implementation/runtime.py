@@ -63,7 +63,9 @@ async def activate(
     injector = DependencyInjector()
     for facade in dependencies:
         injector.dependency_providers[facade] = provider(host.resolve(facade))
-    public = await open_facade(module, injector, resources)
+    public = await open_facade(
+        module, injector, resources, suppress_errors=False
+    )
     host.register(module.facade, public)
 
 
