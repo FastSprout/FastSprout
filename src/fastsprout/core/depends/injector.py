@@ -3,13 +3,13 @@ import collections.abc as abc
 import inspect
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from functools import wraps
-from typing import Annotated, Any, cast, get_args, get_origin
+from typing import Any, cast
 from uuid import UUID
 
 from .annotations import provider_hints, provider_signature
 from .bindings import bind_arguments, cache_key, dependency_key, enter_provider
 from .errors import DependencyTypeError
-from .marker import DependsClass
+from .marker import Depends, DependsClass, dependency_marker
 from .providers import provider_injectors, registered_provider
 from .resolver import DependencyResolvable
 from .scope import (
@@ -20,14 +20,6 @@ from .scope import (
 )
 
 __all__ = ["DependencyInjector", "Depends", "DependsClass", "inject_depends"]
-
-
-def Depends(  # noqa: N802  # The public dependency marker follows FastAPI naming.
-    dependency: Callable[..., Any] | None = None,
-    *,
-    use_cache: bool = True,
-) -> Any:
-    return DependsClass(dependency=dependency, use_cache=use_cache)
 
 
 class DependencyInjector:
@@ -41,18 +33,7 @@ class DependencyInjector:
             Callable[..., Any], Callable[..., Any]
         ] = {}
 
-    @staticmethod
-    def marker(
-        parameter: inspect.Parameter, annotation: Any
-    ) -> tuple[Any, Any]:
-        if isinstance(parameter.default, DependsClass | DependencyResolvable):
-            return parameter.default, annotation
-        if get_origin(annotation) is Annotated:
-            value_type, *metadata = get_args(annotation)
-            for item in metadata:
-                if isinstance(item, DependsClass | DependencyResolvable):
-                    return item, value_type
-        return None, annotation
+    marker = staticmethod(dependency_marker)
 
     def provider(self, marker: Any, annotation: Any) -> Callable[..., Any]:
         dependency = marker.dependency
@@ -67,15 +48,21 @@ class DependencyInjector:
         )
 
     def dependency_key[**P, R](
-        self, provider: Callable[P, R], active: frozenset[int] = frozenset()
+        self,
+        provider: Callable[P, R],
+        active: frozenset[int] = frozenset(),
+        *,
+        cache: dict[object, Any] | None = None,
     ) -> UUID | None:
         enter_provider(id(provider), seen := set(active), detail=provider)
-        bound, dependencies = self.arguments(provider, (), {})
+        bound, dependencies = self.arguments(provider, (), {}, cache=cache)
         key = dependency_key(bound.signature, provider)
         for _, marker, annotation in dependencies:
             if isinstance(marker, DependsClass):
                 nested = self.dependency_key(
-                    self.provider(marker, annotation), frozenset(seen)
+                    self.provider(marker, annotation),
+                    frozenset(seen),
+                    cache=cache,
                 )
                 key = key or nested
         return key
@@ -110,11 +97,15 @@ class DependencyInjector:
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
         supplied: inspect.BoundArguments | None = None,
+        *,
+        cache: dict[object, Any] | None = None,
     ) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
         target = inspect.unwrap(function)
         signature = provider_signature(function, target)
         bound = signature.bind_partial(*args, **kwargs)
-        hints = provider_hints(target, signature, bound.arguments)
+        hints = provider_hints(
+            function, target, signature, bound.arguments, cache
+        )
         parameters = [
             parameter.replace(annotation=hints.get(name, parameter.annotation))
             for name, parameter in signature.parameters.items()
@@ -169,8 +160,10 @@ class DependencyInjector:
                 ),
             )
         provider = self.provider(marker, annotation)
-        bound, dependencies = self.arguments(provider, (), {})
-        key = cache_key(self, provider, self.dependency_key(provider))
+        bound, dependencies = self.arguments(provider, (), {}, cache=cache)
+        key = cache_key(
+            self, provider, self.dependency_key(provider, cache=cache)
+        )
         if marker.use_cache and key in cache:
             return cache[key]
         enter_provider(key[1], active, detail=provider)
@@ -202,8 +195,12 @@ class DependencyInjector:
                 ),
             )
         provider = self.provider(marker, annotation)
-        bound, dependencies = self.arguments(provider, (), {}, supplied)
-        key = cache_key(self, provider, self.dependency_key(provider))
+        bound, dependencies = self.arguments(
+            provider, (), {}, supplied, cache=cache
+        )
+        key = cache_key(
+            self, provider, self.dependency_key(provider, cache=cache)
+        )
         enter_provider(key[1], active, detail=provider)
         try:
             async with cache.setdefault((key, "lock"), asyncio.Lock()):
@@ -258,12 +255,8 @@ class DependencyInjector:
         supplied: inspect.BoundArguments | None = None,
     ) -> inspect.BoundArguments:
         bound, dependencies = self.arguments(function, args, kwargs)
-        cache = (
-            None
-            if supplied is not None or extra_dependencies
-            else current_dependency_cache()
-        )
-        if cache is None:
+        cache = current_dependency_cache()
+        if supplied is not None or extra_dependencies or cache is None:
             cache = {}
         active: set[abc.Hashable] = set()
         for name, marker, value_type in dependencies:

@@ -2,8 +2,8 @@
 
 import inspect
 import sys
-from collections.abc import Callable, Container
-from typing import get_type_hints
+from collections.abc import Callable, Collection, Container
+from typing import Any, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
 
@@ -27,10 +27,24 @@ def provider_signature(
 
 
 def provider_hints(
-    target: object, signature: inspect.Signature, supplied: Container[str]
+    function: Callable[..., object],
+    target: object,
+    signature: inspect.Signature,
+    supplied: Collection[str],
+    cache: dict[object, Any] | None = None,
 ) -> dict[str, object]:
     if inspect.isclass(target):
-        return class_hints(target, signature, supplied)
+        if cache is None:
+            return class_hints(target, signature, supplied)
+        key = (provider_hints, id(function), id(target), frozenset(supplied))
+        if key not in cache:
+            # Keep both objects alive so their ids cannot be reused in this invocation.
+            cache[key] = (
+                function,
+                target,
+                class_hints(target, signature, supplied),
+            )
+        return cache[key][2]
     if not inspect.isroutine(target):
         target = type(target).__call__
     return get_type_hints(target, include_extras=True)

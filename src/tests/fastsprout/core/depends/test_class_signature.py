@@ -269,3 +269,42 @@ async def test_supplied_argument_does_not_hide_other_missing_dependency(
 
     # then
     assert isinstance(error.value.__cause__, NameError)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+async def test_resolved_class_annotations_are_evaluated_once(
+    asynchronous: bool, nested: bool
+) -> None:
+    # given
+    namespace = {"Depends": Depends, "seen": []}
+    exec(
+        "from __future__ import annotations\n"
+        "def annotation():\n"
+        "    seen.append('evaluated')\n"
+        "    return str\n"
+        "class Public:\n"
+        "    def __init__(self, a: annotation() = Depends(lambda: 'value'), "
+        "b: Missing = Depends(lambda: 1)):\n"
+        "        self.values = a, b\n"
+        "class Parent:\n"
+        "    def __init__(self, child: Public = Depends()):\n"
+        "        self.child = child\n",
+        namespace,
+    )
+    public = namespace["Parent" if nested else "Public"]
+    assert callable(public)
+    injector = DependencyInjector()
+
+    # when
+    value = (
+        await injector.aresolve(Depends(public), public)
+        if asynchronous
+        else injector.resolve(Depends(public), public)
+    )
+
+    # then
+    if nested:
+        value = value.child
+    assert value.values == ("value", 1)
+    assert namespace["seen"] == ["evaluated"]

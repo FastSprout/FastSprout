@@ -36,6 +36,11 @@ The injector SHALL resolve class provider dependencies from the annotations of t
 - **THEN** synchronous and asynchronous injection call the explicit provider
 - **AND** other constructor dependencies remain validated and annotations are not evaluated twice
 
+#### Scenario: An explicit provider is resolved through the injector
+- **WHEN** the injector resolves a class with an explicit provider and a constructor annotation expression
+- **THEN** the annotation expression is evaluated once, including while deriving its dependency cache key
+- **AND** this also applies when that class is a nested dependency
+
 #### Scenario: An explicitly supplied argument has a type-only annotation
 - **WHEN** a caller supplies a positional or keyword argument whose constructor annotation is unavailable at runtime
 - **THEN** synchronous and asynchronous injection preserve that value, including when its annotation declares a dependency
