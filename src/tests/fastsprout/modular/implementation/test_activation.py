@@ -79,10 +79,56 @@ class TestActivation:
         # then
         assert closed == ["session"]
 
-    async def test_nested_and_concurrent_entries_close_independently(
+    async def test_repeated_entry_in_one_context_is_rejected(self) -> None:
+        created: list[str] = []
+
+        class Public(Facade):
+            def __init__(self) -> None:
+                created.append("created")
+
+        module = Module(Public)
+
+        async with module as first:
+            with pytest.raises(
+                FastSproutError, match="Public is already active"
+            ):
+                async with module:
+                    pytest.fail("The module must not open twice")
+            with pytest.raises(FastSproutError, match="already active"):
+                async with Module(Public):
+                    pytest.fail("The same facade must not open twice")
+            assert created == ["created"]
+        async with module as second:
+            assert first is not second
+        assert created == ["created", "created"]
+
+    async def test_rejected_declaration_does_not_change_module_settings(
         self,
     ) -> None:
-        # given
+        configured: list[DependencyInjector] = []
+
+        class Public(Facade):
+            def __init__(self, settings: Settings = Depends()) -> None:
+                self.settings = settings
+
+        def configure(injector: DependencyInjector) -> None:
+            configured.append(injector)
+
+        first = Module(Public, Settings(name="first"))
+        second = Module(Public, Settings(name="second"), configure=configure)
+
+        async with first as current:
+            with pytest.raises(FastSproutError, match="already active"):
+                async with second:
+                    pytest.fail("The module must not open twice")
+            assert current.settings.name == "first"
+            assert configured == []
+
+        async with second as current:
+            assert current.settings.name == "second"
+        assert len(configured) == 1
+
+    async def test_concurrent_independent_entries(self) -> None:
         module = Module(Facade)
 
         async def enter() -> Facade:
@@ -90,13 +136,96 @@ class TestActivation:
                 await asyncio.sleep(0)
                 return facade
 
-        # when
-        async with module as outer:
-            async with module as inner:
-                left, right = await asyncio.gather(enter(), enter())
+        left, right = await asyncio.gather(enter(), enter())
+        assert left is not right
 
-        # then
-        assert len({outer, inner, left, right}) == 4
+    async def test_reentry_during_startup_is_rejected(self) -> None:
+        async def create() -> Facade:
+            async with module:
+                pytest.fail("The module must not open twice")
+            return Facade()
+
+        def configure(injector: DependencyInjector) -> None:
+            injector.dependency_providers[Facade] = create
+
+        module = Module(Facade, configure=configure)
+        for _ in range(2):
+            with pytest.raises(FastSproutError, match="already active"):
+                async with module:
+                    pytest.fail("Startup must fail")
+
+    async def test_child_context_can_open_after_parent_closes(self) -> None:
+        module = Module(Facade)
+        ready = asyncio.Event()
+
+        async def enter_after_close() -> Facade:
+            await ready.wait()
+            async with module as facade:
+                return facade
+
+        async with module:
+            task = asyncio.create_task(enter_after_close())
+        ready.set()
+        assert isinstance(await task, Facade)
+
+    async def test_child_context_cannot_close_a_finished_activation(
+        self,
+    ) -> None:
+        closed: list[str] = []
+        ready = asyncio.Event()
+
+        async def resource() -> AsyncIterator[str]:
+            try:
+                yield "resource"
+            finally:
+                closed.append("closed")
+
+        class Public(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+
+        module = Module(Public)
+
+        async def close_after_parent() -> None:
+            await ready.wait()
+            await module.__aexit__(None, None, None)
+
+        async with module:
+            task = asyncio.create_task(close_after_parent())
+        ready.set()
+        with pytest.raises(FastSproutError, match="not active"):
+            await task
+        assert closed == ["closed"]
+
+    async def test_child_context_cannot_reopen_active_module(self) -> None:
+        module = Module(Facade)
+
+        async def enter() -> None:
+            async with module:
+                pytest.fail("The module must not open twice")
+
+        async with module:
+            with pytest.raises(FastSproutError, match="already active"):
+                await asyncio.create_task(enter())
+
+    async def test_reentry_during_cleanup_is_rejected(self) -> None:
+        checks: list[str] = []
+
+        async def resource() -> AsyncIterator[str]:
+            yield "resource"
+            with pytest.raises(FastSproutError, match="already active"):
+                async with module:
+                    pytest.fail("The module must not open twice")
+            checks.append("closed")
+
+        class Public(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+
+        module = Module(Public)
+        async with module:
+            pass
+        assert checks == ["closed"]
 
     async def test_rejects_incompatible_facade(self) -> None:
         # given

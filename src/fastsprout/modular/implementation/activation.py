@@ -7,6 +7,7 @@ from contextlib import (
     AsyncExitStack,
     ExitStack,
 )
+from contextvars import ContextVar
 from types import TracebackType
 
 from pydantic_settings import BaseSettings
@@ -24,6 +25,24 @@ from fastsprout.core.depends.scope import (
 from ..protocols import Facadeable, Moduleable
 
 __all__ = ["open_facade"]
+
+
+active_modules: ContextVar[tuple[list[type[Facadeable]], ...]] = ContextVar(
+    "fastsprout_active_modules", default=()
+)
+
+
+def register_activation(
+    facade: type[Facadeable], resources: AsyncExitStack
+) -> None:
+    active = tuple(entry for entry in active_modules.get() if entry)
+    if any(entry[0] is facade for entry in active):
+        raise FastSproutError(
+            f"Module {facade.__qualname__} is already active in this context"
+        )
+    entry: list[type[Facadeable]] = [facade]
+    active_modules.set((*active, entry))
+    resources.callback(entry.clear)
 
 
 class ModuleResources(AsyncExitStack):
@@ -80,6 +99,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     *,
     suppress_errors: bool = True,
 ) -> F:
+    register_activation(module.facade, resources)
     module_resources = ModuleResources(suppress_errors=suppress_errors)
     with (
         provider_scope(injector, module_resources) as provider,

@@ -37,15 +37,15 @@ class Module(Generic[FacadeT, SettingsT]):
         self.facade = facade
         self.settings = settings
         self.configure = configure
-        self.activations: ContextVar[tuple[AsyncExitStack, ...]] = ContextVar(
-            "fastsprout_module_activations", default=()
+        self.activations: ContextVar[list[AsyncExitStack] | None] = ContextVar(
+            "fastsprout_module_activations", default=None
         )
 
     async def __aenter__(self) -> FacadeT:
         injector = DependencyInjector()
         async with AsyncExitStack() as resources:
             facade = await open_facade(self, injector, resources)
-            self.activations.set((*self.activations.get(), resources.pop_all()))
+            self.activations.set([resources.pop_all()])
         return facade
 
     async def __aexit__(
@@ -57,8 +57,9 @@ class Module(Generic[FacadeT, SettingsT]):
         activations = self.activations.get()
         if not activations:
             raise InactiveModuleError("Module is not active in this context")
-        self.activations.set(activations[:-1])
-        return await activations[-1].__aexit__(exc_type, exc, traceback)
+        resources = activations.pop()
+        self.activations.set(None)
+        return await resources.__aexit__(exc_type, exc, traceback)
 
     def __help__(self) -> str:
         """Read the declared public contract without activating the module."""
