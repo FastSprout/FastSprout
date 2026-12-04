@@ -1,7 +1,8 @@
 """Decorate ordinary async functions and callable action groups."""
 
 import inspect
-from collections.abc import Awaitable, Callable, Sequence
+import sys
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from types import MethodType
 from typing import Self, TypeGuard, get_type_hints, overload
 
@@ -13,6 +14,9 @@ from fastsprout.core.types.schema import Schema
 from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 
+if sys.version_info >= (3, 14):  # pragma: no cover
+    from annotationlib import Format, get_annotations
+
 __all__ = ["action", "decorate_action_group"]
 
 
@@ -21,7 +25,15 @@ class ActionTypeError(FastSproutError, TypeError):
 
 
 class ActionGroupDependency[T]:
-    def __init__(self, marker: DependsClass, annotation: type[T]) -> None:
+    @overload
+    def __init__(
+        self, marker: DependsClass, annotation: Callable[..., T]
+    ) -> None: ...
+
+    @overload
+    def __init__(self, marker: DependsClass, annotation: object) -> None: ...
+
+    def __init__(self, marker: DependsClass, annotation: object) -> None:
         self.marker = marker
         self.annotation = annotation
 
@@ -58,9 +70,63 @@ def group_action[I: Schema, O: Schema, **P, R](
     )
 
 
+def resolve_dependency_annotations(
+    base: type[object], selected: Mapping[str, object]
+) -> dict[str, object]:
+    holder = type(
+        "DependencyAnnotations",
+        (),
+        {
+            "__annotations__": dict(selected),
+            "__type_params__": base.__type_params__,
+        },
+    )
+    try:
+        module = sys.modules.get(base.__module__)
+        return get_type_hints(
+            holder,
+            globalns={} if module is None else vars(module),
+            localns=dict(vars(base)),
+        )
+    except NameError as error:
+        raise FastSproutError(
+            f"Cannot resolve dependency annotations for "
+            f"{base.__module__}.{base.__qualname__}: {error}"
+        ) from error
+
+
+def dependency_annotations(
+    action_group: type[object], names: set[str]
+) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for base in action_group.__mro__:
+        if not names:
+            break
+        if sys.version_info >= (3, 14):  # pragma: no cover
+            annotations = get_annotations(base, format=Format.FORWARDREF)
+        else:
+            annotations = inspect.get_annotations(base)
+        selected = {
+            name: annotations[name] for name in names & annotations.keys()
+        }
+        result.update(resolve_dependency_annotations(base, selected))
+        names -= selected.keys()
+    if names:
+        raise FastSproutError(
+            f"Missing dependency annotations on {action_group.__qualname__}: "
+            f"{', '.join(sorted(names))}"
+        )
+    return result
+
+
 def decorate_action_group[T](action_group: type[T]) -> type[T]:
     type.__setattr__(action_group, "__action_group__", True)
-    annotations = get_type_hints(action_group)
+    names = {
+        name
+        for name, member in vars(action_group).items()
+        if isinstance(member, DependsClass) and member.dependency is None
+    }
+    annotations = dependency_annotations(action_group, names)
     for name, member in vars(action_group).items():
         if isinstance(member, Action | FunctionAction):
             setattr(action_group, name, group_action(member))
@@ -69,7 +135,7 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             setattr(
                 action_group,
                 name,
-                ActionGroupDependency(member, annotations[name]),
+                ActionGroupDependency(member, annotations.get(name, object)),
             )
             continue
         if name.startswith("_") or not inspect.iscoroutinefunction(member):
