@@ -1,6 +1,8 @@
 """Module configuration remains available to native actions during startup."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import nullcontext
 
 import pytest
 from pydantic_settings import BaseSettings
@@ -76,6 +78,129 @@ async def activate(value: str) -> Public:
 
 
 class TestStartupActions:
+    @pytest.mark.parametrize("fail", [False, True])
+    async def test_cleanup_actions_use_module_settings(
+        self, fail: bool
+    ) -> None:
+        # given
+        values: list[str] = []
+        failures: list[str] = []
+
+        async def resource() -> AsyncIterator[str]:
+            try:
+                yield "resource"
+            except FastSproutError as error:
+                failures.append(str(error))
+                raise
+            finally:
+                values.append(await StartupGroup().read())
+
+        class ResourcePublic(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+                if fail:
+                    raise FastSproutError("Startup failed")
+
+        # when
+        expectation = (
+            pytest.raises(FastSproutError, match="Startup failed")
+            if fail
+            else nullcontext()
+        )
+        with expectation:
+            async with Module(ResourcePublic, Settings(value="module")):
+                pass
+
+        # then
+        assert values == ["module"]
+        assert failures == (["Startup failed"] if fail else [])
+
+    async def test_cleanup_restores_enclosing_module_scope(self) -> None:
+        # given
+        values: list[str] = []
+
+        async def resource() -> AsyncIterator[str]:
+            try:
+                yield "resource"
+            finally:
+                values.append(await StartupGroup().read())
+
+        class Inner(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+
+        class Outer(Facade):
+            pass
+
+        async def create() -> Outer:
+            async with Module(Inner, Settings(value="inner")):
+                pass
+            values.append(await StartupGroup().read())
+            return Outer()
+
+        def bind(injector: DependencyInjector) -> None:
+            injector.dependency_providers[Outer] = create
+
+        # when
+        async with Module(Outer, Settings(value="outer"), configure=bind):
+            pass
+
+        # then
+        assert values == ["inner", "outer"]
+
+    async def test_cleanup_preserves_exception_suppression(self) -> None:
+        # given
+        values: list[str] = []
+
+        async def resource() -> AsyncIterator[str]:
+            try:
+                yield "resource"
+            except FastSproutError:
+                values.append(await StartupGroup().read())
+
+        class ResourcePublic(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+
+        # when
+        async with Module(ResourcePublic, Settings(value="module")):
+            raise FastSproutError("Handled by resource")
+
+        # then
+        assert values == ["module"]
+
+    async def test_cancellation_reaches_module_resource_cleanup(self) -> None:
+        # given
+        entered = asyncio.Event()
+        values: list[str] = []
+
+        async def resource() -> AsyncIterator[str]:
+            try:
+                yield "resource"
+            except asyncio.CancelledError:
+                values.append(await StartupGroup().read())
+                raise
+
+        class ResourcePublic(Facade):
+            def __init__(self, value: str = Depends(resource)) -> None:
+                self.value = value
+
+        async def run() -> None:
+            async with Module(ResourcePublic, Settings(value="module")):
+                entered.set()
+                await asyncio.Event().wait()
+
+        task = asyncio.create_task(run())
+        await entered.wait()
+
+        # when
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        # then
+        assert values == ["module"]
+
     async def test_parallel_modules_use_their_own_settings(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

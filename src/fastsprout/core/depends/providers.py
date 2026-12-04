@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from .injector import DependencyInjector
 
 __all__ = [
+    "current_provider",
     "provider_injectors",
     "provider_scope",
     "registered_provider",
@@ -35,7 +36,7 @@ def separate_providers() -> Iterator[None]:
 @contextmanager
 def provider_scope(
     injector: "DependencyInjector", resources: AsyncExitStack
-) -> Iterator[None]:
+) -> Iterator[Callable[[], "DependencyInjector"]]:
     active = True
 
     def close() -> None:
@@ -50,7 +51,7 @@ def provider_scope(
     resources.callback(close)
     token = current_provider.set(current)
     try:
-        yield
+        yield current
     finally:
         current_provider.reset(token)
 

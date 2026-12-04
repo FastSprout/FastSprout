@@ -1,0 +1,39 @@
+## ADDED Requirements
+
+### Requirement: Module providers during resource cleanup
+Native actions called while closing a module's constructor resources SHALL use that module's configured providers and settings. Cleanup SHALL run with independent invocation state, restore the caller's provider scope, and forward the original exception to resources.
+
+#### Scenario: Constructor resource closes after failed startup
+- **WHEN** a module constructor fails after acquiring a resource whose cleanup calls a native action
+- **THEN** the resource receives the startup exception
+- **AND** the cleanup action uses the module's settings
+
+#### Scenario: A resource attempts to suppress a startup failure
+- **WHEN** a resource acquired by a module suppresses an exception while that module is constructed
+- **THEN** the startup failure propagates to the caller
+- **AND** earlier resources receive the failure even if a later resource suppresses it
+
+#### Scenario: A nested module closes during another module's startup
+- **WHEN** a facade factory starts and closes another module
+- **THEN** the inner module's cleanup action uses its own settings
+- **AND** the factory continues with the enclosing module's providers
+
+#### Scenario: Modules close concurrently
+- **WHEN** constructor resources of different modules close concurrently
+- **THEN** each cleanup action uses its own module's settings
+- **AND** the caller's provider scope remains unchanged
+
+#### Scenario: A resource handles an exception
+- **WHEN** a module resource suppresses an exception raised inside the module's lifetime
+- **THEN** its cleanup uses the module's providers and the exception stays suppressed
+
+#### Scenario: An active module is cancelled
+- **WHEN** the task running a module is cancelled
+- **THEN** cancellation reaches its resources and propagates to the caller
+- **AND** a resource cannot suppress cancellation from earlier resources or the caller
+- **AND** cleanup actions use the module's providers
+
+#### Scenario: A cleanup action acquires a resource
+- **WHEN** a module resource's cleanup calls an action with a resource dependency
+- **THEN** the action's resource closes even if the action fails
+- **AND** the caller's provider scope is restored
