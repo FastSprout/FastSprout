@@ -14,4 +14,4 @@ class Bootable(Protocol):
 
     async def run(self) -> None:
         """Run the composition and clean up after completion or failure."""
-        ...
+        ...  # pragma: no cover

@@ -14,6 +14,17 @@ class Settings(BaseSettings):
 
 
 class TestActivation:
+    async def test_inactive_module_close_reports_runtime_error(self) -> None:
+        # given
+        module = Module(Facade)
+
+        # when
+        with pytest.raises(RuntimeError) as error:
+            await module.__aexit__(None, None, None)
+
+        # then
+        assert str(error.value) == "Module is not active in this context"
+
     @pytest.mark.parametrize("fail", [False, True])
     async def test_resources_close_on_exit_or_failed_startup(
         self, fail: bool

@@ -15,4 +15,4 @@ class Hostable(Protocol):
 
     def get[F: Facadeable](self, facade: type[F]) -> F:
         """Return the active facade; raise FastSproutError outside its lifetime."""
-        ...
+        ...  # pragma: no cover
