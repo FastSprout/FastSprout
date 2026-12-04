@@ -64,7 +64,7 @@ class DependencyInjector:
     def dependency_key[**P, R](
         self, provider: Callable[P, R], active: frozenset[int] = frozenset()
     ) -> UUID | None:
-        enter_provider(id(provider), seen := set(active))
+        enter_provider(id(provider), seen := set(active), detail=provider)
         bound, dependencies = self.arguments(provider, (), {})
         key = dependency_key(bound.signature, provider)
         for _, marker, annotation in dependencies:

@@ -3,7 +3,12 @@ from typing import Annotated
 
 import pytest
 
-from fastsprout.core import DependencyInjector, Depends, inject_depends
+from fastsprout.core import (
+    DependencyInjector,
+    Depends,
+    FastSproutError,
+    inject_depends,
+)
 from fastsprout.testing.core import given, then, when
 
 
@@ -36,7 +41,9 @@ class TestDependencyErrors:
     @then("circular providers fail before executing the dependency")
     def test_circular(self, circular: RuntimeError | None) -> None:
         assert isinstance(circular, RuntimeError)
+        assert isinstance(circular, FastSproutError)
         assert "Circular dependency" in str(circular)
+        assert "recursive" in str(circular)
 
     @when("arguments are injected synchronously without an enclosing scope")
     def injected(self, injector: DependencyInjector) -> inspect.BoundArguments:
@@ -93,6 +100,37 @@ class TestDependencyErrors:
         assert "Async dependency needs async inject_depends" in str(
             asynchronous
         )
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_cycle_diagnostic_excludes_provider_representation(
+    asynchronous: bool,
+) -> None:
+    # given
+    def source() -> int:
+        return 1
+
+    class RecursiveProvider:
+        def __call__(self, value: int = Depends(source)) -> int:
+            return value
+
+        def __repr__(self) -> str:
+            return "sensitive-value"
+
+    injector = DependencyInjector()
+    injector.dependency_overrides[source] = RecursiveProvider()
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        if asynchronous:
+            await injector.aresolve(Depends(source), int)
+        else:
+            injector.resolve(Depends(source), int)
+
+    # then
+    assert isinstance(error.value, RuntimeError)
+    assert "RecursiveProvider" in str(error.value)
+    assert "sensitive-value" not in str(error.value)
 
 
 def test_injector_overrides_provider_and_caches_per_call():

@@ -4,9 +4,11 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from inspect import BoundArguments, Signature
+from types import BuiltinFunctionType, FunctionType, MethodType
 from typing import Protocol
 from uuid import UUID
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.protocols.ables import Hashable
 
 from .scope import current_dependency_cache
@@ -29,6 +31,10 @@ class DependencyBindable(Protocol):
     def key[**P, R](
         self, signature: Signature, provider: Callable[P, R]
     ) -> UUID | None: ...
+
+
+class CircularDependencyError(FastSproutError, RuntimeError):
+    """A dependency provider recursively requires itself."""
 
 
 current_bindings: ContextVar[DependencyBindable | None] = ContextVar(
@@ -72,7 +78,20 @@ def dependency_key[**P, R](
     return None if bindings is None else bindings.key(signature, provider)
 
 
-def enter_provider[Provider](provider: Provider, active: set[Provider]) -> None:
+def enter_provider[Provider, R](
+    provider: Provider,
+    active: set[Provider],
+    *,
+    detail: Callable[..., R] | None = None,
+) -> None:
     if provider in active:
-        raise RuntimeError(f"Circular dependency: {provider}")
+        target = provider if detail is None else detail
+        name = (
+            target.__qualname__
+            if isinstance(
+                target, FunctionType | MethodType | BuiltinFunctionType | type
+            )
+            else type(target).__qualname__
+        )
+        raise CircularDependencyError(f"Circular dependency: {name}")
     active.add(provider)
