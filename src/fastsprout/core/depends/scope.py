@@ -83,6 +83,10 @@ async def async_invocation_scope() -> AsyncIterator[None]:
             dependency_resources.reset(token)
 
 
+class InvocationCache(dict[object, Any]):
+    active = True
+
+
 dependency_cache: ContextVar[dict[object, Any] | None] = ContextVar(
     "fastsprout_invocation_dependencies", default=None
 )
@@ -101,15 +105,27 @@ def separate_invocations() -> Iterator[None]:
 
 @contextmanager
 def invocation_scope(*, isolate: bool = False) -> Iterator[None]:
-    if dependency_cache.get() is not None and not isolate:
+    previous = dependency_cache.get()
+    stale = isinstance(previous, InvocationCache) and not previous.active
+    if previous is not None and not isolate and not stale:
         yield
         return
-    token = dependency_cache.set({})
+    cache = InvocationCache()
+    token = dependency_cache.set(cache)
+    resources_token = dependency_resources.set(None) if stale else None
     try:
         yield
     finally:
+        cache.active = False
         dependency_cache.reset(token)
+        if resources_token is not None:
+            dependency_resources.reset(resources_token)
 
 
 def current_dependency_cache() -> dict[object, Any] | None:
-    return dependency_cache.get()
+    cache = dependency_cache.get()
+    return (
+        None
+        if isinstance(cache, InvocationCache) and not cache.active
+        else cache
+    )
