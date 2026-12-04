@@ -29,6 +29,7 @@ class FunctionAction[**P, R]:
     ) -> None:
         self.dependencies: Sequence[DependsClass] = dependencies
         self.target: Callable[P, Awaitable[R]] = function
+        self.binding_owner: object | None = None
         self.function: Callable[P, Awaitable[R]] = with_dependencies(
             function, dependencies
         )
@@ -45,15 +46,34 @@ class FunctionAction[**P, R]:
 
 
 class GroupFunctionAction[**P, R](FunctionAction[P, R]):
+    def __init__(
+        self,
+        function: Callable[P, Awaitable[R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+        source: Callable[P, Awaitable[R]] | None = None,
+    ) -> None:
+        super().__init__(function, dependencies=dependencies, source=source)
+        self.bindings: WeakValueDictionary[
+            tuple[int, ...], FunctionAction[P, R]
+        ] = WeakValueDictionary()
+
     def __get__[Owner](
         self, instance: Owner | None, owner: type[Owner] | None = None
     ) -> FunctionAction[P, R]:
         if isinstance(instance, DependencyOwnable) and instance.dependencies:
-            return FunctionAction(
-                self.target,
-                dependencies=(*instance.dependencies, *self.dependencies),
-                source=self.__wrapped__,
-            )
+            dependencies = (*instance.dependencies, *self.dependencies)
+            key = (id(instance), *(id(marker) for marker in dependencies))
+            bound = self.bindings.get(key)
+            if bound is None:
+                bound = FunctionAction(
+                    self.target,
+                    dependencies=dependencies,
+                    source=self.__wrapped__,
+                )
+                bound.binding_owner = instance
+                self.bindings[key] = bound
+            return bound
         return self
 
 
