@@ -1,7 +1,8 @@
 """Values that follow nested action calls within one invocation."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
@@ -40,9 +41,9 @@ class ContextClass:
         return await aresolve_context(self, annotation, resolve_provider)
 
 
-resolving_providers: ContextVar[frozenset[type[Schema]]] = ContextVar(
-    "fastsprout_context_providers", default=frozenset()
-)
+resolving_providers: ContextVar[
+    tuple[list[tuple[object, type[Schema]]], ...]
+] = ContextVar("fastsprout_context_providers", default=())
 
 
 class CircularContextError(FastSproutError, RuntimeError):
@@ -59,6 +60,22 @@ class MissingContextError(FastSproutError, LookupError):
 
 class ContextTypeError(FastSproutError, TypeError):
     """A context provider returned a different type."""
+
+
+@contextmanager
+def resolving_context(annotation: type[Schema]) -> Iterator[None]:
+    cache = require_context_scope(current_dependency_cache())
+    resolution = (cache.setdefault(resolving_providers, object()), annotation)
+    if any(resolution in active for active in resolving_providers.get()):
+        raise CircularContextError(f"Circular context dependency: {annotation}")
+    active = [resolution]
+    token = resolving_providers.set((*resolving_providers.get(), active))
+    try:
+        yield
+    finally:
+        # Copied task contexts must see when this resolution finishes.
+        active.clear()
+        resolving_providers.reset(token)
 
 
 def Context(  # noqa: N802  # Context follows the public Depends marker naming.
@@ -102,9 +119,10 @@ def resolve_context[T: Schema](
         return context_value(annotation, values[annotation])
     if marker.provider is None:
         raise MissingContextError(f"No context value for {annotation}")
-    value = context_value(annotation, resolve_provider(marker.provider))
-    values[annotation] = value
-    return value
+    with resolving_context(annotation):
+        value = context_value(annotation, resolve_provider(marker.provider))
+        values[annotation] = value
+        return value
 
 
 async def aresolve_context[T: Schema](
@@ -116,33 +134,18 @@ async def aresolve_context[T: Schema](
     if annotation in values:
         return context_value(annotation, values[annotation])
     cache = require_context_scope(current_dependency_cache())
-    if annotation in resolving_providers.get():
-        raise CircularContextError(f"Circular context dependency: {annotation}")
     lock: asyncio.Lock = cache.setdefault(
         (aresolve_context, annotation), asyncio.Lock()
     )
-    async with lock:
-        return await aresolve_context_value(
-            marker, annotation, resolve_provider
-        )
-
-
-async def aresolve_context_value[T: Schema](
-    marker: ContextClass,
-    annotation: type[T],
-    resolve_provider: Callable[[SchemaProvider], Awaitable[Schema]],
-) -> T:
-    values = current_context()
-    if annotation in values:
-        return context_value(annotation, values[annotation])
-    if marker.provider is None:
-        raise MissingContextError(f"No context value for {annotation}")
-    token = resolving_providers.set(resolving_providers.get() | {annotation})
-    try:
-        value = context_value(
-            annotation, await resolve_provider(marker.provider)
-        )
-        values[annotation] = value
-        return value
-    finally:
-        resolving_providers.reset(token)
+    with resolving_context(annotation):
+        async with lock:
+            values = current_context()
+            if annotation in values:
+                return context_value(annotation, values[annotation])
+            if marker.provider is None:
+                raise MissingContextError(f"No context value for {annotation}")
+            value = context_value(
+                annotation, await resolve_provider(marker.provider)
+            )
+            values[annotation] = value
+            return value

@@ -1,8 +1,27 @@
 ## Purpose
 
-Describe context providers with the types supported by dependency resolution.
+Keep context provider cycle detection within the invocation that owns the context.
 
 ## ADDED Requirements
+
+### Requirement: Scope context provider cycle detection to an invocation
+Synchronous and asynchronous context providers SHALL resolve independently for each invocation, while recursive resolution of the same context type within one invocation SHALL raise a FastSproutError that remains compatible with RuntimeError handlers.
+
+#### Scenario: A context provider starts a module
+- **WHEN** a provider starts a module whose constructor requests the same context type in its isolated invocation
+- **THEN** the module resolves its own provider and the original provider completes with its own value
+
+#### Scenario: A provider recursively requests its own context
+- **WHEN** a synchronous or asynchronous context provider requests the same context type again within the same invocation
+- **THEN** resolution fails as a circular dependency instead of recursing indefinitely or waiting on its own lock
+
+#### Scenario: A provider awaits a task that requests its context
+- **WHEN** an asynchronous provider awaits a child task that requests the context being resolved
+- **THEN** resolution fails as a circular dependency instead of deadlocking
+
+#### Scenario: A task retries after its parent provider fails
+- **WHEN** a provider spawns a task and then fails or is cancelled before producing a context value
+- **THEN** that task can retry the same context type after the first resolution has ended
 
 ### Requirement: Context configuration failures use framework errors
 Context failures detected by FastSprout SHALL raise FastSproutError while remaining compatible with existing Python exception handlers.
@@ -11,10 +30,6 @@ Context failures detected by FastSprout SHALL raise FastSproutError while remain
 - **WHEN** a request occurs outside an invocation, has no value or provider, or resolves an incompatible value
 - **THEN** its error is also a RuntimeError, LookupError, or TypeError respectively
 - **AND** an incompatible value error names both expected and actual types
-
-#### Scenario: A circular asynchronous context provider
-- **WHEN** an asynchronous provider requests its own context value
-- **THEN** the error is compatible with RuntimeError
 
 ### Requirement: Type context providers consistently with their runtime
 The context marker and dependency resolution protocol SHALL accept providers returning a schema, an awaitable schema, or a synchronous or asynchronous generator yielding a schema, while preserving structural compatibility with existing synchronous resolver implementations.
