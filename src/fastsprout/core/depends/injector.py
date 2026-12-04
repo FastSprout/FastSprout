@@ -113,13 +113,14 @@ class DependencyInjector:
     ) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
         target = inspect.unwrap(function)
         signature = provider_signature(function, target)
-        hints = provider_hints(target, signature)
+        bound = signature.bind_partial(*args, **kwargs)
+        hints = provider_hints(target, signature, bound.arguments)
         parameters = [
             parameter.replace(annotation=hints.get(name, parameter.annotation))
             for name, parameter in signature.parameters.items()
         ]
-        bound = signature.replace(parameters=parameters).bind_partial(
-            *args, **kwargs
+        bound = inspect.BoundArguments(
+            signature.replace(parameters=parameters), bound.arguments
         )
         self.bind(bound, supplied)
         bind_arguments(bound)

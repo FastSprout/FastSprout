@@ -182,3 +182,90 @@ async def test_missing_annotated_dependency_is_required() -> None:
 
     # then
     assert isinstance(error.value.__cause__, NameError)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("keyword", [False, True])
+async def test_supplied_argument_with_unavailable_type(
+    asynchronous: bool, keyword: bool
+) -> None:
+    # given
+    class Public:
+        def __init__(
+            self,
+            value: NotImported,
+            settings: Settings = Depends(),
+        ) -> None:
+            self.value = value
+            self.settings = settings
+
+    settings = Settings(value="module")
+    injector = DependencyInjector()
+    injector.dependency_providers[Settings] = lambda: settings
+    args, kwargs = (
+        ((), {"value": "provided"}) if keyword else (("provided",), {})
+    )
+
+    # when
+    bound = (
+        await injector.ainject(Public, args, kwargs)
+        if asynchronous
+        else injector.inject(Public, args, kwargs)
+    )
+    value = Public(*bound.args, **bound.kwargs)
+
+    # then
+    assert value.value == "provided"
+    assert value.settings is settings
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_supplied_annotated_dependency_takes_precedence(
+    asynchronous: bool,
+) -> None:
+    # given
+    class Public:
+        def __init__(
+            self,
+            value: Annotated[NotImported | None, Depends()] = None,
+        ) -> None:
+            self.value = value
+
+    injector = DependencyInjector()
+
+    # when
+    bound = (
+        await injector.ainject(Public, ("provided",), {})
+        if asynchronous
+        else injector.inject(Public, ("provided",), {})
+    )
+
+    # then
+    assert bound.arguments["value"] == "provided"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_supplied_argument_does_not_hide_other_missing_dependency(
+    asynchronous: bool,
+) -> None:
+    # given
+    class Public:
+        def __init__(
+            self,
+            value: NotImported,
+            missing: NotImported = Depends(),
+        ) -> None:
+            self.value = value
+            self.missing = missing
+
+    injector = DependencyInjector()
+
+    # when
+    with pytest.raises(FastSproutError, match="NotImported") as error:
+        if asynchronous:
+            await injector.ainject(Public, ("provided",), {})
+        else:
+            injector.inject(Public, ("provided",), {})
+
+    # then
+    assert isinstance(error.value.__cause__, NameError)

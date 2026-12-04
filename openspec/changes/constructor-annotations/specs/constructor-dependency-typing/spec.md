@@ -36,6 +36,11 @@ The injector SHALL resolve class provider dependencies from the annotations of t
 - **THEN** synchronous and asynchronous injection call the explicit provider
 - **AND** other constructor dependencies remain validated and annotations are not evaluated twice
 
+#### Scenario: An explicitly supplied argument has a type-only annotation
+- **WHEN** a caller supplies a positional or keyword argument whose constructor annotation is unavailable at runtime
+- **THEN** synchronous and asynchronous injection preserve that value, including when its annotation declares a dependency
+- **AND** other implicit dependencies are still resolved or reported as errors
+
 #### Scenario: An installed module uses an explicit resource provider
 - **WHEN** an installed consumer module uses an explicit resource provider with a type-only annotation
 - **THEN** Boot activates its installed dependency and the consumer

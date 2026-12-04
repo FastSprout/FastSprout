@@ -2,7 +2,7 @@
 
 import inspect
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Container
 from typing import get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
@@ -27,10 +27,10 @@ def provider_signature(
 
 
 def provider_hints(
-    target: object, signature: inspect.Signature
+    target: object, signature: inspect.Signature, supplied: Container[str]
 ) -> dict[str, object]:
     if inspect.isclass(target):
-        return class_hints(target, signature)
+        return class_hints(target, signature, supplied)
     if not inspect.isroutine(target):
         target = type(target).__call__
     return get_type_hints(target, include_extras=True)
@@ -63,7 +63,7 @@ def constructor_source(
 
 
 def class_hints(
-    cls: type[object], signature: inspect.Signature
+    cls: type[object], signature: inspect.Signature, supplied: Container[str]
 ) -> dict[str, object]:
     annotations = {
         name: parameter.annotation
@@ -83,7 +83,9 @@ def class_hints(
             if (module := inspect.getmodule(base)) is not None
             for name, value in vars(module).items()
         }
-    return parameter_hints(cls, signature, globalns, dict(vars(owner)))
+    return parameter_hints(
+        cls, signature, globalns, dict(vars(owner)), supplied
+    )
 
 
 def parameter_hints(
@@ -91,6 +93,7 @@ def parameter_hints(
     signature: inspect.Signature,
     globalns: dict[str, object],
     localns: dict[str, object],
+    supplied: Container[str],
 ) -> dict[str, object]:
     def holder() -> None:
         """Hold constructor parameter annotations for resolution."""
@@ -114,7 +117,7 @@ def parameter_hints(
             )
         except NameError as error:
             default = parameter.default
-            if (
+            if name in supplied or (
                 isinstance(default, DependsClass)
                 and default.dependency is not None
             ):
