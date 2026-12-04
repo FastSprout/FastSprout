@@ -3,9 +3,10 @@ import collections.abc as abc
 import inspect
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from functools import wraps
-from typing import Annotated, Any, cast, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, cast, get_args, get_origin
 from uuid import UUID
 
+from .annotations import provider_hints, provider_signature
 from .bindings import bind_arguments, cache_key, dependency_key, enter_provider
 from .errors import DependencyTypeError
 from .marker import DependsClass
@@ -110,11 +111,9 @@ class DependencyInjector:
         kwargs: dict[str, Any],
         supplied: inspect.BoundArguments | None = None,
     ) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
-        signature = inspect.signature(function)
         target = inspect.unwrap(function)
-        if not inspect.isroutine(target) and not inspect.isclass(target):
-            target = type(target).__call__
-        hints = get_type_hints(target, include_extras=True)
+        signature = provider_signature(function, target)
+        hints = provider_hints(target, signature)
         parameters = [
             parameter.replace(annotation=hints.get(name, parameter.annotation))
             for name, parameter in signature.parameters.items()
