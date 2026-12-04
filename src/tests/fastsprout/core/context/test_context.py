@@ -6,6 +6,7 @@ import pytest
 
 from fastsprout.core import Context, Schema, dataclass, inject_depends
 from fastsprout.core.context import ContextClass, current_context
+from fastsprout.core.depends.resolver import SchemaProvider
 from fastsprout.core.depends.scope import invocation_scope
 from fastsprout.testing.core import given, then, when
 
@@ -40,11 +41,15 @@ class TestContext:
         calls: list[str],
         provider: Callable[[], Request],
     ) -> tuple[Request, Request, Request, list[str]]:
-        def resolve(provider: Callable[..., Schema]) -> Schema:
-            return provider()
+        def resolve(provider: SchemaProvider) -> Schema:
+            value = provider()
+            assert isinstance(value, Schema)
+            return value
 
-        async def aresolve(provider: Callable[..., Schema]) -> Schema:
-            return provider()
+        async def aresolve(provider: SchemaProvider) -> Schema:
+            value = provider()
+            assert isinstance(value, Schema)
+            return value
 
         marker = ContextClass(provider)
         with invocation_scope():
@@ -80,9 +85,11 @@ class TestContext:
     async def concurrent(
         self, provider: Callable[[], Request]
     ) -> tuple[Request, Request]:
-        async def resolve(callback: Callable[..., Schema]) -> Schema:
+        async def resolve(callback: SchemaProvider) -> Schema:
             await asyncio.sleep(0)
-            return callback()
+            value = callback()
+            assert isinstance(value, Schema)
+            return value
 
         marker = ContextClass(provider)
         with invocation_scope():
@@ -105,11 +112,15 @@ class TestContext:
         problem: Literal["missing", "wrong"],
         asynchronous: bool,
     ) -> RuntimeError | LookupError | TypeError | None:
-        def resolve(provider: Callable[..., Schema]) -> Schema:
-            return provider()
+        def resolve(provider: SchemaProvider) -> Schema:
+            value = provider()
+            assert isinstance(value, Schema)
+            return value
 
-        async def aresolve(provider: Callable[..., Schema]) -> Schema:
-            return provider()
+        async def aresolve(provider: SchemaProvider) -> Schema:
+            value = provider()
+            assert isinstance(value, Schema)
+            return value
 
         marker = ContextClass(Other if problem == "wrong" else None)
 
@@ -156,7 +167,7 @@ class TestContext:
     async def circular(self) -> RuntimeError | None:
         marker = ContextClass(Request)
 
-        async def resolve(provider: Callable[..., Schema]) -> Schema:
+        async def resolve(provider: SchemaProvider) -> Schema:
             return await marker.aresolve(Request, resolve)
 
         try:

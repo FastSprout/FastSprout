@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.depends.resolver import SchemaProvider
 from fastsprout.core.depends.scope import current_dependency_cache
 from fastsprout.core.types.schema import Schema
 
@@ -20,20 +21,20 @@ __all__ = [
 
 
 class ContextClass:
-    def __init__(self, provider: Callable[..., Schema] | None = None) -> None:
+    def __init__(self, provider: SchemaProvider | None = None) -> None:
         self.provider = provider
 
     def resolve[T: Schema](
         self,
         annotation: type[T],
-        resolve_provider: Callable[[Callable[..., Schema]], Schema],
+        resolve_provider: Callable[[SchemaProvider], Schema],
     ) -> T:
         return resolve_context(self, annotation, resolve_provider)
 
     async def aresolve[T: Schema](
         self,
         annotation: type[T],
-        resolve_provider: Callable[[Callable[..., Schema]], Awaitable[Schema]],
+        resolve_provider: Callable[[SchemaProvider], Awaitable[Schema]],
     ) -> T:
         return await aresolve_context(self, annotation, resolve_provider)
 
@@ -44,7 +45,7 @@ resolving_providers: ContextVar[frozenset[type[Schema]]] = ContextVar(
 
 
 def Context(  # noqa: N802  # Context follows the public Depends marker naming.
-    provider: Callable[..., Schema] | None = None,
+    provider: SchemaProvider | None = None,
 ) -> Any:
     """Request a typed value from the current invocation or its provider."""
     return ContextClass(provider)
@@ -74,7 +75,7 @@ def context_value[T: Schema](annotation: type[T], value: Schema) -> T:
 def resolve_context[T: Schema](
     marker: ContextClass,
     annotation: type[T],
-    resolve_provider: Callable[[Callable[..., Schema]], Schema],
+    resolve_provider: Callable[[SchemaProvider], Schema],
 ) -> T:
     values = current_context()
     if annotation in values:
@@ -89,7 +90,7 @@ def resolve_context[T: Schema](
 async def aresolve_context[T: Schema](
     marker: ContextClass,
     annotation: type[T],
-    resolve_provider: Callable[[Callable[..., Schema]], Awaitable[Schema]],
+    resolve_provider: Callable[[SchemaProvider], Awaitable[Schema]],
 ) -> T:
     values = current_context()
     if annotation in values:
@@ -109,7 +110,7 @@ async def aresolve_context[T: Schema](
 async def aresolve_context_value[T: Schema](
     marker: ContextClass,
     annotation: type[T],
-    resolve_provider: Callable[[Callable[..., Schema]], Awaitable[Schema]],
+    resolve_provider: Callable[[SchemaProvider], Awaitable[Schema]],
 ) -> T:
     values = current_context()
     if annotation in values:
