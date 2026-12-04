@@ -24,7 +24,7 @@ from fastsprout.core.types import Chunk
 from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.core.types.protocols.ables import Hashable
 
-from .bindings import dependency_bindings
+from .bindings import dependency_bindings, provider_key
 from .injector import inject_depends
 from .marker import DependsClass
 from .scope import async_invocation_scope, isolate_stream
@@ -66,7 +66,7 @@ class InvocationBindings:
         return (
             self.token
             if arguments.arguments
-            or (provider in self.providers and not resource)
+            or (provider_key(provider) in self.providers and not resource)
             else None
         )
 
@@ -105,7 +105,8 @@ def with_dependencies[**P, R](
         )
         checks = (*inherited, *dependencies)
         bindings.providers = {
-            inject_depends.provider(dependency, None) for dependency in checks
+            provider_key(inject_depends.provider(dependency, None))
+            for dependency in checks
         }
         async with async_invocation_scope():
             with dependency_bindings(bindings):

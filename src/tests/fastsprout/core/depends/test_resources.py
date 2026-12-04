@@ -1,10 +1,17 @@
 import asyncio
 from collections.abc import AsyncGenerator, Generator
 from contextlib import aclosing
+from gc import collect
+from weakref import ref
 
 import pytest
 
-from fastsprout.core import Depends, inject_depends
+from fastsprout.core import (
+    DependencyInjector,
+    Depends,
+    dataclass,
+    inject_depends,
+)
 from fastsprout.core.depends.invocation import (
     stream_dependencies,
     with_dependencies,
@@ -12,9 +19,30 @@ from fastsprout.core.depends.invocation import (
 from fastsprout.core.depends.scope import (
     current_dependency_cache,
     dependency_resources,
+    invocation_scope,
     resolve_yield,
 )
 from fastsprout.testing.core import given, then, when
+
+
+def test_unhashable_provider_is_released_with_its_cache() -> None:
+    @dataclass
+    class Provider:
+        value: int
+
+        def __call__(self) -> int:
+            return self.value
+
+    with invocation_scope(isolate=True):
+        provider = Provider(42)
+        reference = ref(provider)
+        assert DependencyInjector().resolve(Depends(provider), int) == 42
+        del provider
+        collect()
+        assert reference() is not None
+
+    collect()
+    assert reference() is None
 
 
 class TestMissingResourceScope:

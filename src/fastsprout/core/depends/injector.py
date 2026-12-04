@@ -1,4 +1,5 @@
 import asyncio
+import collections.abc as abc
 import inspect
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from functools import wraps
@@ -158,7 +159,7 @@ class DependencyInjector:
         marker: Any,
         annotation: Any,
         cache: dict[object, Any],
-        active: set[Callable[..., Any]],
+        active: set[abc.Hashable],
     ) -> Any:
         if isinstance(marker, DependencyResolvable):
             return marker.resolve(
@@ -172,7 +173,7 @@ class DependencyInjector:
         key = cache_key(self, provider, self.dependency_key(provider))
         if marker.use_cache and key in cache:
             return cache[key]
-        enter_provider(provider, active)
+        enter_provider(key[1], active, detail=provider)
         try:
             for name, nested, value_type in dependencies:
                 bound.arguments[name] = self.resolve_dependency(
@@ -183,14 +184,14 @@ class DependencyInjector:
                 cache[key] = value
             return value
         finally:
-            active.remove(provider)
+            active.remove(key[1])
 
     async def aresolve_dependency(
         self,
         marker: Any,
         annotation: Any,
         cache: dict[object, Any],
-        active: set[Callable[..., Any]],
+        active: set[abc.Hashable],
         supplied: inspect.BoundArguments | None = None,
     ) -> Any:
         if isinstance(marker, DependencyResolvable):
@@ -203,7 +204,7 @@ class DependencyInjector:
         provider = self.provider(marker, annotation)
         bound, dependencies = self.arguments(provider, (), {}, supplied)
         key = cache_key(self, provider, self.dependency_key(provider))
-        enter_provider(provider, active)
+        enter_provider(key[1], active, detail=provider)
         try:
             async with cache.setdefault((key, "lock"), asyncio.Lock()):
                 if marker.use_cache and key in cache:
@@ -217,7 +218,7 @@ class DependencyInjector:
                     cache[key] = value
                 return value
         finally:
-            active.remove(provider)
+            active.remove(key[1])
 
     def resolve(self, marker: Any, annotation: Any) -> Any:
         cache = current_dependency_cache()
@@ -241,7 +242,7 @@ class DependencyInjector:
         cache = current_dependency_cache()
         if cache is None:
             cache = {}
-        active: set[Callable[..., Any]] = set()
+        active: set[abc.Hashable] = set()
         for name, marker, value_type in dependencies:
             bound.arguments[name] = self.resolve_dependency(
                 marker, value_type, cache, active
@@ -264,7 +265,7 @@ class DependencyInjector:
         )
         if cache is None:
             cache = {}
-        active: set[Callable[..., Any]] = set()
+        active: set[abc.Hashable] = set()
         for name, marker, value_type in dependencies:
             bound.arguments[name] = await self.aresolve_dependency(
                 marker, value_type, cache, active, supplied

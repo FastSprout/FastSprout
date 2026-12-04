@@ -3,12 +3,162 @@ from weakref import ReferenceType, ref
 
 import pytest
 
-from fastsprout.core import Chunk, Depends, inject_depends
+from fastsprout.actions import action
+from fastsprout.core import (
+    Chunk,
+    DependencyInjector,
+    Depends,
+    dataclass,
+    inject_depends,
+)
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import with_dependencies
 from fastsprout.core.depends.scope import current_dependency_cache
 from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.testing.core import given, then, when
+
+
+@dataclass
+class UnhashableProvider:
+    value: int
+
+    def __call__(self) -> int:
+        return self.value
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_unhashable_provider_resolution(asynchronous: bool) -> None:
+    # given
+    provider = UnhashableProvider(42)
+    injector = DependencyInjector()
+
+    # when
+    result = (
+        await injector.aresolve(Depends(provider), int)
+        if asynchronous
+        else injector.resolve(Depends(provider), int)
+    )
+
+    # then
+    assert result == 42
+
+
+async def test_unhashable_provider_in_action() -> None:
+    # given
+    provider = UnhashableProvider(42)
+
+    @action
+    async def read(value: int = Depends(provider)) -> int:
+        return value
+
+    # when
+    result = await read()
+
+    # then
+    assert result == 42
+
+
+async def test_unhashable_provider_in_action_dependencies() -> None:
+    # given
+    provider = UnhashableProvider(42)
+
+    @action(dependencies=[Depends(provider)])
+    async def read() -> int:
+        return 42
+
+    # when
+    result = await read()
+
+    # then
+    assert result == 42
+
+
+async def test_provider_hash_method_can_raise_type_error() -> None:
+    class Provider:
+        def __hash__(self) -> int:
+            raise TypeError("Cannot hash this provider")
+
+        def __call__(self) -> int:
+            return 42
+
+    provider = Provider()
+
+    @action
+    async def read(value: int = Depends(provider)) -> int:
+        return value
+
+    assert await read() == 42
+
+
+@pytest.mark.parametrize("override", [False, True])
+async def test_unhashable_registered_provider_uses_own_settings(
+    override: bool,
+) -> None:
+    @dataclass
+    class Settings:
+        value: int
+
+    @dataclass
+    class Provider:
+        async def __call__(self, settings: Settings = Depends()) -> int:
+            return settings.value
+
+    def contract() -> int:
+        raise AssertionError("The configured provider must be used")
+
+    def injector(value: int) -> DependencyInjector:
+        result = DependencyInjector()
+        result.dependency_providers[Settings] = lambda: Settings(value)
+        providers = (
+            result.dependency_overrides
+            if override
+            else result.dependency_providers
+        )
+        providers[contract] = Provider()
+        return result
+
+    first, second = injector(7), injector(11)
+    values = await asyncio.gather(
+        first.aresolve(Depends(contract), int),
+        second.aresolve(Depends(contract), int),
+    )
+    assert values == [7, 11]
+
+
+@pytest.mark.parametrize("same_provider", [False, True])
+@pytest.mark.parametrize("use_cache", [False, True])
+async def test_unhashable_provider_cache(
+    same_provider: bool, use_cache: bool
+) -> None:
+    # given
+    @dataclass
+    class Provider:
+        value: int
+
+        def __call__(self) -> int:
+            calls.append(self)
+            return self.value
+
+    calls: list[Provider] = []
+    first = Provider(7)
+    second = first if same_provider else Provider(7)
+
+    @action
+    async def read(
+        left: int = Depends(first, use_cache=use_cache),
+        right: int = Depends(second, use_cache=use_cache),
+    ) -> int:
+        return left + right
+
+    # when
+    result = await read()
+
+    # then
+    assert result == 14
+    assert calls[0] is first
+    assert len(calls) == (1 if same_provider and use_cache else 2)
+    if len(calls) == 2:
+        assert calls[1] is second
 
 
 class TestInvocationDependencies:

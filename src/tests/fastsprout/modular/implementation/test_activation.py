@@ -5,7 +5,12 @@ from contextlib import nullcontext
 import pytest
 from pydantic_settings import BaseSettings
 
-from fastsprout.core import DependencyInjector, Depends, FastSproutError
+from fastsprout.core import (
+    DependencyInjector,
+    Depends,
+    FastSproutError,
+    dataclass,
+)
 from fastsprout.modular import Facade, Module
 
 
@@ -105,3 +110,33 @@ class TestActivation:
             async with module:
                 # then
                 pytest.fail("The provider returned an incompatible facade")
+
+
+@dataclass
+class UnhashableSettingsProvider:
+    async def __call__(self, settings: Settings = Depends()) -> str:
+        return settings.name
+
+
+async def test_unhashable_registered_provider_uses_module_settings() -> None:
+    def contract() -> str:
+        raise AssertionError("The configured provider must be used")
+
+    class ConfiguredFacade(Facade):
+        def __init__(self, value: str = Depends(contract)) -> None:
+            self.value = value
+
+    def configure(injector: DependencyInjector) -> None:
+        injector.dependency_providers[contract] = UnhashableSettingsProvider()
+
+    async def run(name: str) -> str:
+        module = Module(
+            ConfiguredFacade, Settings(name=name), configure=configure
+        )
+        async with module as facade:
+            return facade.value
+
+    assert await asyncio.gather(run("first"), run("second")) == [
+        "first",
+        "second",
+    ]

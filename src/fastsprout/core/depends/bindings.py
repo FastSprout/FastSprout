@@ -1,6 +1,7 @@
 """Optional argument bindings for nested dependency resolution."""
 
 from collections.abc import Callable, Iterator
+from collections.abc import Hashable as RuntimeHashable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from inspect import BoundArguments, Signature
@@ -20,7 +21,30 @@ __all__ = [
     "dependency_bindings",
     "dependency_key",
     "enter_provider",
+    "provider_key",
 ]
+
+
+class IdentityKey[T]:
+    def __init__(self, value: T) -> None:
+        self.value = value
+
+    def __hash__(self) -> int:
+        return id(self.value)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, IdentityKey) and self.value is other.value
+
+
+def provider_key(value: object) -> Hashable:
+    if isinstance(value, RuntimeHashable):
+        try:
+            hash(value)
+        except TypeError:
+            pass
+        else:
+            return value
+    return IdentityKey(value)
 
 
 class DependencyBindable(Protocol):
@@ -55,10 +79,10 @@ def dependency_bindings(bindings: DependencyBindable | None) -> Iterator[None]:
                 cache.pop(key, None)
 
 
-def cache_key[Injector: Hashable, Provider: Hashable](
-    injector: Injector, provider: Provider, token: UUID | None
-) -> tuple[Injector, Provider, UUID | None]:
-    key = (injector, provider, token)
+def cache_key[Injector: Hashable](
+    injector: Injector, provider: object, token: UUID | None
+) -> tuple[Injector, Hashable, UUID | None]:
+    key = (injector, provider_key(provider), token)
     bindings = current_bindings.get()
     if token is not None and bindings is not None:
         bindings.cache_keys.update((key, (key, "lock")))
