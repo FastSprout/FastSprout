@@ -6,6 +6,7 @@ from typing import Annotated, Any, cast, get_args, get_origin, get_type_hints
 from uuid import UUID
 
 from .bindings import bind_arguments, cache_key, dependency_key, enter_provider
+from .errors import DependencyTypeError
 from .marker import DependsClass
 from .providers import provider_injectors, registered_provider
 from .resolver import DependencyResolvable
@@ -54,7 +55,7 @@ class DependencyInjector:
     def provider(self, marker: Any, annotation: Any) -> Callable[..., Any]:
         dependency = marker.dependency or annotation
         if not callable(dependency):
-            raise TypeError(
+            raise DependencyTypeError(
                 "Depends() needs a provider or a callable annotation"
             )
         return registered_provider(
@@ -83,7 +84,9 @@ class DependencyInjector:
         if inspect.isawaitable(value):
             if inspect.iscoroutine(value):
                 value.close()
-            raise TypeError("Async dependency needs async inject_depends")
+            raise DependencyTypeError(
+                "Async dependency needs async inject_depends"
+            )
         return value
 
     @staticmethod

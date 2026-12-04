@@ -1,4 +1,5 @@
 import inspect
+from collections.abc import Coroutine
 from typing import Annotated
 
 import pytest
@@ -63,20 +64,27 @@ class TestDependencyErrors:
         assert injected.arguments == {"value": 8}
 
     @when("an implicit dependency has an ambiguous union annotation")
-    def ambiguous(self, injector: DependencyInjector) -> TypeError | None:
+    async def ambiguous(
+        self, injector: DependencyInjector, asynchronous: bool
+    ) -> TypeError | None:
         @injector
         def read(value: int | str = Depends()) -> int | str:
             return value
 
         try:
-            read()
+            if asynchronous:
+                await injector.aresolve(Depends(), int | str)
+            else:
+                read()
         except TypeError as error:
             return error
         return None
 
+    @pytest.mark.parametrize("asynchronous", [False, True])
     @then("ambiguous annotations require an explicit provider")
     def test_ambiguous_provider(self, ambiguous: TypeError | None) -> None:
         assert isinstance(ambiguous, TypeError)
+        assert isinstance(ambiguous, FastSproutError)
         assert "provider or a callable annotation" in str(ambiguous)
 
     @when("a synchronous invocation requests an asynchronous provider")
@@ -97,9 +105,31 @@ class TestDependencyErrors:
     @then("the coroutine is rejected instead of leaking from a sync call")
     def test_async_in_sync(self, asynchronous: TypeError | None) -> None:
         assert isinstance(asynchronous, TypeError)
+        assert isinstance(asynchronous, FastSproutError)
         assert "Async dependency needs async inject_depends" in str(
             asynchronous
         )
+
+
+def test_sync_rejection_closes_coroutine() -> None:
+    # given
+    async def result() -> int:
+        return 42
+
+    created: list[Coroutine[object, object, int]] = []
+
+    def provider() -> Coroutine[object, object, int]:
+        coroutine = result()
+        created.append(coroutine)
+        return coroutine
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        DependencyInjector().resolve(Depends(provider), int)
+
+    # then
+    assert isinstance(error.value, TypeError)
+    assert inspect.getcoroutinestate(created[0]) == inspect.CORO_CLOSED
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
