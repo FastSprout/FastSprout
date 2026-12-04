@@ -24,30 +24,29 @@ type Module = Moduleable[Facadeable, BaseSettings]
 class Package(NamedTuple):
     distribution: metadata.Distribution
     contract: metadata.EntryPoint
-    implementation: metadata.EntryPoint | None
+    implementations: tuple[metadata.EntryPoint, ...]
 
 
-def module_packages() -> dict[str, Package]:
-    packages: dict[str, Package] = {}
+def module_packages() -> dict[str, list[Package]]:
+    packages: dict[str, list[Package]] = {}
     for distribution in metadata.distributions():
-        contracts = {
-            entry.name: entry
+        contracts = [
+            entry
             for entry in distribution.entry_points
             if entry.group == MODULE_ENTRY_POINT
-        }
-        implementations = {
-            entry.name: entry
-            for entry in distribution.entry_points
-            if entry.group == IMPLEMENTATION_ENTRY_POINT
-        }
-        for name, contract in contracts.items():
+        ]
+        implementations: dict[str, list[metadata.EntryPoint]] = {}
+        for entry in distribution.entry_points:
+            if entry.group == IMPLEMENTATION_ENTRY_POINT:
+                implementations.setdefault(entry.name, []).append(entry)
+        for contract in contracts:
             package_name = str(canonicalize_name(distribution.metadata["Name"]))
-            if package_name in packages:
-                raise FastSproutError(
-                    f"Multiple module entry points in {package_name}"
+            packages.setdefault(package_name, []).append(
+                Package(
+                    distribution,
+                    contract,
+                    tuple(implementations.get(contract.name, ())),
                 )
-            packages[package_name] = Package(
-                distribution, contract, implementations.get(name)
             )
     return packages
 
@@ -64,6 +63,13 @@ def dependencies(distribution: metadata.Distribution) -> list[str]:
         if requirement.marker is None or requirement.marker.evaluate():
             result.append(str(canonicalize_name(requirement.name)))
     return result
+
+
+def selected_package(packages: dict[str, list[Package]], name: str) -> Package:
+    entries = packages[name]
+    if len(entries) != 1:
+        raise FastSproutError(f"Multiple module entry points in {name}")
+    return entries[0]
 
 
 def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
@@ -108,7 +114,7 @@ def is_module(value: object) -> TypeGuard[Module]:
 
 class ModuleGraph:
     def __init__(self, selected: Sequence[Module]) -> None:
-        self.packages: dict[str, Package] = (
+        self.packages: dict[str, list[Package]] = (
             module_packages() if selected else {}
         )
         self.modules: dict[type[Facadeable], Module] = {}
@@ -119,12 +125,13 @@ class ModuleGraph:
         self.find_owners()
 
     def find_owners(self) -> None:
-        for name, package in self.packages.items():
-            try:
-                facade = load_facade(package.contract)
-            except FastSproutError:
-                continue
-            self.owners.setdefault(facade, set()).add(name)
+        for name, packages in self.packages.items():
+            for package in packages:
+                try:
+                    facade = load_facade(package.contract)
+                except FastSproutError:
+                    continue
+                self.owners.setdefault(facade, set()).add(name)
 
     def select(self, module: Module) -> None:
         previous = self.modules.get(module.facade)
@@ -135,15 +142,21 @@ class ModuleGraph:
         self.modules[module.facade] = module
 
     def add(self, facade: type[Facadeable], name: str) -> None:
-        package = self.packages[name]
+        package = selected_package(self.packages, name)
         dependency = load_facade(package.contract)
         self.owner(dependency)
         if dependency not in self.modules:
-            if package.implementation is None:
-                raise FastSproutError(
-                    f"No local implementation for module {name}"
-                )
-            candidate = load_entry(package.implementation)
+            match package.implementations:
+                case ():
+                    raise FastSproutError(
+                        f"No local implementation for module {name}"
+                    )
+                case (implementation,):
+                    candidate = load_entry(implementation)
+                case _:
+                    raise FastSproutError(
+                        f"Multiple module implementations in {name}"
+                    )
             if not is_module(candidate) or candidate.facade is not dependency:
                 raise FastSproutError(
                     "Module implementation does not match its facade"
@@ -168,7 +181,9 @@ class ModuleGraph:
         owner = self.owner(facade)
         if owner is None:
             return
-        for name in dependencies(self.packages[owner].distribution):
+        for name in dependencies(
+            selected_package(self.packages, owner).distribution
+        ):
             if name in self.packages:
                 self.add(facade, name)
 
