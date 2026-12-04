@@ -14,15 +14,22 @@ class Settings(BaseSettings):
 
 
 class TestActivation:
-    async def test_inactive_module_close_reports_runtime_error(self) -> None:
+    @pytest.mark.parametrize("after_close", [False, True])
+    async def test_inactive_module_close_uses_framework_error(
+        self, after_close: bool
+    ) -> None:
         # given
         module = Module(Facade)
+        if after_close:
+            async with module:
+                pass
 
         # when
-        with pytest.raises(RuntimeError) as error:
+        with pytest.raises(FastSproutError) as error:
             await module.__aexit__(None, None, None)
 
         # then
+        assert isinstance(error.value, RuntimeError)
         assert str(error.value) == "Module is not active in this context"
 
     @pytest.mark.parametrize("fail", [False, True])

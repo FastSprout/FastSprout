@@ -9,7 +9,7 @@ from typing import Generic
 from pydantic_settings import BaseSettings
 from typing_extensions import TypeVar
 
-from fastsprout.core import DependencyInjector
+from fastsprout.core import DependencyInjector, FastSproutError
 
 from ..protocols import Facadeable
 from .activation import open_facade
@@ -18,6 +18,10 @@ __all__ = ["Module"]
 
 FacadeT = TypeVar("FacadeT", bound=Facadeable)
 SettingsT = TypeVar("SettingsT", bound=BaseSettings, default=BaseSettings)
+
+
+class InactiveModuleError(FastSproutError, RuntimeError):
+    """The module is not active in this context."""
 
 
 class Module(Generic[FacadeT, SettingsT]):
@@ -52,7 +56,7 @@ class Module(Generic[FacadeT, SettingsT]):
     ) -> bool | None:
         activations = self.activations.get()
         if not activations:
-            raise RuntimeError("Module is not active in this context")
+            raise InactiveModuleError("Module is not active in this context")
         self.activations.set(activations[:-1])
         return await activations[-1].__aexit__(exc_type, exc, traceback)
 
