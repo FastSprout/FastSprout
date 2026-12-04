@@ -4,6 +4,18 @@ Describe context providers with the types supported by dependency resolution.
 
 ## ADDED Requirements
 
+### Requirement: Context configuration failures use framework errors
+Context failures detected by FastSprout SHALL raise FastSproutError while remaining compatible with existing Python exception handlers.
+
+#### Scenario: An invalid context request
+- **WHEN** a request occurs outside an invocation, has no value or provider, or resolves an incompatible value
+- **THEN** its error is also a RuntimeError, LookupError, or TypeError respectively
+- **AND** an incompatible value error names both expected and actual types
+
+#### Scenario: A circular asynchronous context provider
+- **WHEN** an asynchronous provider requests its own context value
+- **THEN** the error is compatible with RuntimeError
+
 ### Requirement: Type context providers consistently with their runtime
 The context marker and dependency resolution protocol SHALL accept providers returning a schema, an awaitable schema, or a synchronous or asynchronous generator yielding a schema, while preserving structural compatibility with existing synchronous resolver implementations.
 

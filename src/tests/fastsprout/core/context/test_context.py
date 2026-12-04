@@ -4,7 +4,13 @@ from typing import Literal
 
 import pytest
 
-from fastsprout.core import Context, Schema, dataclass, inject_depends
+from fastsprout.core import (
+    Context,
+    FastSproutError,
+    Schema,
+    dataclass,
+    inject_depends,
+)
 from fastsprout.core.context import ContextClass, current_context
 from fastsprout.core.depends.resolver import SchemaProvider
 from fastsprout.core.depends.scope import invocation_scope
@@ -149,6 +155,10 @@ class TestContext:
         expected: type[RuntimeError] | type[LookupError] | type[TypeError],
     ) -> None:
         assert isinstance(rejected, expected)
+        assert isinstance(rejected, FastSproutError)
+        if expected is TypeError:
+            assert "Request" in str(rejected)
+            assert "Other" in str(rejected)
 
     @when("context is accessed without an invocation")
     def outside_scope(self) -> RuntimeError | None:
@@ -161,6 +171,7 @@ class TestContext:
     @then("context requires an active invocation")
     def test_outside_scope(self, outside_scope: RuntimeError | None) -> None:
         assert isinstance(outside_scope, RuntimeError)
+        assert isinstance(outside_scope, FastSproutError)
         assert "action invocation" in str(outside_scope)
 
     @when("a context provider recursively requests its own type")
@@ -180,4 +191,5 @@ class TestContext:
     @then("circular context resolution fails before acquiring the same lock")
     def test_circular(self, circular: RuntimeError | None) -> None:
         assert isinstance(circular, RuntimeError)
+        assert isinstance(circular, FastSproutError)
         assert "Circular context" in str(circular)

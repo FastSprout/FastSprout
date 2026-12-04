@@ -8,6 +8,7 @@ from typing import Any
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.depends.resolver import SchemaProvider
 from fastsprout.core.depends.scope import current_dependency_cache
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
 
 __all__ = [
@@ -44,6 +45,22 @@ resolving_providers: ContextVar[frozenset[type[Schema]]] = ContextVar(
 )
 
 
+class CircularContextError(FastSproutError, RuntimeError):
+    """A context provider depends on its own value."""
+
+
+class ContextScopeError(FastSproutError, RuntimeError):
+    """A context value was requested outside an invocation."""
+
+
+class MissingContextError(FastSproutError, LookupError):
+    """No value or provider is available for a context type."""
+
+
+class ContextTypeError(FastSproutError, TypeError):
+    """A context provider returned a different type."""
+
+
 def Context(  # noqa: N802  # Context follows the public Depends marker naming.
     provider: SchemaProvider | None = None,
 ) -> Any:
@@ -57,7 +74,7 @@ def context_values() -> dict[type[Schema], Schema]:
 
 def require_context_scope[Cache](cache: Cache | None) -> Cache:
     if cache is None:
-        raise RuntimeError("Context() requires an action invocation")
+        raise ContextScopeError("Context() requires an action invocation")
     return cache
 
 
@@ -68,7 +85,10 @@ def current_context() -> dict[type[Schema], Schema]:
 
 def context_value[T: Schema](annotation: type[T], value: Schema) -> T:
     if not isinstance(value, annotation):
-        raise TypeError(f"Context provider must return {annotation.__name__}")
+        raise ContextTypeError(
+            f"Context provider must return {annotation.__name__}, "
+            f"got {type(value).__name__}"
+        )
     return value
 
 
@@ -81,7 +101,7 @@ def resolve_context[T: Schema](
     if annotation in values:
         return context_value(annotation, values[annotation])
     if marker.provider is None:
-        raise LookupError(f"No context value for {annotation}")
+        raise MissingContextError(f"No context value for {annotation}")
     value = context_value(annotation, resolve_provider(marker.provider))
     values[annotation] = value
     return value
@@ -97,7 +117,7 @@ async def aresolve_context[T: Schema](
         return context_value(annotation, values[annotation])
     cache = require_context_scope(current_dependency_cache())
     if annotation in resolving_providers.get():
-        raise RuntimeError(f"Circular context dependency: {annotation}")
+        raise CircularContextError(f"Circular context dependency: {annotation}")
     lock: asyncio.Lock = cache.setdefault(
         (aresolve_context, annotation), asyncio.Lock()
     )
@@ -116,7 +136,7 @@ async def aresolve_context_value[T: Schema](
     if annotation in values:
         return context_value(annotation, values[annotation])
     if marker.provider is None:
-        raise LookupError(f"No context value for {annotation}")
+        raise MissingContextError(f"No context value for {annotation}")
     token = resolving_providers.set(resolving_providers.get() | {annotation})
     try:
         value = context_value(
