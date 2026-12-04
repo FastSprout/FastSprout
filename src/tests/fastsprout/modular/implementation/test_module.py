@@ -235,3 +235,26 @@ class TestModuleDeclaration:
         assert description == public.__help__() == "Independent public API."
         assert not isinstance(public, Facade)
         assert not isinstance(declaration, Module)
+
+
+async def test_falsy_provider_receives_module_settings() -> None:
+    # given
+    class Provider:
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self, settings: Settings = Depends()) -> Decimal:
+            return settings.unit_price
+
+    provider = Provider()
+
+    class PriceFacade(Facade):
+        def __init__(self, price: Decimal = Depends(provider)) -> None:
+            self.price = price
+
+    # when
+    async with Module(PriceFacade, Settings(unit_price=Decimal("7"))) as facade:
+        value = facade.price
+
+    # then
+    assert value == Decimal("7")

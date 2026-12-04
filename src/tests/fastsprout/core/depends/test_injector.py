@@ -250,3 +250,27 @@ async def test_dependencies_share_cache_only_within_one_operation():
         supplied=inspect.signature(execute).bind("delete"),
     )
     assert calls == ["source", "nested", "create", "source", "nested", "delete"]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_explicit_falsy_provider_is_used(asynchronous: bool) -> None:
+    # given
+    class Provider:
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self) -> int:
+            return 42
+
+    injector = DependencyInjector()
+    marker = Depends(Provider())
+
+    # when
+    value = (
+        await injector.aresolve(marker, int)
+        if asynchronous
+        else injector.resolve(marker, int)
+    )
+
+    # then
+    assert value == 42

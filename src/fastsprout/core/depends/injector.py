@@ -53,7 +53,9 @@ class DependencyInjector:
         return None, annotation
 
     def provider(self, marker: Any, annotation: Any) -> Callable[..., Any]:
-        dependency = marker.dependency or annotation
+        dependency = marker.dependency
+        if dependency is None:
+            dependency = annotation
         if not callable(dependency):
             raise DependencyTypeError(
                 "Depends() needs a provider or a callable annotation"
