@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from fastsprout.actions import Action, Service, action
-from fastsprout.core import Depends, Schema, dataclass
+from fastsprout.core import Depends, FastSproutError, Schema, dataclass
 from fastsprout.testing.core import given, then, when
 
 
@@ -74,6 +74,7 @@ class TestActionGroup:
         self, callable_instance: TypeError | None
     ) -> None:
         assert isinstance(callable_instance, TypeError)
+        assert isinstance(callable_instance, FastSproutError)
         assert "requires an async function or class" in str(callable_instance)
 
 

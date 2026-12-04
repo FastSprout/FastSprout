@@ -6,6 +6,7 @@ from types import MethodType
 from typing import Self, TypeGuard, get_type_hints, overload
 
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types import AsyncFunctionable, AsyncMethodable
 from fastsprout.core.types.schema import Schema
 
@@ -13,6 +14,10 @@ from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 
 __all__ = ["action", "decorate_action_group"]
+
+
+class ActionTypeError(FastSproutError, TypeError):
+    """An action declaration has an unsupported type."""
 
 
 class ActionGroupDependency[T]:
@@ -124,7 +129,7 @@ class ActionDecorator:
         if is_method(target):
             return MethodAction(target, dependencies=self.dependencies)
         if not inspect.iscoroutinefunction(target):
-            raise TypeError("@action requires an async function or class")
+            raise ActionTypeError("@action requires an async function or class")
         return FunctionAction(target, dependencies=self.dependencies)
 
 
