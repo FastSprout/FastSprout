@@ -11,3 +11,8 @@ Dependency configuration failures detected by FastSprout SHALL raise an error co
 #### Scenario: A synchronous invocation encounters an asynchronous provider
 - **WHEN** synchronous resolution receives an awaitable from a provider
 - **THEN** it closes a coroutine and raises a framework error compatible with TypeError and preserves the existing diagnostic
+
+#### Scenario: A chunk replacement target is ambiguous
+- **WHEN** a dependency returns a chunk and the invocation has zero or multiple chunk arguments
+- **THEN** it raises a framework error compatible with TypeError and preserves the existing diagnostic
+- **AND** it does not execute the guarded operation

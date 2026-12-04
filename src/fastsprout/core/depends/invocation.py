@@ -25,6 +25,7 @@ from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.core.types.protocols.ables import Hashable
 
 from .bindings import dependency_bindings, provider_key
+from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
 from .scope import async_invocation_scope, isolate_stream
@@ -79,7 +80,7 @@ class InvocationBindings:
             if isinstance(value, Chunk)
         ]
         if len(names) != 1:
-            raise TypeError(
+            raise DependencyTypeError(
                 "A Chunk result requires exactly one Chunk argument"
             )
         name = names[0]

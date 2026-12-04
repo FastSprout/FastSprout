@@ -8,6 +8,7 @@ from fastsprout.core import (
     Chunk,
     DependencyInjector,
     Depends,
+    FastSproutError,
     dataclass,
     inject_depends,
 )
@@ -260,6 +261,7 @@ class TestChunkReplacement:
     @then("ambiguous or missing chunk arguments reject the dependency result")
     def test_replacement_target(self, rejected: TypeError | None) -> None:
         assert isinstance(rejected, TypeError)
+        assert isinstance(rejected, FastSproutError)
         assert str(rejected) == (
             "A Chunk result requires exactly one Chunk argument"
         )

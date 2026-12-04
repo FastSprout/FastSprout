@@ -1,10 +1,10 @@
 ## Why
 
-Invalid dependency declarations and asynchronous providers used in synchronous calls raise bare TypeError, bypassing FastSprout error handling.
+Invalid dependency declarations, asynchronous providers used in synchronous calls, and ambiguous chunk replacements raise bare TypeError, bypassing FastSprout error handling.
 
 ## What Changes
 
-- Raise a framework error that remains compatible with TypeError for these dependency failures.
+- Raise a framework error that remains compatible with TypeError for these dependency failures, including invalid chunk replacement targets.
 - Preserve the existing diagnostic messages and close rejected coroutines.
 
 ## Capabilities
