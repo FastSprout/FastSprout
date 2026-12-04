@@ -90,7 +90,7 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
     ) -> None:
         super().__init__(function, dependencies=dependencies)
         self.providers: dict[type[Owner], FunctionAction[P, R]] = {}
-        self.bindings: WeakValueDictionary[MethodType, FunctionAction[P, R]] = (
+        self.bindings: WeakValueDictionary[int, FunctionAction[P, R]] = (
             WeakValueDictionary()
         )
 
@@ -98,12 +98,14 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
         self, instance: Owner | None, owner: type[Owner]
     ) -> FunctionAction[P, R]:
         if instance is not None:
-            method = MethodType(self.function, instance)
-            bound_action = self.bindings.get(method)
+            key = id(instance)
+            bound_action = self.bindings.get(key)
             if bound_action is None:
-                bound: Callable[P, Awaitable[R]] = method
+                bound: Callable[P, Awaitable[R]] = MethodType(
+                    self.function, instance
+                )
                 bound_action = FunctionAction(bound)
-                self.bindings[method] = bound_action
+                self.bindings[key] = bound_action
             return bound_action
         if owner not in self.providers:
             self.providers[owner] = FunctionAction(
