@@ -84,6 +84,10 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **THEN** the change checks run without duplicate review pipelines or repeated full merge/tag tests
 - **AND** package artifacts and test reports are available while documentation jobs remain optional
 
+#### Scenario: GitLab packages a module with a warm uv cache
+- **WHEN** GitLab builds the source distribution with the generated in-project uv cache
+- **THEN** the source distribution excludes the cache and the wheel builds from that distribution
+
 #### Scenario: Review a fork whose source branch is named development
 - **WHEN** a pull or merge request targets `main` from a fork's `development` branch
 - **THEN** the normal review checks run

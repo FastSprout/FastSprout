@@ -44,6 +44,22 @@ class TestAutomaticGit:
         assert Path(result.stdout.strip()) == project
         assert (project / ".git/hooks/pre-commit").is_file()
 
+    def test_ignores_ci_build_cache(self, git_project: Path) -> None:
+        # given
+        cache_file = ".uv-cache/archive-v0/example"
+
+        # when
+        result = subprocess.run(
+            ["git", "check-ignore", cache_file],
+            cwd=git_project,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+        # then
+        assert result.returncode == 0
+
     def test_existing_repository(self, tmp_path: Path) -> None:
         # given
         subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
