@@ -24,6 +24,7 @@ from fastsprout.core.depends.providers import (
     unbind_group_provider,
 )
 from fastsprout.core.depends.scope import (
+    InvocationResources,
     dependency_resources,
     invocation_scope,
     separate_invocations,
@@ -62,7 +63,7 @@ def register_activation(
     resources.callback(entry.clear)
 
 
-class ModuleResources(AsyncExitStack):
+class ModuleResources(InvocationResources):
     ready = False
     closed = False
 

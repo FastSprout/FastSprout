@@ -1,10 +1,18 @@
 """Track cached values that depend on an invocation resource."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
+from asyncio import create_task, current_task
+from collections.abc import Callable, Iterator
+from contextlib import (
+    AbstractAsyncContextManager,
+    AbstractContextManager,
+    contextmanager,
+)
+from contextvars import Context, ContextVar
+from types import TracebackType
 
 __all__ = [
+    "ContextAsyncResource",
+    "ContextResource",
     "read_cached",
     "resource_resolution",
     "resource_use",
@@ -53,3 +61,72 @@ def resource_resolution[V](
         cache[(resource_use, key)] = True
     elif cache_value:
         cache.pop((resource_use, key), None)
+
+
+def task_context() -> Context | None:
+    try:
+        task = current_task()
+    except RuntimeError:
+        return None
+    return None if task is None else task.get_context()
+
+
+class ContextResource[T]:
+    def __init__(
+        self,
+        manager: AbstractContextManager[T],
+        forget: Callable[[], object] | None = None,
+    ) -> None:
+        self.manager = manager
+        self.forget = forget
+        self.context = task_context()
+
+    def __enter__(self) -> T:
+        return self.manager.__enter__()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool | None:
+        try:
+            if self.context is None or self.context is task_context():
+                return self.manager.__exit__(exc_type, exc, traceback)
+            return self.context.run(
+                self.manager.__exit__, exc_type, exc, traceback
+            )
+        finally:
+            if self.forget is not None:
+                self.forget()
+
+
+class ContextAsyncResource[T]:
+    def __init__(
+        self,
+        manager: AbstractAsyncContextManager[T],
+        forget: Callable[[], object] | None = None,
+    ) -> None:
+        self.manager = manager
+        self.forget = forget
+        self.context = task_context()
+
+    async def __aenter__(self) -> T:
+        return await self.manager.__aenter__()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool | None:
+        async def close() -> bool | None:
+            try:
+                return await self.manager.__aexit__(exc_type, exc, traceback)
+            finally:
+                if self.forget is not None:
+                    self.forget()
+
+        if self.context is None or self.context is task_context():
+            return await close()
+        return await create_task(close(), context=self.context)

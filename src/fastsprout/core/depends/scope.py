@@ -1,4 +1,4 @@
-from asyncio import create_task, current_task
+from asyncio import current_task
 from collections.abc import (
     AsyncGenerator,
     AsyncIterator,
@@ -14,8 +14,7 @@ from contextlib import (
     asynccontextmanager,
     contextmanager,
 )
-from contextvars import Context, ContextVar
-from types import TracebackType
+from contextvars import ContextVar
 from typing import Any
 
 from fastsprout.core.exceptions import FastSproutError
@@ -23,19 +22,30 @@ from fastsprout.core.types.schema import Schema
 
 from .errors import DependencyScopeError
 from .providers import current_provider
-from .resource_tracking import resource_use, resource_used, uses_resource
+from .resource_tracking import (
+    ContextAsyncResource,
+    ContextResource,
+    resource_use,
+    resource_used,
+    uses_resource,
+)
 from .stream_worker import isolate_stream
 
 __all__ = [
+    "InvocationResources",
     "async_invocation_scope",
+    "cache_hit",
+    "cache_owner",
     "context_values",
     "current_dependency_cache",
     "dependency_resources",
     "invocation_scope",
     "isolate_stream",
+    "parent_cache",
     "resolve_sync_yield",
     "resolve_yield",
     "separate_invocations",
+    "shared_cache",
     "stream_invocation_scope",
 ]
 
@@ -47,77 +57,13 @@ dependency_resources: ContextVar[AsyncExitStack | None] = ContextVar(
 )
 
 
-def task_context() -> Context | None:
-    try:
-        task = current_task()
-    except RuntimeError:
-        return None
-    return None if task is None else task.get_context()
-
-
-class ContextResource[T]:
-    def __init__(
-        self,
-        manager: AbstractContextManager[T],
-        forget: Callable[[], object] | None = None,
-    ) -> None:
-        self.manager = manager
-        self.forget = forget
-        self.context = task_context()
-
-    def __enter__(self) -> T:
-        return self.manager.__enter__()
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> bool | None:
-        try:
-            if self.context is None or self.context is task_context():
-                return self.manager.__exit__(exc_type, exc, traceback)
-            return self.context.run(
-                self.manager.__exit__, exc_type, exc, traceback
-            )
-        finally:
-            if self.forget is not None:
-                self.forget()
-
-
-class ContextAsyncResource[T]:
-    def __init__(
-        self,
-        manager: AbstractAsyncContextManager[T],
-        forget: Callable[[], object] | None = None,
-    ) -> None:
-        self.manager = manager
-        self.forget = forget
-        self.context = task_context()
-
-    async def __aenter__(self) -> T:
-        return await self.manager.__aenter__()
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> bool | None:
-        async def close() -> bool | None:
-            try:
-                return await self.manager.__aexit__(exc_type, exc, traceback)
-            finally:
-                if self.forget is not None:
-                    self.forget()
-
-        if self.context is None or self.context is task_context():
-            return await close()
-        return await create_task(close(), context=self.context)
-
-
 class InvocationResources(AsyncExitStack):
     closed = False
+
+    def __init__(self, parent: "InvocationResources | None" = None) -> None:
+        super().__init__()
+        self.owner = current_task()
+        self.parent = parent
 
     def enter_context[T](self, cm: AbstractContextManager[T]) -> T:
         self.check_open()
@@ -128,6 +74,8 @@ class InvocationResources(AsyncExitStack):
             raise FastSproutError(
                 "Cannot acquire a resource after its invocation has closed"
             )
+        if self.parent is not None:
+            self.parent.check_open()
 
     async def enter_async_context[T](
         self, cm: AbstractAsyncContextManager[T]
@@ -204,11 +152,22 @@ def resolve_sync_yield[T](
 
 @asynccontextmanager
 async def async_invocation_scope() -> AsyncIterator[DependencyCache]:
-    with invocation_scope() as cache:
-        if dependency_resources.get() is not None:
+    parent_cache = current_dependency_cache()
+    inherited = dependency_resources.get()
+    child = (
+        inherited
+        if parent_cache is not None
+        and isinstance(inherited, InvocationResources)
+        and inherited.owner is not current_task()
+        else None
+    )
+    with invocation_scope(
+        parent=parent_cache if child is not None else None
+    ) as cache:
+        if child is None and dependency_resources.get() is not None:
             yield cache
             return
-        resources = InvocationResources()
+        resources = InvocationResources(child)
         token = dependency_resources.set(resources)
         try:
             async with resources:
@@ -220,6 +179,10 @@ async def async_invocation_scope() -> AsyncIterator[DependencyCache]:
 
 class InvocationCache(dict[object, Any]):
     active = True
+
+    def __init__(self, parent: DependencyCache | None) -> None:
+        super().__init__()
+        self.parent = parent
 
 
 dependency_cache: ContextVar[DependencyCache | None] = ContextVar(
@@ -241,13 +204,15 @@ def separate_invocations() -> Iterator[None]:
 
 
 @contextmanager
-def invocation_scope(*, isolate: bool = False) -> Iterator[DependencyCache]:
+def invocation_scope(
+    *, isolate: bool = False, parent: DependencyCache | None = None
+) -> Iterator[DependencyCache]:
     previous = dependency_cache.get()
     stale = isinstance(previous, InvocationCache) and not previous.active
-    if previous is not None and not isolate and not stale:
+    if previous is not None and parent is None and not isolate and not stale:
         yield previous
         return
-    cache = InvocationCache()
+    cache = InvocationCache(parent)
     token = dependency_cache.set(cache)
     resources_token = dependency_resources.set(None) if stale else None
     try:
@@ -269,6 +234,34 @@ def current_dependency_cache() -> DependencyCache | None:
     )
 
 
+def parent_cache(cache: DependencyCache) -> DependencyCache | None:
+    parent = cache.parent if isinstance(cache, InvocationCache) else None
+    if isinstance(parent, InvocationCache) and not parent.active:
+        return None
+    return parent
+
+
+def cache_hit(
+    cache: DependencyCache, key: object, enabled: bool
+) -> DependencyCache | None:
+    current: DependencyCache | None = cache if enabled else None
+    while current is not None:
+        if key in current:
+            return current
+        current = parent_cache(current)
+    return None
+
+
+def shared_cache(cache: DependencyCache) -> DependencyCache:
+    while (parent := parent_cache(cache)) is not None:
+        cache = parent
+    return cache
+
+
+def cache_owner(cache: DependencyCache, key: object) -> DependencyCache:
+    return cache if uses_resource(cache, key) else shared_cache(cache)
+
+
 def context_values(cache: DependencyCache) -> dict[type[Schema], Schema]:
     return cache.setdefault(context_values, {})
 
@@ -276,16 +269,15 @@ def context_values(cache: DependencyCache) -> dict[type[Schema], Schema]:
 @asynccontextmanager
 async def stream_invocation_scope() -> AsyncIterator[None]:
     parent = current_dependency_cache()
-    inherited = (
-        {
-            annotation: value
-            for annotation, value in context_values(parent).items()
-            if not uses_resource(parent, annotation)
-        }
-        if parent is not None
-        else {}
-    )
+    snapshot: dict[type[Schema], Schema] = {}
+    seen: set[type[Schema]] = set()
+    while parent is not None:
+        for annotation, value in context_values(parent).items():
+            if annotation not in seen and not uses_resource(parent, annotation):
+                snapshot[annotation] = value
+            seen.add(annotation)
+        parent = parent_cache(parent)
     with separate_invocations():
         async with async_invocation_scope() as cache:
-            context_values(cache).update(inherited)
+            context_values(cache).update(snapshot)
             yield

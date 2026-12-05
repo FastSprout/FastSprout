@@ -54,8 +54,12 @@ async def test_nested_resource_cleanup_uses_its_owner(
     resource = partial(observed_resource, seen)
 
     async def async_resource() -> AsyncIterator[int]:
-        with contextmanager(resource)() as value:
-            yield value
+        task = asyncio.current_task()
+        try:
+            with contextmanager(resource)() as value:
+                yield value
+        finally:
+            assert asyncio.current_task() is task
 
     supplied: int = Depends(async_resource if asynchronous else resource)
 
@@ -86,7 +90,7 @@ async def test_nested_resource_cleanup_uses_its_owner(
     assert seen == [
         ("orders", None),
         ("catalog", None),
-        ("catalog", failure),
+        ("catalog", None if child_task else failure),
         ("orders", failure),
     ]
 
@@ -96,7 +100,11 @@ class PendingCatalog(Facade):
         self.pending = pending
 
 
-async def test_resource_finishing_after_module_close_is_not_delivered() -> None:
+@pytest.mark.parametrize("direct", [False, True])
+async def test_resource_finishing_after_module_close_is_not_delivered(
+    direct: bool,
+) -> None:
+    # given
     opening = asyncio.Event()
     release = asyncio.Event()
     closed: list[tuple[BaseException | None, bool]] = []
@@ -116,14 +124,18 @@ async def test_resource_finishing_after_module_close_is_not_delivered() -> None:
             f"Action received a resource after module shutdown: {value}"
         )
 
-    async def provide() -> PendingCatalog:
-        pending = asyncio.create_task(child())
-        await opening.wait()
-        return PendingCatalog(pending)
-
     def configure(injector: DependencyInjector) -> None:
+        async def provide() -> PendingCatalog:
+            resolve = (
+                injector.aresolve(Depends(resource), int) if direct else child()
+            )
+            pending = asyncio.create_task(resolve)
+            await opening.wait()
+            return PendingCatalog(pending)
+
         injector.dependency_providers[PendingCatalog] = provide
 
+    # when
     async with asyncio.timeout(3):
         async with Module(PendingCatalog, configure=configure) as catalog:
             assert not catalog.pending.done()
@@ -131,4 +143,5 @@ async def test_resource_finishing_after_module_close_is_not_delivered() -> None:
         with pytest.raises(FastSproutError, match="module has closed") as error:
             await catalog.pending
 
+    # then
     assert closed == [(error.value, True)]

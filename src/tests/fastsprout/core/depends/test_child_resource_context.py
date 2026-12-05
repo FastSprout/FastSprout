@@ -8,7 +8,7 @@ from contextvars import ContextVar
 import pytest
 
 from fastsprout.actions import action
-from fastsprout.core import Depends
+from fastsprout.core import Depends, inject_depends
 
 type Resource = Callable[[], Iterator[int] | AsyncIterator[int]]
 type ResourceState = tuple[
@@ -57,6 +57,7 @@ class TestChildResourceContext:
         async def parent() -> int:
             result = await asyncio.create_task(child())
             assert variable.get() == "unset"
+            assert closed == [("owned", None)]
             return result
 
         # when
@@ -67,7 +68,7 @@ class TestChildResourceContext:
         assert closed == [("owned", None)]
         assert variable.get() == "unset"
 
-    async def test_parent_failure_reaches_child_resource(
+    async def test_late_parent_failure_does_not_reach_child_resource(
         self, resource_state: ResourceState
     ) -> None:
         # given
@@ -89,10 +90,11 @@ class TestChildResourceContext:
 
         # then
         assert caught.value is error
-        assert closed == [("owned", error)]
+        assert closed == [("owned", None)]
 
-    async def test_cancelled_parent_forwards_error(
-        self, resource_state: ResourceState
+    @pytest.mark.parametrize("cancel_child", [False, True])
+    async def test_cancellation_reaches_only_live_child_resource(
+        self, resource_state: ResourceState, cancel_child: bool
     ) -> None:
         # given
         resource, _, closed = resource_state
@@ -100,6 +102,9 @@ class TestChildResourceContext:
 
         @action
         async def child(value: int = Depends(resource)) -> int:
+            if cancel_child:
+                ready.set()
+                await asyncio.Event().wait()
             return value
 
         @action
@@ -108,16 +113,15 @@ class TestChildResourceContext:
             ready.set()
             await asyncio.Event().wait()
 
+        # when
         task = asyncio.create_task(parent())
         await ready.wait()
-
-        # when
         task.cancel()
         with pytest.raises(asyncio.CancelledError) as caught:
             await task
 
         # then
-        assert closed == [("owned", caught.value)]
+        assert closed == [("owned", caught.value if cancel_child else None)]
 
     @pytest.mark.parametrize("asynchronous", [False, True])
     async def test_same_context_cleanup_stays_in_current_task(
@@ -156,7 +160,7 @@ class TestChildResourceContext:
         assert tasks == [caller, caller]
 
     @pytest.mark.parametrize("asynchronous", [False, True])
-    async def test_cleanup_error_preserves_parent_failure(
+    async def test_cleanup_error_preserves_child_failure(
         self, asynchronous: bool
     ) -> None:
         # given
@@ -185,13 +189,13 @@ class TestChildResourceContext:
         resource: Resource = async_resource if asynchronous else sync_resource
 
         @action
-        async def child(value: int = Depends(resource)) -> int:
-            return value
+        async def child(value: int = Depends(resource)) -> None:
+            assert value == 7
+            raise original
 
         @action
         async def parent() -> None:
             await asyncio.create_task(child())
-            raise original
 
         # when
         with pytest.raises(RuntimeError) as caught:
@@ -201,21 +205,47 @@ class TestChildResourceContext:
         assert caught.value is cleanup
         assert cleanup.__context__ is original
 
-    async def test_parent_reuses_child_resource_while_it_is_open(
-        self, resource_state: ResourceState
+    @pytest.mark.parametrize("parent_first", [False, True])
+    async def test_only_child_can_reuse_open_parent_resource(
+        self, resource_state: ResourceState, parent_first: bool
     ) -> None:
         resource, _, closed = resource_state
 
         @action
         async def read(value: int = Depends(resource)) -> int:
-            assert not closed
             return value
 
         @action
         async def parent() -> None:
+            if parent_first:
+                assert await read() == 7
             assert await asyncio.create_task(read()) == 7
+            assert len(closed) == (0 if parent_first else 1)
             assert await read() == 7
 
         await parent()
 
+        assert closed == [("owned", None)] * (1 if parent_first else 2)
+
+    async def test_direct_resolution_keeps_acquisition_context(
+        self, resource_state: ResourceState
+    ) -> None:
+        # given
+        resource, variable, closed = resource_state
+
+        @action
+        async def parent() -> None:
+            assert (
+                await asyncio.create_task(
+                    inject_depends.aresolve(Depends(resource), int)
+                )
+                == 7
+            )
+            assert not closed
+
+        # when
+        await parent()
+
+        # then
         assert closed == [("owned", None)]
+        assert variable.get() == "unset"

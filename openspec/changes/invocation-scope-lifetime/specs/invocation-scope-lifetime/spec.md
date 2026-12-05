@@ -2,7 +2,7 @@
 
 ### Requirement: Inherited invocation state expires with its owner
 
-An action started after the invocation from which its task inherited context has ended SHALL use a fresh dependency cache and resource scope. Nested calls while that invocation remains active SHALL continue to share its state.
+An action started after the invocation from which its task inherited context has ended SHALL use a fresh dependency cache and resource scope. Nested calls in the same task SHALL continue to share the active invocation state.
 
 #### Scenario: An asynchronous child starts after its parent action
 - **WHEN** a child task starts an action after its parent action has closed
@@ -38,8 +38,8 @@ An action started after the invocation from which its task inherited context has
 #### Scenario: Concurrent actions acquire uncached resources
 - **WHEN** concurrent actions in one invocation resolve an async resource with `use_cache=False`
 - **THEN** acquisition does not wait on a lock for sharing a cached result
-- **AND** each acquired resource closes at invocation exit in its acquisition context
-- **AND** cached calls continue to reuse one acquisition
+- **AND** each acquired resource closes at the exit of the invocation that opened it
+- **AND** cached calls in the same task continue to reuse one acquisition
 
 #### Scenario: An acquisition finishes after its invocation closes
 - **WHEN** an async dependency in a child task finishes opening after its invocation closes

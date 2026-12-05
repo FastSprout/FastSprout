@@ -1,12 +1,12 @@
 ## Why
 
-An awaited child task can acquire an invocation resource whose cleanup runs after the child returns. Closing that resource in the parent's context can make a ContextVar token impossible to reset and replace the original result or error.
+An awaited child task can acquire a yield dependency whose cleanup must run before that task exits. Running cleanup later in the parent can fail even if it uses the child's ContextVar context.
 
 ## What Changes
 
-- Close synchronous and asynchronous yield dependencies in the task context that acquired them when cleanup crosses task contexts.
-- Preserve the original cleanup order, exceptions, suppression and cancellation.
-- Keep the separate active-child lifetime problem open.
+- Close yield dependencies opened by a child action in that task before the action returns.
+- Share resource-free cached dependencies and request context with an active parent. Keep child-opened resources and resource-dependent values in the child.
+- Deliver child errors and cancellation to child resources. Later parent failures do not reach resources that already closed.
 
 ## Capabilities
 

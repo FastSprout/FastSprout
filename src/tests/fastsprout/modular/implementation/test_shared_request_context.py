@@ -3,8 +3,11 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+import pytest
+
 from fastsprout.actions import action
 from fastsprout.core import Context, Schema, dataclass
+from fastsprout.core.context import current_context
 from fastsprout.modular import Facade, Module
 
 
@@ -13,7 +16,8 @@ class Request(Schema):
     label: str
 
 
-async def test_context_flows_across_module_owners() -> None:
+@pytest.mark.parametrize("child_task", [False, True])
+async def test_context_flows_across_module_owners(child_task: bool) -> None:
     closed: list[Request] = []
 
     async def open_request(label: str) -> AsyncIterator[Request]:
@@ -30,6 +34,7 @@ async def test_context_flows_across_module_owners() -> None:
         @action
         async def price(self, request: Request = current) -> Request:
             await asyncio.sleep(0)
+            assert current_context() == {Request: request}
             return request
 
     class Orders(Facade):
@@ -37,7 +42,11 @@ async def test_context_flows_across_module_owners() -> None:
         async def quote(
             self, catalog: Catalog, request: Request = current
         ) -> Request:
-            assert await catalog.price() is request
+            price = catalog.price()
+            assert (
+                await (asyncio.create_task(price) if child_task else price)
+                is request
+            )
             assert not any(value is request for value in closed)
             return request
 

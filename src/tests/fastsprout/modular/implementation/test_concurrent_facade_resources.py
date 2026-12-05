@@ -18,12 +18,10 @@ class Settings(BaseSettings):
 
 @pytest.mark.parametrize("use_cache", [False, True])
 async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
-    ready = asyncio.Event()
     owner: ContextVar[int] = ContextVar("resource_owner")
     opened: list[tuple[int, str]] = []
-    acquired: list[tuple[int, str]] = []
     closed: list[tuple[int, str]] = []
-    expected_count = 1 if use_cache else 2
+    expected_count = 2 if use_cache else 4
 
     async def resource(
         settings: Settings = Depends(),
@@ -33,35 +31,40 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
         token = owner.set(index)
         opened.append(value)
         try:
-            if len(opened) == expected_count:
-                ready.set()
-            await ready.wait()
-            acquired.append(value)
+            await asyncio.sleep(0)
             yield value
         finally:
             assert owner.get() == index
             owner.reset(token)
             closed.append(value)
 
-    dependency: tuple[int, str] = Depends(resource, use_cache=use_cache)
+    lease: tuple[int, str] = Depends(resource, use_cache=use_cache)
+
+    async def provide(value: tuple[int, str] = lease) -> tuple[int, str]:
+        return value
+
+    dependency: tuple[int, str] = Depends(provide, use_cache=use_cache)
 
     class Catalog(Facade):
         @action
         async def read(
-            self, value: tuple[int, str] = dependency
-        ) -> tuple[int, str]:
-            return value
+            self,
+            first: tuple[int, str] = dependency,
+            second: tuple[int, str] = lease,
+        ) -> tuple[tuple[int, str], tuple[int, str]]:
+            assert first not in closed and second not in closed
+            assert (first == second) is use_cache
+            return first, second
 
         @action
-        async def both(self) -> list[tuple[int, str]]:
+        async def both(self) -> list[tuple[tuple[int, str], tuple[int, str]]]:
             results = await asyncio.gather(self.read(), self.read())
-            assert not closed
+            assert sorted(closed) == opened
             return list(results)
 
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         async with asyncio.timeout(2):
             values = await catalog.both()
 
-    assert values == [(0, "catalog"), (expected_count - 1, "catalog")]
+    assert {first for first, _ in values} == {(0, "catalog"), (1, "catalog")}
     assert len(opened) == expected_count
-    assert closed == list(reversed(acquired))

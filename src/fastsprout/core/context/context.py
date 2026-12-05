@@ -13,8 +13,11 @@ from fastsprout.core.depends.resource_tracking import (
     uses_resource,
 )
 from fastsprout.core.depends.scope import (
+    cache_owner,
     context_values,
     current_dependency_cache,
+    parent_cache,
+    shared_cache,
 )
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
@@ -72,7 +75,8 @@ class ContextTypeError(FastSproutError, TypeError):
 @contextmanager
 def resolving_context(annotation: type[Schema]) -> Iterator[None]:
     cache = require_context_scope(current_dependency_cache())
-    resolution = (cache.setdefault(resolving_providers, object()), annotation)
+    common = shared_cache(cache)
+    resolution = (common.setdefault(resolving_providers, object()), annotation)
     if any(resolution in active for active in resolving_providers.get()):
         raise CircularContextError(f"Circular context dependency: {annotation}")
     active = [resolution]
@@ -100,15 +104,26 @@ def require_context_scope[Cache](cache: Cache | None) -> Cache:
 
 def current_context() -> dict[type[Schema], Schema]:
     cache = require_context_scope(current_dependency_cache())
-    return context_values(cache)
+    values = context_values(cache)
+    if (parent := parent_cache(cache)) is None:
+        return values
+    inherited = values.copy()
+    while parent is not None:
+        for annotation, value in context_values(parent).items():
+            inherited.setdefault(annotation, value)
+        parent = parent_cache(parent)
+    return inherited
 
 
-def cached_context[T: Schema](annotation: type[T], value: Schema) -> T:
-    if uses_resource(
-        require_context_scope(current_dependency_cache()), annotation
-    ):
-        resource_used()
-    return context_value(annotation, value)
+def cached_context[T: Schema](annotation: type[T]) -> T | None:
+    cache = require_context_scope(current_dependency_cache())
+    while cache is not None:
+        if (value := context_values(cache).get(annotation)) is not None:
+            if uses_resource(cache, annotation):
+                resource_used()
+            return context_value(annotation, value)
+        cache = parent_cache(cache)
+    return None
 
 
 def context_value[T: Schema](annotation: type[T], value: Schema) -> T:
@@ -125,15 +140,14 @@ def resolve_context[T: Schema](
     annotation: type[T],
     resolve_provider: Callable[[SchemaProvider], Schema],
 ) -> T:
-    values = current_context()
-    if annotation in values:
-        return cached_context(annotation, values[annotation])
+    if (value := cached_context(annotation)) is not None:
+        return value
     if marker.provider is None:
         raise MissingContextError(f"No context value for {annotation}")
     cache = require_context_scope(current_dependency_cache())
     with resolving_context(annotation), resource_resolution(cache, annotation):
         value = context_value(annotation, resolve_provider(marker.provider))
-        values[annotation] = value
+        context_values(cache_owner(cache, annotation))[annotation] = value
         return value
 
 
@@ -142,23 +156,21 @@ async def aresolve_context[T: Schema](
     annotation: type[T],
     resolve_provider: Callable[[SchemaProvider], Awaitable[Schema]],
 ) -> T:
-    values = current_context()
-    if annotation in values:
-        return cached_context(annotation, values[annotation])
+    if (value := cached_context(annotation)) is not None:
+        return value
     cache = require_context_scope(current_dependency_cache())
-    lock: asyncio.Lock = cache.setdefault(
+    lock: asyncio.Lock = shared_cache(cache).setdefault(
         (aresolve_context, annotation), asyncio.Lock()
     )
     with resolving_context(annotation):
         async with lock:
-            values = current_context()
-            if annotation in values:
-                return cached_context(annotation, values[annotation])
+            if (value := cached_context(annotation)) is not None:
+                return value
             if marker.provider is None:
                 raise MissingContextError(f"No context value for {annotation}")
             with resource_resolution(cache, annotation):
                 value = context_value(
                     annotation, await resolve_provider(marker.provider)
                 )
-            values[annotation] = value
+            context_values(cache_owner(cache, annotation))[annotation] = value
             return value

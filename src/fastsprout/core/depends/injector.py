@@ -1,5 +1,5 @@
-import asyncio
 import inspect
+from asyncio import Lock
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from functools import wraps
@@ -33,6 +33,8 @@ from .resolver import DependencyResolvable
 from .resource_tracking import read_cached, resource_resolution
 from .scope import (
     async_invocation_scope,
+    cache_hit,
+    cache_owner,
     current_dependency_cache,
     invocation_scope,
 )
@@ -46,8 +48,6 @@ class DependencyInjector:
     def __init__(self) -> None:
         self.dependency_providers: ProviderMap = {}
         self.dependency_overrides: ProviderMap = {}
-
-    marker: MarkerReader = staticmethod(dependency_marker)
 
     def provider(self, marker: Any, annotation: Any) -> Callable[..., Any]:
         dependency = marker.dependency
@@ -90,6 +90,7 @@ class DependencyInjector:
                     key = key or nested
             return key
 
+    marker: MarkerReader = staticmethod(dependency_marker)
     call_sync: SyncProviderCall = staticmethod(call_sync)
     call_async: AsyncProviderCall = staticmethod(call_async)
 
@@ -148,8 +149,8 @@ class DependencyInjector:
                 provider,
                 injector.dependency_key(provider, cache=cache),
             )
-            if marker.use_cache and key in cache:
-                return read_cached(cache, key)
+            if (hit := cache_hit(cache, key, marker.use_cache)) is not None:
+                return read_cached(hit, key)
             identity = (id(provider), current_provider.get())
             enter_provider(identity, active, detail=provider)
             try:
@@ -162,7 +163,7 @@ class DependencyInjector:
                         )
                     value = self.call_sync(provider, bound)
                 if marker.use_cache:
-                    cache[key] = value
+                    cache_owner(cache, key)[key] = value
                 return value
             finally:
                 active.remove(identity)
@@ -198,12 +199,13 @@ class DependencyInjector:
             enter_provider(identity, active, detail=provider)
             try:
                 async with (
-                    cache.setdefault((key, "lock"), asyncio.Lock())
+                    cache_owner(cache, key).setdefault((key, "lock"), Lock())
                     if marker.use_cache
                     else nullcontext()
                 ):
-                    if marker.use_cache and key in cache:
-                        return read_cached(cache, key)
+                    hit = cache_hit(cache, key, marker.use_cache)
+                    if hit is not None:
+                        return read_cached(hit, key)
                     with resource_resolution(
                         cache, key, cache_value=marker.use_cache
                     ):
@@ -219,7 +221,7 @@ class DependencyInjector:
                             key=key,
                         )
                     if marker.use_cache:
-                        cache[key] = value
+                        cache_owner(cache, key)[key] = value
                     return value
             finally:
                 active.remove(identity)
