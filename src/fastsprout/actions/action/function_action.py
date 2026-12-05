@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from copy import copy
 from inspect import Signature, signature
 from types import MethodType
 from typing import Concatenate
@@ -12,6 +13,12 @@ from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.depends.invocation import (
     DependencyOwnable,
     with_dependencies,
+)
+from fastsprout.core.depends.providers import (
+    check_group_owner,
+    group_provider,
+    has_group_provider,
+    use_group_provider,
 )
 
 __all__ = ["FunctionAction", "GroupFunctionAction", "MethodAction"]
@@ -29,7 +36,10 @@ class FunctionAction[**P, R]:
     ) -> None:
         self.dependencies: Sequence[DependsClass] = dependencies
         self.target: Callable[P, Awaitable[R]] = function
-        self.binding_owner: object | None = None
+        self.bound_owner: object | None = None
+        self.owner_bindings: (
+            WeakValueDictionary[int, FunctionAction[P, R]] | None
+        ) = None
         self.function: Callable[P, Awaitable[R]] = with_dependencies(
             function, dependencies
         )
@@ -37,8 +47,38 @@ class FunctionAction[**P, R]:
             function if source is None else source
         )
 
+    @property
+    def binding_owner(self) -> object | None:
+        source = self.__wrapped__
+        receiver = self.bound_owner
+        if isinstance(source, FunctionAction) and has_group_provider(
+            owner := source.binding_owner
+        ):
+            if (
+                receiver is not owner
+                and (provider := group_provider(receiver)) is not None
+            ):
+                check_group_owner(owner, provider, type(receiver).__qualname__)
+            return owner
+        return receiver
+
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        return await self.function(*args, **kwargs)
+        with use_group_provider(self.binding_owner):
+            return await self.function(*args, **kwargs)
+
+    def bind_owner(self, owner: object) -> FunctionAction[P, R]:
+        if self.bound_owner is not None:
+            return self
+        if self.owner_bindings is None:
+            self.owner_bindings = WeakValueDictionary()
+        key = id(owner)
+        bound = self.owner_bindings.get(key)
+        if bound is None:
+            bound = copy(self)
+            bound.bound_owner = owner
+            bound.owner_bindings = None
+            self.owner_bindings[key] = bound
+        return bound
 
     @property
     def dependency(self) -> DependsClass:
@@ -61,7 +101,12 @@ class GroupFunctionAction[**P, R](FunctionAction[P, R]):
     def __get__[Owner](
         self, instance: Owner | None, owner: type[Owner] | None = None
     ) -> FunctionAction[P, R]:
-        if isinstance(instance, DependencyOwnable) and instance.dependencies:
+        if instance is not None:
+            if (
+                not isinstance(instance, DependencyOwnable)
+                or not instance.dependencies
+            ):
+                return self.bind_owner(instance)
             dependencies = (*instance.dependencies, *self.dependencies)
             key = (id(instance), *(id(marker) for marker in dependencies))
             bound = self.bindings.get(key)
@@ -71,7 +116,7 @@ class GroupFunctionAction[**P, R](FunctionAction[P, R]):
                     dependencies=dependencies,
                     source=self.__wrapped__,
                 )
-                bound.binding_owner = instance
+                bound.bound_owner = instance
                 self.bindings[key] = bound
             return bound
         return self
@@ -125,6 +170,7 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
                     self.function, instance
                 )
                 bound_action = FunctionAction(bound)
+                bound_action.bound_owner = instance
                 self.bindings[key] = bound_action
             return bound_action
         if owner not in self.providers:

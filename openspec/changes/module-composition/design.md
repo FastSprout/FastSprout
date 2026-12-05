@@ -1,6 +1,6 @@
 # Design
 
-Adapters select modules with `include` and Boot receives the adapters. `Boot` is exported from `fastsprout.boot.implementation`; importing the existing public protocols from `fastsprout.boot` continues to leave the implementation unloaded. Boot reads installed distribution requirements and the `fastsprout.modules` and `fastsprout.implementations` entry points to identify local module dependencies. It does not copy the package dependency graph into Module or forward settings through adapters.
+Adapters select modules with `include` and Boot receives the adapters. `Boot` is lazily exported from `fastsprout.boot`; importing the existing public protocols from `fastsprout.boot` continues to leave the implementation unloaded. Boot reads installed distribution requirements and the `fastsprout.modules` and `fastsprout.implementations` entry points to identify local module dependencies. It does not copy the package dependency graph into Module or forward settings through adapters.
 
 ModuleGraphable lives in the composition protocol module and is used only by Boot internals. CompositionHostable and ModuleGraphable describe the capabilities used by the implementation; independent classes can implement them without inheritance. Entry-point names are declared once in Boot constants. Loaded values are checked against the facade and module contracts before use, and matching does not assume a shared import prefix.
 

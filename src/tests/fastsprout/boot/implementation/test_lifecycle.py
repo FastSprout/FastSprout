@@ -17,6 +17,7 @@ from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.modular import Facadeable, Moduleable
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
+type ExitMode = Literal["normal", "failure", "cancel", "peer_cancel"]
 
 
 class Adapter:
@@ -34,10 +35,12 @@ class Adapter:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("exit_mode", ["normal", "failure", "cancel"])
+@pytest.mark.parametrize(
+    "exit_mode", ["normal", "failure", "cancel", "peer_cancel"]
+)
 async def test_adapters_stop_before_shared_resources_close(
     installed_modules: Path,
-    exit_mode: Literal["normal", "failure", "cancel"],
+    exit_mode: ExitMode,
 ) -> None:
     # given
     package = import_module("example_a")
@@ -72,12 +75,10 @@ async def test_adapters_stop_before_shared_resources_close(
 
     # then
     assert package.events == ["open", "init", "adapter stopped", "close"]
-    assert result.cancelled() is (exit_mode == "cancel")
+    assert result.cancelled() is (exit_mode in {"cancel", "peer_cancel"})
 
 
-async def wait_for_boot(
-    boot: Boot, exit_mode: Literal["normal", "failure", "cancel"]
-) -> None:
+async def wait_for_boot(boot: Boot, exit_mode: ExitMode) -> None:
     if exit_mode == "failure":
         with pytest.RaisesGroup(
             pytest.RaisesExc(FastSproutError, match="adapter failed")
@@ -87,9 +88,11 @@ async def wait_for_boot(
         await boot.run()
 
 
-def finish_peer(exit_mode: Literal["normal", "failure", "cancel"]) -> None:
+def finish_peer(exit_mode: ExitMode) -> None:
     if exit_mode == "failure":
         raise FastSproutError("adapter failed")
+    if exit_mode == "peer_cancel":
+        raise asyncio.CancelledError
 
 
 class Lease:

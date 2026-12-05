@@ -34,3 +34,33 @@ An action started after the invocation from which its task inherited context has
 #### Scenario: A task outlives a synchronous invocation
 - **WHEN** a task created during a synchronous invocation starts another action after that invocation closes
 - **THEN** the action resolves its own dependency values
+
+#### Scenario: Concurrent actions acquire uncached resources
+- **WHEN** concurrent actions in one invocation resolve an async resource with `use_cache=False`
+- **THEN** acquisition does not wait on a lock for sharing a cached result
+- **AND** each acquired resource closes at invocation exit in its acquisition context
+- **AND** cached calls continue to reuse one acquisition
+
+#### Scenario: An acquisition finishes after its invocation closes
+- **WHEN** an async dependency in a child task finishes opening after its invocation closes
+- **THEN** the action receives a FastSprout error instead of the resource
+- **AND** the dependency closes in the task that acquired it
+
+#### Scenario: An in-flight dependency reaches acquisition after shutdown
+- **WHEN** asynchronous prerequisite resolution resumes after its invocation or module's resource scope has closed
+- **THEN** a synchronous or asynchronous yield dependency is not opened and the caller receives a FastSprout error
+- **AND** a new invocation can still open and close its own dependencies
+
+#### Scenario: An in-flight child requests a previously cached resource after shutdown
+- **WHEN** a child resumes dependency injection after the invocation has finished cleaning up
+- **THEN** it cannot receive a cached resource that the invocation already closed
+- **AND** requests before shutdown can continue to share the open resource
+
+#### Scenario: An invocation is still cleaning up other resources
+- **WHEN** a provider's cached yield resource finishes closing while the invocation is still open for cleanup
+- **THEN** a later request cannot receive that cached resource
+- **AND** requests before that resource closes still share it, including its own cleanup action
+
+#### Scenario: A yield dependency has no invocation scope
+- **WHEN** a caller resolves a yield dependency without an active asynchronous resource scope
+- **THEN** the dependency does not open and the error is both a FastSprout error and a RuntimeError

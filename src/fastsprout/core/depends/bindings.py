@@ -1,28 +1,65 @@
-"""Optional argument bindings for nested dependency resolution."""
+"""Bind dependency arguments and invoke prepared providers."""
 
-from collections.abc import Callable, Iterator
+import inspect
+from collections.abc import AsyncGenerator, Callable, Generator, Iterator
 from collections.abc import Hashable as RuntimeHashable
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import partial
 from inspect import BoundArguments, Signature
 from types import BuiltinFunctionType, FunctionType, MethodType
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.protocols.ables import Hashable
 
-from .scope import current_dependency_cache
+from .annotations import provider_hints, provider_signature
+from .errors import DependencyTypeError
+from .marker import DependsClass
+from .resolver import DependencyResolvable
+from .scope import current_dependency_cache, resolve_yield
 
 __all__ = [
+    "AsyncProviderCall",
     "DependencyBindable",
+    "MarkerReader",
+    "SyncProviderCall",
     "bind_arguments",
+    "bind_forwarded",
     "cache_key",
+    "call_async",
+    "call_sync",
     "dependency_bindings",
     "dependency_key",
     "enter_provider",
+    "forwarded_values",
+    "prepare_arguments",
     "provider_key",
 ]
+
+
+class MarkerReader(Protocol):
+    def __call__(
+        self, parameter: inspect.Parameter, annotation: Any
+    ) -> tuple[Any, Any]: ...
+
+
+class SyncProviderCall(Protocol):
+    def __call__(
+        self, provider: Callable[..., Any], bound: BoundArguments
+    ) -> Any: ...
+
+
+class AsyncProviderCall(Protocol):
+    async def __call__(
+        self,
+        provider: Callable[..., Any],
+        bound: BoundArguments,
+        *,
+        cache: dict[object, Any] | None = None,
+        key: object = None,
+    ) -> Any: ...
 
 
 class IdentityKey[T]:
@@ -119,3 +156,107 @@ def enter_provider[Provider, R](
         )
         raise CircularDependencyError(f"Circular dependency: {name}")
     active.add(provider)
+
+
+def forwarded_values(
+    supplied: inspect.BoundArguments | None,
+) -> dict[str, object]:
+    if supplied is None:
+        return {}
+    return {
+        name: value
+        for name, value in supplied.arguments.items()
+        if name != "self"
+        and not isinstance(value, DependsClass | DependencyResolvable)
+    }
+
+
+def bind_forwarded(
+    bound: inspect.BoundArguments,
+    forwarded: dict[str, object],
+    marker_for: MarkerReader,
+) -> None:
+    parameters = bound.signature.parameters
+    for name in parameters.keys() & forwarded.keys():
+        parameter = parameters[name]
+        marker, _ = marker_for(parameter, parameter.annotation)
+        if marker is None or (
+            isinstance(marker, DependsClass) and marker.dependency is None
+        ):
+            bound.arguments.setdefault(name, forwarded[name])
+
+
+def prepare_arguments(
+    function: Callable[..., Any],
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+    supplied: inspect.BoundArguments | None = None,
+    *,
+    cache: dict[object, Any] | None,
+    marker_for: MarkerReader,
+    bind_forwarded: Callable[[inspect.BoundArguments, dict[str, object]], None],
+) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
+    try:
+        target = inspect.unwrap(function)
+        signature = provider_signature(function, target)
+    except (TypeError, ValueError) as error:
+        name = getattr(function, "__qualname__", type(function).__qualname__)
+        raise FastSproutError(
+            f"Cannot inspect dependency provider {name}: {error}"
+        ) from error
+    bound = signature.bind_partial(*args, **kwargs)
+    forwarded = forwarded_values(supplied)
+    hints = provider_hints(
+        function,
+        target,
+        signature,
+        bound.arguments,
+        cache,
+        forwarded=forwarded.keys(),
+    )
+    parameters = [
+        parameter.replace(annotation=hints.get(name, parameter.annotation))
+        for name, parameter in signature.parameters.items()
+    ]
+    bound = inspect.BoundArguments(
+        signature.replace(parameters=parameters), bound.arguments
+    )
+    bind_forwarded(bound, forwarded)
+    bind_arguments(bound)
+    dependencies = []
+    for name, parameter in signature.parameters.items():
+        if name in bound.arguments:
+            continue
+        marker, value_type = marker_for(
+            parameter, hints.get(name, parameter.annotation)
+        )
+        if marker is not None:
+            dependencies.append((name, marker, value_type))
+    return bound, dependencies
+
+
+def call_sync(
+    provider: Callable[..., Any], bound: inspect.BoundArguments
+) -> Any:
+    value = provider(*bound.args, **bound.kwargs)
+    if inspect.isawaitable(value):
+        if inspect.iscoroutine(value):
+            value.close()
+        raise DependencyTypeError("Async dependency needs async inject_depends")
+    return value
+
+
+async def call_async(
+    provider: Callable[..., Any],
+    bound: inspect.BoundArguments,
+    *,
+    cache: dict[object, Any] | None = None,
+    key: object = None,
+) -> Any:
+    value = provider(*bound.args, **bound.kwargs)
+    if isinstance(value, AsyncGenerator | Generator):
+        forget = None if cache is None else partial(cache.pop, key, None)
+        return await resolve_yield(value, forget=forget)
+    if inspect.isawaitable(value):
+        return await value
+    return value

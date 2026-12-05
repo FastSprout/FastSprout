@@ -48,13 +48,25 @@ async def test_adapter_cannot_reopen_boot_module() -> None:
 async def test_boot_cannot_reopen_an_installed_dependency(
     installed_modules: Path,
 ) -> None:
+    # given
     first = import_module("example_a")
     second = import_module("example_b")
+    started: list[bool] = []
 
+    class Independent(Facade):
+        def __init__(self) -> None:
+            started.append(True)
+
+    adapter = Adapter(Module(Independent))
+    adapter.include(second.module)
+
+    # when
     async with Module(first.Public):
         with pytest.raises(FastSproutError, match="already active"):
-            await Boot(Adapter(second.module)).run()
+            await Boot(adapter).run()
         assert first.events == ["open", "init"]
         assert second.events == []
 
+    # then
+    assert started == []
     assert first.events == ["open", "init", "close"]

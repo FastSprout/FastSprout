@@ -6,9 +6,16 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.depends.resolver import SchemaProvider
-from fastsprout.core.depends.scope import current_dependency_cache
+from fastsprout.core.depends.resource_tracking import (
+    resource_resolution,
+    resource_used,
+    uses_resource,
+)
+from fastsprout.core.depends.scope import (
+    context_values,
+    current_dependency_cache,
+)
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
 
@@ -85,10 +92,6 @@ def Context(  # noqa: N802  # Context follows the public Depends marker naming.
     return ContextClass(provider)
 
 
-def context_values() -> dict[type[Schema], Schema]:
-    return {}
-
-
 def require_context_scope[Cache](cache: Cache | None) -> Cache:
     if cache is None:
         raise ContextScopeError("Context() requires an action invocation")
@@ -96,8 +99,16 @@ def require_context_scope[Cache](cache: Cache | None) -> Cache:
 
 
 def current_context() -> dict[type[Schema], Schema]:
-    require_context_scope(current_dependency_cache())
-    return inject_depends.resolve(DependsClass(context_values), None)
+    cache = require_context_scope(current_dependency_cache())
+    return context_values(cache)
+
+
+def cached_context[T: Schema](annotation: type[T], value: Schema) -> T:
+    if uses_resource(
+        require_context_scope(current_dependency_cache()), annotation
+    ):
+        resource_used()
+    return context_value(annotation, value)
 
 
 def context_value[T: Schema](annotation: type[T], value: Schema) -> T:
@@ -116,10 +127,11 @@ def resolve_context[T: Schema](
 ) -> T:
     values = current_context()
     if annotation in values:
-        return context_value(annotation, values[annotation])
+        return cached_context(annotation, values[annotation])
     if marker.provider is None:
         raise MissingContextError(f"No context value for {annotation}")
-    with resolving_context(annotation):
+    cache = require_context_scope(current_dependency_cache())
+    with resolving_context(annotation), resource_resolution(cache, annotation):
         value = context_value(annotation, resolve_provider(marker.provider))
         values[annotation] = value
         return value
@@ -132,7 +144,7 @@ async def aresolve_context[T: Schema](
 ) -> T:
     values = current_context()
     if annotation in values:
-        return context_value(annotation, values[annotation])
+        return cached_context(annotation, values[annotation])
     cache = require_context_scope(current_dependency_cache())
     lock: asyncio.Lock = cache.setdefault(
         (aresolve_context, annotation), asyncio.Lock()
@@ -141,11 +153,12 @@ async def aresolve_context[T: Schema](
         async with lock:
             values = current_context()
             if annotation in values:
-                return context_value(annotation, values[annotation])
+                return cached_context(annotation, values[annotation])
             if marker.provider is None:
                 raise MissingContextError(f"No context value for {annotation}")
-            value = context_value(
-                annotation, await resolve_provider(marker.provider)
-            )
+            with resource_resolution(cache, annotation):
+                value = context_value(
+                    annotation, await resolve_provider(marker.provider)
+                )
             values[annotation] = value
             return value

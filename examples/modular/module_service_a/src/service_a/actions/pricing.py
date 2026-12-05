@@ -1,0 +1,30 @@
+"""Apply the pricing policy using this module's configuration."""
+
+from fastsprout.actions import action
+from fastsprout.core import Context, Depends
+
+from ..contracts.invocation import InvocationID
+from ..contracts.pricing import Price, PriceRequest
+from ..domain.pricing import calculate_total
+from ..settings import ServiceASettings
+
+__all__ = ["Pricing"]
+
+configuration: ServiceASettings = Depends()
+invocation_context: InvocationID = Context()
+
+
+@action
+class Pricing:
+    async def calculate(
+        self,
+        request: PriceRequest,
+        settings: ServiceASettings = configuration,
+        invocation_id: InvocationID = invocation_context,
+    ) -> Price:
+        total = calculate_total(
+            request.quantity, settings.unit_price, settings.max_quantity
+        )
+        return Price(
+            quantity=request.quantity, total=total, invocation_id=invocation_id
+        )

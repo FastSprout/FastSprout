@@ -1,0 +1,30 @@
+"""Read the module's pricing settings from its environment."""
+
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from {{ package_name }}.facade import {{ class_name }}Settings
+
+
+def test_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # given
+    monkeypatch.setenv("{{ package_name | upper }}_UNIT_PRICE", "5.75")
+    monkeypatch.setenv("{{ package_name | upper }}_MAX_QUANTITY", "4")
+
+    # when
+    settings = {{ class_name }}Settings()
+
+    # then
+    assert settings.unit_price == Decimal("5.75")
+    assert settings.max_quantity == 4
+
+
+def test_rejects_nonpositive_quantity_limit() -> None:
+    # given
+    limit = 0
+
+    # when
+    with pytest.raises(ValidationError):
+        {{ class_name }}Settings(max_quantity=limit)

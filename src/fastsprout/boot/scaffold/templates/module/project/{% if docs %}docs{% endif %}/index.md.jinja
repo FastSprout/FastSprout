@@ -1,0 +1,26 @@
+# {{ class_name }}
+
+`{{ distribution_name }}` is an independently versioned FastSprout module.
+Its public API is available through `{{ package_name }}.facade`.
+
+```python
+from {{ package_name }}.facade import {{ class_name }}Facade, {{ class_name }}Settings
+
+settings = {{ class_name }}Settings()
+help({{ class_name }}Facade)
+```
+
+The host creates settings and binds actions. The module starts inside a modular
+monolith and keeps the same source when deployed separately.
+
+## Included layers
+
+{% for layer in layers %}- `{{ layer }}`
+{% endfor %}
+{% if modules %}## Public module dependencies
+
+{% for module in modules %}- `{{ module.requirement }}` exposes `{{ module.target }}`.
+{% endfor %}{% endif %}
+See [configuration](configuration.md) for environment variables and validation,
+[the public API](api.md) for exported types, and [development](development.md)
+for checks and host composition.

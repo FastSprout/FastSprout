@@ -3,6 +3,7 @@
 import inspect
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from functools import partial
 from types import MethodType
 from typing import Self, TypeGuard, get_type_hints, overload
 
@@ -14,8 +15,11 @@ from fastsprout.core.types.schema import Schema
 from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 
+read_annotations = inspect.get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
     from annotationlib import Format, get_annotations
+
+    read_annotations = partial(get_annotations, format=Format.FORWARDREF)
 
 __all__ = ["action", "decorate_action_group"]
 
@@ -60,7 +64,9 @@ def group_action[I: Schema, O: Schema, **P, R](
         return GroupFunctionAction(
             member.target,
             dependencies=member.dependencies,
-            source=member.__wrapped__,
+            source=member
+            if member.binding_owner is not None
+            else member.__wrapped__,
         )
     function = inspect.unwrap(member.__call__, stop=inspect.isfunction)
     return GroupFunctionAction(
@@ -102,10 +108,7 @@ def dependency_annotations(
     for base in action_group.__mro__:
         if not names:
             break
-        if sys.version_info >= (3, 14):  # pragma: no cover
-            annotations = get_annotations(base, format=Format.FORWARDREF)
-        else:
-            annotations = inspect.get_annotations(base)
+        annotations = read_annotations(base)
         selected = {
             name: annotations[name] for name in names & annotations.keys()
         }

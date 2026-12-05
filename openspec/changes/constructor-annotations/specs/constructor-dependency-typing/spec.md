@@ -66,3 +66,29 @@ The injector SHALL resolve class provider dependencies from the annotations of t
 - **WHEN** a class inherits a metaclass call with a dependency annotation
 - **THEN** the annotation resolves in the metaclass that defined the call
 - **AND** a same-named type in a derived metaclass does not replace it
+
+#### Scenario: An explicitly configured provider has no usable signature
+- **WHEN** dependency injection cannot inspect a provider's callable signature
+- **THEN** it raises a FastSprout error naming the provider and retains the inspection error as its cause
+
+#### Scenario: An omitted constructor argument has a typing-only optional type
+- **WHEN** a constructor parameter defaults to None and its top-level type is a union with None and a type unavailable at runtime
+- **THEN** the injector uses the default without requiring that type, including for evaluated unions, quoted annotations, and standard typing Optional and Union aliases
+- **AND** an outer Annotated dependency or an unavailable alias is not silently replaced by the default
+
+#### Scenario: An operation supplies a constructor argument
+- **WHEN** a router forwards an operation argument to a class dependency whose parameter type is unavailable at runtime
+- **THEN** the injector can use the forwarded value without resolving that type
+- **AND** an explicit provider, including one in Annotated metadata, takes precedence over the forwarded value
+- **AND** a missing metadata name fails explicitly instead of silently enabling forwarding
+
+#### Scenario: An existing namespace has no runtime value for a type-only member
+- **WHEN** a constructor parameter refers to a qualified type member that does not exist at runtime
+- **THEN** injection can use an explicit provider, a supplied argument, or an applicable optional default
+- **AND** an unresolved implicit dependency produces a FastSprout error with the original attribute error as its cause
+- **AND** an attribute error from evaluating metadata or a literal value is not treated as an unavailable dependency type
+
+#### Scenario: An explicit Annotated provider resolves a typing-only constructor parameter
+- **WHEN** a module constructor parameter uses postponed Annotated metadata that declares an explicit provider
+- **AND** the parameter type is unavailable at runtime
+- **THEN** the injector resolves the explicit provider using the module's settings, without requiring a forwarded argument

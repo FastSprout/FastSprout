@@ -1,0 +1,97 @@
+[project]
+name = {{ distribution_name | to_json }}
+version = "0.1.0"
+description = "{{ class_name }} module for FastSprout"
+readme = "README.md"
+requires-python = {{ requires_python | to_json }}
+classifiers = [
+{% for python in python_versions %}    "Programming Language :: Python :: {{ python }}",
+{% endfor %}    "Typing :: Typed",
+]
+dependencies = {{ dependencies | to_json }}
+
+[project.entry-points."fastsprout.modules"]
+{{ package_name | to_json }} = "{{ package_name }}.facade:{{ class_name }}Facade"
+
+[project.entry-points."fastsprout.implementations"]
+{{ package_name | to_json }} = "{{ package_name }}.module:module"
+
+[project.optional-dependencies]
+runtime = {{ runtime_dependencies | to_json }}
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.39.3,<2",
+    "import-linter>=2.3,<3",
+    "prek>=0.5.3,<1",
+    "pylint>=4.0.5,<5",
+    "ruff>=0.12.1,<1",
+]
+tests = ["fastsprout[testing]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
+build = ["twine>=7,<8"]
+{% if docs %}docs = ["fastsprout[docs]{{ fastsprout_bound }}"]
+{% endif %}
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ package_name }}"]
+[tool.uv]
+required-environments = [
+    "sys_platform == 'darwin'",
+    "sys_platform == 'linux'",
+    "sys_platform == 'win32'",
+]
+{% if sources %}
+[tool.uv.sources]
+{% for source in sources %}{{ source.name | to_json }} = { path = {{ source.path | to_json }}, editable = true }
+{% endfor %}{% endif %}
+[tool.basedpyright]
+include = ["src"]
+typeCheckingMode = "standard"
+
+[tool.pylint.main]
+load-plugins = ["fastsprout.boot.lint"]
+
+[tool.pylint.messages_control]
+disable = ["all"]
+enable = [
+    "missing-module-all",
+    "import-outside-all",
+    "module-boundary",
+    "foreign-module-action-group",
+    "foreign-module-action",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-config --strict-markers"
+
+[tool.coverage.run]
+source = ["{{ package_name }}"]
+
+[tool.ruff]
+line-length = 80
+lint.select = ["B", "E", "F", "I", "RUF", "UP"]
+lint.ignore = ["E501"]
+{% if docs %}
+[tool.pydantic_settings_export]
+project_dir = "."
+default_settings = ["{{ package_name }}.settings.main:{{ class_name }}Settings"]
+venv = "auto"
+
+[[tool.pydantic_settings_export.generators.markdown]]
+paths = ["docs/configuration.md"]
+file_prefix = "# Configuration"
+to_upper_case = true
+
+[[tool.pydantic_settings_export.generators.dotenv]]
+paths = [".env.example"]
+mode = "all"
+add_examples = true
+to_upper_case = true
+{% endif %}

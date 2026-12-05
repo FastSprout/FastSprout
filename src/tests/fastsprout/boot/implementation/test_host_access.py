@@ -1,5 +1,7 @@
 """Adapters can only retrieve available facades from an active host."""
 
+from weakref import ref
+
 import pytest
 from pydantic_settings import BaseSettings
 
@@ -46,6 +48,9 @@ async def test_host_unavailable_facade_errors(after_shutdown: bool) -> None:
 
     # then
     assert isinstance(adapter.facade, Public)
+    facade_ref = ref(adapter.facade)
+    adapter.facade = None
+    assert facade_ref() is None
     failure: FastSproutError | None
     if after_shutdown:
         assert adapter.host is not None

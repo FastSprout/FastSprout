@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import AsyncGenerator, Generator
-from contextlib import aclosing
+from contextlib import AsyncExitStack, aclosing
 from gc import collect
 from weakref import ref
 
@@ -9,6 +9,7 @@ import pytest
 from fastsprout.core import (
     DependencyInjector,
     Depends,
+    FastSproutError,
     dataclass,
     inject_depends,
 )
@@ -20,7 +21,7 @@ from fastsprout.core.depends.scope import (
     current_dependency_cache,
     dependency_resources,
     invocation_scope,
-    resolve_yield,
+    resolve_sync_yield,
 )
 from fastsprout.testing.core import given, then, when
 
@@ -58,7 +59,7 @@ class TestMissingResourceScope:
         self, resource: AsyncGenerator[int, None]
     ) -> RuntimeError | None:
         try:
-            await resolve_yield(resource)
+            await DependencyInjector().aresolve(Depends(lambda: resource), int)
         except RuntimeError as error:
             return error
         finally:
@@ -68,6 +69,7 @@ class TestMissingResourceScope:
     @then("resource resolution requires an owner for cleanup")
     def test_missing_scope(self, resolved: RuntimeError | None) -> None:
         assert isinstance(resolved, RuntimeError)
+        assert isinstance(resolved, FastSproutError)
         assert "require an async invocation" in str(resolved)
 
 
@@ -188,3 +190,20 @@ async def test_suspended_stream_does_not_leak_its_scope() -> None:
     assert value == 7
     assert cache is None
     assert resources is None
+
+
+def test_synchronous_dependency_can_close_without_an_event_loop() -> None:
+    closed = []
+
+    def resource() -> Generator[int, None, None]:
+        try:
+            yield 3
+        finally:
+            closed.append(True)
+
+    resources = AsyncExitStack()
+    assert resolve_sync_yield(resource(), resources) == 3
+    assert not closed
+    asyncio.run(resources.aclose())
+
+    assert closed == [True]

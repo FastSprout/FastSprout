@@ -24,7 +24,7 @@ A module facade SHALL NOT be activated again in an active context, including dur
 
 #### Scenario: Boot needs an already active dependency
 - **WHEN** Boot selects an installed consumer whose dependency is already active in the context
-- **THEN** Boot raises a FastSprout error before activating the dependency again or starting the consumer
+- **THEN** Boot raises a FastSprout error before opening resources for any module in the graph
 - **AND** the original dependency remains active until its owning context closes
 
 #### Scenario: An inherited context outlives the module

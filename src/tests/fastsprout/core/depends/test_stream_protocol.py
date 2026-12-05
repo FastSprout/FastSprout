@@ -1,0 +1,98 @@
+"""Preserve generator behavior behind a dependency-managed async iterable."""
+
+import asyncio
+from collections.abc import AsyncGenerator, AsyncIterable, Generator
+from contextlib import aclosing
+from typing import Self
+
+import pytest
+
+from fastsprout.core import Depends
+from fastsprout.core.depends.invocation import stream_dependencies
+
+
+class StreamResources:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+
+    def resource(self) -> Generator[int, None, None]:
+        self.events.append("open")
+        try:
+            yield 7
+        finally:
+            self.events.append("close")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ValueError("try again"),
+        asyncio.CancelledError("try again"),
+        BaseExceptionGroup(
+            "try again", [ValueError("failed"), asyncio.CancelledError()]
+        ),
+    ],
+)
+async def test_consumer_error_reaches_wrapped_generator(
+    failure: BaseException,
+) -> None:
+    # given
+    resources = StreamResources()
+
+    @stream_dependencies
+    def read(value: int = Depends(resources.resource)) -> AsyncIterable[int]:
+        async def values() -> AsyncGenerator[int, None]:
+            try:
+                yield value
+            except type(failure) as error:
+                assert error is failure
+                yield value + 1
+
+        class Rows:
+            def __aiter__(self) -> AsyncGenerator[int, None]:
+                resources.events.append("iterate")
+                return values()
+
+        return Rows()
+
+    # when
+    async with aclosing(read()) as stream:
+        first = await anext(stream)
+        second = await stream.athrow(failure)
+        assert resources.events == ["open", "iterate"]
+
+    # then
+    assert (first, second) == (7, 8)
+    assert resources.events == ["open", "iterate", "close"]
+
+
+@pytest.mark.parametrize("closeable", [False, True])
+async def test_consumer_error_closes_an_iterator_without_athrow(
+    closeable: bool,
+) -> None:
+    events: list[str] = []
+
+    class Rows:
+        def __aiter__(self) -> Self:
+            events.append("iterate")
+            return self
+
+        async def __anext__(self) -> int:
+            return 7
+
+    class CloseableRows(Rows):
+        async def aclose(self) -> None:
+            events.append("close")
+
+    @stream_dependencies
+    def read() -> AsyncIterable[int]:
+        return CloseableRows() if closeable else Rows()
+
+    failure = ValueError("stop")
+    async with aclosing(read()) as stream:
+        assert await anext(stream) == 7
+        with pytest.raises(ValueError) as caught:
+            await stream.athrow(failure)
+
+    assert caught.value is failure
+    assert events == (["iterate", "close"] if closeable else ["iterate"])

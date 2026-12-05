@@ -1,13 +1,16 @@
 """Resolve class call annotations without evaluating unrelated fields."""
 
+import ast
 import inspect
 import sys
+import typing
 from collections.abc import Callable, Collection, Container
 from typing import Any, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
 
-from .marker import DependsClass
+from .hint_shapes import annotated_parts, missing_type_member, optional_hint
+from .marker import DependsClass, dependency_marker
 
 if sys.version_info >= (3, 14):
     from annotationlib import Format  # pragma: no cover
@@ -32,17 +35,25 @@ def provider_hints(
     signature: inspect.Signature,
     supplied: Collection[str],
     cache: dict[object, Any] | None = None,
+    *,
+    forwarded: Collection[str] = (),
 ) -> dict[str, object]:
     if inspect.isclass(target):
         if cache is None:
-            return class_hints(target, signature, supplied)
-        key = (provider_hints, id(function), id(target), frozenset(supplied))
+            return class_hints(target, signature, supplied, forwarded)
+        key = (
+            provider_hints,
+            id(function),
+            id(target),
+            frozenset(supplied),
+            frozenset(forwarded),
+        )
         if key not in cache:
             # Keep both objects alive so their ids cannot be reused in this invocation.
             cache[key] = (
                 function,
                 target,
-                class_hints(target, signature, supplied),
+                class_hints(target, signature, supplied, forwarded),
             )
         return cache[key][2]
     if not inspect.isroutine(target):
@@ -77,7 +88,10 @@ def constructor_source(
 
 
 def class_hints(
-    cls: type[object], signature: inspect.Signature, supplied: Container[str]
+    cls: type[object],
+    signature: inspect.Signature,
+    supplied: Container[str],
+    forwarded: Container[str],
 ) -> dict[str, object]:
     annotations = {
         name: parameter.annotation
@@ -98,7 +112,7 @@ def class_hints(
             for name, value in vars(module).items()
         }
     return parameter_hints(
-        cls, signature, globalns, dict(vars(owner)), supplied
+        cls, signature, globalns, dict(vars(owner)), supplied, forwarded
     )
 
 
@@ -108,6 +122,7 @@ def parameter_hints(
     globalns: dict[str, object],
     localns: dict[str, object],
     supplied: Container[str],
+    forwarded: Container[str],
 ) -> dict[str, object]:
     def holder() -> None:
         """Hold constructor parameter annotations for resolution."""
@@ -119,25 +134,114 @@ def parameter_hints(
         if parameter.annotation is not inspect.Parameter.empty
     )
     for name, parameter in parameters:
-        holder.__annotations__ = {name: parameter.annotation}
-        try:
-            hints.update(
-                get_type_hints(
-                    holder,
-                    globalns=globalns,
-                    localns=localns,
-                    include_extras=True,
-                )
-            )
-        except NameError as error:
-            default = parameter.default
-            if name in supplied or (
-                isinstance(default, DependsClass)
-                and default.dependency is not None
-            ):
-                continue
-            raise FastSproutError(
-                f"Cannot resolve dependency annotations for "
-                f"{cls.__module__}.{cls.__qualname__}: {error}"
-            ) from error
+
+        def resolve(annotation: object, name: str = name) -> object:
+            holder.__annotations__ = {name: annotation}
+            return get_type_hints(
+                holder, globalns=globalns, localns=localns, include_extras=True
+            )[name]
+
+        hints[name] = read_parameter_hint(
+            cls,
+            parameter,
+            resolve,
+            globalns | localns,
+            supplied=name in supplied,
+            forwarded=name in forwarded and name not in supplied,
+        )
     return hints
+
+
+type UnavailableHint = NameError | AttributeError
+
+
+def read_parameter_hint(
+    cls: type[object],
+    parameter: inspect.Parameter,
+    resolve: Callable[[object], object],
+    namespace: dict[str, object],
+    *,
+    supplied: bool,
+    forwarded: bool,
+) -> object:
+    annotation = parameter.annotation
+    try:
+        # Resolve the value type separately so metadata is evaluated once,
+        # even when the value contains a forward reference.
+        if not supplied and (parts := annotated_parts(annotation, namespace)):
+            hint, error = resolve_annotated_hint(resolve, parts, namespace)
+        else:
+            hint, error = resolve_type_hint(annotation, resolve, namespace)
+    except NameError as error:
+        raise annotation_error(cls, error) from error
+    if error is None or supplied:
+        return hint
+    try:
+        return recover_parameter_hint(
+            parameter, hint, namespace, error, forwarded
+        )
+    except (NameError, AttributeError) as unresolved:
+        raise annotation_error(cls, unresolved) from unresolved
+
+
+def annotation_error(
+    cls: type[object], error: UnavailableHint
+) -> FastSproutError:
+    return FastSproutError(
+        f"Cannot resolve dependency annotations for "
+        f"{cls.__module__}.{cls.__qualname__}: {error}"
+    )
+
+
+def resolve_type_hint(
+    annotation: object,
+    resolve: Callable[[object], object],
+    namespace: dict[str, object],
+) -> tuple[object, UnavailableHint | None]:
+    try:
+        return resolve(annotation), None
+    except NameError as error:
+        return annotation, error
+    except AttributeError as error:
+        if not missing_type_member(annotation, namespace, error):
+            raise
+        return annotation, error
+
+
+def recover_parameter_hint(
+    parameter: inspect.Parameter,
+    hint: object,
+    namespace: dict[str, object],
+    error: UnavailableHint,
+    forwarded: bool,
+) -> object:
+    marker, _ = dependency_marker(parameter, hint)
+    if isinstance(marker, DependsClass) and (
+        marker.dependency is not None or forwarded
+    ):
+        return hint
+    if marker is None and (
+        forwarded
+        or (parameter.default is None and optional_hint(hint, namespace))
+    ):
+        return hint
+    raise error
+
+
+def resolve_annotated_hint(
+    resolve: Callable[[object], object],
+    parts: tuple[ast.expr, list[ast.expr]],
+    namespace: dict[str, object],
+) -> tuple[object, UnavailableHint | None]:
+    value, metadata = parts
+    expression = ast.fix_missing_locations(
+        ast.Expression(ast.Tuple(elts=metadata, ctx=ast.Load()))
+    )
+    annotation, error = resolve_type_hint(
+        ast.unparse(value), resolve, namespace
+    )
+    items = eval(
+        compile(expression, "<annotation metadata>", "eval"), namespace
+    )
+    value_type = object if error is not None else annotation
+    return typing.Annotated[value_type, *items], error

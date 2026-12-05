@@ -7,9 +7,19 @@ Keep context provider cycle detection within the invocation that owns the contex
 ### Requirement: Scope context provider cycle detection to an invocation
 Synchronous and asynchronous context providers SHALL resolve independently for each invocation, while recursive resolution of the same context type within one invocation SHALL raise a FastSproutError that remains compatible with RuntimeError handlers.
 
+#### Scenario: An action crosses module boundaries within a request
+- **WHEN** an action supplies a context value and invokes actions owned by other modules
+- **THEN** those actions can read the same context value by identity
+- **AND** concurrent invocations have independent context values and cleanup
+
 #### Scenario: A context provider starts a module
 - **WHEN** a provider starts a module whose constructor requests the same context type in its isolated invocation
 - **THEN** the module resolves its own provider and the original provider completes with its own value
+
+#### Scenario: Concurrent invocations start independent hosts
+- **WHEN** two invocations resolve the same context type and each provider starts a nested Boot host
+- **THEN** each host resolves its own startup provider without a false cycle
+- **AND** concurrent readers share the value in their own outer invocation only
 
 #### Scenario: A provider recursively requests its own context
 - **WHEN** a synchronous or asynchronous context provider requests the same context type again within the same invocation

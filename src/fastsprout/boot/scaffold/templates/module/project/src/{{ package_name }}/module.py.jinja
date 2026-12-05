@@ -1,0 +1,20 @@
+"""Module declaration; importing it never creates settings or services."""
+
+{% if has_actions %}from fastsprout.core import DependencyInjector
+{% endif %}from fastsprout.modular import Module
+
+{% if has_actions %}
+from .actions.calculate_price import calculate_price
+from .facade import CalculatePriceable
+{% endif %}from .facade import {{ class_name }}Facade, {{ class_name }}Settings
+
+__all__ = ["module"]
+
+{% if has_actions %}
+def configure(injector: DependencyInjector) -> None:
+    injector.dependency_providers[CalculatePriceable] = lambda: calculate_price
+
+
+{% endif %}module: Module[{{ class_name }}Facade, {{ class_name }}Settings] = Module(
+    {{ class_name }}Facade{% if has_actions %}, configure=configure{% endif %}
+)

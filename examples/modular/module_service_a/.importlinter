@@ -1,0 +1,36 @@
+[importlinter]
+root_packages =
+    service_a
+    tests
+exclude_type_checking_imports = False
+
+[importlinter:contract:dependencies]
+name = ServiceA dependency direction
+type = layers
+containers = service_a
+layers =
+    module
+    actions
+    facade
+    contracts | settings
+    domain
+
+[importlinter:contract:public-facade]
+name = ServiceA internals are private
+type = protected
+protected_modules =
+    service_a.module
+    service_a.actions
+    service_a.contracts
+    service_a.domain
+    service_a.settings
+    service_a.facade.*
+allowed_importers =
+    service_a
+    tests
+
+[importlinter:contract:no-test-dependencies]
+name = ServiceA does not depend on tests
+type = forbidden
+source_modules = service_a
+forbidden_modules = tests

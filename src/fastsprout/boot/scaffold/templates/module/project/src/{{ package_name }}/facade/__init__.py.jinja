@@ -1,0 +1,38 @@
+"""Explicit public exports for module consumers."""
+
+{% if has_actions %}from typing import Protocol
+
+from fastsprout.core import Depends
+{% endif %}from fastsprout.modular import Facade
+
+from ..contracts import Price, PriceRequest
+from ..domain.pricing import InvalidQuantity{% if not has_actions %}, calculate_total{% endif %}
+
+from ..settings import {{ class_name }}Settings
+
+__all__ = [{% if has_actions %}"CalculatePriceable", {% endif %}"{{ class_name }}Facade", "{{ class_name }}Settings", "InvalidQuantity", "Price", "PriceRequest"{% if not has_actions %}, "calculate_total"{% endif %}]
+
+{% if has_actions %}
+
+class CalculatePriceable(Protocol):
+    async def __call__(self, request: PriceRequest) -> Price: ...
+
+
+_calculate_price_dependency: CalculatePriceable = Depends()
+{% endif %}
+
+
+class {{ class_name }}Facade(Facade):
+    """Public API of {{ class_name }}.
+
+    Import PriceRequest, Price, InvalidQuantity and {{ class_name }}Settings from {{ package_name }}.facade.
+    Use help({{ package_name }}.facade) or {{ class_name }}Facade.__help__() for the
+    complete public namespace.
+    """
+
+{% if has_actions %}
+    calculate_price: CalculatePriceable
+
+    def __init__(self, calculate_price: CalculatePriceable = _calculate_price_dependency) -> None:
+        self.calculate_price = calculate_price
+{% endif %}

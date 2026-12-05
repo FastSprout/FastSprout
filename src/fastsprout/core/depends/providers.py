@@ -1,10 +1,13 @@
 """Select module-local providers during facade construction."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack, contextmanager
 from contextvars import ContextVar
+from functools import partial
 from inspect import unwrap
-from typing import TYPE_CHECKING
+from types import TracebackType
+from typing import TYPE_CHECKING, Any
+from weakref import ReferenceType, ref
 
 from fastsprout.core.exceptions import FastSproutError
 
@@ -12,16 +15,123 @@ if TYPE_CHECKING:
     from .injector import DependencyInjector
 
 __all__ = [
+    "ModuleProvider",
+    "ProviderMap",
+    "Resolution",
+    "bind_group_provider",
+    "check_group_owner",
     "current_provider",
+    "group_provider",
+    "has_group_provider",
     "provider_injectors",
     "provider_scope",
     "registered_provider",
+    "resolution_scope",
     "separate_providers",
+    "unbind_group_provider",
+    "use_group_provider",
 ]
+
+type ProviderMap = dict[Callable[..., Any], Callable[..., Any]]
+type Resolution = tuple[int, Callable[[], "DependencyInjector"] | None]
 
 current_provider: ContextVar[Callable[[], "DependencyInjector"] | None] = (
     ContextVar("fastsprout_construction_provider", default=None)
 )
+
+
+group_providers: dict[
+    int,
+    tuple[
+        ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
+    ],
+] = {}
+
+
+def has_group_provider(group: object) -> bool:
+    binding = group_providers.get(id(group))
+    return binding is not None and binding[0]() is group
+
+
+def check_group_owner(
+    group: object, provider: Callable[[], "DependencyInjector"], field: str
+) -> None:
+    binding = group_providers.get(id(group))
+    if binding is not None and binding[1]() is not provider:
+        raise FastSproutError(
+            f"{field} exposes {type(group).__qualname__} already owned by a module"
+        )
+
+
+def bind_group_provider(
+    group: object, provider: Callable[[], "DependencyInjector"], field: str
+) -> None:
+    check_group_owner(group, provider, field)
+    key = id(group)
+
+    def discard(reference: ReferenceType[object]) -> None:
+        if group_providers.get(key, (None, None))[0] is reference:
+            del group_providers[key]
+
+    try:
+        group_ref = ref(group, discard)
+    except TypeError as error:
+        raise FastSproutError(
+            f"{field} cannot expose {type(group).__qualname__}: "
+            "the group does not support weak references"
+        ) from error
+    group_providers.setdefault(key, (group_ref, ref(provider)))
+
+
+def unbind_group_provider(
+    group: object, provider: Callable[[], "DependencyInjector"]
+) -> None:
+    binding = group_providers.get(id(group))
+    if (
+        binding is not None
+        and binding[0]() is group
+        and binding[1]() is provider
+    ):
+        del group_providers[id(group)]
+
+
+def group_provider(
+    group: object,
+) -> Callable[[], "DependencyInjector"] | None:
+    binding = group_providers.get(id(group))
+    if binding is None or binding[0]() is not group:
+        return None
+    provider = binding[1]()
+    if provider is None:
+        raise FastSproutError("Module activation is closed")
+    provider()
+    return provider
+
+
+@contextmanager
+def use_group_provider(group: object) -> Iterator[bool]:
+    provider = group_provider(group)
+    if provider is None:
+        yield False
+        return
+    token = current_provider.set(provider)
+    try:
+        yield True
+    finally:
+        current_provider.reset(token)
+
+
+@contextmanager
+def resolution_scope(
+    provider: Callable[..., object],
+    local: "DependencyInjector",
+    ambient: "DependencyInjector",
+) -> Iterator["DependencyInjector"]:
+    while isinstance(provider, partial):
+        provider = provider.func
+    owner = getattr(provider, "binding_owner", None)
+    with use_group_provider(owner) as owned:
+        yield ambient if owned else local
 
 
 @contextmanager
@@ -33,22 +143,72 @@ def separate_providers() -> Iterator[None]:
         current_provider.reset(token)
 
 
+type StreamClose = Callable[[BaseException | None], Awaitable[None]]
+
+
+class ModuleProvider:
+    def __init__(self, injector: "DependencyInjector") -> None:
+        self.injector: DependencyInjector | None = injector
+        self.streams: dict[StreamClose, None] = {}
+        self.closing: AsyncExitStack | None = None
+
+    def __call__(self) -> "DependencyInjector":
+        if self.injector is None:
+            raise FastSproutError("Module activation is closed")
+        return self.injector
+
+    def close(self) -> None:
+        self.closing = None
+        self.injector = None
+
+    @contextmanager
+    def suspend(self, close: StreamClose) -> Iterator[None]:
+        self.streams[close] = None
+        if (stack := self.closing) is not None:
+
+            async def close_late(
+                exc_type: type[BaseException] | None,
+                error: BaseException | None,
+                traceback: TracebackType | None,
+            ) -> None:
+                await self.close_suspended(close, error)
+
+            stack.push_async_exit(close_late)
+        try:
+            yield
+        finally:
+            self.streams.pop(close, None)
+
+    def close_streams_on_exit(
+        self, stack: AsyncExitStack, error: BaseException | None
+    ) -> None:
+        self.closing = stack
+        stack.push_async_callback(self.close_streams, error)
+
+    async def close_streams(self, error: BaseException | None) -> None:
+        stack = AsyncExitStack()
+        for close in self.streams:
+            stack.push_async_callback(self.close_suspended, close, error)
+        await stack.__aexit__(
+            None if error is None else type(error),
+            error,
+            None if error is None else error.__traceback__,
+        )
+
+    async def close_suspended(
+        self, close: StreamClose, error: BaseException | None
+    ) -> None:
+        if close in self.streams:
+            del self.streams[close]
+            await close(error)
+
+
 @contextmanager
 def provider_scope(
     injector: "DependencyInjector", resources: AsyncExitStack
-) -> Iterator[Callable[[], "DependencyInjector"]]:
-    active = True
-
-    def close() -> None:
-        nonlocal active
-        active = False
-
-    def current() -> "DependencyInjector":
-        if not active:
-            raise FastSproutError("Module activation is closed")
-        return injector
-
-    resources.callback(close)
+) -> Iterator[ModuleProvider]:
+    current = ModuleProvider(injector)
+    resources.callback(current.close)
     token = current_provider.set(current)
     try:
         yield current

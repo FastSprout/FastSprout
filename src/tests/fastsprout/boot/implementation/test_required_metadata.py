@@ -1,0 +1,126 @@
+"""Validate metadata of installed dependencies before module startup."""
+
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+
+from fastsprout.boot.implementation import Boot
+from fastsprout.core import FastSproutError
+
+from .test_runtime import Adapter
+
+
+async def test_missing_required_distribution_fails_before_startup(
+    installed_modules: Path,
+) -> None:
+    info = installed_modules / "example_a-1.0.dist-info"
+    info.rename(installed_modules / "uninstalled-example-a")
+    selected = import_module("example_b")
+
+    with pytest.raises(
+        FastSproutError, match="Missing required distribution example-a"
+    ):
+        await Boot(Adapter(selected.module)).run()
+
+    assert import_module("example_a").events == selected.events == []
+
+
+async def test_non_module_package_and_inactive_requirements_do_not_add_modules(
+    installed_modules: Path,
+) -> None:
+    consumer = installed_modules / "example_b-1.0.dist-info" / "METADATA"
+    consumer.write_text(
+        consumer.read_text()
+        + "Requires-Dist: example-utility>=1\n"
+        + 'Requires-Dist: example-absent; python_version < "3"\n'
+    )
+    ordinary = installed_modules / "example_utility-1.0.dist-info"
+    ordinary.mkdir()
+    (ordinary / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: example-utility\nVersion: 1.0\n"
+    )
+    selected = import_module("example_b")
+    adapter = Adapter(selected.module)
+
+    await Boot(adapter).run()
+
+    assert adapter.values == ["AB"]
+    assert adapter.modules == (selected.module,)
+
+
+@pytest.mark.parametrize(
+    ("replacement", "diagnostic"),
+    [("", "missing Name"), ("Name: wrong\n", "declares wrong")],
+)
+async def test_invalid_required_module_name_fails_before_startup(
+    installed_modules: Path, replacement: str, diagnostic: str
+) -> None:
+    metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
+    metadata.write_text(
+        metadata.read_text().replace("Name: example-a\n", replacement)
+    )
+    selected = import_module("example_b")
+    with pytest.raises(
+        FastSproutError,
+        match=f"Required module example-a for example-b {diagnostic}",
+    ):
+        await Boot(Adapter(selected.module)).run()
+
+    assert import_module("example_a").events == selected.events == []
+
+
+def damage_entry_encoding(
+    installed_modules: Path, group: str, entry: bytes
+) -> None:
+    path = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    path.write_bytes(path.read_bytes() + f"\n[{group}]\n".encode() + entry)
+
+
+async def test_bad_console_encoding_does_not_hide_required_module(
+    installed_modules: Path,
+) -> None:
+    damage_entry_encoding(
+        installed_modules, "console_scripts", b"script = example_a:\xff\n"
+    )
+    adapter = Adapter(import_module("example_b").module)
+
+    await Boot(adapter).run()
+
+    assert adapter.values == ["AB"]
+
+
+@pytest.mark.parametrize("selected", ["example_a", "example_b"])
+async def test_bad_module_encoding_stops_before_activation(
+    installed_modules: Path, selected: str
+) -> None:
+    damage_entry_encoding(
+        installed_modules,
+        "fastsprout.implementations",
+        b"other = example_a:m\xffodule\n",
+    )
+    with pytest.raises(
+        FastSproutError, match="Invalid module entry points in example-a"
+    ) as caught:
+        await Boot(Adapter(import_module(selected).module)).run()
+
+    assert isinstance(caught.value.__cause__, UnicodeDecodeError)
+    assert (
+        import_module("example_a").events
+        == import_module("example_b").events
+        == []
+    )
+
+
+async def test_bad_encoding_in_only_contract_is_not_an_ordinary_dependency(
+    installed_modules: Path,
+) -> None:
+    path = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    path.write_bytes(b"[fastsprout.modules]\na = example_a:Pub\xfflic\n")
+    selected = import_module("example_b")
+    with pytest.raises(
+        FastSproutError, match="Invalid module entry points in example-a"
+    ):
+        await Boot(Adapter(selected.module)).run()
+
+    assert selected.events == []

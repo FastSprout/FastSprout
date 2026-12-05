@@ -1,0 +1,37 @@
+_subdirectory: project
+_min_copier_version: "9.11"
+
+package_name:
+  type: str
+distribution_name:
+  type: str
+class_name:
+  type: str
+fastsprout_bound:
+  type: str
+requires_python:
+  type: str
+python_versions:
+  type: yaml
+python_default:
+  type: str
+layers:
+  type: yaml
+has_actions:
+  type: bool
+has_data:
+  type: bool
+has_sql:
+  type: bool
+has_events:
+  type: bool
+dependencies:
+  type: yaml
+runtime_dependencies:
+  type: yaml
+modules:
+  type: yaml
+sources:
+  type: yaml
+docs:
+  type: bool

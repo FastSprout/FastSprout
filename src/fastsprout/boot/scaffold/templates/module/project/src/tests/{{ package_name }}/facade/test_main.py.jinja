@@ -1,0 +1,15 @@
+"""The public API is inspectable without activating module services."""
+
+from fastsprout.testing.core import then, when
+
+from {{ package_name }}.facade import {{ class_name }}Facade
+
+
+class TestPublicFacade:
+    @when("the public facade is inspected before activation")
+    def text(self) -> str:
+        return {{ class_name }}Facade.__help__()
+
+    @then("help exposes the public module API")
+    def test_help(self, text: str) -> None:
+        assert "Public API of {{ class_name }}." in text

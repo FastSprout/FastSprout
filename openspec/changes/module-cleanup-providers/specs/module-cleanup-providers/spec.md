@@ -42,3 +42,8 @@ Native actions called while closing a module's constructor resources SHALL use t
 - **WHEN** a module resource's cleanup calls an action with a resource dependency
 - **THEN** the action's resource closes even if the action fails
 - **AND** the caller's provider scope is restored
+
+#### Scenario: An acquisition finishes after module shutdown
+- **WHEN** a dependency started during module activation finishes acquiring after the module resource scope closes
+- **THEN** its resource is closed in the acquiring task
+- **AND** the dependency fails with a FastSprout error instead of delivering the closed resource

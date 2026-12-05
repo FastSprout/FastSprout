@@ -155,14 +155,16 @@ async def test_facade_entrypoint_can_reexport_from_another_package(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("declared_name", ["Name: unrelated\n", ""])
 async def test_unrelated_broken_facade_does_not_block_selected_modules(
     installed_modules: Path,
+    declared_name: str,
 ) -> None:
     # given
     info = installed_modules / "unrelated-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text(
-        "Metadata-Version: 2.1\nName: unrelated\nVersion: 1.0\n"
+        f"Metadata-Version: 2.1\n{declared_name}Version: 1.0\n"
     )
     (info / "entry_points.txt").write_text(
         "[fastsprout.modules]\nmissing = unavailable_contract:Public\n"

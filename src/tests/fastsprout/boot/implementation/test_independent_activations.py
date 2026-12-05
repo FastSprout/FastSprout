@@ -7,10 +7,17 @@ from typing import Protocol
 
 import pytest
 
+from fastsprout.actions import action
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
-from fastsprout.core import DependencyInjector, Depends, dataclass
-from fastsprout.modular import Facadeable, Module
+from fastsprout.core import (
+    Context,
+    DependencyInjector,
+    Depends,
+    Schema,
+    dataclass,
+)
+from fastsprout.modular import Facade, Facadeable, Module
 
 from .test_runtime import Adapter, Declaration
 
@@ -130,3 +137,60 @@ async def test_cancelling_one_host_keeps_the_other_active(
     assert first.values == []
     assert second.values == ["A2:2"]
     assert events.count("close") == 2
+
+
+@dataclass
+class Request(Schema):
+    value: str
+
+
+async def inner_request() -> Request:
+    return Request("inner")
+
+
+inner_context: Request = Context(inner_request)
+
+
+class Public(Facade):
+    def __init__(self, request: Request = inner_context) -> None:
+        self.request = request
+
+
+class ReadRequest(Adapter):
+    request: Request
+
+    def __init__(self, barrier: asyncio.Barrier) -> None:
+        super().__init__(Module(Public))
+        self.barrier = barrier
+
+    async def __call__(self, host: Hostable) -> None:
+        self.request = host.get(Public).request
+        await self.barrier.wait()
+
+
+async def test_nested_hosts_resolve_request_context_independently() -> None:
+    barrier = asyncio.Barrier(2)
+
+    async def outer_request() -> Request:
+        adapter = ReadRequest(barrier)
+        await Boot(adapter).run()
+        return Request(f"outer:{adapter.request.value}")
+
+    outer_context: Request = Context(outer_request)
+    current_context: Request = Context(Request)
+
+    @action
+    async def read(request: Request = current_context) -> Request:
+        return request
+
+    @action
+    async def invoke(request: Request = outer_context) -> Request:
+        first, second = await asyncio.gather(read(), read())
+        assert first is second is request
+        return request
+
+    async with asyncio.timeout(3):
+        first, second = await asyncio.gather(invoke(), invoke())
+
+    assert first.value == second.value == "outer:inner"
+    assert first is not second

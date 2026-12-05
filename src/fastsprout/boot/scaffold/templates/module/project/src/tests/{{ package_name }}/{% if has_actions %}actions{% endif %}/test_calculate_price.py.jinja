@@ -1,0 +1,40 @@
+"""Exercise the native pricing action through the active public facade."""
+
+from decimal import Decimal
+
+import pytest
+
+from fastsprout.modular import Module
+
+from {{ package_name }}.facade import (
+    InvalidQuantity,
+    Price,
+    PriceRequest,
+    {{ class_name }}Settings,
+)
+from {{ package_name }}.module import module
+
+
+class TestCalculatePrice:
+    async def test_calculates_total_from_module_settings(self) -> None:
+        # given
+        settings = {{ class_name }}Settings(unit_price=Decimal("5.75"), max_quantity=4)
+        request = PriceRequest(quantity=3)
+
+        # when
+        async with Module(module.facade, settings, configure=module.configure) as facade:
+            result = await facade.calculate_price(request)
+
+        # then
+        assert result == Price(quantity=3, total=Decimal("17.25"))
+
+    @pytest.mark.parametrize("quantity", [0, 5])
+    async def test_rejects_quantity_outside_module_limit(self, quantity: int) -> None:
+        # given
+        settings = {{ class_name }}Settings(unit_price=Decimal("5.75"), max_quantity=4)
+        request = PriceRequest(quantity=quantity)
+
+        # when
+        async with Module(module.facade, settings, configure=module.configure) as facade:
+            with pytest.raises(InvalidQuantity, match="between 1 and 4"):
+                await facade.calculate_price(request)

@@ -1,14 +1,16 @@
 """Execute dependencies with the arguments of the current invocation."""
 
+from asyncio import CancelledError
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
+    AsyncIterator,
     Awaitable,
     Callable,
     Sequence,
 )
-from contextlib import aclosing
-from functools import wraps
+from contextlib import aclosing, asynccontextmanager, nullcontext
+from functools import partial, wraps
 from inspect import (
     BoundArguments,
     Signature,
@@ -22,13 +24,17 @@ from uuid import UUID, uuid4
 
 from fastsprout.core.types import Chunk
 from fastsprout.core.types.iterable import resolve_any_iterable
-from fastsprout.core.types.protocols.ables import Hashable
+from fastsprout.core.types.protocols.ables import ACloseable, Hashable
 
 from .bindings import dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
-from .scope import async_invocation_scope, isolate_stream
+from .scope import (
+    async_invocation_scope,
+    isolate_stream,
+    stream_invocation_scope,
+)
 
 __all__ = ["DependencyOwnable", "stream_dependencies", "with_dependencies"]
 
@@ -123,6 +129,48 @@ def with_dependencies[**P, R](
     return call
 
 
+@asynccontextmanager
+async def close_stream_iterator[T](
+    source: AsyncIterable[T],
+) -> AsyncIterator[AsyncIterator[T]]:
+    iterator = (
+        aiter(source)
+        if isinstance(source, AsyncIterable)
+        else resolve_any_iterable(source)
+    )
+    async with (
+        aclosing(iterator)
+        if isinstance(iterator, AsyncGenerator)
+        or isinstance(iterator, ACloseable)
+        else nullcontext()
+    ):
+        yield iterator
+
+
+async def iterate_stream[**P, T](
+    source: Callable[P, Awaitable[AsyncIterable[T]]],
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> AsyncGenerator[T, None]:
+    async with (
+        stream_invocation_scope(),
+        close_stream_iterator(await source(*args, **kwargs)) as iterator,
+    ):
+        step: Callable[[], Awaitable[T]] = iterator.__anext__
+        while True:
+            try:
+                item = await step()
+            except StopAsyncIteration:
+                return
+            step = iterator.__anext__
+            try:
+                yield item
+            except (Exception, BaseExceptionGroup, CancelledError) as error:
+                if not isinstance(iterator, AsyncGenerator):
+                    raise
+                step = partial(iterator.athrow, error)
+
+
 def stream_dependencies[**P, T](
     function: Callable[P, AsyncIterable[T]],
 ) -> Callable[P, AsyncGenerator[T, None]]:
@@ -130,17 +178,6 @@ def stream_dependencies[**P, T](
     async def source(*args: P.args, **kwargs: P.kwargs) -> AsyncIterable[T]:
         return function(*args, **kwargs)
 
-    run = with_dependencies(source)
-
-    @wraps(function)
-    async def iterate(
-        *args: P.args, **kwargs: P.kwargs
-    ) -> AsyncGenerator[T, None]:
-        async with async_invocation_scope():
-            async with aclosing(
-                resolve_any_iterable(await run(*args, **kwargs))
-            ) as iterator:
-                async for item in iterator:
-                    yield item
-
-    return isolate_stream(iterate)
+    return isolate_stream(
+        wraps(function)(partial(iterate_stream, with_dependencies(source)))
+    )

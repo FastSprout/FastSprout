@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage*
+dist/
+site/
+.env
+.env.local
+htmlcov/
+coverage.xml
+junit.xml
+docs/configuration.md
+.env.example

@@ -1,0 +1,62 @@
+"""Module-owned dependencies do not partition the caller's request context."""
+
+import asyncio
+from collections.abc import AsyncIterator
+
+from fastsprout.actions import action
+from fastsprout.core import Context, Schema, dataclass
+from fastsprout.modular import Facade, Module
+
+
+@dataclass
+class Request(Schema):
+    label: str
+
+
+async def test_context_flows_across_module_owners() -> None:
+    closed: list[Request] = []
+
+    async def open_request(label: str) -> AsyncIterator[Request]:
+        request = Request(label=label)
+        try:
+            yield request
+        finally:
+            closed.append(request)
+
+    current: Request = Context()
+    supplied: Request = Context(open_request)
+
+    class Catalog(Facade):
+        @action
+        async def price(self, request: Request = current) -> Request:
+            await asyncio.sleep(0)
+            return request
+
+    class Orders(Facade):
+        @action
+        async def quote(
+            self, catalog: Catalog, request: Request = current
+        ) -> Request:
+            assert await catalog.price() is request
+            assert not any(value is request for value in closed)
+            return request
+
+    @action
+    async def run(
+        catalog: Catalog,
+        orders: Orders,
+        label: str,
+        request: Request = supplied,
+    ) -> Request:
+        assert await orders.quote(catalog) is request
+        return request
+
+    async with Module(Catalog) as catalog, Module(Orders) as orders:
+        results = await asyncio.gather(
+            run(catalog, orders, "a"), run(catalog, orders, "b")
+        )
+        assert [request.label for request in results] == ["a", "b"]
+        assert {id(request) for request in closed} == {
+            id(request) for request in results
+        }
+        assert len(closed) == 2

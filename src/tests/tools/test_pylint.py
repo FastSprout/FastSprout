@@ -4,31 +4,27 @@ import pytest
 from pylint.lint import Run
 from pylint.reporters import CollectingReporter
 
+import tools.pylint.exceptions as exceptions
 import tools.pylint.names as names
 from fastsprout.testing.core import then, when
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
-def lint(path: Path) -> list[tuple[str, int]]:
+def lint(path: Path, *options: str) -> list[tuple[str, int]]:
     reporter = CollectingReporter()
     Run(
         [
             "--rcfile",
             str(PROJECT_ROOT / "pyproject.toml"),
             "--persistent=n",
+            *options,
             str(path),
         ],
         reporter=reporter,
         exit=False,
     )
     return [(message.symbol, message.line) for message in reporter.messages]
-
-
-@pytest.fixture
-def package(tmp_path: Path) -> Path:
-    (tmp_path / "__init__.py").write_text("__all__ = []\n")
-    return tmp_path
 
 
 @pytest.mark.parametrize(
@@ -241,8 +237,6 @@ def test_framework_exceptions(
     package: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # given
-    import tools.pylint.exceptions as exceptions
-
     monkeypatch.setattr(exceptions, "SOURCE", package)
     path = package / "exceptions_case.py"
     path.write_text(

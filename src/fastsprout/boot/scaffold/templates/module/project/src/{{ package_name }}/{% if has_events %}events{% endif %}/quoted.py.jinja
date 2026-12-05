@@ -1,0 +1,14 @@
+"""An event describing a quoted price."""
+
+from decimal import Decimal
+
+from fastsprout.events import Event
+
+__all__ = ["PriceQuoted"]
+
+
+class PriceQuoted(Event):
+    """A quantity was priced at the stated total."""
+
+    quantity: int
+    total: Decimal

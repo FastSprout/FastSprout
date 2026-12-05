@@ -1,0 +1,22 @@
+"""Calculate an order price using the module's settings."""
+
+from fastsprout.actions import action
+from fastsprout.core import Depends
+
+from ..contracts import Price, PriceRequest
+from ..domain.pricing import calculate_total
+from ..settings import {{ class_name }}Settings
+
+__all__ = ["calculate_price"]
+
+configuration: {{ class_name }}Settings = Depends()
+
+
+@action
+async def calculate_price(
+    request: PriceRequest, settings: {{ class_name }}Settings = configuration
+) -> Price:
+    total = calculate_total(
+        request.quantity, settings.unit_price, settings.max_quantity
+    )
+    return Price(quantity=request.quantity, total=total)

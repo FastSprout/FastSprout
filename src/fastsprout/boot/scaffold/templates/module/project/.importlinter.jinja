@@ -1,0 +1,51 @@
+[importlinter]
+root_packages =
+    {{ package_name }}
+    tests
+{% for module in modules %}    {{ module.package }}
+{% endfor %}exclude_type_checking_imports = False
+
+[importlinter:contract:dependencies]
+name = {{ class_name }} dependency direction
+type = layers
+containers = {{ package_name }}
+layers =
+    module
+{% if has_actions %}    actions{% if has_data %} | data{% endif %}
+{% endif %}    facade
+    contracts | settings{% if has_events %} | events{% endif %}
+    domain
+
+[importlinter:contract:public-facade]
+name = {{ class_name }} internals are private
+type = protected
+protected_modules =
+    {{ package_name }}.module
+{% if has_actions %}    {{ package_name }}.actions
+{% endif %}{% if has_data %}    {{ package_name }}.data
+{% endif %}{% if has_events %}    {{ package_name }}.events
+{% endif %}    {{ package_name }}.contracts
+    {{ package_name }}.domain
+    {{ package_name }}.settings
+    {{ package_name }}.facade.*
+allowed_importers =
+    {{ package_name }}
+    tests
+{% for module in modules %}
+[importlinter:contract:dependency-{{ module.field }}]
+name = {{ module.package }} exposes only its facade
+type = forbidden
+source_modules =
+    {{ package_name }}
+    tests
+forbidden_modules =
+    {{ module.package }}
+ignore_imports =
+    ** -> {{ module.facade_module }}
+allow_indirect_imports = True
+{% endfor %}
+[importlinter:contract:no-test-dependencies]
+name = {{ class_name }} does not depend on tests
+type = forbidden
+source_modules = {{ package_name }}
+forbidden_modules = tests

@@ -1,0 +1,22 @@
+# {{ class_name }} module rules
+
+Keep the public facade lightweight and exports explicit. Other modules consume
+only the public facade, including typing imports. Use concrete classes and
+existing FastSprout actions, services, dependency injection and context support.
+
+Implement each use case as a named action function with only its own dependencies.
+Group files by cohesive responsibility. Services represent concrete reusable capabilities;
+do not generate a module-wide service container or forwarding functions.
+
+Business operations belong in `actions`, public schemas in `contracts`, business
+rules in `domain` and typed configuration in `settings`. Bootstrap owns activation,
+resource lifecycle and bindings. Keep all module source independent of deployment
+location. Add no startup wrappers, transport clients or mode switches here.
+
+Keep the default layout shallow and avoid forwarding layers. Tests mirror the
+responsibilities they cover and reuse typed pytest fixtures and FastSprout test
+phases. Run import-linter, Ruff, basedpyright and the module's tests after changes.
+
+Documentation is optional. `docs/configuration.md` belongs to
+`pydantic-settings-export`; change settings definitions and regenerate that file
+instead of editing it. Never activate services during import or a docs build.
