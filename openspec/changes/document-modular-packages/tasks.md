@@ -1,0 +1,8 @@
+## Documentation
+
+- [ ] Add a discoverable code-first Modular guide showing facade contracts, exposed types, errors, settings, action implementation and module declaration using the current API.
+- [ ] Explain the provider and consumer `pyproject.toml` files, version constraints, entry points and runtime extras, and why pip resolves installed packages while Boot discovers and starts modules.
+- [ ] Show the consuming module importing only the provider facade, including typing, and a complete runnable Boot adapter composing the independently installed A/B modules.
+- [ ] Explain module-owned configuration, lifecycle and context for concurrent and cross-module actions, with accurate limitations.
+- [ ] Add separate graphs for declared package dependencies and runtime facade calls. Identify automated graph generation and microservice deployment as future capabilities.
+- [ ] Link the guide from the main documentation and existing examples. Verify snippets and commands against the implementation, run relevant examples and build documentation strictly.

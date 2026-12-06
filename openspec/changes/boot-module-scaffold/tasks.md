@@ -5,4 +5,4 @@
 - [x] Measure framework Python coverage separately from rendered template test coverage.
 - [x] Verify optional docs and settings exports, without exposing application environment values.
 - [x] Validate the generated GitLab and GitHub workflows and local job equivalents.
-- [ ] Run acceptance jobs in GitLab and GitHub when remote execution is authorized.
+- [x] Run remote GitLab acceptance. [Pipeline 4780](https://gitlab.3dcra.eu/i.bahlai/fastsprout-ci-acceptance-20261206-103904/-/pipelines/4780) passed quality, all six tests, and package builds. [Pipeline 4781](https://gitlab.3dcra.eu/i.bahlai/fastsprout-ci-acceptance-20261206-103904/-/pipelines/4781) rejected the deliberate price regression. GitHub remote execution was skipped by request.
