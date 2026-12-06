@@ -115,6 +115,7 @@ nav:
   - Learn: learn/examples/index.md
   - Reference:
       - Overview: reference.md
+      - Modular and Boot: reference/modular-boot.md
       - Dependencies: guide/dependencies.md
       - Testing: guide/testing.md
       - Documentation: guide/documentation.md
@@ -125,6 +126,8 @@ nav:
       - Data: api/data.md
       - SQL: api/sql.md
       - Events: api/events.md
+      - Modular: api/modular.md
+      - Boot: api/boot.md
       - Testing: api/testing.md
   - About: about.md
   - Security: security.md

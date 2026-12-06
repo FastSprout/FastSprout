@@ -2,7 +2,9 @@
 
 The [API reference](api/index.md) is generated from the Python source and
 covers [core](api/core.md), [actions](api/actions.md), [data](api/data.md),
-[SQL](api/sql.md), and [events](api/events.md). For complete runnable programs, use the
+[SQL](api/sql.md), [events](api/events.md), [Modular](api/modular.md), and [Boot](api/boot.md).
+See [Modular and Boot](reference/modular-boot.md) for package registration and startup.
+For complete runnable programs, use the
 [examples](learn/examples/index.md).
 
 See [Dependencies](guide/dependencies.md) for checks shared by actions and

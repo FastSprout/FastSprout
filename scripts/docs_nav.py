@@ -139,6 +139,7 @@ def on_config(config):
         pages = example_pages(docs_dir, layer)
         if pages:
             examples.append({layer.title(): pages})
+    examples.append({"Modular and Boot": "learn/examples/modular/index.md"})
     for item in config["nav"]:
         if "Learn" in item:
             item["Learn"] = [{"Examples": examples}]

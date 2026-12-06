@@ -6,3 +6,4 @@
 - [ ] Explain module-owned configuration, lifecycle and context for concurrent and cross-module actions, with accurate limitations.
 - [ ] Add separate graphs for declared package dependencies and runtime facade calls. Identify automated graph generation and microservice deployment as future capabilities.
 - [ ] Link the guide from the main documentation and existing examples. Verify snippets and commands against the implementation, run relevant examples and build documentation strictly.
+- [x] Surface the runnable Modular and Boot example in Learn, and expose both packages in Reference and API Reference.

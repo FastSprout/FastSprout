@@ -246,6 +246,16 @@ for layer in LAYER_DESCRIPTION:
     learn.extend(index_links(example_pages(ROOT / "docs", layer)))
     learn.append("")
 
+if (LEARN_DIR / "modular/index.md").is_file():
+    learn.extend(
+        (
+            "## Modular and Boot",
+            "",
+            "- [Run two modules with Boot](modular/index.md)",
+            "",
+        )
+    )
+
 LEARN_DIR.mkdir(parents=True, exist_ok=True)
 (LEARN_DIR / "index.md").write_text(
     "\n".join(learn).rstrip() + "\n", encoding="utf-8"
