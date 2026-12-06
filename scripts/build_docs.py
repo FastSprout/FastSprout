@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -66,7 +67,9 @@ def snapshot(ref: str, destination: Path) -> None:
         tar.extractall(destination, filter="data")
 
 
-def build(source: Path, destination: Path, slug: str) -> None:
+def build(
+    source: Path, destination: Path, slug: str, *, mirror_badges: bool = True
+) -> None:
     previous_dir = Path.cwd()
     try:
         os.chdir(source)
@@ -80,15 +83,32 @@ def build(source: Path, destination: Path, slug: str) -> None:
             config.plugins["material/privacy"] = publishing.plugins[
                 "material/privacy"
             ]
+        privacy = config.plugins["material/privacy"]
+        if not mirror_badges:
+            privacy.config["assets"] = False
         project = tomllib.loads((source / "pyproject.toml").read_text())[
             "project"
         ]
         config["extra"]["package_version"] = project["version"]
         config.plugins.on_startup(command="build", dirty=False)
         try:
-            mkdocs_build(config)
-        finally:
-            config.plugins.on_shutdown()
+            try:
+                mkdocs_build(config)
+            finally:
+                config.plugins.on_shutdown()
+        except FileNotFoundError as error:
+            cache = Path(privacy.config["cache_dir"]).resolve()
+            if (
+                not mirror_badges
+                or not error.filename
+                or not Path(error.filename).is_relative_to(cache)
+            ):
+                raise
+            logging.warning(
+                "%s: badge mirror unavailable, using direct badge URLs", slug
+            )
+            build(source, destination, slug, mirror_badges=False)
+            return
         write_markdown_and_llms(source, destination, slug, config)
     finally:
         os.chdir(previous_dir)
