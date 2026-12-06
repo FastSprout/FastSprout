@@ -107,6 +107,7 @@ nav:
   - Actions: guide/actions.md
   - Data: guide/data.md
   - Events: guide/events.md
+  - Modular: guide/modular.md
   - Learn: learn/examples/index.md
   - Reference:
       - Overview: reference.md
