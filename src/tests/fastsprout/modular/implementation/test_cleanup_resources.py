@@ -66,6 +66,41 @@ def sync_resources(
 
 
 class TestCleanupResources:
+    @pytest.mark.parametrize("asynchronous", [False, True])
+    async def test_grouped_cancellation_reaches_all_resources(
+        self, asynchronous: bool
+    ) -> None:
+        # given
+        seen: list[str] = []
+        observer, suppressor = (
+            async_resources(seen) if asynchronous else sync_resources(seen)
+        )
+        failure = BaseExceptionGroup(
+            "task group failed",
+            [
+                ValueError("cleanup failed"),
+                BaseExceptionGroup("child", [asyncio.CancelledError()]),
+            ],
+        )
+
+        class ResourcePublic(Facade):
+            def __init__(
+                self,
+                first: str = Depends(observer),
+                second: str = Depends(suppressor),
+            ) -> None:
+                self.first = first
+                self.second = second
+
+        # when
+        with pytest.raises(BaseExceptionGroup) as caught:
+            async with Module(ResourcePublic):
+                raise failure
+
+        # then
+        assert caught.value is failure
+        assert seen == ["suppressed", "rollback"]
+
     async def test_failed_action_closes_its_resources(self) -> None:
         # given
         events: list[str] = []

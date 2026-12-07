@@ -77,6 +77,10 @@ class ModuleResources(InvocationResources):
             self.ready
             and self.suppress_errors
             and not isinstance(error, CancelledError)
+            and not (
+                isinstance(error, BaseExceptionGroup)
+                and error.subgroup(CancelledError) is not None
+            )
         )
 
     def check_open(self) -> None:

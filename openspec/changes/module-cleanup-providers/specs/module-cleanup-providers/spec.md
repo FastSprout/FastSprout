@@ -32,6 +32,11 @@ Native actions called while closing a module's constructor resources SHALL use t
 - **THEN** Boot propagates that failure after closing its resources
 - **AND** earlier modules and earlier resources in the same module receive the failure
 
+#### Scenario: A module exits with grouped cancellation
+- **WHEN** a module exits with an exception group containing cancellation
+- **THEN** cleanup cannot suppress the group, even when cancellation is nested
+- **AND** earlier resources receive the original group
+
 #### Scenario: An active module is cancelled
 - **WHEN** the task running a module is cancelled
 - **THEN** cancellation reaches its resources and propagates to the caller
