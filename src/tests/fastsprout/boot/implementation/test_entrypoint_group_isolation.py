@@ -81,3 +81,17 @@ def test_recovered_entry_preserves_distribution_metadata(
     assert Path(entry.dist.locate_file("example_a.py")) == (
         installed_modules / "example_a.py"
     )
+
+
+def test_entry_point_file_disappears_during_fallback(tmp_path: Path) -> None:
+    failure = ValueError("entry-point metadata changed")
+
+    class RemovedEntryPoints(importlib.metadata.PathDistribution):
+        @property
+        def entry_points(self) -> importlib.metadata.EntryPoints:
+            raise failure
+
+    with pytest.raises(ValueError) as caught:
+        module_entry_points(RemovedEntryPoints(tmp_path))
+
+    assert caught.value is failure

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from fastsprout.boot.implementation import Boot
+from fastsprout.boot.implementation.entry_points import known_module
 from fastsprout.core import FastSproutError
 
 from .test_discovery_regressions import AdapterWithoutFacadeLookup
@@ -191,3 +192,25 @@ async def test_required_module_with_inconsistent_distribution_name_is_not_omitte
 
     # then
     assert import_module("example_a").events == selected.events == []
+
+
+async def test_missing_name_does_not_make_an_ordinary_package_a_module(
+    installed_modules: Path,
+) -> None:
+    info = installed_modules / "example_utility-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Version: 1.0\n")
+    (info / "RECORD").write_bytes(b"\xff")
+    consumer = installed_modules / "example_b-1.0.dist-info" / "METADATA"
+    consumer.write_text(
+        consumer.read_text() + "Requires-Dist: example-utility\n"
+    )
+    adapter = Adapter(import_module("example_b").module)
+
+    await Boot(adapter).run()
+
+    assert adapter.values == ["AB"]
+
+
+def test_discovery_can_identify_a_module_without_a_lookup_match() -> None:
+    assert known_module("fastsprout-missing-test-distribution", discovered=True)
