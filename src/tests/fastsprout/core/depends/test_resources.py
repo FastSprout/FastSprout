@@ -73,6 +73,34 @@ class TestMissingResourceScope:
         assert "require an async invocation" in str(resolved)
 
 
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_injector_reports_missing_resource_scope(
+    asynchronous: bool,
+) -> None:
+    # given
+    entered: list[str] = []
+
+    def sync_resource() -> Generator[int, None, None]:
+        entered.append("opened")
+        yield 7
+
+    async def async_resource() -> AsyncGenerator[int, None]:
+        entered.append("opened")
+        yield 7
+
+    resource = async_resource if asynchronous else sync_resource
+
+    # when
+    with pytest.raises(
+        FastSproutError, match="require an async invocation"
+    ) as error:
+        await DependencyInjector().aresolve(Depends(resource), int)
+
+    # then
+    assert isinstance(error.value, RuntimeError)
+    assert not entered
+
+
 async def test_async_yield_provider_closes_after_invocation() -> None:
     calls: list[str] = []
 
