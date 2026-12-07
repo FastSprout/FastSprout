@@ -5,6 +5,41 @@ import pytest
 from fastsprout.core.types import LazyAwait
 
 
+async def test_cancelling_a_waiter_does_not_cancel_resolution() -> None:
+    # given
+    ready = asyncio.Event()
+    waiting = asyncio.Event()
+    release = asyncio.Event()
+    calls = 0
+
+    async def factory() -> int:
+        nonlocal calls
+        calls += 1
+        ready.set()
+        await release.wait()
+        return 42
+
+    lazy = LazyAwait(factory)
+
+    async def wait() -> int:
+        waiting.set()
+        return await lazy
+
+    # when
+    async with asyncio.timeout(2), asyncio.TaskGroup() as tasks:
+        resolving = tasks.create_task(lazy.resolve())
+        await ready.wait()
+        waiter = tasks.create_task(wait())
+        await waiting.wait()
+        waiter.cancel()
+        release.set()
+
+    # then
+    assert waiter.cancelled()
+    assert resolving.result() == await lazy == 42
+    assert calls == 1
+
+
 async def test_lazy_await_magic_attrs_error():
     # given
     async def func():

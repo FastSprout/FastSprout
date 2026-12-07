@@ -1,4 +1,5 @@
 import inspect
+from asyncio import Lock
 from collections.abc import (
     AsyncGenerator,
     Awaitable,
@@ -19,7 +20,7 @@ def is_awaitable[R](value: Awaitable[R] | R) -> TypeIs[Awaitable[R]]:
 
 
 class LazyAwait[R](Awaitable[R]):
-    __slots__ = ("factory", "result")
+    __slots__ = ("factory", "resolution_lock", "result")
 
     @overload
     def __init__(self, factory: Callable[[], Awaitable[R]]) -> None: ...
@@ -33,12 +34,16 @@ class LazyAwait[R](Awaitable[R]):
     def __init__(self, factory: Callable[[], Awaitable[R] | R]) -> None:
         self.factory: Callable[[], Awaitable[R] | R] = factory
         self.result: tuple[R] | None = None
+        self.resolution_lock = Lock()
 
     async def resolve(self) -> R:
-        if self.result is None:
-            pending = self.factory()
-            self.result = (await pending if is_awaitable(pending) else pending,)
-        return self.result[0]
+        async with self.resolution_lock:
+            if self.result is None:
+                pending = self.factory()
+                self.result = (
+                    await pending if is_awaitable(pending) else pending,
+                )
+            return self.result[0]
 
     def __getattr__(self, name: str) -> Callable[..., "LazyAwait"]:
         if name.startswith("__") and name.endswith("__"):
