@@ -1,4 +1,4 @@
-"""Action — function with typed dataclass object."""
+"""Create a hero with a function action that accepts and returns typed dataclasses."""
 
 import asyncio
 from typing import assert_type

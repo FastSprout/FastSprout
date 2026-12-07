@@ -65,8 +65,7 @@ class Routerable(Finalizable, Protocol):
 
     @abstractmethod
     async def finalize(self) -> None:
-        """Flush staged intents, then finalize bound backends —
-        highest `priority` first."""
+        """Flush staged intents, then finalize backends in descending priority."""
 
     @abstractmethod
     async def abort(self) -> None:

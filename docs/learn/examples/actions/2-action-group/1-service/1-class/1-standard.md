@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/01_class/01_standard.py -->
 
-Action service — standard.
+Render and sign a document with methods on a Service subclass.
 
 ## Source
 

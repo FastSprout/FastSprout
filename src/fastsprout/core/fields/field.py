@@ -59,8 +59,8 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         overload types `.orm` as `Mapped[T]`)
       - On instance: `hero.is_active` → bool (the value)
 
-    Defaults are declared through the specifier, not raw assignment —
-    this keeps both the type checker and the runtime model build happy:
+    Declare defaults with `Field(...)` so the type checker and the model
+    builder see the same field declaration:
 
         class Hero(BaseSchema):
             age: Field[int] = Field(default=0)
@@ -88,8 +88,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
     def descriptor(cls, name: str, orm: FieldOrm | None = None) -> Self:
         """Internal: build the descriptor installed on model classes.
 
-        Bypasses the public specifier constructor — framework use only
-        (metaclasses), never part of the user-facing API.
+        Metaclasses use this to bypass the public specifier constructor.
         """
         self = cls.__new__(cls)
         self.name = name

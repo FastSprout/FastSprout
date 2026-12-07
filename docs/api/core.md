@@ -16,9 +16,10 @@ UserCreate = derive_write_dto(User)
 UserUpdate = derive_read_write_dto(User)
 ```
 
-Each function reuses its class for the same entity. Visibility is enforced
-at runtime; type checkers see `type[User]`. For static field restrictions,
-declare `class UserRead(ReadDTO, User): ...` instead.
+Calling a function again for the same entity returns the same class. FastSprout
+checks field visibility at runtime, while type checkers see `type[User]`.
+To check field visibility statically, declare
+`class UserRead(ReadDTO, User): ...` instead.
 
 ::: fastsprout.core
     options:

@@ -20,13 +20,11 @@
 <a href="https://pypi.org/project/fastsprout/"><img alt="PyPI downloads" src="https://api.pepy.tech/badge/fastsprout"></a>
 </p>
 
-FastSprout puts application operations in typed actions and services, so an API,
-CLI, and worker can reuse the same behavior and dependency checks. It provides
-entity services for repeated CRUD work, a data router for shared persistence
-contexts, and workflows for composing async operations.
+Write a typed action once and call it from an HTTP handler, a CLI command, or
+a worker. Each caller uses the same inputs, results, and dependency checks.
 
 [Features](features.md) ·
-[Getting started](https://fastsprout.dev/dev/getting-started/) ·
+[Write your first action](https://fastsprout.dev/dev/getting-started/) ·
 [Runnable examples](learn/examples/index.md) ·
 [API reference](https://fastsprout.dev/dev/api/) ·
 [Source](https://github.com/FastSprout/fastsprout) ·
@@ -35,37 +33,21 @@ contexts, and workflows for composing async operations.
 
 ## Install
 
-Requires Python 3.12-3.14.
+Use Python 3.12, 3.13, or 3.14.
 
 ```bash
 pip install 'fastsprout[standard]'
 ```
 
-Follow [Getting started](https://fastsprout.dev/latest/getting-started/) for examples.
+## What you can build
 
-## What it helps with
-
-- Reuse an application operation and its checks across endpoints, commands, and workers.
-- Replace repeated entity CRUD, schema projection, and pagination code with `DataS`.
-- Share persistence resources and choose when related changes settle with `DataR`.
-- Compose typed async operations and process their results with `Workflow`.
-
-## Explore
-
-- **Core:** typed schemas, fields, DTO visibility, and dependency injection.
-- **Actions:** function and class actions, services, `DataS` entity operations, and workflows.
-- **Data:** `DataR` persistence contexts, entity backends, typed queries, streams, and joins.
-- **Events:** EventBus with Bubus, asyncio.Queue, RabbitMQ, NATS, and Kafka adapters.
-- **Testing:** typed pytest phases and database/broker test contexts.
-
-The [features guide](https://fastsprout.dev/dev/features/) explains the problems
-these layers address. Start with [actions and services](https://fastsprout.dev/dev/guide/actions/)
-or [DataS, DataR, and persistence](https://fastsprout.dev/dev/guide/data/).
-The [API reference](https://fastsprout.dev/dev/api/) is generated from the Python
-source in this repository.
+- Group related actions in a service. Pass their typed results between steps with `Workflow`.
+- Use `DataS` for entity CRUD and pagination. Share a session across related SQL operations with `DataR`.
+- Publish events with `EventBus`. Choose an in-process broker, RabbitMQ, NATS, or Kafka.
+- Package modules separately and run them in one process with Boot.
+- Test actions directly or use the pytest helpers to set up a database or broker.
 
 ## Security and license
 
-Report vulnerabilities privately as described in the
-[security policy](https://github.com/FastSprout/fastsprout/blob/development/SECURITY.md). FastSprout is licensed
-under Apache-2.0; see [LICENSE](https://github.com/FastSprout/fastsprout/blob/development/LICENSE).
+Report vulnerabilities privately. The [security policy](https://github.com/FastSprout/fastsprout/blob/development/SECURITY.md)
+explains what to include. FastSprout uses the [Apache-2.0 license](https://github.com/FastSprout/fastsprout/blob/development/LICENSE).

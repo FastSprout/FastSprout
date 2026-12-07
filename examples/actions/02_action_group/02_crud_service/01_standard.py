@@ -1,4 +1,4 @@
-"""DataS — standard."""
+"""Create, update, and delete a hero with DataS."""
 
 import asyncio
 from typing import assert_type

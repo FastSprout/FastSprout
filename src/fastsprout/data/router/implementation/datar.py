@@ -162,13 +162,13 @@ class Bindinger(Finalizable):
         )
 
     async def finalize(self) -> None:
-        """Settle bound backends — highest `priority` first."""
+        """Settle the bound backends in descending priority."""
         for signpost in self.ordered():
             async with self.backend_flows[id(signpost)]() as flow:
                 await flow.finalize()
 
     async def abort(self) -> None:
-        """Abort bound backends — lowest `priority` first."""
+        """Abort the bound backends in ascending priority."""
 
         async def rollback(signpost: Signpostable[Any]) -> None:
             async with self.backend_flows[id(signpost)]() as flow:
@@ -278,8 +278,7 @@ class DataR(Routerable):
         return RoutedJoin(self, JoinedStream(self.stream(q)))
 
     async def finalize(self) -> None:
-        """Flush staged intents, then finalize bound backends —
-        highest `priority` first."""
+        """Flush staged intents, then finalize backends in descending priority."""
         await self.__init_bindings__.finalize()
 
     async def abort(self) -> None:

@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/01_class/02_composite.py -->
 
-Action service — composite.
+Group rendering and signing services on a Service subclass.
 
 ## Source
 

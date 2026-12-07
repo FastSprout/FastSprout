@@ -1,14 +1,9 @@
 # Actions, services, and workflows
 
-`fastsprout.actions` defines application operations with typed inputs,
-results, and dependencies. Call an action directly, group related actions
-in a service, or compose them into a workflow. The same operation can be
-used from an HTTP handler, CLI command, or event subscriber. This keeps
-application checks and behavior in one callable operation as the number of
-entry points grows. See [Features](../features.md) for the problems the layers
-address together. For a guided introduction, start with
-[one action](../getting-started.md), then add checks, services, persistence,
-and a workflow through the seven tutorial steps.
+An action is a callable operation with typed inputs and results. An HTTP
+handler, a command, and an event subscriber can call it with the same checks.
+Group related actions in a service or pass their results between workflow steps.
+If you want to build one, start with [your first action](../getting-started.md).
 
 Install FastSprout:
 
@@ -58,8 +53,7 @@ collaborators, including dependencies declared as attributes:
 --8<-- "examples/actions/02_action_group/01_service/02_decorator/01_standard.py"
 ```
 
-Inheriting from `Service` provides the same action-group behavior without
-applying the decorator. See the
+You can inherit from `Service` instead of decorating the class. See the
 [Service example](../learn/examples/actions/2-action-group/1-service/1-class/1-standard.md).
 
 Use `dependencies=[Depends(check)]` on an action or service to run checks
@@ -67,19 +61,17 @@ before its body. An exception stops the call. Dependencies can use the
 call's arguments by name and request other dependencies. The
 [dependencies guide](dependencies.md) covers shared checks and overrides.
 
-Dependency resolution also works inside an invocation context. The runnable
+Nested actions can share an invocation context. The
 [dependency context](../learn/examples/actions/3-context/1-dependency.md)
 and [injection context](../learn/examples/actions/3-context/2-injection.md)
 examples show how to share context with nested calls.
 
 ## Entity services with DataS
 
-`DataS(Entity)` is an application service for an entity. It replaces repeated
-CRUD handlers with typed operations backed by `DataR`. DataR routes those
-operations to persistence and shares their backend context. The
-[data guide](data.md) explains their responsibilities. The
-[SQLite tutorial](../tutorial/entity-operations.md) introduces entity operations
-before adding a shared transaction and queries.
+`DataS(Entity)` supplies typed CRUD operations. It uses `DataR` to route
+those operations to the entity's backend. Try the
+[SQLite tutorial](../tutorial/entity-operations.md), or look up
+[transaction and query behavior](data.md).
 
 DataS uses the entity as its default read and write schema. Explicit `read`, `create`,
 `update`, and `patch` schemas let the service expose separate contracts for

@@ -1,4 +1,4 @@
-"""Workflow — typed state."""
+"""Pass an OrderState through the total and payment steps of a workflow."""
 
 import asyncio
 from typing import assert_type

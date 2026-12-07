@@ -1,4 +1,4 @@
-"""IteratorActionable — async streaming (async-gen). Class and function styles."""
+"""Yield typed greetings from a class action and an async generator function."""
 
 import asyncio
 from collections.abc import AsyncIterator

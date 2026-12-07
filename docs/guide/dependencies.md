@@ -13,8 +13,8 @@ For a function decorated with `@action`, `check.dependency` is shorthand for
 as in `checks.access.dependency` below. For ordinary Service methods and
 `Action` instances, use `Depends(...)`.
 
-Here, publishing and archiving both require access and content checks.
-Publishing an empty document fails before `publish` runs.
+The example attaches access and content checks to both operations. Try an
+empty document: the content check stops the call before `publish` runs.
 
 ```{.python}
 --8<-- "examples/actions/02_action_group/01_service/03_dependencies.py"

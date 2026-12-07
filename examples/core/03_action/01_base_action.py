@@ -1,4 +1,4 @@
-"""Actionable — single typed result. Class and function styles."""
+"""Return one typed greeting from a class action and an async function."""
 
 import asyncio
 

@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/01_action/03_function/01_pyd.py -->
 
-Action — function with Pydantic objects.
+Create a hero with a function action and BaseSchema input and output.
 
 ## Source
 

@@ -1,27 +1,24 @@
 # Documentation publishing
 
-The versioned documentation site is published at
-[fastsprout.dev](https://fastsprout.dev/). It contains usage guides, runnable
-examples, and an API reference generated from the Python source.
+GitLab Pages hosts the guides, examples, and API reference at
+[fastsprout.dev](https://fastsprout.dev/).
 
-GitLab's `docs` stage publishes the site when `development`, `main`, or a release
-tag is pushed. CI verifies changes before they enter `development`; it does not
-repeat tests on `development`, on `main`, on release tags, or when merging
-`development` into `main`. Tags run package publishing and GitLab Pages.
-Publishing uses the committed example output without rerunning examples.
-CI reads the source to generate the API reference and include snippets. It also
-builds the downloadable Modular example. The published site serves those files
-directly, so readers do not need a repository checkout.
+The `docs` stage publishes on pushes to `development` or `main` and on release
+tags. CI verifies changes before they enter `development`. It skips repeat
+verification on those refs and on promotion from `development` to `main`.
+Release tags also publish packages.
+
+The Pages build reads the Python source for API signatures and snippets,
+uses committed example output, and packages the Modular download. Readers
+can use those files without cloning the repository.
 The GitHub Actions `Docs` workflow builds documentation for pull requests
 targeting `development`, or when started manually, and retains the rendered
 site as a workflow artifact named `documentation`.
 
-The built-in Material `privacy` plugin downloads the three GitLab CI badges
-during each build and serves them from the documentation site. Badge images
-are refreshed when documentation is published. If GitLab is unavailable during
-the build, the site falls back to the original badge URLs. The version, Python
-and license badges use metadata read at build time instead of querying source
-files at runtime.
+Material's `privacy` plugin downloads the three GitLab CI badges at build time
+so the published site can serve them directly. If GitLab is unavailable during
+the build, the site uses the original badge URLs. The version, Python, and
+license badges use metadata from the build.
 
 Build the complete versioned site from the repository root:
 

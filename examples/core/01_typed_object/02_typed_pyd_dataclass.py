@@ -1,7 +1,6 @@
-"""@typed_pydantic_dataclass — Pydantic dataclass + Field[T] descriptors.
+"""Declare typed fields on a dataclass with Pydantic validation.
 
-Lighter than BaseSchema (no BaseModel machinery) but keeps runtime
-validation through Pydantic.
+Use Field[T] and validate with Pydantic without inheriting from BaseModel.
 """
 
 from pydantic import TypeAdapter, ValidationError

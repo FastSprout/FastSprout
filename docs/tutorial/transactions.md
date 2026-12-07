@@ -1,12 +1,9 @@
 # 5. Roll back related writes
 
-Creating two tasks can be one application operation. If it fails after both
-writes, you may need to discard both. Catching an exception after two separate
-service calls does not undo changes those calls have already committed.
-
-`DataR` provides a shared data context. Pass the same `datar` to both calls so
-their work settles when that context exits. This example uses one SQL signpost
-and one SQLite database for both writes.
+What happens if an operation fails after creating two tasks? Separate service
+calls have already committed their writes. Pass the same `DataR` context to
+both calls to let an exception roll them back together. This example uses one
+SQL signpost and one SQLite database.
 
 ## Compare the two boundaries
 
@@ -48,8 +45,7 @@ Catch the exception outside the `async with` block, as shown. Normal exit
 finalizes the context's work. If you handle an exception inside the block and
 then leave normally, the context sees a successful exit.
 
-Choose a shared context around the application operation whose writes should
-settle together. For more on session lifetime and multiple signposts, see
+For session lifetime and multiple signposts, see
 [What DataR owns](../guide/data.md#what-datar-owns).
 
 [Previous: Entity operations](entity-operations.md) ·

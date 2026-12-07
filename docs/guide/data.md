@@ -1,21 +1,11 @@
 # DataS, DataR, and persistence
 
-A feature that creates and completes tasks needs more than SQL statements.
-It needs an application contract, rules for missing records, a way to select
-pending tasks, and a boundary for committing related changes. FastSprout splits
-that work between entity services and a persistence context.
+`DataS` supplies typed CRUD operations and their input and output schemas.
+Extend it when a task needs a method such as `complete` or `archive`.
 
-**`DataS` is an entity service.** It provides typed CRUD operations and controls
-their input and output schemas. Extend it to add application operations such as
-`complete` or `archive`.
-
-**`DataR` is the data router and context.** It gives those operations access to
-the entity's backend, shares resources during the context, and finalizes or
-aborts work when the context exits.
-
-A typical call goes from an application adapter to an action or service, then
-through DataR to the entity's backend. DataS uses DataR internally; a service
-can also use DataR directly for lower-level reads or writes.
+`DataR` routes reads and writes to the entity's backend, shares backend
+resources, and finalizes or aborts the work on exit. DataS uses it internally.
+Use DataR directly for persistence operations without a DataS schema.
 
 ## Which object does what?
 
@@ -40,17 +30,10 @@ The tutorial introduces application actions first, then adds persistence:
 2. [Roll back related writes](../tutorial/transactions.md) with a shared DataR.
 3. [Select and page tasks](../tutorial/queries.md) with queries and streams.
 
-Each step has a small runnable program and its generated output. The SQLite
-setup is available in a collapsed block in the first data lesson. Start with
-[Your first action](../getting-started.md) for the full course, or use the
-sections below to look up a concept after trying it.
+The first data lesson includes the shared SQLite setup. Start with
+[your first action](../getting-started.md) if you have not used FastSprout.
 
 ## What DataS adds to data access
-
-Without an entity service, each feature would need to decide how to validate a
-create or patch payload, load an entity, apply changes, project its read view,
-and assemble pagination results. DataS reuses those steps through a typed
-service interface.
 
 | Need | DataS behavior | Runnable example |
 | --- | --- | --- |
@@ -89,15 +72,9 @@ same session. Different signposts can point at different databases. Each
 signpost settles its own transaction; coordinating an all-or-nothing operation
 across databases requires an application-level strategy.
 
-Consume database streams inside the DataR context that created them. Context
-exit invalidates those streams and releases their resources. Explicit
-`finalize()` and `abort()` are available when an operation needs to settle work
-before exit; the context manager provides the normal success and failure path.
-
-Use DataR directly when you need persistence capabilities or streams without a
-DataS read/write contract. Use DataS when you want entity operations with schema
-projection, pagination, operation switches, and service dependencies. A `Service`
-can coordinate both as part of a larger application operation.
+Consume database streams inside the DataR context that created them. On exit,
+the context invalidates those streams and releases their resources. To settle
+work before exit, call `finalize()` or `abort()` explicitly.
 
 ## Queries, streams, and joins
 
@@ -108,10 +85,9 @@ pushes supported conditions into SQL and evaluates remaining transformations
 while consuming results.
 
 Streams compose filtering, mapping, ordering, limits, projections, and joins.
-The result type follows those transformations. A terminal such as `count()` or
-`first()` consumes the stream; async iteration lets a caller process results
-as they arrive. Operations that require retaining values, such as sorting in
-memory or collecting a result list, still retain those values.
+The result type follows those transformations. Methods such as `count()` and
+`first()` consume the stream. Use async iteration to process results as they
+arrive. Sorting in memory or collecting a list still holds values in memory.
 
 Continue with runnable examples for:
 

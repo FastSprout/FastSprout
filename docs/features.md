@@ -1,15 +1,8 @@
-# What FastSprout helps you build
+# FastSprout layers
 
-A backend often grows several ways to perform the same operation: an HTTP
-endpoint, an admin command, and a background worker. Each can end up with its
-own validation, database queries, transaction handling, and result conversion.
-Changing a business rule then means finding and updating every copy.
-
-FastSprout gives those operations a typed Python interface. Define an action
-once, group related actions in a service, and call them from your application's
-entry points. Entity services handle common data operations; a data router
-owns their persistence context. Workflows connect operations without losing
-the types between steps.
+An HTTP endpoint and a worker can call the same `tasks.complete(...)` method
+instead of implementing the same rule twice. FastSprout keeps that operation
+in a typed service. The adapter handles how the call reaches it.
 
 ## Start with the problem you have
 
@@ -21,6 +14,7 @@ the types between steps.
 | Data processing loads everything before filtering, mapping, or joining | Queries and async streams | Typed selection and transformations that can be consumed incrementally |
 | A multi-step operation becomes nested callbacks and loosely typed dictionaries | `Workflow`, `ForkResult` | Typed sequential steps, concurrent forks, branching, and streamed results |
 | Event delivery is mixed into the operation that produces an event | `EventBus`, `pub`, `sub`, broker adapters | Separate publishers, subscribers, and transport configuration |
+| Independently packaged modules need to run in one process | `Module`, `Facade`, `Boot` | Each package owns its settings and exports, and Boot starts its dependencies |
 | Tests repeat setup and resource cleanup | Typed testing phases and backend contexts | Reusable setup, execution, and assertions with isolated test resources |
 
 ## Actions: keep application operations reusable
@@ -34,17 +28,10 @@ with `@action`. Dependencies declared with `Depends` supply collaborators and
 run shared checks before an action's body. A service can compose other services,
 so an operation can call existing behavior through its Python interface.
 
-For example, an HTTP handler and a queue consumer can call the same
-`tasks.complete(...)` operation. The rule for a missing task lives in the
-service method, and both callers receive the same typed result or exception.
-Your application's adapter connects that call to its HTTP, CLI, or worker entry
-point.
-
-A **workflow** connects actions. `.then(...)` passes each result to another
-step; `.fork(...)` runs two async branches concurrently; `.branch(...)` routes
-by schema type. Steps can emit one result, no result, or a synchronous or
-asynchronous stream. This lets an import or processing pipeline yield results
-as they become available.
+A **workflow** connects actions. Use `.then(...)` to pass each result to the
+next step, `.fork(...)` to run two async branches concurrently, or
+`.branch(...)` to route by schema type. A step can emit one result, no result,
+or a synchronous or asynchronous stream.
 
 Read the [Actions guide](guide/actions.md) for function and class actions,
 service composition, dependencies, and workflows.
@@ -93,10 +80,9 @@ pagination, and Python predicates. SQL-supported operations execute in the
 database; other transformations run while consuming the stream. Joins can
 combine routed sources, with examples for SQL and mixed processing stages.
 
-Try the [rollback example](tutorial/transactions.md): after an exception,
-two separate service calls leave their committed rows in the example database;
-the same pair in a shared DataR context leaves no rows. This makes the
-transaction boundary visible in a subsequent read.
+The [rollback example](tutorial/transactions.md) runs the same pair of writes
+twice. With separate service calls, the rows remain after an exception. With
+one shared DataR context, the exception rolls back both writes.
 
 Follow the [data tutorial](tutorial/entity-operations.md) to build up that
 example, then use [DataS, DataR, and persistence](guide/data.md) to look up
@@ -127,6 +113,16 @@ persistence, and replay retain the selected transport's semantics.
 
 See [publishing and subscribing](guide/events.md) and the
 [data event example](learn/examples/data/1-datar/2-events-subscriber.md).
+
+## Modular and Boot: run separate packages in one process
+
+A module package defines a public facade and owns its settings. Consumers
+import the facade and its exported types. Pip resolves package versions.
+At runtime, Boot reads the installed metadata and starts the modules an
+adapter selects, along with their dependencies.
+
+See how [two modules share a process](guide/modular.md) without sharing their
+settings.
 
 ## Testing: exercise the same operations your adapters call
 

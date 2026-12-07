@@ -2,9 +2,9 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/01_class/04_composite_classes.py -->
 
-Action service — composite classes.
 Combine a function action, a class action, and a bound service method.
-The service can also define its own methods using these actions.
+
+The Service subclass uses those actions in its own methods.
 
 ## Source
 

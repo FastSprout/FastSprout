@@ -1,16 +1,13 @@
 # Modular and Boot reference
 
-[Modular](../api/modular.md) defines a module and its public facade. Consumers
-import the facade and its exported types, not the provider's implementation.
-
-[Boot](../api/boot.md) runs adapters over active modules. Each adapter selects
-modules with `include(*modules)` and obtains an active facade with
-`host.get(FacadeClass)`.
+Declare modules and their public facades with [Modular](../api/modular.md).
+An adapter picks modules with `include(*modules)`. After [Boot](../api/boot.md)
+starts them, the adapter can call `host.get(FacadeClass)` to obtain a facade.
 
 ## Installed packages
 
 Pip resolves the requirements in each distribution's `pyproject.toml`.
-Boot uses the installed metadata to find module dependencies and these entry points.
+Boot reads the installed metadata for dependencies and these entry points:
 
 | Entry-point group | Target |
 | --- | --- |

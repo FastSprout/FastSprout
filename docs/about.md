@@ -1,9 +1,9 @@
 # About
 
-FastSprout is an open-source Python library for typed backend building blocks.
-The project is developed in the
-[GitLab repository](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout)
-and mirrored on [GitHub](https://github.com/FastSprout/fastsprout).
+FastSprout is an open-source Python library for writing and composing typed
+backend operations. We develop it on
+[GitLab](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout) and mirror it
+on [GitHub](https://github.com/FastSprout/fastsprout).
 
-FastSprout is licensed under Apache-2.0. Please follow the
-[security policy](security.md) to report vulnerabilities privately.
+FastSprout uses the Apache-2.0 license. To report a vulnerability privately,
+follow the [security policy](security.md).

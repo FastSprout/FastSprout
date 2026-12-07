@@ -1,12 +1,11 @@
 # 1. Your first action
 
-An HTTP handler and a worker can both need to prepare a task title. Put that
-operation in one callable function so both entry points can use it. This first
-step trims a title and returns a typed draft.
+Write an action that trims a task title and returns a typed draft. An HTTP
+handler and a worker can call the same function.
 
 ## Install
 
-Use Python 3.12-3.14. Create a tutorial directory and virtual environment:
+Use Python 3.12, 3.13, or 3.14. Create a directory and install FastSprout:
 
 ```bash
 mkdir fastsprout-tutorial
@@ -17,8 +16,8 @@ python -m pip install fastsprout
 mkdir -p docs_src/tutorial docs_src/data
 ```
 
-Keep this environment active and save each example at the path shown. The
-examples import code from earlier steps using these paths.
+Keep the environment active. Save each example at the path shown so later
+steps can import it.
 
 The first three steps use application actions. Add the SQL extra when you
 reach [storing tasks](tutorial/entity-operations.md).
@@ -47,17 +46,11 @@ Write documentation
 
 ## What happened?
 
-`NewTask` describes the input: a title supplied by a caller. `TaskDraft`
-describes the result. Both inherit from `BaseSchema`, using ordinary Python
-type annotations for their fields.
+`NewTask` holds the input title. `TaskDraft` holds the trimmed result. Both
+inherit from `BaseSchema` and declare their fields with Python type annotations.
 
-`@action` wraps the async function as an action and preserves its callable
-signature. `await prepare_task(...)` runs it and returns a `TaskDraft`; its
-`title` has the surrounding spaces removed. The action has the same calling
-interface for an HTTP handler, a worker, or a test.
-
-Try changing the input to another title. An empty string is also a string, so
-this version accepts it. The next step adds the application rule that rejects
-an empty title, then shares that rule between two actions.
+`@action` preserves the function's signature. Call `await prepare_task(...)`
+to get a `TaskDraft`. Try an empty title. The action accepts it because the
+input schema checks the type, and no rule yet requires a nonempty title.
 
 Continue to [2. Share a check between actions](tutorial/shared-checks.md).

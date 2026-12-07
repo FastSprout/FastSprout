@@ -1,6 +1,7 @@
-"""Action service — composite classes.
-Combine a function action, a class action, and a bound service method.
-The service can also define its own methods using these actions."""
+"""Combine a function action, a class action, and a bound service method.
+
+The Service subclass uses those actions in its own methods.
+"""
 
 import asyncio
 from typing import assert_type

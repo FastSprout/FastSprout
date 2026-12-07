@@ -2,10 +2,10 @@
 
 <!-- example-source: examples/core/01_typed_object/01_typed_dataclass.py -->
 
-@typed_dataclass — stdlib @dataclass + Field[T] descriptors.
+Declare typed fields on a dataclass without runtime validation.
 
-Same Field[T] declaration ergonomics as BaseSchema, no Pydantic overhead,
-no runtime validation. Useful for internal value objects.
+Use Field[T] as you would with BaseSchema. An instance holds the field value;
+Point.x gives you a reference to the field.
 
 ## Source
 

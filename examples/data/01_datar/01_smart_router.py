@@ -1,4 +1,4 @@
-"""DataR - Smart data router for CRUD operations and a little more."""
+"""Create a hero, finalize the write, and query it in the same DataR context."""
 
 import asyncio
 from uuid import UUID, uuid4

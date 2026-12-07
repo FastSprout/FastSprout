@@ -1,4 +1,4 @@
-"""Action service — composite mix of function and service."""
+"""Assign a function action to a service and inject its document signer."""
 
 import asyncio
 from typing import assert_type

@@ -1,20 +1,20 @@
 # Database and broker test contexts
 
-Install the contexts you need:
+Install the database and broker test helpers:
 
 ```bash
 pip install 'fastsprout[testing-data,testing-events]'
 ```
 
-`testing.core` provides typed pytest phases. `testing.data.TestSQLite(*entities)`
-creates an isolated in-memory database and exposes a typed `TestSQLDatabase`
-with `engine`, `session`, and `signpost`.
+`testing.core` defines typed pytest phases. Use
+`testing.data.TestSQLite(*entities)` when a test needs an in-memory database.
+It yields a `TestSQLDatabase` with an `engine`, `session`, and `signpost`.
 
 The context creates the selected tables, binds the entities, and removes the
-tables on exit. Previous entity bindings are restored, including inherited
-bindings. Isolation does not depend on rolling back application transactions:
-a test can commit through DataR and read the result in another transaction.
-Use dedicated test databases; existing selected tables are rejected.
+tables on exit. It also restores previous entity bindings, including
+inherited ones. A test can commit through DataR and read the result in another
+transaction. Use a dedicated test database: the helper rejects existing tables
+for the selected entities.
 
 Pass `signpost=CRM` for an entity family declared with that source type.
 The resulting `database.signpost` retains the concrete CRM type.
@@ -40,15 +40,15 @@ uv run --extra testing-data \
   pytest src/tests/fastsprout/testing/data -m docker --no-cov
 ```
 
-Use `pytest -m "not integration"` to run without external services. Unavailable
-Docker infrastructure fails the selected container lifecycle tests.
+Use `pytest -m "not integration and not docker"` to skip external services
+and local container tests.
 
-CI runs database and broker integration tests against ordinary GitLab service
-containers. It does not start Docker-in-Docker, mount a Docker socket, or require
-privileged jobs. PostgreSQL, MySQL, MariaDB, Oracle, Kafka, NATS, and RabbitMQ each
-run in their own job on Python 3.12–3.14. Service jobs are serialized to limit
-cluster resource use. The integration jobs, changelog, and public API type
-coverage run in merge request pipelines as well as branch pipelines.
+GitLab CI runs database and broker integration tests against service containers
+without Docker-in-Docker or privileged jobs. Each backend has its own jobs
+for Python 3.12, 3.13, and 3.14. GitLab runs the service jobs one at a time
+to limit cluster resource use. See
+[documentation publishing](documentation.md) for the refs that skip repeat
+verification.
 
 For example, with an existing PostgreSQL service:
 
@@ -120,7 +120,7 @@ The `@when` step publishes the event and waits for its subscribers.
 `TestNATS()` starts a disposable NATS container and yields a `NATSBroker`.
 Pass a configured `NatsContainer`, native broker factory, or adapter factory for
 native settings. Its public default image is `nats:2-alpine`.
-The default Core NATS server provides live delivery without durable replay.
+The default Core NATS server delivers live messages without durable replay.
 
 See the [NATS example](../learn/examples/testing/3-events/4-nats.md).
 

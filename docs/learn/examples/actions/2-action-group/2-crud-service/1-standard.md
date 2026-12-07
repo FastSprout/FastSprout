@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/02_crud_service/01_standard.py -->
 
-DataS — standard.
+Create, update, and delete a hero with DataS.
 
 ## Source
 

@@ -13,9 +13,9 @@ The SQL entity examples need `--extra data-sql`.
 
 | File | Shows |
 | --- | --- |
-| [01_typed_object/01_typed_dataclass.py](01_typed_object/01_typed_dataclass.py) | @typed_dataclass — stdlib @dataclass + Field[T] descriptors. |
-| [01_typed_object/02_typed_pyd_dataclass.py](01_typed_object/02_typed_pyd_dataclass.py) | @typed_pydantic_dataclass — Pydantic dataclass + Field[T] descriptors. |
-| [01_typed_object/03_base_schema.py](01_typed_object/03_base_schema.py) | BaseSchema — Pydantic model with snake_case <-> camelCase aliasing. |
+| [01_typed_object/01_typed_dataclass.py](01_typed_object/01_typed_dataclass.py) | Declare typed fields on a dataclass without runtime validation. |
+| [01_typed_object/02_typed_pyd_dataclass.py](01_typed_object/02_typed_pyd_dataclass.py) | Declare typed fields on a dataclass with Pydantic validation. |
+| [01_typed_object/03_base_schema.py](01_typed_object/03_base_schema.py) | Read and write camelCase aliases on a BaseSchema model. |
 
 ## 2. Fields
 
@@ -28,10 +28,10 @@ The SQL entity examples need `--extra data-sql`.
 
 | File | Shows |
 | --- | --- |
-| [03_action/01_base_action.py](03_action/01_base_action.py) | Actionable — single typed result. Class and function styles. |
-| [03_action/02_action_sequence.py](03_action/02_action_sequence.py) | SequenceActionable — eager collection (list/tuple). Class and function styles. |
+| [03_action/01_base_action.py](03_action/01_base_action.py) | Return one typed greeting from a class action and an async function. |
+| [03_action/02_action_sequence.py](03_action/02_action_sequence.py) | Return a sequence of typed greetings from a class and an async function. |
 | [03_action/03_action_iterable.py](03_action/03_action_iterable.py) | Return greetings lazily from a class action or an async function. |
-| [03_action/03_action_iterator.py](03_action/03_action_iterator.py) | IteratorActionable — async streaming (async-gen). Class and function styles. |
+| [03_action/03_action_iterator.py](03_action/03_action_iterator.py) | Yield typed greetings from a class action and an async generator function. |
 
 ## 4. DTO
 

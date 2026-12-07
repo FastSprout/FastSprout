@@ -1,4 +1,4 @@
-"""Compose a IterableActionable class without collecting its generator.
+"""Use an IterableActionable class without collecting its generator.
 The workflow reads and renders documents one at a time using async for.
 """
 

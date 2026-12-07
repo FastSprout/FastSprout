@@ -1,4 +1,4 @@
-"""Action — function with Depends - Typed dataclass object."""
+"""Inject HeroPower into a function action that uses typed dataclasses."""
 
 import asyncio
 from typing import assert_type

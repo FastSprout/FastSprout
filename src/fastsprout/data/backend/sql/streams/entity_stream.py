@@ -65,11 +65,11 @@ class SQLEntityStream[E: SQLEntity[Any]](
 ):
     """Entity stream backed by a SQLAlchemy `Select`.
 
-    Operations that SQL can express are pushed down into the statement
-    (take → LIMIT, drop → OFFSET, sort by field → ORDER BY, distinct,
-    count, first, column projection via to_values). Everything else
-    (Python predicates/mappers) falls back to the in-memory stream over
-    a server-side cursor — rows are never fully buffered.
+    The stream translates supported operations into SQL. For example, take()
+    uses LIMIT, drop() uses OFFSET, and sorting by a field uses ORDER BY.
+    The backend also handles distinct(), count(), first(), and supported
+    column projections. Python predicates and mappers read from the cursor
+    as the stream is consumed.
     """
 
     def __init__(

@@ -1,17 +1,9 @@
 # Reference
 
-The [API reference](api/index.md) is generated from the Python source and
-covers [core](api/core.md), [actions](api/actions.md), [data](api/data.md),
-[SQL](api/sql.md), [events](api/events.md), [Modular](api/modular.md), and [Boot](api/boot.md).
-See [Modular and Boot](reference/modular-boot.md) for package registration and startup.
-For complete runnable programs, use the
-[examples](learn/examples/index.md).
+Look up signatures in the [API reference](api/index.md), or open the
+[examples](learn/examples/index.md) for complete programs.
 
-See [Dependencies](guide/dependencies.md) for checks shared by actions and
-services.
-
-Start with the [Actions guide](guide/actions.md) to define application operations,
-group them into services, and compose workflows.
-
-See [DataS, DataR, and persistence](guide/data.md) to understand entity services,
-backend routing, query streams, and transaction boundaries.
+- [Share checks between actions and services](guide/dependencies.md)
+- [Define actions, services, and workflows](guide/actions.md)
+- [Route queries and manage transactions](guide/data.md)
+- [Register modules and start adapters](reference/modular-boot.md)

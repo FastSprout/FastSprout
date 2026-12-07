@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/core/03_action/01_base_action.py -->
 
-Actionable — single typed result. Class and function styles.
+Return one typed greeting from a class action and an async function.
 
 ## Source
 

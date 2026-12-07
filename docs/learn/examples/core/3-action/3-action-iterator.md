@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/core/03_action/03_action_iterator.py -->
 
-IteratorActionable — async streaming (async-gen). Class and function styles.
+Yield typed greetings from a class action and an async generator function.
 
 ## Source
 

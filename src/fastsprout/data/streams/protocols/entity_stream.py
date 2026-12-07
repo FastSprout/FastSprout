@@ -54,10 +54,11 @@ class AsyncEntityStreamable[E: Entitieable](AsyncCommonStreamable[E], Protocol):
     def only_of[R: Entitieable](
         self, entity: type[R]
     ) -> "AsyncEntityStreamable[R]":
-        """Narrow to one entity type — pull subtypes out of a mixed
-        stream. One pass per consumption: to take several views without
-        re-reading the source, materialize first (`to_list`), then
-        split the list."""
+        """Keep items of one entity type in a mixed stream.
+
+        For several views without rereading the source, collect it with
+        to_list() and split the list.
+        """
 
     def distinct(self) -> "AsyncEntityStreamable[E]": ...
     def peek(

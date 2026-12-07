@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/04_workflow/04_state/01_pyd.py -->
 
-Workflow — typed state.
+Pass an OrderState through the total and payment steps of a workflow.
 
 ## Source
 

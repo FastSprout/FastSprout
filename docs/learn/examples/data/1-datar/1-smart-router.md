@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/data/01_datar/01_smart_router.py -->
 
-DataR - Smart data router for CRUD operations and a little more.
+Create a hero, finalize the write, and query it in the same DataR context.
 
 ## Source
 

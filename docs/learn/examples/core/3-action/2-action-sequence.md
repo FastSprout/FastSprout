@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/core/03_action/02_action_sequence.py -->
 
-SequenceActionable — eager collection (list/tuple). Class and function styles.
+Return a sequence of typed greetings from a class and an async function.
 
 ## Source
 

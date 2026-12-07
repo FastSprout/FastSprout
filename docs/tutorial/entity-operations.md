@@ -1,12 +1,8 @@
 # 4. Store and retrieve tasks
 
-The feature needs to save a task and find it by ID. `DataS(Task)` supplies
-those entity operations, so you can call `create` and `get` without writing
-their implementations.
-
-The `TaskService` from the previous step groups application checks and
-formatting. This entity service stores and retrieves records. An application
-operation can compose both when it needs to prepare a title and persist it.
+Use `DataS(Task)` to save a task with `create` and find it by ID with
+`get`. The `TaskService` from the previous step still handles title checks
+and formatting. An application operation can call both services.
 
 ## Enable SQL support
 
@@ -71,9 +67,7 @@ share a transaction.
 
 </details>
 
-In this setup, successful service calls settle independently. That is useful
-for a single operation. The next step shows what happens when two writes
-must succeed or fail together.
+In this setup, each successful service call commits independently.
 
 [Previous: Services](services.md) ·
 [Next: Roll back related writes](transactions.md)

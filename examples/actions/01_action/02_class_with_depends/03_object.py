@@ -1,4 +1,4 @@
-"""Action — class with Depends - Custom typed object."""
+"""Inject HeroPower into a class action with custom input and output schemas."""
 
 import asyncio
 from typing import assert_type

@@ -1,14 +1,13 @@
 # Run two modules with Boot
 
-Service A calculates a price. Service B requests a price through A's public
-facade and applies its own budget policy. They are separate Python packages.
-The adapter selects only Service B. Boot starts A from B's installed
-dependencies.
+Service A calculates a price. Service B calls A's facade and checks the price
+against its budget policy. The adapter selects only B. Boot starts A because
+B's package declares it as a dependency.
 
-## Run it
+## Install the wheels and run the adapter
 
-[Download and extract the example](../../../assets/modular-example.zip). It
-includes the adapter and three wheels built from the same source as this page.
+[Download the example ZIP](../../../assets/modular-example.zip) and extract it.
+It contains the adapter and the wheels for FastSprout, Service A, and Service B.
 
 From the extracted directory, using Python 3.12–3.14:
 

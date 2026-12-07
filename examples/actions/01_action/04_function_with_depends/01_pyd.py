@@ -1,4 +1,4 @@
-"""Action — function with Depends - Pydantic object."""
+"""Inject HeroPower into a function action that uses BaseSchema objects."""
 
 import asyncio
 from typing import assert_type

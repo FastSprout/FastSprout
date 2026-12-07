@@ -107,6 +107,6 @@ class SequenceTriggerActionable[O: Schema](Protocol):
 
 @runtime_checkable
 class ActionGroupable(Protocol):
-    """Group of actions — class with multiple decorated methods."""
+    """Contract for a class that groups multiple decorated actions."""
 
     __action_group__: ClassVar[bool]

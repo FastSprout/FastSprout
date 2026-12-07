@@ -1,4 +1,4 @@
-"""BaseSchema — Pydantic model with snake_case <-> camelCase aliasing.
+"""Read and write camelCase aliases on a BaseSchema model.
 
 Declare fields with `Field[T]`. At runtime `instance.field` returns `T`,
 while `Class.field` returns a `FieldRef` (class-bound reference).

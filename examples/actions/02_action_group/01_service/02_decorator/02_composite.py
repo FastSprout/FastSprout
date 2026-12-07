@@ -1,4 +1,4 @@
-"""Action service — composite."""
+"""Group rendering and signing on an @action class."""
 
 import asyncio
 from typing import assert_type

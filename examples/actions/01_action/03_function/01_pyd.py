@@ -1,4 +1,4 @@
-"""Action — function with Pydantic objects."""
+"""Create a hero with a function action and BaseSchema input and output."""
 
 import asyncio
 from typing import assert_type

@@ -1,4 +1,4 @@
-"""SequenceActionable — eager collection (list/tuple). Class and function styles."""
+"""Return a sequence of typed greetings from a class and an async function."""
 
 import asyncio
 from collections.abc import Sequence

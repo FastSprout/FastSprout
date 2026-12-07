@@ -1,48 +1,40 @@
 # Modular packages
 
-FastSprout Modular lets you build a monolith from independently versioned Python packages. Each module exposes a facade and owns its settings. Consumers import public contracts from that facade, while Boot starts the selected modules and their installed dependencies.
-
-This guide follows the [Service A and Service B example](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/tree/development/examples/modular). Service A calculates prices. Service B requests a price and applies its own quote policy.
+Build a monolith from Python packages that have their own versions and
+settings. Service A calculates prices. Service B calls A through its facade,
+then checks the result against B's budget policy. Boot runs both in one process.
 
 ## A public facade
 
-Service A defines the public operation as a protocol. The facade declares the group and exports the types consumers need.
+Service A declares its pricing group on the facade. `Pricingable` describes
+the operations callers can use without naming the implementation.
 
 ```python
 --8<-- "examples/modular/module_service_a/src/service_a/facade/__init__.py"
 ```
 
-The full `service_a.facade` also exposes its public names using `__all__`. Consumers import `PriceRequest`, `Price`, `InvalidQuantity`, settings and the facade from `service_a.facade`, including in type annotations. Internal actions and implementation files are not the consumer API. Use `help(ServiceAFacade)` to inspect the facade.
+Import the facade and its public types from `service_a.facade`, including in
+type annotations. That file lists its exports in `__all__`. Use
+`help(ServiceAFacade)` to inspect the facade.
 
 ## Bind the implementation
 
-The module declaration connects the protocol to the native action group. Importing the declaration does not start the module.
+The module's `configure` callback binds `Pricingable` to the `Pricing`
+action group. Importing the declaration does not start the module.
 
 ```python
-from fastsprout.core import DependencyInjector
-from fastsprout.modular import Module
-
-from .actions.pricing import Pricing
-from .facade import Pricingable, ServiceAFacade, ServiceASettings
-
-
-def configure(injector: DependencyInjector) -> None:
-    if ServiceASettings not in injector.dependency_providers:
-        settings = ServiceASettings()
-        injector.dependency_providers[ServiceASettings] = lambda: settings
-    injector.dependency_providers[Pricingable] = Pricing
-
-
-module: Module[ServiceAFacade, ServiceASettings] = Module(
-    ServiceAFacade, configure=configure
-)
+--8<-- "examples/modular/module_service_a/src/service_a/module.py"
 ```
 
-`Pricing` is an `@action` class. Its `calculate` action receives `ServiceASettings` through `Depends()` and applies A's pricing policy. The default provider above constructs settings during activation if the caller did not supply them. For explicit configuration, pass a settings instance to `Module(ServiceAFacade, settings, configure=configure)`.
+`Pricing.calculate` receives `ServiceASettings` through `Depends()`. The
+callback creates default settings during activation if none were supplied.
+To set them explicitly, pass an instance to
+`Module(ServiceAFacade, settings, configure=configure)`.
 
 ## Package metadata
 
-Service A is a Python distribution. Its `pyproject.toml` identifies the package and exposes the public facade and module declaration to Boot:
+Service A's `pyproject.toml` names its distribution and registers two entry
+points for Boot:
 
 ```toml
 [project]
@@ -60,9 +52,11 @@ service_a = "service_a.facade:ServiceAFacade"
 service_a = "service_a.module:module"
 ```
 
-The matching entry-point names connect the public facade to its local module declaration. The `runtime` extra is where a package can declare implementation-only dependencies. The example's extra is empty.
+Both entry-point groups use the name `service_a`. Boot uses that match to find
+the local module declaration for the public facade. Packages can put
+implementation-only dependencies in a `runtime` extra. A's is empty.
 
-Service B declares its dependency on A as an ordinary package requirement:
+Service B lists A as a regular package dependency:
 
 ```toml
 [project]
@@ -74,7 +68,9 @@ dependencies = [
 ]
 ```
 
-Pip resolves compatible distribution versions and installs them. This also makes A's public Python types available to B's type checker. Boot reads installed package metadata to discover the module relationship and entry points, then activates the modules. Pip does not start them. Installing a dependency alone does not mean its facade is used.
+Pip resolves compatible versions and installs the packages. Once A is
+installed, B can import its public types. At runtime, Boot reads the installed
+requirements and entry points to find and start the modules the adapter needs.
 
 ```mermaid
 graph LR
@@ -83,23 +79,18 @@ graph LR
     B -->|requires| FS
 ```
 
-The checked-in examples use explicit local `uv` sources because the example packages are developed together. For published packages, use the configured package index. Install the selected providers' `runtime` extras when they declare implementation dependencies.
+The example packages use local `uv` sources for development. Install published
+packages from your package index. Include a provider's `runtime` extra if it
+lists dependencies the implementation needs.
 
 ## Consume another module
 
-B imports A's public facade and request type, and asks for the facade through dependency injection:
+B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequest`
+to A and checks the returned price using B's own settings.
 
 ```python
-from fastsprout.core import Depends
-from service_a.facade import PriceRequest, ServiceAFacade
-
-pricing_module_dependency: ServiceAFacade = Depends()
-
-# Inside B's action:
-# price = await pricing_module.pricing.calculate(PriceRequest(quantity=3))
+--8<-- "examples/modular/module_service_b/src/service_b/actions/prepare_quote.py"
 ```
-
-The complete [`prepare_quote` action](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/blob/development/examples/modular/module_service_b/src/service_b/actions/prepare_quote.py) also receives B's settings and request context. A's pricing action uses A's settings, not B's.
 
 ```mermaid
 graph LR
@@ -109,15 +100,22 @@ graph LR
     A --> Pricing[pricing.calculate]
 ```
 
-This graph shows calls in the example, unlike the metadata graph above. Automatic graph generation is planned; these diagrams are illustrative.
+The first diagram shows package requirements. This one shows runtime calls.
+Both diagrams are hand-written.
 
 ## Run the monolith
 
-[Run the example](../learn/examples/modular/index.md) using the wheels and
-adapter published with these docs.
+[Run the example](../learn/examples/modular/index.md) with the bundled wheels
+and adapter. The adapter includes B with `adapter.include(module)`. Boot
+discovers A, starts it before B, then runs the adapter. The adapter gets B
+from `host.get(ServiceBFacade)`. Boot closes module resources after the
+adapters finish.
 
-The [adapter source](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/blob/development/examples/boot/local.py) selects B using `adapter.include(module)` and runs `await Boot(adapter).run()`. Boot discovers A through the installed metadata, starts dependencies before the adapter, and closes module resources after adapters finish. The adapter obtains B with `host.get(ServiceBFacade)`.
+Request context can flow from B to A. Each call keeps its own context and each
+module keeps its own settings. A child action closes a resource it opens in
+the same task before returning. If it reuses an active parent resource, the
+parent still owns cleanup.
 
-Each module owns its settings. Request context can flow from B to A without replacing either module's configuration. Concurrent invocations keep their own context. A resource opened by a child action closes in that task before the action returns; a child may reuse an active parent resource, which remains owned by the parent.
-
-For the runtime interfaces, see the [Boot API](../api/boot.md). Extracting the same module into a microservice is a future goal before 1.0, not a supported deployment mode yet.
+See the [Boot API](../api/boot.md) for the runtime interfaces. FastSprout
+currently runs these modules in one process. It does not deploy them as
+microservices.

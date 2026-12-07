@@ -1,4 +1,4 @@
-"""DataS — custom DTO."""
+"""Read a hero through a custom HeroRead DTO with its own label method."""
 
 import asyncio
 from typing import assert_type

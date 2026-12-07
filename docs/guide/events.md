@@ -6,9 +6,9 @@ Install the events extra:
 pip install 'fastsprout[events]'
 ```
 
-By default, `EventBus` delivers events in memory. In this example, `pub`
-publishes the event returned by an action, and `sub` registers its handler.
-Both decorators use the same bus instance.
+Use `@pub` to publish the event an action returns and `@sub` to register a
+handler. Both decorators use the same `EventBus`. The default broker delivers
+events in memory.
 
 <!-- example-source: docs_src/events/pub_sub.py -->
 
@@ -28,7 +28,7 @@ python pub_sub.py
 Welcome sent to ada@example.com
 ```
 
-See the [events examples](../learn/examples/index.md) for publishers,
+See the [events examples](../learn/examples/index.md#events) for publishers,
 subscriber groups, scheduling, and middleware.
 
 ## RabbitMQ
@@ -38,11 +38,11 @@ Install `fastsprout[events-rabbit]` and pass
 uses the same publishing and subscription API as the in-memory broker. Pass
 `route=` or `subscription=` to configure routing and native consumers.
 
-Event IDs survive transport. `EventState` tracks this adapter's subscriber
-results and exposes failures through `result.errors`; it does not collect RPC
-results from other processes. Publication waits for the native client's
-acknowledgement. The default consumer acknowledges successful handlers and
-rejects failed handlers. Published messages cannot be retracted. Call
+RabbitMQ messages retain their event IDs. `EventState` tracks results from
+subscribers on this adapter and exposes failures through `result.errors`.
+It does not collect RPC results from other processes. Publishing waits for
+the native client's acknowledgement. The default consumer acknowledges
+successful handlers and rejects failed handlers. You cannot retract a published message. Call
 `await adapter.stop()` to close an adapter used outside a testing context.
 
 ## Local brokers
@@ -62,8 +62,8 @@ Install `fastsprout[events-nats]` and use `NATSBroker` with a native
 `faststream.nats.NatsBroker`. Routing and subscriptions can be configured with
 `route=` and `subscription=`, as with the other transport adapters.
 
-The default uses Core NATS: messages are not persisted or replayed, and
-publication does not receive a server persistence acknowledgement.
+The default uses Core NATS, which does not persist or replay messages and
+does not acknowledge persistence to publishers.
 It shares EventState's local subscriber results and event IDs with the other
 adapters. See the [NATS example](../learn/examples/testing/3-events/4-nats.md).
 
@@ -71,7 +71,7 @@ adapters. See the [NATS example](../learn/examples/testing/3-events/4-nats.md).
 
 Install `fastsprout[events-kafka]` and pass a native
 `faststream.kafka.KafkaBroker` to the `KafkaBroker` adapter. Event types select
-topics; event UUIDs are used as message keys. `group_id=` configures the
+topics, and event UUIDs serve as message keys. `group_id=` configures the
 consumer group, and `subscription=` supports native consumer options.
 
 The adapter shares EventState's local results with the other brokers.
