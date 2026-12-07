@@ -13,12 +13,10 @@ uv run --no-sync mkdocs serve
 
 ## Structure
 
-`facade` exports consumer-facing types. `settings` validates configuration,
-`contracts` owns shared schemas and `domain` owns business rules.
-`actions` contains named `@action` functions for use cases. Group files by
-cohesive responsibility. The quote example uses `actions/prepare_quote.py`. A service groups a
-concrete reusable capability when needed; the default has no module-wide service
-container. Action parameters declare only that task’s `Depends` and `Context`.
+`facade` exports public types, `settings` validates configuration, and
+`contracts` defines shared schemas. The quote rules live in `domain`.
+`actions/prepare_quote.py` combines them in one `@action` function. Its
+parameters name the dependencies and invocation context it needs.
 
 Cross-module imports, including typing imports, use only the provider's
 `facade` package. Import-linter checks the selected layer direction and rejects
@@ -31,12 +29,13 @@ The adapter includes B and starts the lifecycle with `await Boot(adapter).run()`
 Boot reads B's installed package requirements and activates A before B.
 B resolves A through its public facade and uses its own settings for the quote.
 
-`src/tests/service_b/actions/test_prepare_quote.py` exercises the B → A flow, including separate requests and shutdown. Use
+`src/tests/service_b/actions/test_prepare_quote.py` checks calls from B to A,
+including separate requests and shutdown. Use
 `help(ServiceBFacade)` or `ServiceBFacade.__help__()` to inspect the API.
 
 ## Documentation
 
-Documentation is optional and enabled only for this generated project.
+This project opts in to documentation with the `docs` dependency group.
 `mkdocs build` and `mkdocs serve` call `pydantic-settings-export` through the
 `fastsprout-settings` plugin. The exporter owns `docs/configuration.md` and
 `.env.example`; edit settings descriptions instead of those generated files.

@@ -1,7 +1,7 @@
-# ServiceB
+# Service B
 
-`fastsprout-example-service-b` is an independently versioned FastSprout module.
-Its public API is available through `service_b.facade`.
+`fastsprout-example-service-b` asks Service A for a price, then checks it
+against its own budget policy. Import B's public types from `service_b.facade`.
 
 ```python
 from service_b.facade import ServiceBFacade, ServiceBSettings
@@ -10,8 +10,9 @@ settings = ServiceBSettings()
 help(ServiceBFacade)
 ```
 
-The host creates settings and binds actions. The module starts inside a modular
-monolith and keeps the same source when deployed separately.
+Boot starts Service A before Service B in the same process. Service B's module
+declaration binds its own settings and actions. FastSprout does not yet support
+running these modules in separate processes.
 
 ## Included layers
 
