@@ -19,14 +19,12 @@ context: |
     roadmap in a single increment or create duplicate epics for the same requirements.
 
   Current phase and reliability of existing code
-  - Decision recorded on 2026-11-13: the current increment covers only Boot protocols,
-    their exports, typing tests, and import boundaries. Runtime and adapter
-    implementations require subsequent, separately requested increments.
-  - Decision updated on 2026-11-14: the accepted composition is
-    adapter.include(*modules), Boot(*adapters), and await boot.run(). The revised
-    Adapterable/Bootable/Hostable contracts and typing tests implement that call
-    shape; Boot.include and run(adapter) are removed from the target public API.
-    Concrete runtime and interface registration remain separate pending increments.
+  - The modular monolith is the current baseline. Adapters select modules with
+    adapter.include(*modules), Boot(*adapters) runs local activation, and await
+    boot.run() owns the concurrent adapter and module lifecycle. Concrete interface
+    registration and separate-process bindings remain deferred.
+  - The modular-boot change tracks epic #65. Its verified milestones link to
+    independently testable implementation changes and their acceptance evidence.
   - The repository contains large, unaccepted prototypes of Boot, DI, actions,
     examples, and the generator. File presence, high coverage, or historical test
     results do not establish an accepted design. Inspect the current diff, index,
@@ -41,7 +39,7 @@ context: |
     not the target model. Do not carry them from prototypes into new implementations.
   - The provider-declaration increment adds optional Module.configure as a callback
     receiving the existing DependencyInjector for module-local provider bindings.
-    Declaration and help store it without execution; Boot activation remains pending.
+    Declaration and help do not execute it. Local activation runs it synchronously.
     module.provide(...) and injected facade fields remain proposals or prototypes,
     not accepted provider-registration APIs.
 
@@ -94,8 +92,8 @@ context: |
     previous Boot settings parameter, facade-keyed map, settings collection, and
     SettingsMapable protocol. Do not add settings arguments to Boot or adapter.include,
     or reintroduce Boot.include. Module-local test configuration must preserve
-    independent activations without global environment mutation; the concrete provider
-    composition API remains a separate pending runtime design.
+    independent activations without global environment mutation. Use the existing
+    injector in Module.configure for local providers.
 
   Modules, public facades, and package boundaries
   - The layer names are fastsprout.modular and fastsprout.boot. Modus was only an

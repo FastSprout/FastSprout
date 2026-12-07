@@ -1,0 +1,273 @@
+# Modular public API
+
+## Purpose
+
+Define installable module boundaries and typed public APIs that remain usable independently of local implementations and deployment topology.
+
+## ADDED Requirements
+
+### Requirement: Declarative module identity
+A shared module declaration SHALL identify its facade and own an optional settings instance while retaining their concrete types. Construction and imports SHALL remain free of implicit settings construction and service startup. Facade identity SHALL use its class; package name and version SHALL come from distribution metadata.
+
+#### Scenario: Inspect a declaration without activation
+- **WHEN** a consumer reads a module declaration's facade, optional settings, or help
+- **THEN** inspection creates no settings instance, service, resource, or adapter
+- **AND** the declaration does not require duplicate distribution or version fields
+
+#### Scenario: Adapters select a module carrying its own configuration definition
+- **WHEN** adapters include a module carrying its optional settings instance
+- **THEN** settings definition and module-local configuration stay with that module
+- **AND** callers need no separate settings argument or aggregate configuration collection on Boot or the adapters
+
+### Requirement: Optional module-owned configuration
+Module SHALL accept Module(Facade, settings) with settings: S | None = None and retain the exact supplied instance or None. The caller SHALL supply required values when constructing settings. Moduleable.settings SHALL expose S | None, without settings_factory or create_settings.
+
+#### Scenario: A module receives explicit settings
+- **WHEN** a caller passes a validated settings instance constructed with required values
+- **THEN** the module retains that exact instance and its concrete type
+- **AND** another declaration can receive a different instance without global environment mutation
+
+#### Scenario: An example runs one module directly
+- **WHEN** the standalone example opens its module with explicit settings
+- **THEN** the native facade action receives the settings without a Boot adapter or a separate operation binding
+- **AND** the example runs with just the Modular extra
+
+### Requirement: Module-owned native provider configuration
+Module and Moduleable SHALL expose an optional configure(injector: DependencyInjector) -> None callback. It SHALL configure native dependency_providers without another registration mechanism. Declaring or inspecting the module SHALL NOT invoke it; runtime activation SHALL execute it on the module's own injector after binding its optional settings instance.
+
+#### Scenario: Register public group and use-case implementations
+- **WHEN** local activation configures the module's native injector
+- **THEN** its public group/use-case contracts resolve to the configured implementations with that module's settings
+- **AND** another module's injector retains its own configuration
+
+### Requirement: Public capabilities retain native types
+A facade SHALL expose selected native action groups, data services, and individual use cases together with their public domain types. Public action and group fields SHALL be declared in the facade's type annotations, or in the return annotation of a read-only property. It SHALL preserve arguments and results without requiring each group method to be redeclared as a facade operation.
+
+#### Scenario: Consumer uses a group and a use case
+- **WHEN** a consumer calls a public service method and a public use case with their declared schemas
+- **THEN** both type checkers preserve their argument and result types
+- **AND** incompatible payloads are rejected without generated clients or stubs
+- **AND** the facade declares the public action and group fields through type annotations
+
+#### Scenario: An installed module calls another module's pricing group
+- **WHEN** Service B's individual quote action calls Service A's public pricing group
+- **THEN** the group calculates the price with A's settings and shares the request context
+- **AND** the consumer can use both capabilities with their public types without importing the pricing implementation
+
+#### Scenario: A facade field uses a type-only contract
+- **WHEN** a public group field is annotated with a contract imported only for type checking
+- **THEN** module activation and calls to the group do not require that contract at runtime
+
+#### Scenario: A read-only property exposes a group
+- **WHEN** a facade exposes an action group through a typed read-only property
+- **THEN** the group uses its module's settings and cannot be re-exported by another module
+- **AND** the same rules apply when the property is inherited
+
+#### Scenario: A property creates its group on access
+- **WHEN** a typed read-only property creates an action group each time it is accessed
+- **THEN** calls through each returned group use the owning module's settings
+- **AND** saved groups cannot be called after that module closes
+- **AND** accessing the property preserves the returned group's identity
+- **AND** activation does not evaluate unrelated properties
+
+#### Scenario: An optional constructor parameter uses a type-only contract
+- **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
+- **THEN** module activation uses its default without requiring that type at runtime
+- **AND** declared constructor dependencies still resolve from the module's settings
+
+#### Scenario: An unavailable type alias hides a dependency marker
+- **WHEN** an optional-looking constructor parameter refers to a type-only alias for `Annotated` with a dependency marker
+- **THEN** dependency resolution does not silently use the default in place of that dependency
+
+### Requirement: Action groups belong to one module
+A module SHALL NOT expose another module's action group as its own capability. The module boundary linter SHALL report detectable violations, and runtime activation SHALL reject attempts to expose a group already owned by another active module as its own with a FastSprout error. Calling a dependency's group through the dependency's own public facade SHALL remain supported.
+
+#### Scenario: A consumer exposes its dependency's group
+- **WHEN** module B exposes a group owned by module A as a group of B
+- **THEN** the linter reports the invalid module boundary when the declaration is statically detectable
+- **AND** runtime activation rejects the shared group rather than assigning it to B
+
+#### Scenario: An installed facade entry point aliases its defining class
+- **WHEN** an annotated public consumer field is directly assigned a native action group from a typed dependency facade
+- **AND** the dependency's entry point aliases the facade from another source module
+- **THEN** the linter identifies the assignment from source without loading the entry point
+
+#### Scenario: A typed property returns a dependency's action or group
+- **WHEN** a public property directly returns an action or group from a dependency stored by the facade's constructor
+- **THEN** the linter reports the return when the typed dependency and foreign capability are identifiable from source
+- **AND** a call through the dependency's facade remains valid
+
+#### Scenario: A typed property partially applies a dependency's action
+- **WHEN** a public property returns a standard `functools.partial` of an action already owned by a dependency
+- **THEN** reading the property raises a FastSprout ownership error
+- **AND** callers can still use the original action through the dependency's facade
+
+#### Scenario: An annotated field re-exports a capability from a stored dependency
+- **WHEN** a facade stores a typed dependency in its constructor and assigns that dependency's action or group to one of its own annotated public fields
+- **THEN** the linter reports the public assignment
+- **AND** assigning the result of a normal call through the dependency's facade remains valid
+
+#### Scenario: An export retrieves a dependency's capability by a literal name
+- **WHEN** an annotated field or property re-exports a native capability using the built-in `getattr` with a literal attribute name
+- **THEN** the linter reports the same ownership violation as for direct attribute access
+- **AND** reading a non-capability value remains valid
+
+#### Scenario: An export saves a bound method from a dependency's native group
+- **WHEN** an annotated field or property re-exports a statically identifiable bound action from a dependency's native action group
+- **THEN** the linter reports the invalid export
+- **AND** calling the method through that group or reading a non-action member remains valid
+
+#### Scenario: An export aliases a native service
+- **WHEN** a module exposes a dependency's `Service` or `DataS` object or a statically identifiable bound action from it
+- **THEN** the linter reports the invalid export, including inherited native actions that can be resolved from source
+- **AND** calling the same action through the dependency's facade remains valid
+
+#### Scenario: A dependency exposes its group through a property
+- **WHEN** a consumer directly assigns a dependency's property to an annotated public field
+- **THEN** the linter reports the assignment if the property is statically known to return a native action group
+- **AND** reading ordinary property values remains valid
+
+#### Scenario: An action group aliases a foreign owned action
+- **WHEN** a module exposes an action group that declares or assigns another module's bound function action or owned class action instance to a public member before activation
+- **THEN** the framework rejects the re-export and identifies the group's member
+- **AND** callers can still use the original action through the owning module's facade
+
+#### Scenario: An action group stores a foreign capability in a public slot
+- **WHEN** an action group stores a foreign bound action or already-owned group in a public field, including a Python slot
+- **THEN** activation rejects the re-export without evaluating property getters or changing the foreign capability's owner
+
+#### Scenario: An action is declared through the actions module
+- **WHEN** a dependency declares an action or group with the qualified FastSprout action decorator
+- **THEN** the linter still reports a consumer that directly re-exports the capability
+- **AND** constructing a separate group or calling the dependency's group through its own facade remains valid
+
+#### Scenario: Facade activation fails while binding groups
+- **WHEN** a later facade field cannot be bound during activation or its lookup is cancelled
+- **THEN** groups first bound by that failed activation remain available for a later valid activation
+- **AND** this holds when multiple fields refer to the same group
+- **AND** groups owned by an already active module keep their original ownership
+
+#### Scenario: Modules expose distinct instances of one group class
+- **WHEN** modules A and B each expose their own instance of the same action group class
+- **THEN** the ownership check accepts both instances
+- **AND** calls to each group use its own module's settings
+
+#### Scenario: A consumer calls its dependency's facade
+- **WHEN** a B action calls an A action through A's public facade
+- **THEN** the call remains valid and A's action uses A's settings
+
+#### Scenario: An annotated facade field exposes a group without weak-reference support
+- **WHEN** a module exposes an action group whose instance cannot be weakly referenced
+- **THEN** activation accepts the group and preserves its original type
+- **AND** the same ownership rules apply without lifecycle attributes
+
+### Requirement: Structural contracts and standard help
+Public module and facade protocols SHALL support compatible implementations without FastSprout inheritance or a mandated facade constructor. Public API help SHALL be available through standard help() and __help__(), without an additional __docs__() contract or mandatory descriptive business operation.
+
+#### Scenario: Independent facade satisfies the contract
+- **WHEN** an independently defined facade provides the required public capability and help contract
+- **THEN** type checking accepts it without a framework base class or operation registry
+- **AND** help describes its public API without activating the module
+
+#### Scenario: An existing facade names an unloaded namespace
+- **WHEN** a caller requests help from a facade whose defining namespace is not loaded
+- **THEN** help documents the class without importing the namespace
+
+#### Scenario: An action method satisfies a public protocol
+- **WHEN** a facade implements a public protocol method with `@action`
+- **THEN** mypy and basedpyright accept the facade as an implementation of that protocol
+
+### Requirement: Explicit facade exports define dependency access
+Module consumers SHALL use only explicitly exported contracts, schemas, constants, enums, events, services, actions, errors, and utilities. The boundary SHALL also apply in TYPE_CHECKING and SHALL be enforceable for flat files and nested packages with source-location diagnostics.
+
+#### Scenario: A facade path does not make every symbol public
+- **WHEN** a consumer imports a non-exported symbol or another module's implementation, including for typing only
+- **THEN** the module's import check rejects the dependency and identifies its source
+- **AND** valid imports of explicitly exported symbols remain accepted
+
+#### Scenario: An installed facade omits its export declaration
+- **WHEN** a public facade has no assigned `__all__`, including when it only has a type annotation
+- **THEN** the linter reports the missing declaration on the facade
+- **AND** direct imports, wildcard imports, and qualified accesses cannot treat its names as public
+
+#### Scenario: A consumer accesses a facade through its module
+- **WHEN** a consumer accesses a symbol through the full facade module path or an import alias, including under TYPE_CHECKING
+- **THEN** the linter accepts explicit exports and reports symbols not exposed by the facade
+- **AND** ordinary standard-library module access remains valid
+
+#### Scenario: An independent consumer checks its module boundaries
+- **WHEN** a generated project runs its import checks with an installed FastSprout wheel
+- **THEN** import-linter checks the dependency paths and the wheel's Pylint plugin checks actual facade exports and statically identifiable action re-exports
+- **AND** ordinary calls through the provider's public facade remain valid
+
+#### Scenario: Metadata damage leaves the public facade entry readable
+- **WHEN** an installed distribution has malformed entry metadata alongside a readable public facade entry
+- **THEN** the linter checks imports against that facade and reports non-exported names at their source location
+
+#### Scenario: An internal package exports a symbol locally
+- **WHEN** a module imports another module's internal package directly, using either `import` or `from ... import`
+- **THEN** the linter reports the boundary violation at the import
+- **AND** the internal package's own `__all__` does not make that symbol part of the public facade
+
+#### Scenario: An import names a private submodule through a facade package
+- **WHEN** a consumer names a private submodule in a `from` import from another module's public facade package, including under TYPE_CHECKING
+- **THEN** the linter reports the private submodule at the import
+- **AND** an exported facade symbol remains valid when a private file has the same name
+
+#### Scenario: An exported utility works with explicit inputs
+- **WHEN** a consumer imports a pure utility through the provider's facade
+- **THEN** it can call that function with explicit inputs before module or adapter activation
+
+#### Scenario: A consumer uses public pricing and quote types
+- **WHEN** a caller handles a quote using constants, rejection reasons and events imported through the modules' facades
+- **THEN** the pricing utility accepts the public minimum quantity and rejections expose a typed reason
+- **AND** a prepared quote can be carried in a native event with its payload and identity preserved
+
+#### Scenario: Separate distributions share an import namespace
+- **WHEN** installed or editable modules use the same import namespace
+- **THEN** the linter identifies ownership from each distribution's installed file records or editable source location
+- **AND** imports from the dependency's facade and the consumer's own implementation remain available
+
+### Requirement: Standard package resolution and optional runtimes
+Modules SHALL be separate Python distributions using ordinary version constraints, compatible Python ranges, and typing metadata. A consumer SHALL depend on the provider's base package; the host SHALL select runtime extras. Extras SHALL select dependencies rather than different source artifacts.
+
+#### Scenario: Example projects use local development sources
+- **WHEN** a local FastSprout dependency changes its package metadata
+- **THEN** each example project's lockfile reflects that metadata
+- **AND** its import checks resolve without fetching a Git dependency
+
+#### Scenario: Consumer installation does not activate the provider runtime
+- **WHEN** B depends on A's public package and B's runtime extra is installed
+- **THEN** B's own runtime dependencies are installed and B's implementation can be imported
+- **AND** B does not automatically force installation of A's runtime extra
+- **AND** A's public facade imports without local SQL, events, or transport implementations
+
+#### Scenario: Example wheels and test dependencies
+- **WHEN** the standalone example distributions are built and their tests are run
+- **THEN** each wheel includes its package's `py.typed` marker
+- **AND** the tests use the Boot API without installing the scaffold tools
+
+#### Scenario: Declared package versions conflict
+- **WHEN** the chosen Python version, module dependencies, or extras have incompatible requirements
+- **THEN** the standard resolver reports the conflict instead of silently using an undeclared local package
+- **AND** local source overrides are explicit development configuration
+
+#### Scenario: An editable source overrides a declared version
+- **WHEN** an example's local source override installs a version outside a declared dependency range
+- **THEN** the example's CI checks the installed package metadata with `uv pip check` and fails the quality job
+
+### Requirement: Public compatibility extends across processes
+Module compatibility SHALL cover public schemas, events, enums, service/action contracts, and errors. Runtime integration SHALL detect incompatible deployed providers before executing an incompatible request; local package resolution alone SHALL NOT establish remote compatibility.
+
+#### Scenario: Deployed provider has an incompatible public contract
+- **WHEN** a consumer selects a deployed provider whose contract is incompatible with the required API
+- **THEN** execution is rejected with a public compatibility failure
+- **AND** no private implementation import or separate contracts distribution is required
+
+### Requirement: The same module artifact supports both deployment modes
+A module's complete source and distribution SHALL remain unchanged when moving from a monolith to a separate process. Host configuration and provider bindings SHALL select execution location; business code SHALL NOT inspect deployment mode or start its dependencies.
+
+#### Scenario: Installed module moves to a second process
+- **WHEN** the same module artifact is run locally and then in a separate process before 1.0.0
+- **THEN** the actual B -> A business flow succeeds with unchanged business code
+- **AND** public input, result, error, and context behavior remain compatible

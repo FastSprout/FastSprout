@@ -1,0 +1,121 @@
+# Tasks
+
+This is the progress record for epic #65. The verified local monolith uses adapter.include(*modules), Boot(*adapters), and parameterless run(). Individual change records contain acceptance evidence. Later groups are deferred increments, not permission to implement the entire roadmap.
+
+## 1. Verified declaration and composition contracts
+
+- [x] 1.1 Publish minimal module/facade declarations, structural protocols, public help, and native group/use-case typing without Operation or bind APIs; verified in commit 0660a9b and the Boot/modular regression suite.
+- [x] 1.2 Publish structural Adapterable with read-only modules, variadic include, and async execution; Bootable has constructor composition and run() -> None without include; Hostable retains active/get with explicit exports.
+- [x] 1.3 Verify independent structural composition, heterogeneous unpacked module selections, invalid modules/adapters, precise host access, and rejection of Boot.include and run(adapter) with both mypy and basedpyright.
+- [x] 1.4 Verify the revised isolated contract source without unstaged runtime prototypes; 11 Boot/modular tests, Ruff, Pylint, mypy, basedpyright, 100% Boot type completeness, and all 13 import contracts pass; matching staging is tracked in boot-contracts task 1.5.
+
+## 2. OpenSpec migration
+
+- [x] 2.1 Record the five capability deltas, design decisions, task traceability, and deferred milestones; verified strict OpenSpec validation and complete coverage of former task groups #72 and #198-#211.
+- [x] 2.2 Retire the separate root checklist and replace its config references with OpenSpec artifacts; verified the file is absent and no repository planning references still depend on it.
+- [x] 2.3 Separate the epic roadmap from the boot-contracts code/spec increment under the same epic; verify that deferred planning stays outside the index and the contract source blobs remain unchanged.
+
+## 3. Local Boot activation
+
+- [x] 3.1 Settle module-owned provider composition using optional configure(injector) and the existing dependency_providers mapping, alongside Module(Facade, settings=None). The boot-contracts design and mirrored tests demonstrate typed group/use-case composition with independent explicit settings and passive declarations; 13 isolated Boot/modular tests, both checkers, lint, 100% type completeness, and all 13 import contracts pass. Runtime activation is recorded in 3.2.
+
+  Settings and provider bindings stay in the module; boot-contracts tasks 1.6-1.8 specify and verify the boundary. Activation will bind the module's supplied settings and invoke configuration on its native injector before resolving the facade. This design does not complete Boot activation, resource lifetimes, or process separation.
+
+- [x] 3.2a Implement typed local facade construction with module settings, native provider configuration, and constructor resource cleanup. See the local-module-activation change; action invocation ownership and saved-handle protection remain in tasks 3.4, 3.6, and 3.7.
+- [x] 3.2b Integrate adapter-selected modules and module dependencies discovered from installed package metadata into host composition, without duplicating the dependency tree in Module; verify one activation for each shared module, internal providers without broader interface exposure, and no settings forwarded through Boot/adapters. This completes the remaining composition part of the original 3.2.
+- [x] 3.2c Allow unused optional constructor parameters with type-only annotations without skipping or weakening dependency annotations. Verified evaluated and postponed optional unions, module settings injection, and explicit, implicit, and aliased dependency markers in constructor-annotations.
+- [x] 3.3 Implement Boot(*adapters) and run() lifecycle with concurrent adapter execution; verify normal completion leaves other adapters running and failure, startup failure, cancellation, and shutdown stop adapters before shared resource cleanup.
+- [x] 3.4 Activate each adapter-shared module once per Boot run while isolating invocation scopes and independent hosts. Verified shared facade identity, settings and resource counts across concurrent hosts and restarts, isolated requests, and module-owned action dependencies during facade construction. Tasks 3.4e and 3.4f track cross-module exports and internal dependency configuration separately.
+- [x] 3.4a Isolate adapter tasks from an enclosing invocation's dependency cache, resources, and argument bindings; verified by the boot-adapter-invocation-isolation change.
+- [x] 3.4b Resolve native action dependencies during facade construction using module providers and settings; verified by the module-startup-action-providers change.
+- [x] 3.4c Verify shared and independent module activations across concurrent hosts and restarts; verified by the boot-independent-activations change.
+- [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
+- [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
+  Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
+- [ ] 3.4f Allow independent hosts to configure an internal dependency without global mutation, an extra adapter, or exposing the dependency through the consumer's adapter; verify concurrent hosts use different settings.
+- [x] 3.5 Validate missing dependencies and cycles before side effects, start dependencies first, and unwind in reverse order; tests cover absent distributions, missing local providers, cycles, and partial startup failure. Malformed entry-point handling is tracked separately in 3.5d.
+- [x] 3.5a Report malformed dependency metadata as a FastSprout error before activation; verified by the boot-invalid-dependency-metadata change.
+- [x] 3.5b Ignore unused ambiguous entry points while rejecting ambiguous selected facades and required implementations before activation; verified by the boot-unrelated-ambiguous-packages change in commit 10e1928.
+- [x] 3.5c Verify dependency-first startup and reverse resource cleanup, including partial consumer startup failure. The separate module-composition increment covers normal shutdown, startup failure, and cancellation with its original error.
+- [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
+  Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved.
+- [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
+  Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
+- [ ] 3.6a Optionally report statically detectable calls through groups or methods after their module context has closed; runtime checks remain required without a linter.
+- [ ] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
+  Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
+
+## 4. Facades, imports, and local B -> A
+
+- [x] 4.1 The installed A/B examples expose a native pricing group, an individual quote action, their contracts and schemas, the minimum quantity, typed rejection reasons, a native quote event, public errors, and the pricing utility. Public imports, help, and valid and invalid calls were checked on Python 3.12–3.14.
+- [x] 4.2 Execute a real B -> A business flow through the provider's facade with native DI. Installed wheels verify price calculation, customer budget and module limit validation, and shared invocation identity.
+- [x] 4.3 Enforce actual public exports for flat and nested module packages, including TYPE_CHECKING; verified source locations for private imports in a generated project using the installed plugin and import-linter.
+- [x] 4.3a Report statically detectable cases where module B exposes module A's action group as B's own; verified that the installed plugin flags the assignment without rejecting legitimate calls through A's facade.
+- [x] 4.4 Keep business code independent of transport and deployment mode; Service B calls Service A through its facade and verifies an ordinary public utility without activating it. The example's import contracts enforce the public path.
+
+## 5. Context and middleware — deferred
+
+- [x] 5.1 Integrate native Context and dependency scopes across nested B -> A calls; verify context identity and cache isolation for concurrent requests and independent hosts, with cleanup after errors and cancellation.
+- [ ] 5.2 Add middleware around native groups and individual use cases with defined ordering and result/error access; test nested ordering and exactly-once cleanup, including failures and cancellation.
+- [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
+
+## 6. Packaging, discovery, and standalone examples
+
+- [x] 6.1 Update standalone A/B distributions, py.typed, dependencies, and extras; install real wheels and verify base A imports without local runtime dependencies and B[runtime] does not implicitly force A[runtime].
+- [x] 6.2 Validate Python ranges, dependency versions, explicit local-source names/versions, and extra selection using standard package metadata/resolution; verify successful and conflicting installations with actionable diagnostics.
+- [x] 6.2a Update the example lockfiles for the current local Modular dependency metadata and verify their import checks.
+- [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
+- [x] 6.4 Migrate module_service_a/module_service_b to the accepted API. On Python 3.12–3.14, fresh environments installed FastSprout and B from local wheels, resolved A as B's dependency, and passed all 26 example tests per version with no source checkout on the import path. The tests cover the B -> A quote, concurrent invocation cleanup, and closed facade rejection.
+- [x] 6.5 Review examples for readable default structure and real implementations; verify there are no mandatory ModuleInfo/describe operations, empty layers, .py.example files, shared external startup scripts, or deployment-mode branches.
+
+## 7. Application adapters and process separation before 1.0.0 — deferred
+
+- [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
+- [ ] 7.2 Implement the ready web adapter's automatic REST registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
+- [ ] 7.3 Define serializable context fields and reconstruction for request/response and events; verify runtime resources/caches stay local and no unsupported context values cross the boundary.
+- [ ] 7.4 Define public schema/event/enum/error/service compatibility and deployed-provider checks; verify incompatible contracts fail explicitly and local pip versions are not treated as proof of remote compatibility.
+- [ ] 7.5 Run the same complete installed module artifact in a monolith and two real processes before 1.0.0; verify B -> A business results, public errors, cancellation, context propagation, and compatibility using configuration changes only.
+- [ ] 7.6 Implement the ready MCP adapter with automatic tool registration and shared runtime ownership, including HTTP operation and mounting with web; verify real tool calls reuse public actions without forwarding tools or a second module activation.
+- [ ] 7.7 Implement the ready Typer CLI adapter with automatic command registration; verify typed arguments, async invocation on the active runtime, the agreed exit-result contract, and cleanup without forwarding commands or nested event loops.
+- [ ] 7.8 Implement the ready TUI adapter's basic input forms and result views from action contracts; verify interactive invocation, input validation, group selection, and cleanup without mandatory hand-written forwarding forms.
+- [ ] 7.9 Implement the ready events adapter with automatic subscription registration using existing event capabilities; verify payload mapping to native actions, invocation context, outputs/errors, and cleanup without forwarding event handlers.
+
+## 8. Boot configuration and operations — deferred
+
+- [ ] 8.1 Add module-owned environment configuration and named connection/session factories using existing primitives; document and test the single-connection default, explicit multi-connection lookup, invalid names, and startup validation without a Boot settings registry.
+- [x] 8.2 Verify local readiness through `Hostable.active` and graceful shutdown through `Boot.run()`. Incomplete or failed startup never reaches adapters. On shutdown readiness ends before resource cleanup, and Boot waits for cleanup after adapter termination.
+- [ ] 8.3 Add requested run/shell/task/migration CLI capabilities to their owning layer groups incrementally; verify each documented command against its actual capability rather than counting generator availability as completion.
+
+## 9. Module generator, CLI, Git, and hooks — deferred
+
+- [x] 9.1 Migrate the Boot Typer CLI and generator to the accepted module/facade API with the boot object and layer command groups; verify runtime imports do not load generation or CLI dependencies.
+- [x] 9.2 Generate valid distribution/import names, destination, Python ranges, selected layers/structure, module dependencies, and ordinary/runtime-only requirements from metadata; test invalid names, incompatible versions, local-source validation, and existing-destination protection.
+- [x] 9.3 Generate useful settings, facade exports, business capabilities, tests, import configuration, lockfile, and optional docs/assets; verify the output contains real implementations and the documented commands work.
+- [x] 9.4 Initialize Git and install standard prek hooks by default, reusing an existing repository root with per-project configuration; verify a real invalid commit is rejected without manual prek install, with no nested .git or custom dispatcher, and explicit opt-out works.
+- [x] 9.5 Generate from an installed wheel for multiple valid project names and selected layers; verify clean dependency resolution, lock, installation, execution, package builds, and project checks without parent environments or inaccessible paths.
+
+## 10. Generated GitLab CI and GitHub Actions — deferred
+
+- [x] 10.1 Update both generated workflows using metadata-compatible Python matrices and relevant lint/format/typing/import/test/package checks with reports and artifacts; validate their syntax and equivalent local commands.
+- [x] 10.2 Avoid duplicate review pipelines and repeated full tests for verified development-to-main merges and tags, while keeping docs opt-in; verify the relevant event/ref combinations.
+- [ ] 10.3 Verify actual generated projects in both remote CI providers when execution is authorized; record successful runs and rejection of a representative invalid change separately from local checks.
+
+## 11. Optional inspection tooling — deferred
+
+- [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+- [ ] 11.2 Choose a standard graph format/renderer and provide deterministic output independent of docs; verify repeatable generation without module activation, adapter execution, or secret reads, with optional CI/docs embedding.
+- [x] 11.3 Migrate optional docs to the accepted public API with guides, assets, and full API coverage; verify hand-written guides survive regeneration and installation/runtime/default CI remain independent of docs tooling.
+- [x] 11.4 Generate configuration.md and environment examples exclusively from settings definitions/defaults through pydantic-settings-export; verify a build with environment secrets does not reveal those values or activate modules.
+
+## Workflow follow-up
+
+- Review each explicitly selected increment and its exact staged checks before committing; commits, pushes, publication, and archival remain separate user instructions.
+- Archive only when the tracked accepted scope is complete; do not describe historical prototypes or local-only checks as completed runtime/remote acceptance.
+- After 1.0.0, continue [core task #211](https://openproject.3dcra.eu/work_packages/211): benchmark stable Python execution, select Go/Rust and an integration boundary from measured bottlenecks, implement critical paths, and demonstrate improvements while preserving the Python API, typing, async/lazy/stream semantics, dependency/context lifetimes, and ordinary supported-platform wheels.
+
+## 12. LLM-oriented code graphs — proposed for 0.4.0
+
+- [ ] 12.1 Define a machine-readable graph contract for distribution dependencies, public facade symbols and typed relationships, with source locations and provenance. Evaluate JSON and standard graph formats before choosing one.
+- [ ] 12.2 Generate the module and public-facade views using existing metadata and inspection facilities without activating modules, reading secrets or requiring documentation tools. Verify deterministic output and source navigation.
+- [ ] 12.3 Investigate statically observed imports and calls, distinguish them from declared dependencies, and document unresolved dynamic calls and analysis limits. Decide the supported call-analysis scope before implementation.
+- [ ] 12.4 Verify representative A/B modules, typed contracts and dependency-only packages, and document how an LLM and a developer use the output.
