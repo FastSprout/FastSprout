@@ -42,6 +42,11 @@ Native dependency streams SHALL keep their scope out of the consumer while retai
 - **THEN** the underlying source receives the failure inside its owning module
 - **AND** each source closes with its own settings
 
+#### Scenario: A consumer interrupts a DataS bulk stream
+- **WHEN** a module bulk operation is consumed in chunks and the consumer closes the stream or throws an error
+- **THEN** the active input and invocation resources close using the owning module's settings
+- **AND** the consumer keeps its own invocation context between results
+
 #### Scenario: An in-flight read is cancelled
 - **WHEN** a consumer cancels its pending read
 - **THEN** the consumer observes cancellation only after the stream worker releases its resources
