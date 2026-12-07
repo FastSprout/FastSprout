@@ -1,6 +1,11 @@
-from .bus import EventBus
+"""Event contracts and runtime interfaces."""
+
+from importlib import import_module
+from typing import TYPE_CHECKING
+
+from fastsprout.core.exceptions import FastSproutError
+
 from .consts import ALL_COMPLETED, FIRST_COMPLETED, FIRST_EXCEPTION
-from .decorators import pub, sub
 from .event import (
     Event,
     EventResult,
@@ -22,3 +27,30 @@ __all__ = [
     "pub",
     "sub",
 ]
+
+
+class EventAttributeError(FastSproutError, AttributeError):
+    """Comply with Python's module attribute lookup protocol."""
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()).union(__all__))
+
+
+if TYPE_CHECKING:
+    from .bus import EventBus
+    from .decorators import pub, sub
+else:
+
+    def __getattr__(name: str) -> object:
+        if name == "EventBus":
+            module = ".bus"
+        elif name in ("pub", "sub"):
+            module = ".decorators"
+        else:
+            raise EventAttributeError(
+                f"module {__name__!r} has no attribute {name!r}"
+            )
+        value: object = getattr(import_module(module, __name__), name)
+        globals()[name] = value
+        return value

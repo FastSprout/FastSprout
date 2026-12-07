@@ -6,6 +6,71 @@ import pytest
 from fastsprout.testing.core import given, then, when
 
 
+def test_public_event_contract_import_is_passive() -> None:
+    # given
+    client = """
+import sys
+
+from fastsprout.core import Depends, inject_depends
+
+providers = dict(inject_depends.dependency_providers)
+import fastsprout.actions as actions
+import fastsprout.events as events
+from fastsprout.events import Event, EventState
+from fastsprout.modular import Facade
+
+class QuotePrepared(Event):
+    quantity: int
+
+class Public(Facade):
+    pass
+
+assert QuotePrepared(quantity=3).quantity == 3
+assert EventState is events.EventState
+assert {'EventBus', 'pub', 'sub'} <= set(dir(events))
+assert set(actions.__all__) <= set(dir(actions))
+assert not hasattr(events, 'unknown_event_export')
+assert not hasattr(actions, 'unknown_action_export')
+assert not any(name.startswith('fastsprout.events.backend') for name in sys.modules)
+assert 'fastsprout.events.bus' not in sys.modules
+assert 'fastsprout.data' not in sys.modules
+assert inject_depends.dependency_providers == providers
+
+from fastsprout.events import EventBus, pub, sub
+from fastsprout.events.bus import IN_MEMORY_EVENT_BUS
+from fastsprout.events.decorators import pub as implementation_pub
+from fastsprout.events.decorators import sub as implementation_sub
+
+assert EventBus is events.EventBus
+assert pub is implementation_pub and sub is implementation_sub
+assert inject_depends.resolve(Depends(), EventBus) is IN_MEMORY_EVENT_BUS
+
+from fastsprout.actions import (
+    DataS, DataSable, ForkResult, Page, Service, Workflow, WriteOperation
+)
+from fastsprout.actions.service import DataS as ImplementationDataS
+from fastsprout.actions.service.datas import Page as ImplementationPage
+from fastsprout.actions.workflows import Workflow as ImplementationWorkflow
+
+assert DataS is ImplementationDataS
+assert Page is ImplementationPage
+assert Workflow is ImplementationWorkflow
+assert all((DataSable, ForkResult, Service, WriteOperation))
+"""
+
+    # when
+    result = subprocess.run(
+        [sys.executable, "-c", client],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
+
+
 class TestOptionalDependencies:
     @given("an interpreter with one missing events dependency")
     def client(self) -> str:
