@@ -158,11 +158,7 @@ mypy-init-return = true
 [tool.basedpyright]
 include = ["src", "examples"]
 typeCheckingMode = "standard"
-extraPaths = [
-    "src",
-    "examples/modular/module_service_a/src",
-    "examples/modular/module_service_b/src",
-]
+extraPaths = ["src"]
 
 [[tool.basedpyright.executionEnvironments]]
 root = "src/tests/fastsprout"
@@ -170,6 +166,18 @@ extraPaths = ["src", "."]
 reportArgumentType = false
 reportOptionalCall = false
 reportCallIssue = false
+
+[[tool.basedpyright.executionEnvironments]]
+root = "examples/modular/module_service_a"
+extraPaths = ["src", "examples/modular/module_service_a/src"]
+
+[[tool.basedpyright.executionEnvironments]]
+root = "examples/modular/module_service_b"
+extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
+
+[[tool.basedpyright.executionEnvironments]]
+root = "examples/boot"
+extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 
 [tool.pylint.main]
 init-hook = "import sys; sys.path.insert(0, '.')"
