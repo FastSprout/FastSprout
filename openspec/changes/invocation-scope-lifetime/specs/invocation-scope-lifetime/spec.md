@@ -41,6 +41,11 @@ An action started after the invocation from which its task inherited context has
 - **AND** each acquired resource closes at the exit of the invocation that opened it
 - **AND** cached calls in the same task continue to reuse one acquisition
 
+#### Scenario: An inherited context retains a closed invocation
+- **WHEN** an invocation ends while an inherited context still exists
+- **THEN** that context releases its reference to the invocation's cached values
+- **AND** any dependency resolution already using the cache retains its entries
+
 #### Scenario: An acquisition finishes after its invocation closes
 - **WHEN** an async dependency in a child task finishes opening after its invocation closes
 - **THEN** the action receives a FastSprout error instead of the resource

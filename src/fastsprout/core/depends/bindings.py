@@ -109,18 +109,30 @@ class CircularDependencyError(FastSproutError, RuntimeError):
     """A dependency provider recursively requires itself."""
 
 
-current_bindings: ContextVar[DependencyBindable | None] = ContextVar(
+class BindingScope:
+    def __init__(self, bindings: DependencyBindable | None) -> None:
+        self.bindings = bindings
+
+
+binding_scope: ContextVar[BindingScope | None] = ContextVar(
     "fastsprout_dependency_bindings", default=None
 )
 
 
+def current_bindings() -> DependencyBindable | None:
+    scope = binding_scope.get()
+    return None if scope is None else scope.bindings
+
+
 @contextmanager
 def dependency_bindings(bindings: DependencyBindable | None) -> Iterator[None]:
-    token = current_bindings.set(bindings)
+    scope = BindingScope(bindings)
+    token = binding_scope.set(scope)
     try:
         yield
     finally:
-        current_bindings.reset(token)
+        scope.bindings = None
+        binding_scope.reset(token)
         cache = current_dependency_cache()
         if cache is not None and bindings is not None:
             for key in bindings.cache_keys:
@@ -131,14 +143,14 @@ def cache_key[Injector: Hashable](
     injector: Injector, provider: object, token: UUID | None
 ) -> tuple[Injector, Hashable, UUID | None]:
     key = (injector, provider_key(provider), token)
-    bindings = current_bindings.get()
+    bindings = current_bindings()
     if token is not None and bindings is not None:
         bindings.cache_keys.update((key, (key, "lock")))
     return key
 
 
 def bind_arguments(arguments: BoundArguments) -> None:
-    bindings = current_bindings.get()
+    bindings = current_bindings()
     if bindings is not None:
         bindings.bind(arguments)
 
@@ -146,7 +158,7 @@ def bind_arguments(arguments: BoundArguments) -> None:
 def dependency_key[**P, R](
     signature: Signature, provider: Callable[P, R]
 ) -> UUID | None:
-    bindings = current_bindings.get()
+    bindings = current_bindings()
     return None if bindings is None else bindings.key(signature, provider)
 
 
