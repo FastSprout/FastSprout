@@ -94,3 +94,8 @@ The public Boot package SHALL explicitly export Adapterable, Bootable, and Hosta
 - **WHEN** a consumer imports Adapterable, Bootable, and Hostable from fastsprout.boot
 - **THEN** no Boot implementation package is loaded
 - **AND** the public contract contains no concrete Boot or Host implementation
+
+#### Scenario: An application imports the concrete Boot runtime
+- **WHEN** an application imports `Boot` from `fastsprout.boot`
+- **THEN** it gets the typed implementation of `Boot(*adapters)` and `await boot.run()`
+- **AND** importing it does not load the CLI, scaffolding or transport adapters

@@ -4,7 +4,7 @@ from typing import assert_type
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Adapterable, Bootable, Hostable
-from fastsprout.boot.implementation import Boot
+from fastsprout.boot import Boot
 from fastsprout.boot.protocols import CompositionHostable
 from fastsprout.boot.protocols.compositionable import ModuleGraphable
 from fastsprout.core import FastSproutError
@@ -17,6 +17,15 @@ class Public:
     @classmethod
     def __help__(cls) -> str:
         return "public"
+
+
+class IndependentModule:
+    facade: type[Public] = Public
+    settings: BaseSettings | None = None
+    configure: None = None
+
+    def __help__(self) -> str:
+        return self.facade.__help__()
 
 
 class IndependentHost:
@@ -55,6 +64,8 @@ class Adapter:
 
 
 adapter: Adapterable = Adapter()
+structural: Moduleable[Public, BaseSettings] = IndependentModule()
+adapter.include(structural, Module(Public))
 host: CompositionHostable = IndependentHost()
 graph: ModuleGraphable = IndependentGraph()
 boot: Bootable = Boot(adapter)

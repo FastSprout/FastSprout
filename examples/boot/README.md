@@ -1,4 +1,87 @@
-# Boot runtime composition
+# Boot: generate a module
+
+The Typer CLI belongs to `fastsprout.boot`:
+
+```bash
+uv run --extra boot fastsprout boot new orders \
+  --destination /tmp/module_orders \
+  --distribution acme-orders \
+  --python '>=3.13,<3.15' \
+  --fastsprout-source .
+
+uv run --extra boot fastsprout boot new billing \
+  --destination /tmp/module_billing \
+  --distribution acme-billing \
+  --python '>=3.13,<3.15' \
+  --layer data-sql --layer events-nats \
+  --module 'orders.facade:OrdersFacade=acme-orders>=0.1.0,<1' \
+  --module-source acme-orders=/tmp/module_orders \
+  --runtime-dependency 'httpx>=0.28,<1' \
+  --fastsprout-source . \
+  --docs
+```
+
+Local source options are explicit development overrides for unpublished
+packages. Omit them to use the normal configured package index. Module
+requirements are ordinary package requirements. The host explicitly installs
+each selected provider’s `[runtime]` extra; the consumer does not select an
+implementation. Pip checks version constraints.
+
+`--python` accepts a minor version or a range, intersects it with FastSprout's
+compatibility metadata and derives `.python-version` and both CI matrices.
+Incompatible ranges fail before creating files. Repeated `--layer` options
+select FastSprout extras and the internal layout together. Core and modular are
+always included; the default adds actions. SQL includes data and actions;
+broker integrations include events and actions.
+
+The bundled Copier template provides validated pricing settings, public
+schemas, and a typed facade. The native `calculate_price` action uses the
+module's unit price and quantity limit. `module.py` declares the facade and
+supplies the action through the module injector.
+
+Boot initializes Git and installs hooks by default. Inside an existing Git
+repository it reuses that repository and installs the native workspace hook at
+the root. Use `--no-git` only when explicitly skipping both steps.
+
+The project also includes tests, import rules, hooks, both CI providers and
+`uv.lock`. Resolution failures keep the project and report the solver's error.
+Use `--no-lock` only when intentionally preparing an unresolved scaffold.
+Existing destinations are rejected. Boot uses Ruff to format rendered Python.
+
+Check the consumer:
+
+```bash
+cd /tmp/module_billing
+uv sync --locked --extra runtime --group tests
+uv run --no-sync lint-imports
+uv run --no-sync basedpyright src
+uv run --no-sync pytest
+uv build
+```
+
+Both CI providers check lint/import boundaries once, then tests and typing on
+each selected Python version. They retain test reports, coverage and built
+packages. They run on merge/pull requests and skip validated development-to-main
+merges and tags. Package publishing is not configured.
+
+`--docs` adds Material assets, API and development pages, and an optional docs
+group. The configured MkDocs plugin invokes `pydantic-settings-export` to create
+`docs/configuration.md` and `.env.example`; the template never writes them.
+
+```bash
+uv sync --locked --extra runtime --group docs
+uv run --no-sync mkdocs serve
+uv run --no-sync mkdocs build --strict
+```
+
+Docs CI is opt-in: `BUILD_DOCS=1` in GitLab or repository variable
+`BUILD_DOCS=true` in GitHub. Hooks are already installed by boot; native prek
+workspaces discover nested module configurations automatically.
+
+The checked-in [modular example](../modular/README.md) shows the default structure
+and two explicitly connected public facades.
+
+## Runtime composition
 
 Run one module directly from the repository root, without an adapter:
 
@@ -12,54 +95,19 @@ from installed package metadata before running the adapter.
 ```python
 from fastsprout.boot import Adapterable, Boot
 from fastsprout.modular import Module
-from service_b.facade import ServiceBSettings
-from service_b.module import module
-
+from orders.facade import OrdersSettings
+from orders.module import module
 
 async def run(adapter: Adapterable) -> None:
-    service_b = Module(
-        module.facade, ServiceBSettings(), configure=module.configure
-    )
-    adapter.include(service_b)
+    orders = Module(module.facade, OrdersSettings(), configure=module.configure)
+    adapter.include(orders)
     await Boot(adapter).run()
 ```
 
-Inside `__call__`, the adapter uses `host.get(ServiceBFacade)` and calls
-`await facade.prepare_quote(request)`. Each Boot run creates
+Inside `__call__`, the adapter uses `host.get(OrdersFacade)` and calls
+`await facade.calculate_price(PriceRequest(quantity=3))`. Each Boot run creates
 a host and closes the modules when its adapters finish.
 
 Installed modules expose lightweight facade entry points in `fastsprout.modules`
 and local declarations in `fastsprout.implementations`. Consumers import the
-public facade and contracts from `service_b.facade`.
-
-To run the installed example, put the FastSprout, Service A and Service B
-wheels in `wheelhouse/`. In a clean virtual environment, request only B.
-Pip resolves A and FastSprout from its package requirements.
-
-```bash
-python -m pip install --find-links wheelhouse fastsprout-example-service-b
-python -m pip check
-python -I examples/boot/local.py
-```
-
-The example prints `quote-1: 3 items, total 37.50`.
-
-## Generate a module
-
-Install the optional CLI with `pip install 'fastsprout[boot]'` and run:
-
-```bash
-fastsprout boot new orders --destination ./orders --python 3.13
-fastsprout boot new --help
-```
-
-The generated project includes module settings, a typed facade, pricing tests,
-import rules, Git hooks and GitLab/GitHub CI. Dependencies are resolved from the
-package index. `--layer` selects FastSprout layers and `--module` declares another
-module's public facade and version requirement. Local checkout overrides are
-available explicitly for unpublished development.
-
-Git and the standard prek hook are set up automatically. If the destination is
-inside a repository, that repository is reused. Documentation is opt-in with
-`--docs`. Its settings reference and environment example come from
-`pydantic-settings-export` when you build the site.
+public facade and contracts from `orders.facade`.
