@@ -7,13 +7,20 @@ dependencies.
 
 ## Run it
 
-From the repository checkout, run:
+[Download and extract the example](../../../assets/modular-example.zip). It
+includes the adapter and three wheels built from the same source as this page.
+
+From the extracted directory, using Python 3.12–3.14:
 
 ```bash
-cd examples/modular/module_service_b
-uv sync --locked --extra runtime --group tests
-uv run --no-sync python ../../boot/local.py
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install wheelhouse/*.whl
+python local.py
 ```
+
+Pip installs the bundled packages and resolves their other dependencies from
+your package index.
 
 Expected output:
 

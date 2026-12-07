@@ -18,6 +18,16 @@
   work. Use the relevant Anti Slop companion skills when their scope applies.
 - The user's explicit instructions take precedence over skill defaults.
 
+## FastSprout.dev documentation
+
+- Generate API reference and code snippets from the source for that version at
+  build time. Publish them as part of the static site.
+- The published site must not fetch source files from GitLab, GitHub, or a
+  repository mirror. Readers must not need to clone or download the repository
+  to read the docs or run a documented example. Use published packages or
+  include the files needed to run the example in the published docs.
+- Repository links are optional pointers to source, not a required step.
+
 ## Framework errors
 
 - Use `FastSproutError` for configuration failures detected by the framework.

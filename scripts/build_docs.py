@@ -20,11 +20,11 @@ from packaging.version import Version
 
 if __package__:
     from .docs_landing import write_landing
-    from .docs_nav import render_example_output
+    from .docs_nav import render_example_output, static_project_badges
     from .llms_full import SITE_URL, page_url, write_full
 else:
     from docs_landing import write_landing
-    from docs_nav import render_example_output
+    from docs_nav import render_example_output, static_project_badges
     from llms_full import SITE_URL, page_url, write_full
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,19 +109,29 @@ def build(
             )
             build(source, destination, slug, mirror_badges=False)
             return
-        write_markdown_and_llms(source, destination, slug, config)
+        homepage = destination / "index.html"
+        rendered = homepage.read_text(encoding="utf-8")
+        homepage.write_text(
+            static_project_badges(rendered, project), encoding="utf-8"
+        )
+        write_markdown_and_llms(source, destination, slug, config, project)
     finally:
         os.chdir(previous_dir)
 
 
-def copy_markdown(source: Path, destination: Path) -> list[tuple[Path, str]]:
+def copy_markdown(
+    source: Path, destination: Path, project: dict
+) -> list[tuple[Path, str]]:
     pages = []
     for markdown in sorted((source / "docs").rglob("*.md")):
         if markdown.name == "AGENTS.md":
             continue
         relative = markdown.relative_to(source / "docs")
         content = render_example_output(
-            markdown.read_text(encoding="utf-8"), source
+            static_project_badges(
+                markdown.read_text(encoding="utf-8"), project
+            ),
+            source,
         )
 
         def include_source(match: re.Match[str]) -> str:
@@ -190,9 +200,9 @@ def write_llms(
 
 
 def write_markdown_and_llms(
-    source: Path, destination: Path, slug: str, config
+    source: Path, destination: Path, slug: str, config, project: dict
 ) -> None:
-    pages = copy_markdown(source, destination)
+    pages = copy_markdown(source, destination, project)
     (destination / "navigation.json").write_text(
         json.dumps(config["nav"], indent=2) + "\n", encoding="utf-8"
     )

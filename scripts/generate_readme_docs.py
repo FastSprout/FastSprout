@@ -42,9 +42,11 @@ DOCS_BRAND = (
 project_readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if not project_readme.startswith(README_BRAND):
     raise ValueError("README.md brand header changed")
-(ROOT / "docs/index.md").write_text(
-    DOCS_BRAND + project_readme[len(README_BRAND) :], encoding="utf-8"
+home = project_readme[len(README_BRAND) :].replace(
+    "[Runnable examples](https://github.com/FastSprout/fastsprout/tree/development/examples)",
+    "[Runnable examples](learn/examples/index.md)",
 )
+(ROOT / "docs/index.md").write_text(DOCS_BRAND + home, encoding="utf-8")
 (ROOT / "docs/security.md").write_text(
     (ROOT / "SECURITY.md").read_text(encoding="utf-8"), encoding="utf-8"
 )

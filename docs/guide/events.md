@@ -16,11 +16,10 @@ Both decorators use the same bus instance.
 --8<-- "docs_src/events/pub_sub.py"
 ```
 
-Run the [source file](https://github.com/FastSprout/fastsprout/blob/development/docs_src/events/pub_sub.py)
-from the repository root:
+Save the example as `pub_sub.py` and run it:
 
 ```bash
-uv run --extra events python docs_src/events/pub_sub.py
+python pub_sub.py
 ```
 
 ## Result

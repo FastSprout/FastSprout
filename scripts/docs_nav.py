@@ -4,8 +4,16 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
+from html import escape
+from io import BytesIO
 from itertools import groupby, takewhile
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlencode
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from mkdocs.structure.files import File
 
 TITLE_WORDS = {
     "api": "API",
@@ -147,6 +155,45 @@ def on_config(config):
     return config
 
 
+def on_files(files, config):
+    root = Path(config["config_file_path"]).parent
+    example = root / "examples"
+    bundle = BytesIO()
+    with TemporaryDirectory(prefix="fastsprout-example-") as directory:
+        for project in (
+            root,
+            example / "modular/module_service_a",
+            example / "modular/module_service_b",
+        ):
+            subprocess.run(
+                [
+                    "uv",
+                    "build",
+                    "--no-sources",
+                    "--wheel",
+                    "--out-dir",
+                    directory,
+                    str(project),
+                ],
+                check=True,
+            )
+        wheels = sorted(Path(directory).glob("*.whl"))
+        if len(wheels) != 3:
+            raise RuntimeError(
+                "Expected wheels for FastSprout and both example modules"
+            )
+        with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
+            archive.write(example / "boot/local.py", "local.py")
+            for wheel in wheels:
+                archive.write(wheel, f"wheelhouse/{wheel.name}")
+    files.append(
+        File.generated(
+            config, "assets/modular-example.zip", content=bundle.getvalue()
+        )
+    )
+    return files
+
+
 def example_source(markdown: str, root: Path) -> Path:
     sources = re.findall(
         r"^<!-- example-source: ([^>]+\.py) -->$", markdown, flags=re.M
@@ -263,6 +310,38 @@ def render_example_output(markdown: str, root: Path) -> str:
     return replace_result_block(updated, output)
 
 
+def static_project_badges(content: str, project: dict) -> str:
+    fields = {
+        "version": "version",
+        "python": "requires-python",
+        "license": "license",
+    }
+
+    def replace(match: re.Match[str]) -> str:
+        label = match[2]
+        query = urlencode(
+            {
+                "label": label,
+                "message": project[fields[label]],
+                "color": "blue",
+            }
+        )
+        return "https://img.shields.io/static/v1?" + (
+            escape(query) if match[1] == "&amp;" else query
+        )
+
+    return re.sub(
+        r'https://img\.shields\.io/badge/dynamic/toml\?[^"\s]+?(&amp;|&)label=(version|python|license)(?=["\s)]|$)',
+        replace,
+        content,
+    )
+
+
 def on_page_markdown(markdown, page, config, files):
     root = Path(config["config_file_path"]).parent
+    if page.is_homepage:
+        project = tomllib.loads((root / "pyproject.toml").read_text())[
+            "project"
+        ]
+        markdown = static_project_badges(markdown, project)
     return render_example_output(markdown, root)

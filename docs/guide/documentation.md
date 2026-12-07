@@ -9,14 +9,19 @@ tag is pushed. CI verifies changes before they enter `development`; it does not
 repeat tests on `development`, on `main`, on release tags, or when merging
 `development` into `main`. Tags run package publishing and GitLab Pages.
 Publishing uses the committed example output without rerunning examples.
+CI reads the source to generate the API reference and include snippets. It also
+builds the downloadable Modular example. The published site serves those files
+directly, so readers do not need a repository checkout.
 The GitHub Actions `Docs` workflow builds documentation for pull requests
 targeting `development`, or when started manually, and retains the rendered
 site as a workflow artifact named `documentation`.
 
 The built-in Material `privacy` plugin downloads the three GitLab CI badges
 during each build and serves them from the documentation site. Badge images
-are refreshed when documentation is published; viewing them does not send
-requests to GitLab. This applies to historical versions and `latest` too.
+are refreshed when documentation is published. If GitLab is unavailable during
+the build, the site falls back to the original badge URLs. The version, Python
+and license badges use metadata read at build time instead of querying source
+files at runtime.
 
 Build the complete versioned site from the repository root:
 

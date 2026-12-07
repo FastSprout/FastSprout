@@ -20,8 +20,9 @@ Publishing an empty document fails before `publish` runs.
 --8<-- "examples/actions/02_action_group/01_service/03_dependencies.py"
 ```
 
-Run from the repository root:
+Save the example as `dependencies.py` and run it:
 
 ```bash
-uv run --extra standard python examples/actions/02_action_group/01_service/03_dependencies.py
+python -m pip install 'fastsprout[standard]'
+python dependencies.py
 ```

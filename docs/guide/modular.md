@@ -9,25 +9,7 @@ This guide follows the [Service A and Service B example](https://gitlab.3dcra.eu
 Service A defines the public operation as a protocol. The facade declares the group and exports the types consumers need.
 
 ```python
-from typing import Protocol
-
-from fastsprout.core import Depends
-from fastsprout.modular import Facade
-
-from ..contracts.pricing import Price, PriceRequest
-from ..domain.pricing import InvalidQuantity
-from ..settings import ServiceASettings
-
-
-class Pricingable(Protocol):
-    async def calculate(self, request: PriceRequest) -> Price: ...
-
-
-class ServiceAFacade(Facade):
-    pricing: Pricingable
-
-    def __init__(self, pricing: Pricingable = Depends()) -> None:
-        self.pricing = pricing
+--8<-- "examples/modular/module_service_a/src/service_a/facade/__init__.py"
 ```
 
 The full `service_a.facade` also exposes its public names using `__all__`. Consumers import `PriceRequest`, `Price`, `InvalidQuantity`, settings and the facade from `service_a.facade`, including in type annotations. Internal actions and implementation files are not the consumer API. Use `help(ServiceAFacade)` to inspect the facade.
@@ -131,16 +113,11 @@ This graph shows calls in the example, unlike the metadata graph above. Automati
 
 ## Run the monolith
 
-From the repository checkout, install the example packages and run the complete adapter:
-
-```bash
-cd examples/modular/module_service_b
-uv sync --locked --extra runtime --group tests
-uv run --no-sync python ../../boot/local.py
-```
+[Run the example](../learn/examples/modular/index.md) using the wheels and
+adapter published with these docs.
 
 The [adapter source](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/blob/development/examples/boot/local.py) selects B using `adapter.include(module)` and runs `await Boot(adapter).run()`. Boot discovers A through the installed metadata, starts dependencies before the adapter, and closes module resources after adapters finish. The adapter obtains B with `host.get(ServiceBFacade)`.
 
 Each module owns its settings. Request context can flow from B to A without replacing either module's configuration. Concurrent invocations keep their own context. A resource opened by a child action closes in that task before the action returns; a child may reuse an active parent resource, which remains owned by the parent.
 
-To generate a module project, see the [Boot example](https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/blob/development/examples/boot/README.md). Extracting the same module into a microservice is a future goal before 1.0, not a supported deployment mode yet.
+For the runtime interfaces, see the [Boot API](../api/boot.md). Extracting the same module into a microservice is a future goal before 1.0, not a supported deployment mode yet.

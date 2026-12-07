@@ -27,7 +27,7 @@ contexts, and workflows for composing async operations.
 
 [Documentation](https://fastsprout.dev/dev/) ·
 [Getting started](https://fastsprout.dev/dev/getting-started/) ·
-[Runnable examples](https://github.com/FastSprout/fastsprout/tree/development/examples) ·
+[Runnable examples](learn/examples/index.md) ·
 [API reference](https://fastsprout.dev/dev/api/) ·
 [Source](https://github.com/FastSprout/fastsprout) ·
 [Contributing](https://github.com/FastSprout/fastsprout/blob/development/CONTRIBUTING.txt) ·
