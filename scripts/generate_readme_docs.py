@@ -46,6 +46,9 @@ home = project_readme[len(README_BRAND) :].replace(
     "[Runnable examples](https://github.com/FastSprout/fastsprout/tree/development/examples)",
     "[Runnable examples](learn/examples/index.md)",
 )
+home = home.replace(
+    "[Documentation](https://fastsprout.dev/dev/)", "[Features](features.md)"
+)
 (ROOT / "docs/index.md").write_text(DOCS_BRAND + home, encoding="utf-8")
 (ROOT / "docs/security.md").write_text(
     (ROOT / "SECURITY.md").read_text(encoding="utf-8"), encoding="utf-8"

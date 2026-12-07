@@ -98,8 +98,6 @@ extra:
       link: https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout
 
 nav:
-  - FastSprout: index.md
-  - Features: features.md
   - Getting Started:
       - 1. First action: getting-started.md
       - 2. Shared checks: tutorial/shared-checks.md
@@ -108,17 +106,17 @@ nav:
       - 5. Transactions: tutorial/transactions.md
       - 6. Queries: tutorial/queries.md
       - 7. Workflows: tutorial/workflows.md
-  - Actions: guide/actions.md
-  - Data: guide/data.md
-  - Events: guide/events.md
-  - Modular: guide/modular.md
-  - Learn: learn/examples/index.md
-  - Reference:
-      - Overview: reference.md
-      - Modular and Boot: reference/modular-boot.md
-      - Dependencies: guide/dependencies.md
+  - Layers:
+      - Overview: features.md
+      - Core:
+          - Dependencies: guide/dependencies.md
+      - Actions: guide/actions.md
+      - Data: guide/data.md
+      - Events: guide/events.md
+      - Modular: guide/modular.md
+      - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
-      - Documentation: guide/documentation.md
+  - Examples: learn/examples/index.md
   - API Reference:
       - Overview: api/index.md
       - Core: api/core.md
@@ -129,6 +127,8 @@ nav:
       - Modular: api/modular.md
       - Boot: api/boot.md
       - Testing: api/testing.md
-  - About: about.md
-  - Security: security.md
-  - Release Notes: release-notes.md
+  - Project:
+      - About: about.md
+      - Security: security.md
+      - Release Notes: release-notes.md
+      - Documentation publishing: guide/documentation.md

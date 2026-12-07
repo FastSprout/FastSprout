@@ -25,7 +25,7 @@ CLI, and worker can reuse the same behavior and dependency checks. It provides
 entity services for repeated CRUD work, a data router for shared persistence
 contexts, and workflows for composing async operations.
 
-[Documentation](https://fastsprout.dev/dev/) ·
+[Features](features.md) ·
 [Getting started](https://fastsprout.dev/dev/getting-started/) ·
 [Runnable examples](learn/examples/index.md) ·
 [API reference](https://fastsprout.dev/dev/api/) ·

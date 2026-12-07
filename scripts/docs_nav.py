@@ -1,4 +1,4 @@
-"""Add generated example pages to the Learn navigation."""
+"""Add generated example pages to the Examples navigation."""
 
 import os
 import re
@@ -149,8 +149,8 @@ def on_config(config):
             examples.append({layer.title(): pages})
     examples.append({"Modular and Boot": "learn/examples/modular/index.md"})
     for item in config["nav"]:
-        if "Learn" in item:
-            item["Learn"] = [{"Examples": examples}]
+        if "Examples" in item:
+            item["Examples"] = examples
             break
     return config
 
