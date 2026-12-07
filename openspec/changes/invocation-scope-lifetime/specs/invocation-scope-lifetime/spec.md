@@ -44,7 +44,7 @@ An action started after the invocation from which its task inherited context has
 #### Scenario: An inherited context retains a closed invocation
 - **WHEN** an invocation ends while an inherited context still exists
 - **THEN** that context releases its reference to the invocation's cached values
-- **AND** any dependency resolution already using the cache retains its entries
+- **AND** retaining the cache itself does not keep its cached values alive
 
 #### Scenario: An acquisition finishes after its invocation closes
 - **WHEN** an async dependency in a child task finishes opening after its invocation closes

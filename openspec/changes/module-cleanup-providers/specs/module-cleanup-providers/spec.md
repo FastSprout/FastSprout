@@ -3,6 +3,11 @@
 ### Requirement: Module providers during resource cleanup
 Native actions called while closing a module's constructor resources SHALL use that module's configured providers and settings. Cleanup SHALL run with independent invocation state, restore the caller's provider scope, and forward the original exception to resources.
 
+#### Scenario: An inherited provider scope outlives its module
+- **WHEN** an inherited scope survives module cleanup
+- **THEN** resolving through the scope raises a FastSprout error
+- **AND** the scope's provider callback no longer holds the closed module's injector
+
 #### Scenario: Constructor resource closes after failed startup
 - **WHEN** a module constructor fails after acquiring a resource whose cleanup calls a native action
 - **THEN** the resource receives the startup exception
