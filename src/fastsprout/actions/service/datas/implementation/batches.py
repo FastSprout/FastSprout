@@ -20,7 +20,11 @@ from fastsprout.data.streams.implementation.base_common_stream import (
 )
 from fastsprout.data.streams.protocols import AsyncCommonStreamable
 from fastsprout.data.types import Valuable
-from fastsprout.data.utils.iterable import chunked, resolve_any_iterable
+from fastsprout.data.utils.iterable import (
+    check_chunk_size,
+    chunked,
+    resolve_any_iterable,
+)
 
 __all__ = ["batch_count", "batch_stream"]
 
@@ -45,8 +49,7 @@ def batches[Owner: BatchOwnable, Input, Result, **P](
         **kwargs: P.kwargs,
     ) -> AsyncIterator[Result]:
         size = owner.chunk_size
-        if size <= 0:
-            raise ValueError("chunk_size must be positive")
+        check_chunk_size(size)
 
         async def iterate() -> AsyncIterator[Result]:
             async with (

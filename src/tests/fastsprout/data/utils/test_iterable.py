@@ -2,6 +2,7 @@ from typing import Any
 
 import pytest
 
+from fastsprout.core import FastSproutError
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.utils.iterable import achain, chunked, resolve_any_iterable
 from fastsprout.testing.core import given, then, when
@@ -56,5 +57,6 @@ class TestChunked:
     ) -> None:
         if isinstance(expected, type):
             assert isinstance(chunks, expected)
+            assert isinstance(chunks, FastSproutError)
         else:
             assert chunks == expected

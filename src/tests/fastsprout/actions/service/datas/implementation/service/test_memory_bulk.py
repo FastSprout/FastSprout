@@ -1,6 +1,7 @@
 import pytest
 
 from fastsprout.actions import DataS
+from fastsprout.core import FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.capabilities.query import Eq, where
 from fastsprout.data.utils.iterable import resolve_any_iterable
@@ -123,7 +124,8 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
     ) -> None:
         assert len(invalid_chunk_sizes) == 2
         assert all(
-            "chunk_size must be positive" in str(error)
+            isinstance(error, FastSproutError)
+            and "chunk_size must be positive" in str(error)
             for error in invalid_chunk_sizes
         )
         query = (
