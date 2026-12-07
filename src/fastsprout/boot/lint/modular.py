@@ -15,6 +15,7 @@ from astroid.exceptions import (
 )
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
 from fastsprout.boot.constants import MODULE_ENTRY_POINT
 from fastsprout.boot.implementation.entry_points import module_entry_points
