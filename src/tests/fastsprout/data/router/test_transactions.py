@@ -1,12 +1,49 @@
 import pytest
 
 from fastsprout.data.backend.sql import SQLQuery
+from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.events import CreateEvent
 from fastsprout.data.router import DataR
 from fastsprout.events import EventBus
 from fastsprout.testing.core import given, then, when
 
-from .conftest import Item
+from .conftest import Item, JoinCustomer, JoinOrder
+
+
+@pytest.mark.usefixtures("databases")
+async def test_failed_explicit_rollback_never_commits_on_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    attempted: list[SQLFinalizable] = []
+    rollback = SQLFinalizable.abort
+    failure = RuntimeError("rollback failed")
+
+    async def abort(flow: SQLFinalizable) -> None:
+        attempted.append(flow)
+        if len(attempted) == 1:
+            raise failure
+        await rollback(flow)
+
+    monkeypatch.setattr(SQLFinalizable, "abort", abort)
+
+    # when
+    async with DataR() as data:
+        await data.ability(JoinOrder).create(
+            JoinOrder(id=4, customer_id=12, product_id=22)
+        )
+        await data.ability(JoinCustomer).create(JoinCustomer(id=12, name="New"))
+        with pytest.raises(RuntimeError) as caught:
+            await data.abort()
+    async with DataR() as reader:
+        orders = await reader.stream(SQLQuery(JoinOrder)).to_list()
+        customers = await reader.stream(SQLQuery(JoinCustomer)).to_list()
+
+    # then
+    assert 4 not in {order.id for order in orders}
+    assert 12 not in {customer.id for customer in customers}
+    assert len(attempted) == 2
+    assert caught.value is failure
 
 
 @pytest.mark.usefixtures("signpost")

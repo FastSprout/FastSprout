@@ -1,5 +1,10 @@
+from asyncio import Lock
 from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import (
+    AbstractAsyncContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+)
 from types import TracebackType
 from typing import Any, Self, overload
 
@@ -39,6 +44,10 @@ else:
     SQL_SUPPORT = (SQLEntity, SQLDataBackend, SQLAbilitable)
 
 __all__ = ["DataR"]
+
+type ExitFailure = tuple[
+    type[BaseException] | None, BaseException | None, TracebackType | None
+]
 
 
 def backend_of[E: Entitieable](
@@ -81,6 +90,7 @@ class Bindinger(Finalizable):
             int, Callable[[], AbstractAsyncContextManager[Finalizable]]
         ] = {}
         self.opened: dict[int, tuple[Any, Any]] = {}
+        self.opening: dict[int, ExitFailure] = {}
         self.context: StreamContext = StreamContext()
 
     def add[E: Entitieable](self, entity: type[E]) -> Signpostable[Any]:
@@ -101,27 +111,52 @@ class Bindinger(Finalizable):
     def shared_factory(
         self, signpost_id: int, original: Callable[[], Any]
     ) -> Callable[[], AbstractAsyncContextManager[Any]]:
+        opening = Lock()
+
         @asynccontextmanager
         async def shared() -> AsyncIterator[Any]:
-            self.context.check()
-            if signpost_id not in self.opened:
-                manager = original()
-                product = await manager.__aenter__()
-                self.opened[signpost_id] = (manager, product)
-            yield self.opened[signpost_id][1]
+            async with opening:
+                self.context.check()
+                if signpost_id not in self.opened:
+                    manager = original()
+                    self.opening[signpost_id] = (None, None, None)
+                    try:
+                        product = await manager.__aenter__()
+                        if not self.context.active:
+                            await manager.__aexit__(*self.opening[signpost_id])
+                            self.context.check()
+                    finally:
+                        del self.opening[signpost_id]
+                    self.opened[signpost_id] = (manager, product)
+                _, product = self.opened[signpost_id]
+            yield product
 
         return shared
 
-    async def close(self) -> None:
+    async def close(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """Invalidate streams and release this context's opened products."""
         self.context.close()
-        for manager, _ in self.opened.values():
-            await manager.__aexit__(None, None, None)
-        self.opened.clear()
+        for signpost_id in self.opening:
+            self.opening[signpost_id] = (exc_type, exc_value, traceback)
+        opened, self.opened = self.opened, {}
+        async with AsyncExitStack() as cleanup:
+            for manager, _ in reversed(opened.values()):
+                cleanup.push_async_callback(
+                    manager.__aexit__, exc_type, exc_value, traceback
+                )
 
     def ordered(self) -> list[Signpostable[Any]]:
         return sorted(
-            self.signposts.values(),
+            (
+                signpost
+                for key, signpost in self.signposts.items()
+                if key in self.opened
+            ),
             key=lambda signpost: signpost.priority,
             reverse=True,
         )
@@ -134,9 +169,14 @@ class Bindinger(Finalizable):
 
     async def abort(self) -> None:
         """Abort bound backends — lowest `priority` first."""
-        for signpost in reversed(self.ordered()):
+
+        async def rollback(signpost: Signpostable[Any]) -> None:
             async with self.backend_flows[id(signpost)]() as flow:
                 await flow.abort()
+
+        async with AsyncExitStack() as cleanup:
+            for signpost in self.ordered():
+                cleanup.push_async_callback(rollback, signpost)
 
 
 class DataR(Routerable):
@@ -149,11 +189,14 @@ class DataR(Routerable):
         dependencies: Sequence[DependsClass] | None = None,
     ) -> None:
         self.bindings: Bindinger | None = None
+        self.closing = False
         self.bus: EventBus | None = bus
         if dependencies is not None:
             self.dependencies = dependencies
 
     async def __aenter__(self) -> Self:
+        if self.bindings is not None or self.closing:
+            raise DataRError("This DataR context is already active or closing")
         self.bindings = Bindinger()
         return self
 
@@ -166,13 +209,19 @@ class DataR(Routerable):
         bindings, self.bindings = self.bindings, None
         if bindings is None:
             return
+        self.closing = True
         try:
             if exc_type is None:
                 await bindings.finalize()
             else:
                 await bindings.abort()
+        except BaseException as error:
+            await bindings.close(type(error), error, error.__traceback__)
+            raise
+        else:
+            await bindings.close(exc_type, exc_value, traceback)
         finally:
-            await bindings.close()
+            self.closing = False
 
     @property
     def __init_bindings__(self) -> Bindinger:
@@ -235,4 +284,17 @@ class DataR(Routerable):
 
     async def abort(self) -> None:
         """Drop staged intents and abort bound backends."""
-        await self.__init_bindings__.abort()
+        bindings = self.__init_bindings__
+        try:
+            await bindings.abort()
+        except BaseException as error:
+            if self.bindings is bindings:
+                self.bindings = None
+                self.closing = True
+                try:
+                    await bindings.close(
+                        type(error), error, error.__traceback__
+                    )
+                finally:
+                    self.closing = False
+            raise

@@ -1,5 +1,10 @@
+from asyncio import CancelledError
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import pytest
 from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from fastsprout.data import DataR, JoinedStream, SimpleAsyncValueStream
 from fastsprout.data.backend.sql import SQLQuery
@@ -52,6 +57,81 @@ async def test_join_routes_three_sources_across_two_databases(
             (1, "Ada", "Tea"),
             (2, "Lin", "Coffee"),
         ]
+
+
+async def test_router_closes_remaining_connections_after_cleanup_error(
+    databases, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed: list[str] = []
+    failure = RuntimeError("orders connection cleanup failed")
+
+    def track(entity: type[JoinOrder] | type[JoinCustomer], name: str) -> None:
+        signpost = entity.signpost()
+        factory = signpost.factory
+
+        @asynccontextmanager
+        async def connection() -> AsyncIterator[AsyncSession]:
+            async with factory() as session:
+                yield session
+            closed.append(name)
+            if name == "orders":
+                raise failure
+
+        monkeypatch.setattr(signpost, "factory", connection)
+
+    track(JoinOrder, "orders")
+    track(JoinCustomer, "catalog")
+
+    with pytest.raises(
+        RuntimeError, match="orders connection cleanup"
+    ) as error:
+        async with DataR() as router:
+            await router.stream(SQLQuery(entity=JoinOrder)).to_list()
+            await router.stream(SQLQuery(entity=JoinCustomer)).to_list()
+
+    assert error.value is failure
+    assert closed == ["orders", "catalog"]
+
+
+@pytest.mark.parametrize("error_type", [ValueError, CancelledError])
+async def test_router_connections_receive_the_same_exit_error(
+    databases: tuple[AsyncEngine, AsyncEngine],
+    monkeypatch: pytest.MonkeyPatch,
+    error_type: type[BaseException],
+) -> None:
+    # given
+    failure = error_type("stopped")
+    received: list[tuple[str, BaseException]] = []
+
+    def track(entity: type[JoinOrder] | type[JoinCustomer], name: str) -> None:
+        signpost = entity.signpost()
+        factory = signpost.factory
+
+        @asynccontextmanager
+        async def connection() -> AsyncIterator[AsyncSession]:
+            try:
+                async with factory() as session:
+                    yield session
+            except (ValueError, CancelledError) as error:
+                received.append((name, error))
+                if name == "catalog":
+                    raise
+
+        monkeypatch.setattr(signpost, "factory", connection)
+
+    track(JoinOrder, "orders")
+    track(JoinCustomer, "catalog")
+
+    # when
+    with pytest.raises(error_type) as caught:
+        async with DataR() as router:
+            await router.stream(SQLQuery(entity=JoinOrder)).to_list()
+            await router.stream(SQLQuery(entity=JoinCustomer)).to_list()
+            raise failure
+
+    # then
+    assert caught.value is failure
+    assert received == [("orders", failure), ("catalog", failure)]
 
 
 async def test_join_respects_query_statements_limits_and_offsets(

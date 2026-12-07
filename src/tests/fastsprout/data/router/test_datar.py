@@ -1,13 +1,49 @@
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, nullcontext
 from typing import Annotated
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastsprout.core import Depends, inject_depends
+from fastsprout.data.backend.sql import SQLSignpost
 from fastsprout.data.backend.sql.query import SQLQuery
 from fastsprout.data.router import DataR
 
 from .conftest import Item
+
+
+@pytest.mark.parametrize("fail", [False, True])
+async def test_unread_query_does_not_open_a_connection_on_exit(
+    signpost: SQLSignpost, monkeypatch: pytest.MonkeyPatch, fail: bool
+) -> None:
+    # given
+    opened = 0
+    factory = signpost.factory
+
+    @asynccontextmanager
+    async def track() -> AsyncIterator[AsyncSession]:
+        nonlocal opened
+        opened += 1
+        async with factory() as session:
+            yield session
+
+    monkeypatch.setattr(signpost, "factory", track)
+    exit_context = (
+        pytest.raises(ValueError, match="abort") if fail else nullcontext()
+    )
+
+    # when
+    with exit_context:
+        async with DataR() as data:
+            data.stream(SQLQuery(Item))
+            assert opened == 0
+            if fail:
+                raise ValueError("abort")
+
+    # then
+    assert opened == 0
 
 
 @pytest.mark.parametrize("read", ["count", "first", "values", "iterate"])
