@@ -165,6 +165,32 @@ async def test_injected_resource_is_cached_and_closed_per_invocation() -> None:
 
 
 class TestStreamResources:
+    async def test_native_stream_can_recover_from_consumer_error(self) -> None:
+        closed: list[bool] = []
+        failure = ValueError("consumer retries")
+
+        def resource() -> Generator[int, None, None]:
+            try:
+                yield 7
+            finally:
+                closed.append(True)
+
+        @stream_dependencies
+        async def values(
+            value: int = Depends(resource),
+        ) -> AsyncGenerator[int, None]:
+            try:
+                yield value
+            except ValueError as error:
+                assert error is failure
+                yield value + 1
+
+        async with aclosing(values()) as stream:
+            assert await anext(stream) == 7
+            assert await stream.athrow(failure) == 8
+            assert not closed
+        assert closed == [True]
+
     @pytest.mark.parametrize("suppress", [False, True])
     @pytest.mark.parametrize("error_type", [ValueError, asyncio.CancelledError])
     async def test_consumer_error_reaches_the_resource(
