@@ -259,3 +259,36 @@ def test_framework_exceptions(
         ("non-fastsprout-exception", 6),
         ("non-fastsprout-exception", 7),
     ]
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "# Polish: \u0142\n",
+        '"""Typographic dash: \u2014."""\n',
+        'value = "\u00df"\n',
+        "za\u017c\u00f3\u0142\u0107 = 1\n",
+    ],
+)
+def test_non_ascii_source(package: Path, code: str) -> None:
+    # given
+    path = package / "ascii_case.py"
+    path.write_text(code, encoding="utf-8")
+
+    # when
+    messages = lint(path)
+
+    # then
+    assert messages == [("non-ascii-source", 1)]
+
+
+def test_ascii_source_accepts_escaped_unicode_data(package: Path) -> None:
+    # given
+    path = package / "ascii_case.py"
+    path.write_text('value = "\\u00df"\n', encoding="ascii")
+
+    # when
+    messages = lint(path)
+
+    # then
+    assert messages == []
