@@ -234,3 +234,38 @@ async def test_nested_group_cannot_reexport_an_owned_group(
             async with Module(Receiving) as receiving:
                 assert await receiving.quotes.price() == "catalog"
         assert await catalog.pricing.price() == "catalog"
+
+
+@pytest.mark.parametrize(
+    "error", [ValueError("bad facade field"), asyncio.CancelledError()]
+)
+async def test_failed_facade_lookup_releases_new_group_bindings(
+    error: BaseException,
+) -> None:
+    # given
+    fresh = Pricing()
+
+    class Broken(Facade):
+        first: Pricing = fresh
+        alias: Pricing = fresh
+        second: object
+
+        def __getattribute__(self, name: str) -> object:
+            if name == "second":
+                raise error
+            return super().__getattribute__(name)
+
+    class Valid(Facade):
+        first: Pricing = fresh
+
+    # when
+    with pytest.raises(type(error)) as caught:
+        async with Module(Broken):
+            pytest.fail("Broken facade was activated")
+
+    async with Module(Valid, Settings(label="recovered")) as valid:
+        recovered = await valid.first.price()
+
+    # then
+    assert caught.value is error
+    assert recovered == "recovered"

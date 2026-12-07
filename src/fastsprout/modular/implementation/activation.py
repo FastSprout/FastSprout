@@ -9,8 +9,8 @@ from contextlib import (
     ExitStack,
 )
 from contextvars import ContextVar
-from inspect import getattr_static, isawaitable, iscoroutine
-from types import MemberDescriptorType, TracebackType
+from inspect import isawaitable, iscoroutine
+from types import TracebackType
 
 from pydantic_settings import BaseSettings
 
@@ -181,9 +181,7 @@ def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
     name = type(facade).__qualname__
     with ExitStack() as rollback:
         for field in declared_fields(facade):
-            group = getattr_static(facade, field, None)
-            if isinstance(group, MemberDescriptorType):
-                group = getattr(facade, field, None)
+            group = getattr(facade, field, None)
             if bind_public_member(group, provider, f"{name}.{field}"):
                 rollback.callback(unbind_group_provider, group, provider)
         bind_facade_receiver(facade, provider, name)
@@ -249,14 +247,14 @@ async def open_facade[F: Facadeable, S: BaseSettings](
             facade = await injector.aresolve(
                 DependsClass(module.facade), module.facade
             )
+            if not isinstance(facade, module.facade):
+                raise FastSproutError(
+                    f"Module provider for {module.facade.__qualname__} "
+                    f"returned {type(facade).__qualname__}"
+                )
+            bind_facade_providers(facade, provider)
         finally:
             dependency_resources.reset(token)
-    if not isinstance(facade, module.facade):
-        raise FastSproutError(
-            f"Module provider for {module.facade.__qualname__} "
-            f"returned {type(facade).__qualname__}"
-        )
-    bind_facade_providers(facade, provider)
     overrides = injector.dependency_overrides
     declaration = module.facade
     if (previous := overrides.get(declaration)) is None:

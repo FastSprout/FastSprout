@@ -16,6 +16,11 @@ Entering a Module SHALL yield its typed facade with dependencies resolved using 
 - **THEN** module configuration and constructor dependencies do not receive the action's arguments
 - **AND** the caller's dependency bindings are restored when control returns
 
+#### Scenario: Startup reads a declared facade field
+- **WHEN** a module exposes its native group through an explicitly declared facade field
+- **THEN** field lookup runs with that module's settings, including when a descriptor supplies the group
+- **AND** if lookup fails, any ownership acquired during that lookup is rolled back
+
 #### Scenario: Settings extend the declared configuration type
 - **WHEN** a module receives a settings subclass and a dependency requests one of its settings base types
 - **THEN** the dependency receives the supplied settings instance

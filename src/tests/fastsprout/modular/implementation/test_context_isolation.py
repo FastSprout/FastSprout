@@ -1,7 +1,11 @@
 """Module startup has its own context provider resolution."""
 
+from functools import cached_property
+
+from pydantic_settings import BaseSettings
+
 from fastsprout.actions import action
-from fastsprout.core import Context, Schema, dataclass
+from fastsprout.core import Context, Depends, Schema, dataclass, inject_depends
 from fastsprout.modular import Facade, Module
 
 
@@ -36,6 +40,41 @@ async def run(request: Request = outer_context) -> str:
 
 
 class TestModuleContextIsolation:
+    async def test_facade_binding_uses_its_own_settings(self) -> None:
+        # given
+        class Settings(BaseSettings):
+            name: str
+
+        @action
+        class Group:
+            def __init__(self, initial_name: str) -> None:
+                self.initial_name = initial_name
+
+            async def read(
+                self, settings: Settings = Depends()
+            ) -> tuple[str, str]:
+                return self.initial_name, settings.name
+
+        def create_group(facade: Facade) -> Group:
+            settings: Settings = inject_depends.resolve(Depends(), Settings)
+            return Group(settings.name)
+
+        class Configured(Facade):
+            group: cached_property[Group] = cached_property(create_group)
+
+        class Caller(Facade):
+            @action
+            async def activate(self) -> tuple[str, str]:
+                async with Module(Configured, Settings(name="inner")) as module:
+                    return await module.group.read()
+
+        # when
+        async with Module(Caller, Settings(name="outer")) as caller:
+            result = await caller.activate()
+
+        # then
+        assert result == ("inner", "inner")
+
     async def test_nested_module_resolves_same_context_type(self) -> None:
         # when
         result = await run()
