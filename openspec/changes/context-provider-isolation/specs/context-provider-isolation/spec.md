@@ -34,6 +34,25 @@ Synchronous and asynchronous context providers SHALL resolve independently for e
 - **WHEN** a provider spawns a task and then fails or is cancelled before producing a context value
 - **THEN** that task can retry the same context type after the first resolution has ended
 
+#### Scenario: Concurrent callers share an invocation
+- **WHEN** concurrent callers request the same context type in one invocation
+- **THEN** they receive the same provider result without a false cycle error
+
+#### Scenario: An independent caller retries a cancelled provider
+- **WHEN** one caller is cancelled while another caller in the same invocation waits for the same context type
+- **THEN** the waiting caller can resolve the provider and complete
+
+#### Scenario: Concurrent requests call a module dependency
+- **WHEN** concurrent requests on independent hosts call an action in one installed module that calls its dependency's action, including actions in groups
+- **THEN** each nested call receives its own request's context object
+- **AND** request resources close once without leaking into other requests or hosts
+- **AND** requests after a host restart receive fresh context objects
+
+#### Scenario: A grouped module action fails or is cancelled
+- **WHEN** a module action calls a dependency's action group and then fails or is cancelled
+- **THEN** its context resource closes exactly once with the original error
+- **AND** an independent request can complete with its own context
+
 ### Requirement: Context configuration failures use framework errors
 Context failures detected by FastSprout SHALL raise FastSproutError while remaining compatible with existing Python exception handlers.
 
