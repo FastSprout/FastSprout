@@ -142,11 +142,12 @@ def resolve_context[T: Schema](
 ) -> T:
     if (value := cached_context(annotation)) is not None:
         return value
-    if marker.provider is None:
-        raise MissingContextError(f"No context value for {annotation}")
     cache = require_context_scope(current_dependency_cache())
-    with resolving_context(annotation), resource_resolution(cache, annotation):
-        value = context_value(annotation, resolve_provider(marker.provider))
+    with resolving_context(annotation):
+        if marker.provider is None:
+            raise MissingContextError(f"No context value for {annotation}")
+        with resource_resolution(cache, annotation):
+            value = context_value(annotation, resolve_provider(marker.provider))
         context_values(cache_owner(cache, annotation))[annotation] = value
         return value
 

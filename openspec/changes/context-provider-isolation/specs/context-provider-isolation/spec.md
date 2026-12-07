@@ -24,6 +24,7 @@ Synchronous and asynchronous context providers SHALL resolve independently for e
 #### Scenario: A provider recursively requests its own context
 - **WHEN** a synchronous or asynchronous context provider requests the same context type again within the same invocation
 - **THEN** resolution fails as a circular dependency instead of recursing indefinitely or waiting on its own lock
+- **AND** a nested `Context()` request reports the cycle even without its own provider
 
 #### Scenario: A provider awaits a task that requests its context
 - **WHEN** an asynchronous provider awaits a child task that requests the context being resolved

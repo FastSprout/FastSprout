@@ -24,15 +24,23 @@ class TestContextProviderCycles:
 
         assert isinstance(error.value, RuntimeError)
 
-    def test_injected_synchronous_provider_cycle(self) -> None:
+    @pytest.mark.parametrize("has_provider", [False, True])
+    def test_injected_synchronous_provider_cycle(
+        self, has_provider: bool
+    ) -> None:
         # given
         def provider() -> Request:
-            return read()
+            return nested()
 
         default: Request = Context(provider)
+        nested_default: Request = default if has_provider else Context()
 
         @inject_depends
         def read(value: Request = default) -> Request:
+            return value
+
+        @inject_depends
+        def nested(value: Request = nested_default) -> Request:
             return value
 
         # when
