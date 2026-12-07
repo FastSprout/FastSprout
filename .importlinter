@@ -17,10 +17,21 @@ layers =
     testing
     boot
     modular
+    (interfaces)
     actions
     data
     events
     core
+
+; === FastSprout-interfaces-level layers ===
+[importlinter:contract:FastSprout-interfaces-layers-architecture]
+name = FastSprout Interfaces Layers Architecture
+type = layers
+containers =
+    fastsprout
+    tests.fastsprout
+layers =
+    (interfaces.rest) | (interfaces.web) | (interfaces.grpc) | (interfaces.cli) | (interfaces.mcp) | (interfaces.tui) | (interfaces.events)
 
 [importlinter:contract:FastSprout-testing-core-architecture]
 name = FastSprout Testing Core Architecture
