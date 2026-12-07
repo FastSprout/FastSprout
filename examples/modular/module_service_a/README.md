@@ -31,23 +31,24 @@ Import `calculate_total` from `service_a.facade` to calculate a total using an
 explicit unit price and quantity limit. The facade's `pricing.calculate`
 operation applies A's configured pricing policy.
 
+## Hooks and CI
+
+Boot initializes Git and installs the standard prek hooks automatically.
+Inside an existing repository, it reuses that repository and installs hooks at
+its root so native workspace discovery covers the module. No manual hook
+installation is needed. Commit the generated `uv.lock`; hooks use each project's
+uv environment. Use `--no-git` only to explicitly skip Git and hook setup.
+
+Both CI providers check merge/pull requests. Lint and import checks run once;
+tests and typing run on each supported Python version; wheel and sdist are built
+and validated as artifacts. Already validated development-to-main merges and
+release tags do not repeat these checks. Neither pipeline publishes packages.
+
 ## Local development sources
 
 Explicit `tool.uv.sources` overrides are enabled for:
 - `fastsprout` at `../../..`.
 
-Keep these paths available when using uv in the repository. Independent wheel
-installs do not use these overrides. Package requirements remain ordinary
+Keep these paths available in CI or remove the overrides after publishing the
+required packages to the configured index. Package requirements remain ordinary
 index dependencies for downstream consumers.
-
-## CI
-
-The bundled GitLab and GitHub files are examples for the module's own
-repository root. Before running them in a standalone checkout, publish the
-dependencies to the configured package index, remove the local source overrides
-above, and regenerate `uv.lock`.
-
-CI validates pull and merge requests into `development` or `main`, except
-`development` → `main` within the same repository. Pushes and release tags do not start these checks.
-It runs lint once, tests and typing on Python 3.12–3.14, then builds a wheel and
-source archive. It does not publish either artifact.
