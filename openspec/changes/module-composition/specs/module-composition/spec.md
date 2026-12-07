@@ -167,3 +167,9 @@ Installed modules SHALL expose public imports only through their declared facade
 #### Scenario: Independent modules share a namespace
 - **WHEN** installed or editable modules share an import namespace
 - **THEN** the plugin distinguishes their ownership from distribution file records or editable project locations
+
+#### Scenario: An independent host fails during startup
+- **WHEN** a module fails to start while another Boot host is active
+- **THEN** the failed host does not reach its adapters and does not finish until its resources close
+- **AND** the other host retains its active facade, settings, and resources
+- **AND** a retained host stops serving facades when its own run ends

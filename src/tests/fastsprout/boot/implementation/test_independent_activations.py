@@ -14,6 +14,7 @@ from fastsprout.core import (
     Context,
     DependencyInjector,
     Depends,
+    FastSproutError,
     Schema,
     dataclass,
 )
@@ -194,3 +195,56 @@ async def test_nested_hosts_resolve_request_context_independently() -> None:
 
     assert first.value == second.value == "outer:inner"
     assert first is not second
+
+
+async def test_failed_startup_does_not_close_an_independent_host(
+    installed_modules: Path,
+) -> None:
+    example = import_module("example_b")
+    events = import_module("example_a").events
+    failure = FastSproutError("consumer startup failed")
+
+    def fail(injector: DependencyInjector) -> None:
+        assert isinstance(injector, DependencyInjector)
+        raise failure
+
+    class WaitingAdapter(Adapter):
+        def __init__(self, module: Declaration) -> None:
+            super().__init__(module)
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def __call__(self, host: Hostable) -> None:
+            public = host.get(example.Public)
+            self.started.set()
+            await self.release.wait()
+            self.values.append(public.result)
+
+    good = WaitingAdapter(
+        Module(
+            example.Public,
+            example.Settings(suffix="good"),
+            configure=example.configure,
+        )
+    )
+    bad = Adapter(
+        Module(example.Public, example.Settings(suffix="bad"), configure=fail)
+    )
+    task = asyncio.create_task(Boot(good).run())
+    try:
+        async with asyncio.timeout(3):
+            await good.started.wait()
+            with pytest.raises(FastSproutError) as error:
+                await Boot(bad).run()
+            assert error.value is failure
+            assert events.count("close") == 1
+            assert not task.done()
+            good.release.set()
+            await task
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert good.values == ["Agood"]
+    assert bad.values == []
+    assert events.count("open") == events.count("close") == 2
