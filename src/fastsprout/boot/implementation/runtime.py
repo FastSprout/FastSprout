@@ -26,6 +26,10 @@ from .discovery import ModuleGraph
 __all__ = ["Boot"]
 
 
+class HostAccessError(FastSproutError, RuntimeError):
+    """The host cannot provide the requested facade."""
+
+
 class Host:
     def __init__(self) -> None:
         self.facades: dict[type[Facadeable], Facadeable] = {}
@@ -34,7 +38,7 @@ class Host:
     def resolve[F: Facadeable](self, facade: type[F]) -> F:
         value = self.facades.get(facade)
         if not isinstance(value, facade):
-            raise FastSproutError(
+            raise HostAccessError(
                 f"Facade is not active: {facade.__qualname__}"
             )
         return value
@@ -44,7 +48,7 @@ class Host:
 
     def get[F: Facadeable](self, facade: type[F]) -> F:
         if not self.active:
-            raise FastSproutError(
+            raise HostAccessError(
                 f"Facade is not active: {facade.__qualname__}"
             )
         return self.resolve(facade)

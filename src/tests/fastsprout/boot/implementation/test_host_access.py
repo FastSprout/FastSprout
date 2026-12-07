@@ -62,4 +62,5 @@ async def test_host_unavailable_facade_errors(after_shutdown: bool) -> None:
         failure = adapter.missing
         expected = "Facade is not active: Missing"
     assert isinstance(failure, FastSproutError)
+    assert isinstance(failure, RuntimeError)
     assert str(failure) == expected
