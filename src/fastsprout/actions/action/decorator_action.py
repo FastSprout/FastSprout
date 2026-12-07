@@ -8,6 +8,7 @@ from types import MethodType
 from typing import Self, TypeGuard, get_type_hints, overload
 
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.depends.providers import use_group_provider
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types import AsyncFunctionable, AsyncMethodable
 from fastsprout.core.types.schema import Schema
@@ -52,7 +53,8 @@ class ActionGroupDependency[T]:
     ) -> Self | T:
         if instance is None:
             return self
-        return inject_depends.resolve(self.marker, self.annotation)
+        with use_group_provider(instance):
+            return inject_depends.resolve(self.marker, self.annotation)
 
 
 def group_action[I: Schema, O: Schema, **P, R](

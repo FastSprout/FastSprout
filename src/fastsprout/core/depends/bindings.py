@@ -15,11 +15,16 @@ from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.protocols.ables import Hashable
 
 from .annotations import provider_hints, provider_signature
-from .errors import DependencyTypeError
+from .errors import DependencyScopeError, DependencyTypeError
 from .marker import DependsClass
 from .providers import partial_target
 from .resolver import DependencyResolvable
-from .scope import current_dependency_cache, resolve_yield
+from .scope import (
+    current_dependency_cache,
+    dependency_resources,
+    resolve_sync_yield,
+    resolve_yield,
+)
 
 __all__ = [
     "AsyncProviderCall",
@@ -48,7 +53,12 @@ class MarkerReader(Protocol):
 
 class SyncProviderCall(Protocol):
     def __call__(
-        self, provider: Callable[..., Any], bound: BoundArguments
+        self,
+        provider: Callable[..., Any],
+        bound: BoundArguments,
+        *,
+        cache: dict[object, Any] | None = None,
+        key: object = None,
     ) -> Any: ...
 
 
@@ -237,10 +247,22 @@ def prepare_arguments(
 
 
 def call_sync(
-    provider: Callable[..., Any], bound: inspect.BoundArguments
+    provider: Callable[..., Any],
+    bound: inspect.BoundArguments,
+    *,
+    cache: dict[object, Any] | None = None,
+    key: object = None,
 ) -> Any:
     value = provider(*bound.args, **bound.kwargs)
-    if inspect.isawaitable(value):
+    if isinstance(value, Generator):
+        resources = dependency_resources.get()
+        if resources is None:
+            raise DependencyScopeError(
+                "Yield dependencies require an async invocation"
+            )
+        forget = None if cache is None else partial(cache.pop, key, None)
+        return resolve_sync_yield(value, resources, forget)
+    if isinstance(value, AsyncGenerator) or inspect.isawaitable(value):
         if inspect.iscoroutine(value):
             value.close()
         raise DependencyTypeError("Async dependency needs async inject_depends")

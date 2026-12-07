@@ -164,7 +164,12 @@ class DependencyInjector:
                         bound.arguments[name] = injector.resolve_dependency(
                             nested, value_type, cache, active
                         )
-                    value = self.call_sync(provider, bound)
+                    value = self.call_sync(
+                        provider,
+                        bound,
+                        cache=cache if marker.use_cache else None,
+                        key=key,
+                    )
                 if marker.use_cache:
                     cache_owner(cache, key)[key] = value
                 return value

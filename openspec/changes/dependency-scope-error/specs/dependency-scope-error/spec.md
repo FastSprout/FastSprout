@@ -17,3 +17,12 @@ A yield dependency resolved without an invocation resource scope SHALL raise an 
 - **WHEN** an injector resolves a synchronous or asynchronous yield provider outside an invocation scope
 - **THEN** the same compatible error reaches the caller
 - **AND** the provider is not entered
+
+#### Scenario: An action group reads a synchronous resource field
+- **WHEN** a module action or an active caller reads a group field backed by a synchronous yield provider inside an asynchronous invocation
+- **THEN** the provider uses the group's module settings and closes with the invocation's outcome
+- **AND** reading the field outside an asynchronous invocation raises a FastSprout error
+
+#### Scenario: A synchronous injector resolves an asynchronous yield provider
+- **WHEN** a synchronous dependency resolution calls an asynchronous yield provider
+- **THEN** it raises a framework error instead of returning the unopened generator
