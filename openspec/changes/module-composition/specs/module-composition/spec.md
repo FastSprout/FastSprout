@@ -98,6 +98,30 @@ Boot SHALL validate loaded facade and module declarations before using them. Fac
 
 Boot SHALL run adapters concurrently after startup succeeds. Normal completion of one adapter SHALL leave peers running. Adapter failure, cancellation of an adapter, or cancellation of the Boot run SHALL stop and await running adapters before shared resources close.
 
+#### Scenario: Consumer and dependency own resources
+- **WHEN** a dependency and its consumer each acquire resources
+- **THEN** the dependency starts before the consumer
+- **AND** the consumer's resources close before the dependency's resources, on normal shutdown and partial startup failure
+- **AND** both resources receive the original startup failure during cleanup
+
+#### Scenario: Consumer startup is cancelled
+- **WHEN** cancellation interrupts a consumer's resource provider during startup
+- **THEN** its provider is finalized before the dependency's resources are closed
+- **AND** Boot propagates cancellation
+- **AND** the consumer's resource receives that cancellation
+
+#### Scenario: Cleanup fails during cancellation
+- **WHEN** a consumer resource fails while handling cancellation
+- **THEN** Boot closes its dependency's resources and propagates the cleanup error
+- **AND** the original cancellation remains available as the error's context
+
+#### Scenario: An adapter fails and shutdown raises more errors
+- **WHEN** an adapter fails, a peer raises during shutdown, and a module resource raises during cleanup
+- **THEN** the peer has access to the active host until it stops
+- **AND** Boot closes the consumer's resources before the dependency's resources
+- **AND** both adapter errors remain available through the module cleanup error's context
+
+
 #### Scenario: An adapter fails or the Boot run is cancelled
 - **WHEN** an adapter fails or the caller cancels an active Boot run
 - **THEN** all running adapters finish cancellation before module resources close

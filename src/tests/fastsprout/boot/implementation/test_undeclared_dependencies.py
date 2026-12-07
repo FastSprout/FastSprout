@@ -5,8 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from fastsprout.boot.implementation import Boot
-from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.actions import action
+from fastsprout.boot import Boot, Hostable
+from fastsprout.core import DependencyInjector, Depends, FastSproutError
+from fastsprout.modular import Facade, Module
 
 from .test_runtime import Adapter
 
@@ -75,4 +77,27 @@ async def test_explicit_module_provider_can_supply_undeclared_facade(
     await Boot(adapter).run()
 
     assert adapter.values == ["stubB"]
+    assert first.events == []
+
+
+@pytest.mark.usefixtures("installed_modules")
+async def test_undeclared_facade_is_not_constructed_by_a_native_action() -> (
+    None
+):
+    first = import_module("example_a")
+
+    class Consumer(Facade):
+        @action
+        async def read(self, other: object = Depends(first.Public)) -> object:
+            return other
+
+    class ActionAdapter(Adapter):
+        async def __call__(self, host: Hostable) -> None:
+            with pytest.raises(
+                FastSproutError, match="not a declared dependency"
+            ):
+                await host.get(Consumer).read()
+
+    await Boot(ActionAdapter(Module(Consumer))).run()
+
     assert first.events == []
