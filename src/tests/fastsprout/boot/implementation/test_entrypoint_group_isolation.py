@@ -1,11 +1,13 @@
 """Non-FastSprout entry points must not affect the module graph."""
 
+import importlib.metadata
 from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 from fastsprout.boot.implementation import Boot
+from fastsprout.boot.implementation.entry_points import module_entry_points
 from fastsprout.boot.protocols import Hostable
 
 from .test_runtime import Adapter
@@ -57,3 +59,25 @@ async def test_console_script_damage_preserves_dependencies(
     # then
     assert adapter.values == ["AB"]
     assert import_module("example_a").events == ["open", "init", "close"]
+
+
+def test_recovered_entry_preserves_distribution_metadata(
+    installed_modules: Path,
+) -> None:
+    info = installed_modules / "example_a-1.0.dist-info"
+    manifest = info / "entry_points.txt"
+    manifest.write_bytes(
+        manifest.read_bytes() + b"[console_scripts]\ninvalid = \xff\n"
+    )
+
+    entries, error = module_entry_points(
+        importlib.metadata.Distribution.at(info)
+    )
+
+    assert error is None
+    (entry,) = entries.select(group="fastsprout.modules")
+    assert entry.dist is not None
+    assert entry.dist.metadata["Name"] == "example-a"
+    assert Path(entry.dist.locate_file("example_a.py")) == (
+        installed_modules / "example_a.py"
+    )

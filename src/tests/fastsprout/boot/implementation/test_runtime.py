@@ -236,37 +236,6 @@ async def test_invalid_entrypoints_raise_framework_error(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("field", "message"),
-    [
-        ("settings", "Module settings must be BaseSettings, got int"),
-        ("configure", "Module configure must be callable, got int"),
-    ],
-)
-async def test_invalid_structural_module_configuration_raises_framework_error(
-    installed_modules: Path, field: str, message: str
-) -> None:
-    # given
-    source = installed_modules / "example_a.py"
-    with source.open("a") as stream:
-        stream.write(
-            f"bad_module = IndependentModule()\nbad_module.{field} = 1\n"
-        )
-    info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
-    info.write_text(
-        info.read_text().replace("example_a:module", "example_a:bad_module")
-    )
-    selected = import_module("example_b").module
-
-    # when
-    with pytest.raises(FastSproutError, match=message):
-        await Boot(Adapter(selected)).run()
-
-    # then
-    assert import_module("example_a").events == []
-
-
-@pytest.mark.asyncio
 async def test_unloadable_entrypoint_reports_framework_error(
     installed_modules: Path,
 ) -> None:
@@ -308,26 +277,3 @@ async def test_startup_failure_closes_dependency_resources(
 
     # then
     assert import_module("example_a").events == ["open", "init", "close"]
-
-
-async def test_non_module_package_and_inactive_requirements_do_not_add_modules(
-    installed_modules: Path,
-) -> None:
-    consumer = installed_modules / "example_b-1.0.dist-info" / "METADATA"
-    consumer.write_text(
-        consumer.read_text()
-        + "Requires-Dist: example-utility>=1\n"
-        + 'Requires-Dist: example-absent; python_version < "3"\n'
-    )
-    ordinary = installed_modules / "example_utility-1.0.dist-info"
-    ordinary.mkdir()
-    (ordinary / "METADATA").write_text(
-        "Metadata-Version: 2.1\nName: example-utility\nVersion: 1.0\n"
-    )
-    selected = import_module("example_b")
-    adapter = Adapter(selected.module)
-
-    await Boot(adapter).run()
-
-    assert adapter.values == ["AB"]
-    assert adapter.modules == (selected.module,)

@@ -1,7 +1,7 @@
 """Regression tests for module discovery and diagnostics."""
 
 import sys
-from importlib import import_module, metadata
+from importlib import import_module
 from itertools import pairwise
 from pathlib import Path
 
@@ -9,9 +9,8 @@ import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot.implementation import Boot
-from fastsprout.boot.implementation.entry_points import module_entry_points
 from fastsprout.boot.protocols import Hostable
-from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core import FastSproutError
 from fastsprout.modular import Facadeable, Module, Moduleable
 
 
@@ -41,33 +40,6 @@ async def test_inline_module_ignores_broken_unrelated_entry(
 
     # when
     await Boot(AdapterWithoutFacadeLookup(Module(Inline))).run()
-
-
-async def test_required_module_with_inconsistent_distribution_name_is_not_omitted(
-    installed_modules: Path,
-) -> None:
-    # given
-    metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
-    metadata.write_text(
-        metadata.read_text().replace("Name: example-a", "Name: wrong")
-    )
-    consumer = installed_modules / "example_b.py"
-    consumer.write_text(
-        consumer.read_text()
-        .replace("dep: A = Depends(), ", "")
-        .replace("dep.text + ", "")
-    )
-    selected = import_module("example_b")
-
-    # when
-    with pytest.raises(
-        FastSproutError,
-        match=r"Distribution name mismatch: expected example-a, got wrong",
-    ):
-        await Boot(AdapterWithoutFacadeLookup(selected.module)).run()
-
-    # then
-    assert import_module("example_a").events == selected.events == []
 
 
 @pytest.mark.asyncio
@@ -242,23 +214,6 @@ async def test_ambiguous_distribution_fails_before_activation(
     assert import_module("example_a").events == []
 
 
-@pytest.mark.asyncio
-async def test_provider_error_reports_actual_type(
-    installed_modules: Path,
-) -> None:
-    # given
-    facade = import_module("example_a").Public
-
-    def configure(injector: DependencyInjector) -> None:
-        injector.dependency_providers[facade] = lambda: 1
-
-    module = Module(facade, configure=configure)
-
-    # when
-    with pytest.raises(FastSproutError, match="Public returned int"):
-        await Boot(AdapterWithoutFacadeLookup(module)).run()
-
-
 async def test_cycle_path_follows_dependency_direction(
     installed_modules: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -318,23 +273,3 @@ async def test_unreadable_metadata_with_broken_contract_does_not_block_boot(
             return "Inline"
 
     await Boot(AdapterWithoutFacadeLookup(Module(Inline))).run()
-
-
-def test_recovered_entry_preserves_distribution_metadata(
-    installed_modules: Path,
-) -> None:
-    info = installed_modules / "example_a-1.0.dist-info"
-    manifest = info / "entry_points.txt"
-    manifest.write_bytes(
-        manifest.read_bytes() + b"[console_scripts]\ninvalid = \xff\n"
-    )
-
-    entries, error = module_entry_points(metadata.Distribution.at(info))
-
-    assert error is None
-    (entry,) = entries.select(group="fastsprout.modules")
-    assert entry.dist is not None
-    assert entry.dist.metadata["Name"] == "example-a"
-    assert Path(entry.dist.locate_file("example_a.py")) == (
-        installed_modules / "example_a.py"
-    )

@@ -111,11 +111,11 @@ async def test_class_action_cannot_be_exposed_by_another_module(
 async def test_class_action_property_preserves_its_module_ownership() -> None:
     class PropertyLabel(Facade):
         def __init__(self) -> None:
-            self._read = ReadLabel()
+            self.reader = ReadLabel()
 
         @property
         def read(self) -> ReadLabel:
-            return self._read
+            return self.reader
 
     payload = Label(value="payload")
     async with Module(PropertyLabel, Settings(value="owner")) as facade:

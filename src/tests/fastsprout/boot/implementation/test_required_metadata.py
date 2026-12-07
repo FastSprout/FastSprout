@@ -8,6 +8,7 @@ import pytest
 from fastsprout.boot.implementation import Boot
 from fastsprout.core import FastSproutError
 
+from .test_discovery_regressions import AdapterWithoutFacadeLookup
 from .test_runtime import Adapter
 
 
@@ -132,3 +133,61 @@ async def test_bad_encoding_in_only_contract_is_not_an_ordinary_dependency(
         await Boot(Adapter(selected.module)).run()
 
     assert selected.events == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("settings", "Module settings must be BaseSettings, got int"),
+        ("configure", "Module configure must be callable, got int"),
+    ],
+)
+async def test_invalid_structural_module_configuration_raises_framework_error(
+    installed_modules: Path, field: str, message: str
+) -> None:
+    # given
+    source = installed_modules / "example_a.py"
+    with source.open("a") as stream:
+        stream.write(
+            f"bad_module = IndependentModule()\nbad_module.{field} = 1\n"
+        )
+    info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
+    info.write_text(
+        info.read_text().replace("example_a:module", "example_a:bad_module")
+    )
+    selected = import_module("example_b").module
+
+    # when
+    with pytest.raises(FastSproutError, match=message):
+        await Boot(Adapter(selected)).run()
+
+    # then
+    assert import_module("example_a").events == []
+
+
+async def test_required_module_with_inconsistent_distribution_name_is_not_omitted(
+    installed_modules: Path,
+) -> None:
+    # given
+    metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
+    metadata.write_text(
+        metadata.read_text().replace("Name: example-a", "Name: wrong")
+    )
+    consumer = installed_modules / "example_b.py"
+    consumer.write_text(
+        consumer.read_text()
+        .replace("dep: A = Depends(), ", "")
+        .replace("dep.text + ", "")
+    )
+    selected = import_module("example_b")
+
+    # when
+    with pytest.raises(
+        FastSproutError,
+        match=r"Distribution name mismatch: expected example-a, got wrong",
+    ):
+        await Boot(AdapterWithoutFacadeLookup(selected.module)).run()
+
+    # then
+    assert import_module("example_a").events == selected.events == []

@@ -95,7 +95,7 @@ async def test_runtime_extra_activates_dependency_configuration(
     first = import_module("example_a")
     second = import_module("example_b")
 
-    def configure(_injector: DependencyInjector) -> None:
+    def configure(injector: DependencyInjector) -> None:
         first.events.append("configured")
 
     monkeypatch.setattr(first.module, "configure", configure)
