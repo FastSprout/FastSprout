@@ -4,9 +4,14 @@ from typing import Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.protocols import Finalizable
 
-__all__ = ["SQLFinalizable", "TransactionStateable"]
+__all__ = ["PostCommitError", "SQLFinalizable", "TransactionStateable"]
+
+
+class PostCommitError(FastSproutError):
+    """Event publication failed after the SQL transaction committed."""
 
 
 @runtime_checkable
@@ -23,8 +28,16 @@ class SQLFinalizable(Finalizable):
     async def finalize(self) -> None:
         callbacks, self.after_commit = self.after_commit, []
         await self.db_session.commit()
+        failures: list[Exception] = []
         for callback in callbacks:
-            await callback()
+            try:
+                await callback()
+            except Exception as error:
+                failures.append(error)
+        if failures:
+            raise PostCommitError(
+                "SQL transaction committed, but event publication failed"
+            ) from ExceptionGroup("Event publication failures", failures)
 
     async def abort(self) -> None:
         self.after_commit.clear()
