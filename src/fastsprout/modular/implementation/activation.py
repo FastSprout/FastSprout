@@ -1,6 +1,7 @@
 """Construct a facade using its module settings and native injector."""
 
 from asyncio import CancelledError
+from collections.abc import Callable
 from contextlib import (
     AbstractAsyncContextManager,
     AbstractContextManager,
@@ -8,7 +9,7 @@ from contextlib import (
     ExitStack,
 )
 from contextvars import ContextVar
-from inspect import getattr_static
+from inspect import getattr_static, isawaitable, iscoroutine
 from types import MemberDescriptorType, TracebackType
 
 from pydantic_settings import BaseSettings
@@ -185,6 +186,20 @@ def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
         rollback.pop_all()
 
 
+def configure_module(
+    configure: Callable[[DependencyInjector], object],
+    injector: DependencyInjector,
+) -> None:
+    result = configure(injector)
+    if isawaitable(result):
+        if iscoroutine(result):
+            result.close()
+        raise FastSproutError(
+            "Module configure must complete synchronously, "
+            f"got {type(result).__qualname__}"
+        )
+
+
 async def open_facade[F: Facadeable, S: BaseSettings](
     module: Moduleable[F, S],
     injector: DependencyInjector,
@@ -192,6 +207,8 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     *,
     suppress_errors: bool = True,
 ) -> F:
+    settings, configure = module.settings, module.configure
+    validate_configuration(settings, configure)
     register_activation(module.facade, resources)
     module_resources = ModuleResources(suppress_errors=suppress_errors)
     binding = ExitStack()
@@ -222,10 +239,9 @@ async def open_facade[F: Facadeable, S: BaseSettings](
         resources.push_async_exit(close)
         token = dependency_resources.set(module_resources)
         try:
-            settings = module.settings
             register_settings(settings, injector)
-            if module.configure is not None:
-                module.configure(injector)
+            if configure is not None:
+                configure_module(configure, injector)
             facade = await injector.aresolve(
                 DependsClass(module.facade), module.facade
             )

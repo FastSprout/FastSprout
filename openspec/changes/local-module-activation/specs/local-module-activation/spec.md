@@ -21,6 +21,22 @@ Entering a Module SHALL yield its typed facade with dependencies resolved using 
 - **THEN** the dependency receives the supplied settings instance
 - **AND** an explicitly configured provider can override that base type
 
+#### Scenario: Supplied settings have an incompatible type
+- **WHEN** a module is activated with settings that are neither a BaseSettings instance nor None
+- **THEN** activation raises a FastSprout error identifying the expected and actual types
+- **AND** the module's configuration callback and facade construction do not run
+- **AND** Boot closes resources of modules already activated during the failed run
+
+#### Scenario: Supplied configuration callback is invalid
+- **WHEN** an explicitly selected or directly opened module has a non-callable configuration callback
+- **THEN** activation raises a FastSprout error identifying the expected callable and the actual type
+- **AND** the module's facade is not constructed
+
+#### Scenario: Supplied configuration callback returns an awaitable
+- **WHEN** a module's configuration callback returns an awaitable instead of completing configuration synchronously
+- **THEN** activation raises a FastSprout error identifying the incompatible return type before constructing the facade
+- **AND** it closes any returned coroutine without running it
+
 #### Scenario: An action method is invoked through its module's facade
 - **WHEN** a caller invokes a native action method on an active facade, including from another module's action
 - **THEN** dependencies for the method resolve from the facade's own activation
