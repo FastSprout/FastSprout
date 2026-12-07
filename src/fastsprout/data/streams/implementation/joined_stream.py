@@ -5,15 +5,14 @@ from collections.abc import (
     Callable,
     Hashable,
 )
-from contextlib import aclosing
 from inspect import isawaitable, iscoroutinefunction
 
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.streams.context import in_join_context
 from fastsprout.data.streams.protocols.joined_stream import (
     AsyncJoinedStreamable,
     JoinKey,
 )
-from fastsprout.data.utils.iterable import resolve_any_iterable
 
 __all__ = ["JoinKey", "JoinedStream"]
 
@@ -42,7 +41,7 @@ class JoinedStream[*Ts](AsyncJoinedStreamable[*Ts]):
 
     def __init__[T](self: "JoinedStream[T]", first: AsyncIterable[T]) -> None:
         async def rows() -> AsyncGenerator[tuple[T], None]:
-            async with aclosing(resolve_any_iterable(first)) as iterator:
+            async with stream_source(first) as iterator:
                 async for item in iterator:
                     yield (item,)
 
@@ -71,12 +70,12 @@ class JoinedStream[*Ts](AsyncJoinedStreamable[*Ts]):
 
         async def rows() -> AsyncGenerator[tuple[*Ts, T], None]:
             index: dict[Hashable, list[T]] = {}
-            async with aclosing(resolve_any_iterable(stream)) as right:
+            async with stream_source(stream) as right:
                 async for item in right:
                     index.setdefault(
                         await resolve_key(right_key, item), []
                     ).append(item)
-            async with aclosing(resolve_any_iterable(self)) as left:
+            async with stream_source(self) as left:
                 async for row in left:
                     for match in index.get(
                         await resolve_key(left_key, row), ()

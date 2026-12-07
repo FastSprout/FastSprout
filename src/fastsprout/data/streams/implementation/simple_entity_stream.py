@@ -5,6 +5,7 @@ from typing import Any, cast
 from fastsprout.core import hidden_lazy_await
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import AnyIterable
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.core.types.protocols.ables import RichComparisonable
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.streams.implementation.base_common_stream import (
@@ -59,8 +60,9 @@ class SimpleAsyncEntityStream[E: Entitieable](
         resolved_mapper = resolve_any_callable(mapper)
 
         async def gen():
-            async for item in self:
-                yield (await resolved_mapper(item))
+            async with stream_source(self) as source:
+                async for item in source:
+                    yield (await resolved_mapper(item))
 
         return SimpleAsyncEntityStream[R](gen())
 
@@ -82,10 +84,11 @@ class SimpleAsyncEntityStream[E: Entitieable](
         resolved_predicate = resolve_any_callable(predicate)
 
         async def gen():
-            async for item in self:
-                keep = await resolved_predicate(item)
-                if keep:
-                    yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    keep = await resolved_predicate(item)
+                    if keep:
+                        yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -97,9 +100,10 @@ class SimpleAsyncEntityStream[E: Entitieable](
         target: type = entity  # pyright narrows TypeVar for isinstance
 
         async def gen():
-            async for item in self:
-                if isinstance(item, target):
-                    yield cast(R, item)
+            async with stream_source(self) as source:
+                async for item in source:
+                    if isinstance(item, target):
+                        yield cast(R, item)
 
         return SimpleAsyncEntityStream[R](gen())
 
@@ -107,11 +111,12 @@ class SimpleAsyncEntityStream[E: Entitieable](
     async def distinct(self):
         async def gen():
             seen = []
-            async for item in self:
-                if item in seen:
-                    continue
-                seen.append(item)
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if item in seen:
+                        continue
+                    seen.append(item)
+                    yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -120,9 +125,10 @@ class SimpleAsyncEntityStream[E: Entitieable](
         resolved_consumer = resolve_any_callable(consumer)
 
         async def gen():
-            async for item in self:
-                await resolved_consumer(item)
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    await resolved_consumer(item)
+                    yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -132,11 +138,12 @@ class SimpleAsyncEntityStream[E: Entitieable](
             if n <= 0:
                 return
             taken = 0
-            async for item in self:
-                yield item
-                taken += 1
-                if taken >= n:
-                    return
+            async with stream_source(self) as source:
+                async for item in source:
+                    yield item
+                    taken += 1
+                    if taken >= n:
+                        return
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -144,11 +151,12 @@ class SimpleAsyncEntityStream[E: Entitieable](
     async def drop(self, n: int):
         async def gen():
             remaining = n
-            async for item in self:
-                if remaining > 0:
-                    remaining -= 1
-                    continue
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if remaining > 0:
+                        remaining -= 1
+                        continue
+                    yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -157,10 +165,11 @@ class SimpleAsyncEntityStream[E: Entitieable](
         resolved_predicate = resolve_any_callable(predicate)
 
         async def gen():
-            async for item in self:
-                if not await resolved_predicate(item):
-                    return
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if not await resolved_predicate(item):
+                        return
+                    yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -170,12 +179,13 @@ class SimpleAsyncEntityStream[E: Entitieable](
 
         async def gen():
             dropping = True
-            async for item in self:
-                if dropping:
-                    if await resolved_predicate(item):
-                        continue
-                    dropping = False
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if dropping:
+                        if await resolved_predicate(item):
+                            continue
+                        dropping = False
+                    yield item
 
         return SimpleAsyncEntityStream[E](gen())
 
@@ -186,7 +196,8 @@ class SimpleAsyncEntityStream[E: Entitieable](
         resolved_mapper = resolve_any_callable(mapper)
 
         async def gen():
-            async for item in self:
-                yield await resolved_mapper(item)
+            async with stream_source(self) as source:
+                async for item in source:
+                    yield await resolved_mapper(item)
 
         return SimpleAsyncValueStream[K](gen())

@@ -152,27 +152,30 @@ async def close_stream_iterator[T](
 
 
 async def iterate_stream[**P, T](
+    parameters: Signature,
     source: Callable[P, Awaitable[AsyncIterable[T]]],
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> AsyncGenerator[T, None]:
-    async with (
-        stream_invocation_scope(),
-        close_stream_iterator(await source(*args, **kwargs)) as iterator,
-    ):
-        step: Callable[[], Awaitable[T]] = iterator.__anext__
-        while True:
-            try:
-                item = await step()
-            except StopAsyncIteration:
-                return
-            step = iterator.__anext__
-            try:
-                yield item
-            except (Exception, BaseExceptionGroup, CancelledError) as error:
-                if not isinstance(iterator, AsyncGenerator):
-                    raise
-                step = partial(iterator.athrow, error)
+    owner = parameters.bind_partial(*args, **kwargs).arguments.get("self")
+    with use_group_provider(owner):
+        async with (
+            stream_invocation_scope(),
+            close_stream_iterator(await source(*args, **kwargs)) as iterator,
+        ):
+            step: Callable[[], Awaitable[T]] = iterator.__anext__
+            while True:
+                try:
+                    item = await step()
+                except StopAsyncIteration:
+                    return
+                step = iterator.__anext__
+                try:
+                    yield item
+                except (Exception, BaseExceptionGroup, CancelledError) as error:
+                    if not isinstance(iterator, AsyncGenerator):
+                        raise
+                    step = partial(iterator.athrow, error)
 
 
 def stream_dependencies[**P, T](
@@ -183,5 +186,9 @@ def stream_dependencies[**P, T](
         return function(*args, **kwargs)
 
     return isolate_stream(
-        wraps(function)(partial(iterate_stream, with_dependencies(source)))
+        wraps(function)(
+            partial(
+                iterate_stream, signature(function), with_dependencies(source)
+            )
+        )
     )

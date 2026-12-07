@@ -37,6 +37,11 @@ Native dependency streams SHALL keep their scope out of the consumer while retai
 - **AND** the router closes on exhaustion, explicit close, or module shutdown
 - **AND** reading a stream interrupted by module shutdown fails before accessing the closed router
 
+#### Scenario: A consumer interrupts a transformed DataS query
+- **WHEN** a consumer throws an exception or cancellation into a query stream, including mapped and joined results
+- **THEN** the underlying source receives the failure inside its owning module
+- **AND** each source closes with its own settings
+
 #### Scenario: An in-flight read is cancelled
 - **WHEN** a consumer cancels its pending read
 - **THEN** the consumer observes cancellation only after the stream worker releases its resources

@@ -2,7 +2,6 @@
 
 import builtins
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import aclosing
 from typing import overload
 
 from fastsprout.core import (
@@ -14,6 +13,7 @@ from fastsprout.core import (
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names, project_read
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.capabilities.query import (
     And,
     BaseQuery,
@@ -33,7 +33,6 @@ from fastsprout.data.streams.protocols import (
 )
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.callable import resolve_any_callable
-from fastsprout.data.utils.iterable import resolve_any_iterable
 
 from ..protocols.owners import PageOwnable, QueryOwnable
 from ..schemas import read_source
@@ -211,7 +210,7 @@ async def stream[E: Entitieable, R: Valuable | Entitieable, Statement](
     datar: DataR = Depends(),
 ) -> AsyncGenerator[R, None]:
     query = validated(self, datar, query, *predicates)
-    async with aclosing(resolve_any_iterable(datar.stream(query))) as rows:
+    async with stream_source(datar.stream(query)) as rows:
         async for entity in rows:
             yield project_read(entity, self.read_schema)
 

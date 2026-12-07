@@ -5,12 +5,12 @@ from collections.abc import (
     Awaitable,
     Callable,
 )
-from contextlib import aclosing, nullcontext
 from typing import overload
 
 from typing_extensions import TypeIs
 
-from .protocols.ables import ACloseable, AsyncIterableResolvable, AwaitGenerator
+from .iterable import stream_source
+from .protocols.ables import AsyncIterableResolvable, AwaitGenerator
 
 __all__ = ["LazyAwait"]
 
@@ -67,13 +67,7 @@ class LazyAwait[R](Awaitable[R]):
     async def __aiter__[T](
         self: AsyncIterableResolvable[T],
     ) -> AsyncGenerator[T, None]:
-        iterator = aiter(await self.resolve())
-        scope = (
-            aclosing(iterator)
-            if isinstance(iterator, ACloseable)
-            else nullcontext(iterator)
-        )
-        async with scope:
+        async with stream_source(await self.resolve()) as iterator:
             async for item in iterator:
                 yield item
 
