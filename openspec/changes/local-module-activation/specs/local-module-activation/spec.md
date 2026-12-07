@@ -63,6 +63,11 @@ Entering a Module SHALL yield its typed facade with dependencies resolved using 
 - **THEN** module activation rejects the field with a framework error
 - **AND** the same action can still be invoked directly through its owning facade or used as a dependency
 
+#### Scenario: A bound action is used as a dependency
+- **WHEN** another module injects an action saved from an active facade, directly or through `functools.partial`
+- **THEN** the action resolves through its owning module and cannot be replaced by a consumer override
+- **AND** resolution fails after the owning activation closes
+
 #### Scenario: A native group republishes another module's bound action
 - **WHEN** a declared public group contains another activation's native action as a public member
 - **THEN** module activation rejects the group member with a framework error

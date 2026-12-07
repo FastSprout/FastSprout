@@ -25,6 +25,7 @@ from .providers import (
     ProviderMap,
     Resolution,
     current_provider,
+    has_provider_owner,
     provider_injectors,
     registered_provider,
     resolution_scope,
@@ -57,6 +58,8 @@ class DependencyInjector:
             raise DependencyTypeError(
                 "Depends() needs a provider or a callable annotation"
             )
+        if has_provider_owner(dependency):
+            return dependency
         return registered_provider(
             dependency, provider_injectors(self, ambient=self is inject_depends)
         )

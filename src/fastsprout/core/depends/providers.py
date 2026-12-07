@@ -23,6 +23,8 @@ __all__ = [
     "current_provider",
     "group_provider",
     "has_group_provider",
+    "has_provider_owner",
+    "partial_target",
     "provider_injectors",
     "provider_scope",
     "registered_provider",
@@ -121,16 +123,27 @@ def use_group_provider(group: object) -> Iterator[bool]:
         current_provider.reset(token)
 
 
+def partial_target(provider: Callable[..., object]) -> Callable[..., object]:
+    while isinstance(provider, partial):
+        provider = provider.func
+    return provider
+
+
+def provider_owner(provider: Callable[..., object]) -> object:
+    return getattr(partial_target(provider), "binding_owner", None)
+
+
+def has_provider_owner(provider: Callable[..., object]) -> bool:
+    return has_group_provider(provider_owner(provider))
+
+
 @contextmanager
 def resolution_scope(
     provider: Callable[..., object],
     local: "DependencyInjector",
     ambient: "DependencyInjector",
 ) -> Iterator["DependencyInjector"]:
-    while isinstance(provider, partial):
-        provider = provider.func
-    owner = getattr(provider, "binding_owner", None)
-    with use_group_provider(owner) as owned:
+    with use_group_provider(provider_owner(provider)) as owned:
         yield ambient if owned else local
 
 

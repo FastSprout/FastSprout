@@ -17,6 +17,7 @@ from fastsprout.core.types.protocols.ables import Hashable
 from .annotations import provider_hints, provider_signature
 from .errors import DependencyTypeError
 from .marker import DependsClass
+from .providers import partial_target
 from .resolver import DependencyResolvable
 from .scope import current_dependency_cache, resolve_yield
 
@@ -197,7 +198,7 @@ def prepare_arguments(
     bind_forwarded: Callable[[inspect.BoundArguments, dict[str, object]], None],
 ) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
     try:
-        target = inspect.unwrap(function)
+        target = inspect.unwrap(partial_target(function))
         signature = provider_signature(function, target)
     except (TypeError, ValueError) as error:
         name = getattr(function, "__qualname__", type(function).__qualname__)
