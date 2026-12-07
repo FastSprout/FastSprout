@@ -15,10 +15,9 @@ from astroid.exceptions import (
 )
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
-from pylint.typing import MessageDefinitionTuple
 
 from fastsprout.boot.constants import MODULE_ENTRY_POINT
-from fastsprout.boot.implementation.entry_points import read_entry_points
+from fastsprout.boot.implementation.entry_points import module_entry_points
 
 from .modular_actions import (
     ReexportSource,
@@ -43,7 +42,7 @@ def receiver_facade(
 
 def module_contract_entries() -> Iterator[metadata.EntryPoint]:
     for distribution in metadata.distributions():
-        entries, _ = read_entry_points(distribution)
+        entries, _ = module_entry_points(distribution)
         yield from entries.select(group=MODULE_ENTRY_POINT)
 
 

@@ -176,5 +176,6 @@ containers =
     fastsprout.boot
     tests.fastsprout.boot
 layers =
+    (lint)
     (implementation)
     protocols
