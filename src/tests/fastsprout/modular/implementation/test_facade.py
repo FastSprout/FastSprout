@@ -1,5 +1,8 @@
 """Standard help for concrete facade declarations and instances."""
 
+import sys
+from pathlib import Path
+
 import pytest
 
 from fastsprout.modular import Facade
@@ -40,3 +43,22 @@ class TestFacadeHelp:
         class_text, instance_text = returned
         assert class_text == instance_text
         assert "Public API of an example module." in class_text
+
+
+def test_facade_help_does_not_import_an_unloaded_namespace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    name = f"{tmp_path.name}_facades"
+    (tmp_path / f"{name}.py").write_text(
+        "raise RuntimeError('Help imported the namespace')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(ExampleFacade, "__module__", name)
+
+    # when
+    text = ExampleFacade.__help__()
+
+    # then
+    assert "Public API of an example module." in text
+    assert name not in sys.modules

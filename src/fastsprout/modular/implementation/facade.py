@@ -1,7 +1,7 @@
 """Concrete public facades with standard Python help."""
 
 import pydoc
-from importlib import import_module
+import sys
 from inspect import getattr_static
 
 from fastsprout.actions.action import FunctionAction
@@ -42,6 +42,9 @@ class Facade:
     @classmethod
     def __help__(cls) -> str:
         """Describe the public namespace and contract without activating it."""
-        namespace = import_module(cls.__module__)
-        public = cls.__name__ in getattr(namespace, "__all__", ())
-        return pydoc.plain(pydoc.render_doc(namespace if public else cls))
+        namespace = sys.modules.get(cls.__module__)
+        if namespace is not None and cls.__name__ in vars(namespace).get(
+            "__all__", ()
+        ):
+            return pydoc.plain(pydoc.render_doc(namespace))
+        return pydoc.plain(pydoc.render_doc(cls))
