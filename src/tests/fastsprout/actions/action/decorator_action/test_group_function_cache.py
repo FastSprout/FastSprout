@@ -171,6 +171,40 @@ def test_group_function_supports_slotted_groups_without_weakrefs() -> None:
     assert reference() is None
 
 
+def test_action_preserves_slotted_class_identity() -> None:
+    # given
+    class Catalog:
+        __slots__ = ()
+
+    # when
+    decorated = action(Catalog)
+
+    # then
+    assert decorated is Catalog
+
+
+def test_action_does_not_repeat_subclass_hooks() -> None:
+    # given
+    labels: list[str] = []
+
+    class Base:
+        __slots__ = ()
+
+        def __init_subclass__(cls, *, label: str) -> None:
+            super().__init_subclass__()
+            labels.append(label)
+
+    class Catalog(Base, label="catalog"):
+        __slots__ = ()
+
+    # when
+    decorated = action(Catalog)
+
+    # then
+    assert decorated is Catalog
+    assert labels == ["catalog"]
+
+
 async def test_group_function_reuses_restored_dependencies() -> None:
     # given
     calls = 0
