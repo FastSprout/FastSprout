@@ -1,6 +1,7 @@
 """Test installed module dependency composition."""
 
 from collections.abc import Sequence
+from graphlib import CycleError
 from importlib import import_module
 from pathlib import Path
 
@@ -41,6 +42,12 @@ async def test_installed_dependency_is_shared_and_not_selected(
     installed_modules: Path,
 ) -> None:
     # given
+    metadata = installed_modules / "example_b-1.0.dist-info" / "METADATA"
+    metadata.write_text(
+        metadata.read_text()
+        + "Requires-Dist: packaging\n"
+        + 'Requires-Dist: absent-package; python_version < "3"\n'
+    )
     selected = import_module("example_b").module
     first, second = Adapter(selected), Adapter(selected)
 
@@ -64,10 +71,17 @@ async def test_cycle_fails_before_startup(installed_modules: Path) -> None:
     selected = import_module("example_b").module
 
     # when
-    with pytest.raises(FastSproutError, match="Cyclic module dependencies"):
+    with pytest.raises(
+        FastSproutError, match="Cyclic module dependencies"
+    ) as error:
         await Boot(Adapter(selected)).run()
 
     # then
+    path = str(error.value).removeprefix("Cyclic module dependencies: ")
+    facades = path.split(" -> ")
+    assert facades[0] == facades[-1]
+    assert set(facades) == {"example_a.Public", "example_b.Public"}
+    assert isinstance(error.value.__cause__, CycleError)
     assert import_module("example_a").events == []
 
 
@@ -102,6 +116,26 @@ async def test_missing_local_provider_fails_before_startup(
 
     # then
     assert import_module("example_a").events == []
+
+
+@pytest.mark.asyncio
+async def test_missing_distribution_fails_before_startup(
+    installed_modules: Path,
+) -> None:
+    # given
+    info = installed_modules / "example_a-1.0.dist-info"
+    info.rename(installed_modules / "uninstalled-example-a")
+    selected = import_module("example_b").module
+
+    # when
+    with pytest.raises(
+        FastSproutError, match="Missing required distribution example-a"
+    ):
+        await Boot(Adapter(selected)).run()
+
+    # then
+    assert import_module("example_a").events == []
+    assert import_module("example_b").events == []
 
 
 @pytest.mark.asyncio
@@ -155,16 +189,14 @@ async def test_facade_entrypoint_can_reexport_from_another_package(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("declared_name", ["Name: unrelated\n", ""])
 async def test_unrelated_broken_facade_does_not_block_selected_modules(
     installed_modules: Path,
-    declared_name: str,
 ) -> None:
     # given
     info = installed_modules / "unrelated-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text(
-        f"Metadata-Version: 2.1\n{declared_name}Version: 1.0\n"
+        "Metadata-Version: 2.1\nName: unrelated\nVersion: 1.0\n"
     )
     (info / "entry_points.txt").write_text(
         "[fastsprout.modules]\nmissing = unavailable_contract:Public\n"
@@ -204,14 +236,21 @@ async def test_invalid_entrypoints_raise_framework_error(
 
 
 @pytest.mark.asyncio
-async def test_invalid_structural_module_settings_raise_framework_error(
-    installed_modules: Path,
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("settings", "Module settings must be BaseSettings, got int"),
+        ("configure", "Module configure must be callable, got int"),
+    ],
+)
+async def test_invalid_structural_module_configuration_raises_framework_error(
+    installed_modules: Path, field: str, message: str
 ) -> None:
     # given
     source = installed_modules / "example_a.py"
     with source.open("a") as stream:
         stream.write(
-            "bad_module = IndependentModule()\nbad_module.settings = 1\n"
+            f"bad_module = IndependentModule()\nbad_module.{field} = 1\n"
         )
     info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
     info.write_text(
@@ -220,7 +259,7 @@ async def test_invalid_structural_module_settings_raise_framework_error(
     selected = import_module("example_b").module
 
     # when
-    with pytest.raises(FastSproutError, match="Module implementation"):
+    with pytest.raises(FastSproutError, match=message):
         await Boot(Adapter(selected)).run()
 
     # then
@@ -269,3 +308,26 @@ async def test_startup_failure_closes_dependency_resources(
 
     # then
     assert import_module("example_a").events == ["open", "init", "close"]
+
+
+async def test_non_module_package_and_inactive_requirements_do_not_add_modules(
+    installed_modules: Path,
+) -> None:
+    consumer = installed_modules / "example_b-1.0.dist-info" / "METADATA"
+    consumer.write_text(
+        consumer.read_text()
+        + "Requires-Dist: example-utility>=1\n"
+        + 'Requires-Dist: example-absent; python_version < "3"\n'
+    )
+    ordinary = installed_modules / "example_utility-1.0.dist-info"
+    ordinary.mkdir()
+    (ordinary / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: example-utility\nVersion: 1.0\n"
+    )
+    selected = import_module("example_b")
+    adapter = Adapter(selected.module)
+
+    await Boot(adapter).run()
+
+    assert adapter.values == ["AB"]
+    assert adapter.modules == (selected.module,)

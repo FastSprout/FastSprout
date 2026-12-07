@@ -38,7 +38,7 @@ from .ownership import (
     has_native_receiver,
 )
 
-__all__ = ["ensure_module_inactive", "open_facade"]
+__all__ = ["ensure_module_inactive", "open_facade", "validate_configuration"]
 
 
 active_modules: ContextVar[tuple[list[type[Facadeable]], ...]] = ContextVar(
@@ -122,6 +122,19 @@ class ModuleResources(InvocationResources):
 
         self.push(close)
         return value
+
+
+def validate_configuration(settings: object, configure: object) -> None:
+    if configure is not None and not callable(configure):
+        raise FastSproutError(
+            "Module configure must be callable, "
+            f"got {type(configure).__qualname__}"
+        )
+    if settings is not None and not isinstance(settings, BaseSettings):
+        raise FastSproutError(
+            "Module settings must be BaseSettings, "
+            f"got {type(settings).__qualname__}"
+        )
 
 
 def register_settings(

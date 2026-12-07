@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from graphlib import CycleError, TopologicalSorter
 from typing import NamedTuple, TypeGuard
 
-from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from pydantic_settings import BaseSettings
 
@@ -15,8 +14,17 @@ from fastsprout.boot.constants import (
 )
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facadeable, Moduleable
+from fastsprout.modular.implementation.activation import validate_configuration
 
-from .entry_points import check_recorded_entry_points, read_entry_points
+from .entry_points import (
+    EntryPointError,
+    distribution_name,
+    has_contract_metadata,
+    known_module,
+    module_entry_points,
+    provided_extras,
+    requirements,
+)
 
 __all__ = ["ModuleGraph"]
 
@@ -27,134 +35,46 @@ class Package(NamedTuple):
     distribution: metadata.Distribution
     contract: metadata.EntryPoint
     implementations: tuple[metadata.EntryPoint, ...]
-    entry_point_error: TypeError | ValueError | None
+    entry_point_error: EntryPointError | None
+    metadata_error: UnicodeDecodeError | None
 
 
-def module_implementations(
-    entries: metadata.EntryPoints,
-) -> dict[str, list[metadata.EntryPoint]]:
-    result: dict[str, list[metadata.EntryPoint]] = {}
-    for entry in entries:
-        if entry.group == IMPLEMENTATION_ENTRY_POINT:
-            result.setdefault(entry.name, []).append(entry)
-    return result
-
-
-def distribution_name(
-    distribution: metadata.Distribution,
-    contracts: metadata.EntryPoints,
-    selected: set[type[Facadeable]],
-) -> str | None:
-    cause: UnicodeDecodeError | None = None
-    try:
-        name = (distribution.metadata.get("Name") or "").strip()
-    except UnicodeDecodeError as error:
-        cause = error
-    else:
-        if name:
-            return name
-
-    facade = next(
-        filter(selected.__contains__, map(available_facade, contracts)), None
-    )
-    if facade is not None:
-        detail = "missing Name" if cause is None else "unreadable metadata"
-        raise FastSproutError(
-            f"Invalid module metadata for {facade.__qualname__}: {detail}"
-        ) from cause
-    return None
-
-
-def module_packages(
-    selected: set[type[Facadeable]],
-) -> dict[str, list[Package]]:
+def module_packages() -> tuple[
+    dict[str, list[Package]], list[Package], dict[str, EntryPointError]
+]:
     packages: dict[str, list[Package]] = {}
+    unnamed: list[Package] = []
+    unreadable: dict[str, EntryPointError] = {}
     for distribution in metadata.distributions():
-        entries, error = read_entry_points(distribution)
+        entries, entry_point_error = module_entry_points(distribution)
+        name, metadata_error = (
+            distribution_name(distribution)
+            if has_contract_metadata(entries, entry_point_error)
+            else (None, None)
+        )
         contracts = entries.select(group=MODULE_ENTRY_POINT)
-        if not contracts:
-            continue
-        if not (name := distribution_name(distribution, contracts, selected)):
-            continue
-        package_name = canonicalize_name(name)
-        implementations = module_implementations(entries)
-        for contract in contracts:
-            packages.setdefault(package_name, []).append(
-                Package(
-                    distribution,
-                    contract,
-                    tuple(implementations.get(contract.name, ())),
-                    error,
-                )
+        implementations = entries.select(group=IMPLEMENTATION_ENTRY_POINT)
+        candidates = [
+            Package(
+                distribution,
+                contract,
+                tuple(
+                    entry
+                    for entry in implementations
+                    if entry.name == contract.name
+                ),
+                entry_point_error,
+                metadata_error,
             )
-    return packages
-
-
-def dependencies(distribution: metadata.Distribution) -> list[str]:
-    result: list[str] = []
-    for text in distribution.requires or ():
-        try:
-            requirement = Requirement(text)
-        except InvalidRequirement as error:
-            raise FastSproutError(
-                f"Invalid dependency in {distribution.metadata['Name']}: {text}"
-            ) from error
-        if requirement.marker is None or requirement.marker.evaluate():
-            result.append(str(canonicalize_name(requirement.name)))
-    return result
-
-
-def require_distribution(name: str, consumer: str) -> None:
-    try:
-        distribution = metadata.distribution(name)
-    except metadata.PackageNotFoundError as error:
-        raise FastSproutError(
-            f"Missing required distribution {name} for {consumer}"
-        ) from error
-
-    entries = required_entry_points(distribution, name)
-    contracts = entries.select(group=MODULE_ENTRY_POINT)
-    if not contracts and entries.select(group=IMPLEMENTATION_ENTRY_POINT):
-        raise FastSproutError(
-            f"Missing module contract entry point in {name}, required by {consumer}"
-        )
-    try:
-        declared_name = distribution.metadata.get("Name")
-    except UnicodeDecodeError as error:
-        raise FastSproutError(
-            f"Invalid module metadata in {name}, required by {consumer}"
-        ) from error
-    if canonicalize_name(declared_name or "") != name and contracts:
-        detail = (
-            f"declares {declared_name}" if declared_name else "missing Name"
-        )
-        raise FastSproutError(f"Required module {name} for {consumer} {detail}")
-
-
-def required_entry_points(
-    distribution: metadata.Distribution, name: str
-) -> metadata.EntryPoints:
-    entries, error = read_entry_points(distribution)
-    check_entry_points(name, error)
-    if not entries:
-        check_recorded_entry_points(distribution, name)
-    return entries
-
-
-def check_entry_points(name: str, error: TypeError | ValueError | None) -> None:
-    if error is not None:
-        raise FastSproutError(
-            f"Invalid module entry points in {name}"
-        ) from error
-
-
-def selected_package(packages: dict[str, list[Package]], name: str) -> Package:
-    entries = packages[name]
-    if len(entries) != 1:
-        raise FastSproutError(f"Multiple module entry points in {name}")
-    package = entries[0]
-    check_entry_points(name, package.entry_point_error)
-    return package
+            for contract in contracts
+        ]
+        if not name:
+            unnamed.extend(candidates)
+        elif candidates:
+            packages.setdefault(canonicalize_name(name), []).extend(candidates)
+        elif entry_point_error is not None:
+            unreadable[canonicalize_name(name)] = entry_point_error
+    return packages, unnamed, unreadable
 
 
 def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
@@ -179,82 +99,123 @@ def load_facade(entry: metadata.EntryPoint) -> type[Facadeable]:
     return candidate
 
 
-def available_facade(entry: metadata.EntryPoint) -> type[Facadeable] | None:
-    try:
-        return load_facade(entry)
-    except FastSproutError:
-        return None
-
-
-def is_module(value: object) -> TypeGuard[Module]:
-    names = ("facade", "settings", "configure", "__help__")
-    if not all(hasattr(value, name) for name in names):
+def check_implementation(
+    value: object, facade: type[Facadeable]
+) -> TypeGuard[Module]:
+    missing = object()
+    settings = getattr(value, "settings", missing)
+    configure = getattr(value, "configure", missing)
+    if (
+        getattr(value, "facade", None) is not facade
+        or settings is missing
+        or configure is missing
+        or not callable(getattr(value, "__help__", None))
+    ):
         return False
-    fields: dict[str, object] = {
-        name: getattr(value, name, None) for name in names
-    }
-    return (
-        is_facade(fields["facade"])
-        and (
-            fields["settings"] is None
-            or isinstance(fields["settings"], BaseSettings)
-        )
-        and (fields["configure"] is None or callable(fields["configure"]))
-        and callable(fields["__help__"])
-    )
+    validate_configuration(settings, configure)
+    return True
+
+
+def load_implementation(
+    package: Package, name: str, facade: type[Facadeable]
+) -> Module:
+    match package.implementations:
+        case (implementation,):
+            candidate = load_entry(implementation)
+        case ():
+            raise FastSproutError(f"No local implementation for module {name}")
+        case _:
+            raise FastSproutError(f"Multiple module implementations in {name}")
+    if not check_implementation(candidate, facade):
+        raise FastSproutError("Module implementation does not match its facade")
+    return candidate
 
 
 class ModuleGraph:
     def __init__(self, selected: Sequence[Module]) -> None:
+        self.packages, self.unnamed, self.unreadable = (
+            module_packages() if selected else ({}, [], {})
+        )
         self.modules: dict[type[Facadeable], Module] = {}
         for module in selected:
             self.select(module)
-        self.packages: dict[str, list[Package]] = (
-            module_packages(set(self.modules)) if self.modules else {}
-        )
         self.owners: dict[type[Facadeable], set[str]] = {}
         self.edges: dict[type[Facadeable], set[type[Facadeable]]] = {}
+        self.visited: set[tuple[type[Facadeable], str]] = set()
+        self.unnamed_facades: dict[
+            type[Facadeable], UnicodeDecodeError | None
+        ] = {}
+        self.find_unnamed_facades()
         self.find_owners()
+
+    def find_unnamed_facades(self) -> None:
+        for package in self.unnamed:
+            try:
+                facade = load_facade(package.contract)
+            except FastSproutError:
+                continue
+            self.unnamed_facades[facade] = package.metadata_error
 
     def find_owners(self) -> None:
         for name, packages in self.packages.items():
             for package in packages:
-                if (facade := available_facade(package.contract)) is not None:
-                    self.owners.setdefault(facade, set()).add(name)
+                try:
+                    facade = load_facade(package.contract)
+                except FastSproutError:
+                    continue
+                self.owners.setdefault(facade, set()).add(name)
 
     def select(self, module: Module) -> None:
-        previous = self.modules.get(module.facade)
+        facade: object = getattr(module, "facade", None)
+        if not is_facade(facade):
+            raise FastSproutError("Invalid module facade")
+        previous = self.modules.get(facade)
         if previous is not None and previous is not module:
             raise FastSproutError(
-                f"Conflicting declarations for {module.facade.__qualname__}"
+                f"Conflicting declarations for {facade.__qualname__}"
             )
-        self.modules[module.facade] = module
+        self.modules[facade] = module
 
-    def add(self, facade: type[Facadeable], name: str) -> None:
-        package = selected_package(self.packages, name)
+    def selected_package(self, name: str) -> Package:
+        entries = self.packages.get(name, [])
+        if len(entries) > 1:
+            raise FastSproutError(f"Multiple module entry points in {name}")
+        invalid = self.unreadable.get(name)
+        if invalid is None and entries:
+            invalid = entries[0].entry_point_error
+        if invalid is not None:
+            kind, error = invalid
+            raise FastSproutError(
+                f"Invalid module {kind} metadata in {name}"
+            ) from error
+        return entries[0]
+
+    def add(
+        self, facade: type[Facadeable], name: str, extras: set[str]
+    ) -> None:
+        package = self.selected_package(name)
         dependency = load_facade(package.contract)
         self.owner(dependency)
         if dependency not in self.modules:
-            match package.implementations:
-                case ():
-                    raise FastSproutError(
-                        f"No local implementation for module {name}"
-                    )
-                case (implementation,):
-                    candidate = load_entry(implementation)
-                case _:
-                    raise FastSproutError(
-                        f"Multiple module implementations in {name}"
-                    )
-            if not is_module(candidate) or candidate.facade is not dependency:
-                raise FastSproutError(
-                    "Module implementation does not match its facade"
-                )
-            self.modules[dependency] = candidate
-        self.edges[facade].add(dependency)
+            self.modules[dependency] = load_implementation(
+                package, name, dependency
+            )
+        if dependency is not facade or not extras:
+            self.edges[facade].add(dependency)
         self.visit(dependency)
+        for extra in provided_extras(package.distribution, extras):
+            self.visit(dependency, extra)
 
     def owner(self, facade: type[Facadeable]) -> str | None:
+        if facade in self.unnamed_facades:
+            if (error := self.unnamed_facades[facade]) is not None:
+                raise FastSproutError(
+                    "Cannot read distribution metadata for "
+                    f"{facade.__module__}.{facade.__qualname__}"
+                ) from error
+            raise FastSproutError(
+                f"Missing distribution name for {facade.__qualname__}"
+            )
         owners = self.owners.get(facade, set())
         if len(owners) > 1:
             names = ", ".join(sorted(owners))
@@ -263,20 +224,21 @@ class ModuleGraph:
             )
         return next(iter(owners), None)
 
-    def visit(self, facade: type[Facadeable]) -> None:
-        if facade in self.edges:
+    def visit(self, facade: type[Facadeable], extra: str = "") -> None:
+        if (facade, extra) in self.visited:
             return
-        self.edges[facade] = set()
+        self.visited.add((facade, extra))
+        self.edges.setdefault(facade, set())
         owner = self.owner(facade)
         if owner is None:
             return
-        for name in dependencies(
-            selected_package(self.packages, owner).distribution
+        for requirement in requirements(
+            self.selected_package(owner).distribution, extra
         ):
-            if name in self.packages:
-                self.add(facade, name)
-                continue
-            require_distribution(name, owner)
+            name = canonicalize_name(requirement.name)
+            discovered = name in self.packages or name in self.unreadable
+            if known_module(name, discovered):
+                self.add(facade, name, requirement.extras)
 
     def dependencies(self, facade: type[Facadeable]) -> set[type[Facadeable]]:
         return self.edges[facade]
@@ -297,4 +259,10 @@ class ModuleGraph:
                 for facade in TopologicalSorter(self.edges).static_order()
             )
         except CycleError as error:
-            raise FastSproutError("Cyclic module dependencies") from error
+            cycle = reversed(error.args[1])
+            path = " -> ".join(
+                f"{facade.__module__}.{facade.__qualname__}" for facade in cycle
+            )
+            raise FastSproutError(
+                f"Cyclic module dependencies: {path}"
+            ) from error

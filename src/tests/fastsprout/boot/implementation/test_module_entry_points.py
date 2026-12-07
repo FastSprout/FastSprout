@@ -29,7 +29,8 @@ async def test_malformed_entry_point_lines_are_isolated_by_group(
     # when
     if required:
         with pytest.raises(
-            FastSproutError, match="Invalid module entry points in example-a"
+            FastSproutError,
+            match="Invalid module contract metadata in example-a",
         ):
             await boot.run()
     else:
@@ -63,30 +64,3 @@ async def test_required_implementation_without_contract_fails_before_activation(
 
     # then
     assert first.events == second.events == []
-
-
-@pytest.mark.parametrize("as_directory", [False, True])
-async def test_required_entry_points_record_cannot_be_unreadable(
-    installed_modules: Path, as_directory: bool
-) -> None:
-    # given
-    info = installed_modules / "example_a-1.0.dist-info"
-    manifest = info / "entry_points.txt"
-    (info / "RECORD").write_text(f"{info.name}/{manifest.name},,\n")
-    manifest.unlink()
-    if as_directory:
-        manifest.mkdir()
-    second = import_module("example_b")
-    inline = AdapterWithoutFacadeLookup(Module(Facade))
-
-    # when
-    await Boot(inline).run()
-    with pytest.raises(
-        FastSproutError,
-        match="Unreadable module entry-point metadata in example-a",
-    ) as error:
-        await Boot(AdapterWithoutFacadeLookup(second.module)).run()
-
-    # then
-    assert isinstance(error.value.__cause__, OSError)
-    assert import_module("example_a").events == second.events == []

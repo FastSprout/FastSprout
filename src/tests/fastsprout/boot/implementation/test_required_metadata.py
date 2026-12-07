@@ -51,7 +51,13 @@ async def test_non_module_package_and_inactive_requirements_do_not_add_modules(
 
 @pytest.mark.parametrize(
     ("replacement", "diagnostic"),
-    [("", "missing Name"), ("Name: wrong\n", "declares wrong")],
+    [
+        ("", "Missing distribution name for required module example-a"),
+        (
+            "Name: wrong\n",
+            "Distribution name mismatch: expected example-a, got wrong",
+        ),
+    ],
 )
 async def test_invalid_required_module_name_fails_before_startup(
     installed_modules: Path, replacement: str, diagnostic: str
@@ -63,7 +69,7 @@ async def test_invalid_required_module_name_fails_before_startup(
     selected = import_module("example_b")
     with pytest.raises(
         FastSproutError,
-        match=f"Required module example-a for example-b {diagnostic}",
+        match=diagnostic,
     ):
         await Boot(Adapter(selected.module)).run()
 
@@ -100,7 +106,8 @@ async def test_bad_module_encoding_stops_before_activation(
         b"other = example_a:m\xffodule\n",
     )
     with pytest.raises(
-        FastSproutError, match="Invalid module entry points in example-a"
+        FastSproutError,
+        match="Invalid module entry-point metadata in example-a",
     ) as caught:
         await Boot(Adapter(import_module(selected).module)).run()
 
@@ -119,7 +126,8 @@ async def test_bad_encoding_in_only_contract_is_not_an_ordinary_dependency(
     path.write_bytes(b"[fastsprout.modules]\na = example_a:Pub\xfflic\n")
     selected = import_module("example_b")
     with pytest.raises(
-        FastSproutError, match="Invalid module entry points in example-a"
+        FastSproutError,
+        match="Invalid module entry-point metadata in example-a",
     ):
         await Boot(Adapter(selected.module)).run()
 
