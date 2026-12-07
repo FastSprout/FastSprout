@@ -153,7 +153,8 @@ layers =
     dto
     action | schema
     fields
-    exceptions | types
+    types
+    exceptions
 
 
 ; === FastSprout-modular-level layers ===
