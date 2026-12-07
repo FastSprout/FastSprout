@@ -91,7 +91,7 @@ pytest:
   parallel:
     matrix:
       - UV_PYTHON: ["3.12", "3.13", "3.14"]
-  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python$UV_PYTHON-bookworm-slim
+  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python$UV_PYTHON-bookworm
 
 python-quality:
   rules: *verification_rules
@@ -257,11 +257,9 @@ type-coverage:
 docs-check:
   stage: static-analysis
   retry: *retry_nonrelease_job
-  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-bookworm-slim
+  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-bookworm
   variables:
     GIT_DEPTH: "0"
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git
   script:
     - git fetch origin --tags
     - uv run --locked --no-default-groups --group docs --extra testing-data --extra testing-events python scripts/generate_readme_docs.py
@@ -294,13 +292,11 @@ docs-check:
 pages:
   stage: docs
   retry: *retry_nonrelease_job
-  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-bookworm-slim
+  image: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-bookworm
   variables:
     GIT_DEPTH: "0"
     DOCS_RUN_EXAMPLES: "0"
   dependencies: []
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git
   script:
     - git fetch origin +refs/heads/development:refs/remotes/origin/development --tags
     - uv run --locked --no-default-groups --group docs --extra testing-data --extra testing-events python scripts/build_docs.py --dev-ref origin/development --output public
