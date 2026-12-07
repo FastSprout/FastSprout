@@ -130,7 +130,8 @@ def partial_target(provider: Callable[..., object]) -> Callable[..., object]:
 
 
 def provider_owner(provider: Callable[..., object]) -> object:
-    return getattr(partial_target(provider), "binding_owner", None)
+    target = partial_target(provider)
+    return getattr(target, "binding_owner", target)
 
 
 def has_provider_owner(provider: Callable[..., object]) -> bool:

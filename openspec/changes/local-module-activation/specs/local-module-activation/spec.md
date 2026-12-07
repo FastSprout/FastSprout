@@ -63,6 +63,12 @@ Entering a Module SHALL yield its typed facade with dependencies resolved using 
 - **THEN** module activation rejects the field with a framework error
 - **AND** the same action can still be invoked directly through its owning facade or used as a dependency
 
+#### Scenario: A facade declares an individual class action
+- **WHEN** a module exposes a class action in a declared public field or typed facade property
+- **THEN** calls and dependency resolution use that module's settings without replacing the action instance
+- **AND** a different facade or group cannot publish the same action instance
+- **AND** saved actions cannot run after the owning activation closes
+
 #### Scenario: A bound action is used as a dependency
 - **WHEN** another module injects an action saved from an active facade, directly or through `functools.partial`
 - **THEN** the action resolves through its owning module and cannot be replaced by a consumer override

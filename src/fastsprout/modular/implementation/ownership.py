@@ -6,7 +6,7 @@ from functools import partial
 from inspect import get_annotations, getattr_static
 from types import MemberDescriptorType
 
-from fastsprout.actions.action import FunctionAction
+from fastsprout.actions.action import Action, FunctionAction
 from fastsprout.actions.action.function_action import (
     GroupFunctionAction,
     MethodAction,
@@ -44,9 +44,9 @@ def is_native_group(member: object) -> bool:
 
 
 def is_public_capability(member: object) -> bool:
-    return isinstance(member, FunctionAction | partial) or is_native_group(
-        member
-    )
+    return isinstance(
+        member, Action | FunctionAction | partial
+    ) or is_native_group(member)
 
 
 def check_action_owner(
@@ -58,6 +58,8 @@ def check_action_owner(
             action = action.__wrapped__
         else:
             action = action.func
+    if isinstance(action, Action):
+        check_group_owner(action, provider, field)
 
 
 def class_members(value: object) -> dict[str, object]:
@@ -96,6 +98,9 @@ def bind_public_member(
 ) -> bool:
     if is_native_group(member):
         check_group_actions(member, provider, field)
+        bind_group_provider(member, provider, field)
+        return True
+    if isinstance(member, Action):
         bind_group_provider(member, provider, field)
         return True
     check_action_owner(member, provider, field)

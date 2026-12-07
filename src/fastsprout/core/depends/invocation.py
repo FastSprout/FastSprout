@@ -30,6 +30,7 @@ from .bindings import dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
+from .providers import use_group_provider
 from .scope import (
     async_invocation_scope,
     isolate_stream,
@@ -107,24 +108,27 @@ def with_dependencies[**P, R](
             parameters.bind_partial(*args, **kwargs), function
         )
         owner = bindings.arguments.arguments.get("self")
-        inherited = (
-            owner.dependencies if isinstance(owner, DependencyOwnable) else ()
-        )
-        checks = (*inherited, *dependencies)
-        bindings.providers = {
-            provider_key(inject_depends.provider(dependency, None))
-            for dependency in checks
-        }
-        async with async_invocation_scope():
-            with dependency_bindings(bindings):
-                bound = await inject_depends.ainject(function, args, kwargs)
-                bound.apply_defaults()
-                bindings.arguments.arguments.update(bound.arguments)
-                for dependency in checks:
-                    result = await inject_depends.aresolve(dependency, None)
-                    if isinstance(result, Chunk):
-                        bindings.replace_chunk(result, bound)
-                return await function(*bound.args, **bound.kwargs)
+        with use_group_provider(owner):
+            inherited = (
+                owner.dependencies
+                if isinstance(owner, DependencyOwnable)
+                else ()
+            )
+            checks = (*inherited, *dependencies)
+            bindings.providers = {
+                provider_key(inject_depends.provider(dependency, None))
+                for dependency in checks
+            }
+            async with async_invocation_scope():
+                with dependency_bindings(bindings):
+                    bound = await inject_depends.ainject(function, args, kwargs)
+                    bound.apply_defaults()
+                    bindings.arguments.arguments.update(bound.arguments)
+                    for dependency in checks:
+                        result = await inject_depends.aresolve(dependency, None)
+                        if isinstance(result, Chunk):
+                            bindings.replace_chunk(result, bound)
+                    return await function(*bound.args, **bound.kwargs)
 
     return call
 
