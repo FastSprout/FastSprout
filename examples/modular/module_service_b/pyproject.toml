@@ -27,6 +27,12 @@ dev = [
     "ruff>=0.12.1,<1",
 ]
 build = ["twine>=7,<8"]
+docs = [
+    "fastsprout[docs]>=0.2.0,<1",
+    "mkdocs-material>=9.7,<10",
+    "mkdocstrings[python]>=1.0.6,<2",
+    "pydantic-settings-export[email,regions]>=1.1.3",
+]
 tests = [
     "fastsprout[testing]",
     "pytest>=9.0.3,<10",
@@ -41,6 +47,23 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/service_b"]
 
+
+[tool.pydantic_settings_export]
+project_dir = "."
+default_settings = ["service_b.settings.main:ServiceBSettings"]
+venv = "auto"
+
+[[tool.pydantic_settings_export.generators.markdown]]
+paths = ["docs/configuration.md"]
+file_prefix = "# Configuration - Service B"
+to_upper_case = true
+
+[[tool.pydantic_settings_export.generators.dotenv]]
+paths = [".env.example"]
+mode = "all"
+split_by_group = true
+add_examples = true
+to_upper_case = true
 
 [tool.basedpyright]
 include = ["src"]

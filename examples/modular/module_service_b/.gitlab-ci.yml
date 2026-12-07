@@ -71,3 +71,15 @@ package:
     name: "$CI_PROJECT_NAME-$CI_COMMIT_SHORT_SHA"
     expire_in: 14 days
     paths: [dist/]
+
+docs:
+  stage: build
+  needs: [quality, tests]
+  rules:
+    - if: '$BUILD_DOCS == "1"'
+  script:
+    - uv sync --locked --extra runtime --group docs
+    - uv run --no-sync mkdocs build --strict
+  artifacts:
+    expire_in: 14 days
+    paths: [site/]

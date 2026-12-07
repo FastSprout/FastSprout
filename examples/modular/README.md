@@ -35,3 +35,17 @@ request, isolation across concurrent calls, and cleanup.
 
 Use `help(ServiceBFacade)` or `ServiceBFacade.__help__()` to inspect the public
 API. See [module architecture](architecture.md) for the call flow.
+
+## Development tools
+
+Run project commands from the relevant module directory. Service B's
+[development guide](module_service_b/docs/development.md) covers import checks
+and the optional documentation build.
+
+Boot initializes Git and installs hooks automatically when generating a module.
+It reuses an enclosing repository and its native prek workspace rather than
+creating a nested repository. Each module's hook configuration remains local to
+that project; no manual installation is needed when adding another module.
+
+Dependency graphs are planned. Documentation generation is optional. The module
+project generator belongs to `boot`; see [generation options](../boot/README.md).

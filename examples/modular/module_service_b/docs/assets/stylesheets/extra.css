@@ -1,0 +1,5 @@
+:root {
+  --md-primary-fg-color: #05867b;
+  --md-accent-fg-color: #50a647;
+}
+.md-typeset code { font-variant-ligatures: none; }
