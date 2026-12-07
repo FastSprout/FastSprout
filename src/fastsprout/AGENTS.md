@@ -39,6 +39,11 @@ component/
   including through `TYPE_CHECKING` imports. Consumers that need a capability
   accept its protocol; consumers that deliberately construct a concrete
   implementation import it through the component's public API.
+- Taken together, a layer's protocols must describe its full contract: who
+  uses each capability, its types, and its observable behavior. A developer
+  should be able to write a compatible implementation from those contracts.
+  Keep implementation details in `implementation/` and internal protocols
+  out of the public API.
 - Export supported contracts and implementations from the component's
   `__init__.py` using explicit `__all__`. Keep internal imports in their owning
   packages so that the public facade does not create circular dependencies.

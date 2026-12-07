@@ -18,6 +18,17 @@
   work. Use the relevant Anti Slop companion skills when their scope applies.
 - The user's explicit instructions take precedence over skill defaults.
 
+## Framework purpose and ergonomics
+
+- FastSprout exists to make application development easier. The framework owns
+  its bookkeeping, lifecycle, and integration details.
+- Do not require people, AI-generated code, or generators to add boilerplate
+  solely to accommodate framework internals. For example, action groups must
+  not need manual `__weakref__` declarations for module lifecycle tracking.
+- Assess designs from the caller's perspective, including ordinary Python
+  classes, typing, object identity, and compatibility. Explain unavoidable
+  restrictions or observable changes before asking for a design decision.
+
 ## FastSprout.dev documentation
 
 - Generate API reference and code snippets from the source for that version at
