@@ -1,6 +1,9 @@
 import subprocess
 import sys
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 
+from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.testing.core import given, then, when
 
 
@@ -31,3 +34,25 @@ asyncio.run(anext(resolve_any_iterable(1)))
             "TypeError: Expected an iterable or async iterable"
             in rejected.stderr
         )
+
+
+async def test_async_generator_can_recover_from_consumer_error() -> None:
+    # given
+    failure = ValueError("consumer failure")
+    received: list[ValueError] = []
+
+    async def source() -> AsyncGenerator[int, None]:
+        try:
+            yield 1
+        except ValueError as error:
+            received.append(error)
+            yield 2
+
+    # when
+    async with aclosing(resolve_any_iterable(source())) as items:
+        first = await anext(items)
+        recovered = await items.athrow(failure)
+
+    # then
+    assert (first, recovered) == (1, 2)
+    assert received == [failure]
