@@ -12,6 +12,8 @@ from .test_class_annotations import Settings
 if TYPE_CHECKING:
     from typing import Self as NotImported
 
+    HiddenDependency = Annotated[str | None, Depends()]
+
 dependency_marker = Depends
 
 
@@ -179,6 +181,28 @@ async def test_missing_annotated_dependency_is_required() -> None:
     # when
     with pytest.raises(FastSproutError, match="NotImported") as error:
         await DependencyInjector().aresolve(Depends(Public), Public)
+
+    # then
+    assert isinstance(error.value.__cause__, NameError)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_type_only_alias_does_not_hide_dependency(
+    asynchronous: bool,
+) -> None:
+    # given
+    class Public:
+        def __init__(self, value: HiddenDependency = None) -> None:
+            self.value = value
+
+    injector = DependencyInjector()
+
+    # when
+    with pytest.raises(FastSproutError, match="HiddenDependency") as error:
+        if asynchronous:
+            await injector.aresolve(Depends(Public), Public)
+        else:
+            injector.resolve(Depends(Public), Public)
 
     # then
     assert isinstance(error.value.__cause__, NameError)
