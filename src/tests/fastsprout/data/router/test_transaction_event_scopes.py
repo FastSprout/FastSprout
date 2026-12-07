@@ -2,6 +2,7 @@
 
 import pytest
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.sql import SQLQuery
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 from fastsprout.data.backend.sql.finalizer import PostCommitError
@@ -62,3 +63,15 @@ async def test_commit_publishes_remaining_events_after_failure() -> None:
     assert published == ["remaining"]
     assert isinstance(cause := caught.value.__cause__, ExceptionGroup)
     assert cause.exceptions == (failure,)
+
+
+@pytest.mark.usefixtures("signpost")
+async def test_events_require_an_active_sql_transaction(bus: EventBus) -> None:
+    async with DataR(bus=bus) as data:
+        backend = SQLDataBackend(data.__init_bindings__.add(Item), bus=bus)
+        with pytest.raises(
+            FastSproutError, match="require an active transaction"
+        ):
+            await backend.publish_to_bus(DeleteEvent[int](id=1))
+
+    assert not [state async for state in await bus.get(DeleteEvent[int])]

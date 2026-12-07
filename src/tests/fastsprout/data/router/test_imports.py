@@ -1,9 +1,15 @@
+import builtins
 import subprocess
 import sys
+from importlib.util import module_from_spec, spec_from_file_location
 
 import pytest
 
+import fastsprout.data.router.implementation.datar as datar
+from fastsprout.data.router.exceptions import NoBackendError
 from fastsprout.testing.core import given, then, when
+
+from .conftest import Item
 
 
 class TestOptionalSQLDependencies:
@@ -61,3 +67,26 @@ else:
     ) -> None:
         assert imported.returncode == 0, imported.stderr
         assert imported.stdout.strip() == "missing_transitive_dependency"
+
+
+def test_data_router_imports_without_optional_sql(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    load = builtins.__import__
+
+    def without_sql(name: str, *args, **kwargs):
+        if name == "fastsprout.data.backend.sql":
+            raise ModuleNotFoundError("SQL is not installed", name="sqlalchemy")
+        return load(name, *args, **kwargs)
+
+    spec = spec_from_file_location(
+        "fastsprout.data.router.implementation.without_sql", datar.__file__
+    )
+    assert spec is not None and spec.loader is not None
+    module = module_from_spec(spec)
+    with monkeypatch.context() as environment:
+        environment.setattr(builtins, "__import__", without_sql)
+        spec.loader.exec_module(module)
+
+    with pytest.raises(NoBackendError, match="Not found backend"):
+        module.backend_of(Item)
