@@ -9,6 +9,11 @@ Define explicit adapter composition, shared module activation, and ownership of 
 ### Requirement: Explicit adapter module selection
 Each adapter SHALL accept `include(*modules)` to select the modules it exposes. One call SHALL accept individual declarations or an unpacked collection containing different module types. Selection SHALL remain passive and SHALL NOT select modules for other adapters.
 
+#### Scenario: A shared selection contract does not depend on Modular
+- **WHEN** an interface implements the common selection protocol
+- **THEN** it can declare the type it selects without importing Modular into Common
+- **AND** Boot's adapter contract retains its typed module selection
+
 #### Scenario: Web exposes two modules while MCP exposes one
 - **WHEN** web includes an unpacked collection of catalog and orders modules and MCP includes only catalog
 - **THEN** web exposes the declared REST capabilities of both modules and MCP exposes only catalog's declared MCP capabilities

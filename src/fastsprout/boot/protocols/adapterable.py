@@ -5,6 +5,7 @@ from typing import Protocol
 
 from pydantic_settings import BaseSettings
 
+from fastsprout.interfaces.common import ModuleSelectionable
 from fastsprout.modular import Facadeable, Moduleable
 
 from .hostable import Hostable
@@ -12,7 +13,9 @@ from .hostable import Hostable
 __all__ = ["Adapterable"]
 
 
-class Adapterable(Protocol):
+class Adapterable(
+    ModuleSelectionable[Moduleable[Facadeable, BaseSettings]], Protocol
+):
     @property
     def modules(self) -> Sequence[Moduleable[Facadeable, BaseSettings]]: ...
 
