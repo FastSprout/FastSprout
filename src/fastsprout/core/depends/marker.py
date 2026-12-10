@@ -51,6 +51,14 @@ else:
                 return f"{self.__class__.__name__}({attr}{cache})"
 
 
+try:
+    from fastapi.params import Body, Param
+
+    fastapi_fields: tuple[type, ...] = (Body, Param)
+except ImportError:
+    fastapi_fields = ()
+
+
 def Depends(  # noqa: N802  # The public dependency marker follows FastAPI naming.
     dependency: Callable[..., Any] | None = None,
     *,
@@ -63,10 +71,24 @@ def dependency_marker(parameter: Parameter, annotation: Any) -> tuple[Any, Any]:
     if isinstance(parameter.default, DependsClass | DependencyResolvable):
         return parameter.default, annotation
     origin = get_origin(annotation)
-    if origin is Annotated or isinstance(origin or annotation, TypeAliasType):
-        with suppress(NameError, AttributeError):
-            value_type, generics, metadata = resolve_alias(annotation)
-            for item in metadata:
-                if isinstance(item, DependsClass | DependencyResolvable):
-                    return item, resolve_type_parameters(value_type, generics)
+    if origin is not Annotated and not isinstance(
+        origin or annotation, TypeAliasType
+    ):
+        return None, annotation
+    with suppress(NameError, AttributeError):
+        value_type, generics, metadata = resolve_alias(annotation)
+        marker = next(
+            (
+                item
+                for item in reversed(metadata)
+                if isinstance(
+                    item, (DependsClass, DependencyResolvable, *fastapi_fields)
+                )
+            ),
+            None,
+        )
+        if marker is not None:
+            return (
+                None if isinstance(marker, fastapi_fields) else marker
+            ), resolve_type_parameters(value_type, generics)
     return None, annotation

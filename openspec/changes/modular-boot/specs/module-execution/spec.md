@@ -435,3 +435,14 @@ Dependency injection SHALL resolve dependency markers and their concrete types t
 #### Scenario: A runtime-unavailable alias has a default
 - **WHEN** an ordinary parameter uses an unavailable type alias and supplies a default
 - **THEN** injection preserves that default
+
+### Requirement: Dependency marker precedence
+Dependency resolution SHALL follow the last applicable Annotated marker, including FastAPI request fields when FastAPI is installed.
+
+#### Scenario: Annotations contain multiple dependency markers
+- **WHEN** an annotated parameter declares multiple dependency markers
+- **THEN** injection resolves the last dependency marker
+
+#### Scenario: A request field follows a dependency marker
+- **WHEN** an annotated parameter has a FastAPI request field after a dependency marker
+- **THEN** injection does not resolve the earlier dependency marker
