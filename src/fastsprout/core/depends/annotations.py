@@ -5,17 +5,19 @@ import inspect
 import sys
 import typing
 from collections.abc import Callable, Collection, Container
+from functools import partial
 from typing import Any, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
 
 from .hint_shapes import annotated_parts, missing_type_member, optional_hint
 from .marker import DependsClass, dependency_marker
+from .providers import partial_target
 
 if sys.version_info >= (3, 14):
     from annotationlib import Format  # pragma: no cover
 
-__all__ = ["provider_hints", "provider_signature"]
+__all__ = ["provider_hints", "provider_signature", "signature_hints"]
 
 
 def provider_signature(
@@ -58,7 +60,51 @@ def provider_hints(
         return cache[key][2]
     if not inspect.isroutine(target):
         target = type(target).__call__
-    return get_type_hints(target, include_extras=True)
+    return signature_hints(function, target, signature)
+
+
+def signature_owner(source: Callable[..., object]) -> Callable[..., object]:
+    explicit = source
+    while True:
+        explicit = inspect.unwrap(
+            explicit,
+            stop=lambda item: getattr(item, "__signature__", None) is not None,
+        )
+        if (
+            not isinstance(explicit, partial)
+            or getattr(explicit, "__signature__", None) is not None
+        ):
+            return explicit
+        explicit = explicit.func
+
+
+def signature_hints(
+    source: Callable[..., object],
+    original: object,
+    signature: inspect.Signature,
+) -> dict[str, object]:
+    explicit = signature_owner(source)
+    if isinstance(original, partial):
+        original = inspect.unwrap(partial_target(original))
+    if getattr(explicit, "__signature__", None) is None:
+        return get_type_hints(original, include_extras=True)
+
+    def annotations() -> None:
+        """Hold the effective signature's annotations for type resolution."""
+
+    annotations.__type_params__ = getattr(original, "__type_params__", ())
+    annotations.__annotations__ = {
+        **{
+            name: parameter.annotation
+            for name, parameter in signature.parameters.items()
+        },
+        "return": signature.return_annotation,
+    }
+    return get_type_hints(
+        annotations,
+        globalns=getattr(original, "__globals__", {}),
+        include_extras=True,
+    )
 
 
 def constructor_source(

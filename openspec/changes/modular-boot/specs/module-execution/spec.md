@@ -417,3 +417,10 @@ The real two-process acceptance flow SHALL preserve public results, domain error
 - **WHEN** the installed provider process rejects a real request using a public domain error
 - **THEN** the consumer observes the specified public failure and both sides release their owned invocation resources
 - **AND** the test records an actual process boundary with unchanged module business code
+
+### Requirement: Dependency injection respects explicit callable signatures
+Dependency resolution SHALL use the annotations of an explicitly supplied callable signature, including for partial functions and callable instances.
+
+#### Scenario: An explicit signature declares a dependency
+- **WHEN** a callable exposes an explicit signature whose parameter is annotated with a FastSprout dependency
+- **THEN** injection resolves that dependency from the effective signature even when the underlying callable has a different annotation
