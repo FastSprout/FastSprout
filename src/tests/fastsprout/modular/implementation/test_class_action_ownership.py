@@ -137,3 +137,23 @@ async def test_class_action_property_preserves_its_module_ownership() -> None:
 
     with pytest.raises(FastSproutError, match="Module activation is closed"):
         await read(payload)
+
+
+async def test_unannotated_facade_field_cannot_reexport_action() -> None:
+    # given
+    async with Module(LabelPublic, Settings(value="owner")) as facade:
+
+        class InvalidPublic(Facade):
+            read = facade.read
+
+        # when
+        with pytest.raises(
+            FastSproutError, match=r"InvalidPublic\.read.*already owned"
+        ):
+            async with Module(InvalidPublic):
+                pytest.fail("A foreign action was accepted")
+
+        # then
+        assert (await facade.read(Label(value="payload"))).value == (
+            "owner:payload"
+        )

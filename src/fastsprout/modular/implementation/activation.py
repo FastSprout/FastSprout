@@ -35,6 +35,7 @@ from ..protocols import Facadeable, Moduleable
 from .facade import Facade
 from .ownership import (
     bind_public_member,
+    check_group_actions,
     facade_annotations,
     has_native_receiver,
 )
@@ -174,6 +175,7 @@ def bind_facade_receiver(
     if not isinstance(facade, Facade) and not has_native_receiver(facade):
         return
     if not bind_public_member(facade, provider, name):
+        check_group_actions(facade, provider, name)
         bind_group_provider(facade, provider, name)
 
 

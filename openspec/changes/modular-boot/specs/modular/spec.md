@@ -132,6 +132,11 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **THEN** the framework rejects the re-export and identifies the group's member
 - **AND** callers can still use the original action through the owning module's facade
 
+#### Scenario: An unannotated facade field aliases a foreign action
+- **WHEN** a facade exposes another module's owned action as an unannotated public class field
+- **THEN** activation rejects the re-export and identifies the field
+- **AND** the original action remains available through its owning facade
+
 #### Scenario: An action group stores a foreign capability in a public slot
 - **WHEN** an action group stores a foreign bound action or already-owned group in a public field, including a Python slot
 - **THEN** activation rejects the re-export without evaluating property getters or changing the foreign capability's owner
