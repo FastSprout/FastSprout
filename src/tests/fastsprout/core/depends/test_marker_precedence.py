@@ -5,6 +5,7 @@ from typing import Annotated
 import pytest
 
 from fastsprout.core import DependencyInjector, Depends
+from fastsprout.core.depends.marker import FastSproutDepends
 
 
 def first() -> str:
@@ -13,6 +14,20 @@ def first() -> str:
 
 def second() -> str:
     return "second"
+
+
+def test_fastsprout_marker_is_distinct_from_fastapi_marker() -> None:
+    # given
+    native_depends = pytest.importorskip("fastapi").Depends
+
+    # when
+    local = Depends(first)
+    native = native_depends(first)
+
+    # then
+    assert isinstance(local, FastSproutDepends)
+    assert not isinstance(native, FastSproutDepends)
+    assert isinstance(local, type(native))
 
 
 def test_last_dependency_marker_wins() -> None:

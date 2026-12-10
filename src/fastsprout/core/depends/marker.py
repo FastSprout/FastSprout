@@ -9,7 +9,7 @@ from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
 from .resolver import DependencyResolvable
 
-__all__ = ["Depends", "DependsClass", "dependency_marker"]
+__all__ = ["Depends", "DependsClass", "FastSproutDepends", "dependency_marker"]
 
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ else:
                     self.dependency, "__name__", type(self.dependency).__name__
                 )
                 cache = "" if self.use_cache else ", use_cache=False"
-                return f"{self.__class__.__name__}({attr}{cache})"
+                return f"DependsClass({attr}{cache})"
 
 
 try:
@@ -59,12 +59,16 @@ except ImportError:
     fastapi_fields = ()
 
 
+class FastSproutDepends(DependsClass):
+    """A dependency resolved by FastSprout's action runtime."""
+
+
 def Depends(  # noqa: N802  # The public dependency marker follows FastAPI naming.
     dependency: Callable[..., Any] | None = None,
     *,
     use_cache: bool = True,
 ) -> Any:
-    return DependsClass(dependency=dependency, use_cache=use_cache)
+    return FastSproutDepends(dependency=dependency, use_cache=use_cache)
 
 
 def dependency_marker(parameter: Parameter, annotation: Any) -> tuple[Any, Any]:

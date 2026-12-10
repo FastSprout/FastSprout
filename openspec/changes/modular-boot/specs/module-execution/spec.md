@@ -454,3 +454,14 @@ An invocation SHALL be able to isolate dependency caching while retaining its ac
 - **WHEN** a call isolates its cache while resources are active and then fails
 - **THEN** the resources remain in their original scope
 - **AND** the previous dependency cache is restored
+
+### Requirement: Distinguishable FastSprout dependency markers
+FastSprout dependency markers SHALL remain distinguishable from native FastAPI dependency markers while remaining compatible with FastAPI. The marker SHALL also work without FastAPI installed.
+
+#### Scenario: An interface receives both kinds of dependencies
+- **WHEN** an interface examines a FastSprout dependency and a native FastAPI dependency
+- **THEN** it can identify which marker belongs to FastSprout
+
+#### Scenario: FastAPI is not installed
+- **WHEN** FastSprout constructs a dependency marker without FastAPI installed
+- **THEN** the marker remains identifiable and dependency injection works
