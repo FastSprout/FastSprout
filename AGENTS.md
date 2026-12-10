@@ -39,6 +39,58 @@
   include the files needed to run the example in the published docs.
 - Repository links are optional pointers to source, not a required step.
 
+## Examples
+
+- Follow the numbered, runnable examples already in the relevant layer. Keep
+  each example focused on one feature, with a short docstring, concrete types,
+  a `main()` that uses the feature, and output readers can compare. Keep
+  exhaustive edge cases in tests.
+- For example, `examples/actions/02_action_group/01_service/01_class/01_standard.py`
+  declares a service, calls it from `main()`, and prints the result.
+  Include generated documentation and update the example index when adding an
+  example.
+- Group related examples in numbered directories, with numbered, descriptive
+  files. Keep independent demonstrations in separate files, as in:
+
+  ```text
+  examples/actions/
+    02_action_group/
+      01_service/
+        01_class/
+          01_standard.py
+          02_composite.py
+        02_decorator/
+          01_standard.py
+          02_composite.py
+  ```
+
+  For example, a small runnable example can look like this:
+
+  ```python
+  """Use typed fields on a dataclass."""
+
+  from fastsprout.core.decorators import typed_dataclass
+  from fastsprout.core.fields import Field
+
+
+  @typed_dataclass
+  class Point:
+      x: Field[int]
+      y: Field[int]
+
+
+  def main() -> None:
+      point = Point(x=1, y=2)
+      print(point)
+
+
+  if __name__ == "__main__":
+      main()
+  ```
+
+  Define the required types in the example itself. Show the actual result in
+  the generated docs so readers can run and compare it.
+
 ## Framework errors
 
 - Use `FastSproutError` for configuration failures detected by the framework.
