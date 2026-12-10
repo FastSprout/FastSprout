@@ -281,5 +281,5 @@ class TestModuleCommand:
 
         # then
         assert result.exit_code == 2, result.output
-        assert error in " ".join(result.output.replace("│", "").split())
+        assert error in " ".join(result.output.replace("\u2502", "").split())
         assert not destination.exists()

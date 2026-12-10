@@ -51,11 +51,11 @@ async def unicode_records(
     await records.create(
         Record(name="Batman", status=Status.ACTIVE), datar=active_datar
     )
-    await records.create(Record(name="Straße"), datar=active_datar)
+    await records.create(Record(name="Stra\u00dfe"), datar=active_datar)
     samples = await records.stream(
         sql.SQLQuery(Record), datar=active_datar
     ).to_list()
-    next(row for row in samples if row.name == "Straße").note = None
+    next(row for row in samples if row.name == "Stra\u00dfe").note = None
     return samples
 
 
@@ -273,7 +273,7 @@ async def test_unicode_and_nullable_fields(
         (where(Record.note, Ne(None)), 1),
         (Record.note.gt(None), 0),
         (where(Record.name, "STRASSE"), 1),
-        (where(Record.name, Eq("Straße")), 1),
+        (where(Record.name, Eq("Stra\u00dfe")), 1),
     ):
         assert (
             await records.count(

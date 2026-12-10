@@ -119,7 +119,7 @@ def inject_relationship_keys(
 class TypedSQLMeta(SQLModelMetaclass):
     """SQLModel metaclass + fastsprout Field installation.
 
-    1. __new__: unwrap Field[T] → T for Pydantic/SQLModel
+    1. __new__: unwrap Field[T] -> T for Pydantic/SQLModel
     2. __init__: capture SA InstrumentedAttribute and install Field carrying it
     """
 

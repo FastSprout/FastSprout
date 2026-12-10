@@ -54,10 +54,10 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
     Annotation form: `is_active: Field[bool]`
 
     Behavior:
-      - On class:    `Hero.is_active` → FieldRef[Hero, bool, OrmCtor]
+      - On class:    `Hero.is_active` -> FieldRef[Hero, bool, OrmCtor]
         (carries entity binding for repository.select; the SQLAlchemy
         overload types `.orm` as `Mapped[T]`)
-      - On instance: `hero.is_active` → bool (the value)
+      - On instance: `hero.is_active` -> bool (the value)
 
     Declare defaults with `Field(...)` so the type checker and the model
     builder see the same field declaration:

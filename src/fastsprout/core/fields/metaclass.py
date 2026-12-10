@@ -97,7 +97,7 @@ def convert_field_specifiers(
     `age: Field[int] = Field(default=0)` is valid for the type checker
     (Field[int] on both sides); the metaclass unwraps the annotation to
     `int`, and this step hands the declared default to the model
-    builder — raw value for `default=`, a pydantic FieldInfo for
+    builder - raw value for `default=`, a pydantic FieldInfo for
     `default_factory=`.
     """
     for name in field_names:
@@ -143,7 +143,7 @@ def install_descriptors(
     """Install Field descriptors of the EXACT declared subclass.
 
     Accepts either dict[name -> Field subclass] (preserves brick semantics)
-    or list[name] (legacy — uses plain Field).
+    or list[name] (legacy - uses plain Field).
 
     Idempotent: skips names already holding a Field of the correct subclass.
     """

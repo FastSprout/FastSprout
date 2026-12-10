@@ -73,7 +73,7 @@ def test_dump_uses_defaults() -> None:
 class Villain(BaseSchema):
     name: Field[str]
     level: Field[int] = (
-        0  # raw literal — works at runtime too  # pyright: ignore[reportAssignmentType]
+        0  # raw literal - works at runtime too  # pyright: ignore[reportAssignmentType]
     )
 
 
