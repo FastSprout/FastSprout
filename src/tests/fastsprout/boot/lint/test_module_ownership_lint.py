@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from .test_pylint import lint
+from tests.tools.test_pylint import lint
 
 
 @pytest.mark.parametrize(

@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 import fastsprout.boot.lint.modular as modular
-
-from .test_pylint import lint
+from tests.tools.test_pylint import lint
 
 
 @pytest.mark.parametrize("typing_only", [False, True])
