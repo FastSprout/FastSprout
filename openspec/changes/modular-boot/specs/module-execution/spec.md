@@ -424,3 +424,14 @@ Dependency resolution SHALL use the annotations of an explicitly supplied callab
 #### Scenario: An explicit signature declares a dependency
 - **WHEN** a callable exposes an explicit signature whose parameter is annotated with a FastSprout dependency
 - **THEN** injection resolves that dependency from the effective signature even when the underlying callable has a different annotation
+
+### Requirement: Dependencies in type aliases
+Dependency injection SHALL resolve dependency markers and their concrete types through Python type aliases, including generic aliases. An alias unavailable at runtime SHALL preserve an ordinary parameter default.
+
+#### Scenario: An alias declares a generic dependency
+- **WHEN** a generic type alias wraps a dependency marker and is specialized with a concrete type
+- **THEN** injection resolves the dependency using that concrete type
+
+#### Scenario: A runtime-unavailable alias has a default
+- **WHEN** an ordinary parameter uses an unavailable type alias and supplies a default
+- **THEN** injection preserves that default

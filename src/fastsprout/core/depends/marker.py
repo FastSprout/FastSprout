@@ -1,8 +1,11 @@
 """Dependency markers compatible with FastAPI when it is installed."""
 
 from collections.abc import Callable
+from contextlib import suppress
 from inspect import Parameter
-from typing import TYPE_CHECKING, Annotated, Any, get_args, get_origin
+from typing import TYPE_CHECKING, Annotated, Any, TypeAliasType, get_origin
+
+from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
 from .resolver import DependencyResolvable
 
@@ -59,9 +62,11 @@ def Depends(  # noqa: N802  # The public dependency marker follows FastAPI namin
 def dependency_marker(parameter: Parameter, annotation: Any) -> tuple[Any, Any]:
     if isinstance(parameter.default, DependsClass | DependencyResolvable):
         return parameter.default, annotation
-    if get_origin(annotation) is Annotated:
-        value_type, *metadata = get_args(annotation)
-        for item in metadata:
-            if isinstance(item, DependsClass | DependencyResolvable):
-                return item, value_type
+    origin = get_origin(annotation)
+    if origin is Annotated or isinstance(origin or annotation, TypeAliasType):
+        with suppress(NameError, AttributeError):
+            value_type, generics, metadata = resolve_alias(annotation)
+            for item in metadata:
+                if isinstance(item, DependsClass | DependencyResolvable):
+                    return item, resolve_type_parameters(value_type, generics)
     return None, annotation
