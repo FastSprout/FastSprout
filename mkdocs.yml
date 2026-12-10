@@ -120,10 +120,11 @@ nav:
   - API Reference:
       - Overview: api/index.md
       - Core: api/core.md
-      - Actions: api/actions.md
-      - Data: api/data.md
-      - SQL: api/sql.md
       - Events: api/events.md
+      - Data:
+          - Data API: api/data.md
+          - SQL: api/sql.md
+      - Actions: api/actions.md
       - Modular: api/modular.md
       - Boot: api/boot.md
       - Testing: api/testing.md
