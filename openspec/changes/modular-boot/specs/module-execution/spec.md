@@ -446,3 +446,11 @@ Dependency resolution SHALL follow the last applicable Annotated marker, includi
 #### Scenario: A request field follows a dependency marker
 - **WHEN** an annotated parameter has a FastAPI request field after a dependency marker
 - **THEN** injection does not resolve the earlier dependency marker
+
+### Requirement: Independent dependency caches with shared resources
+An invocation SHALL be able to isolate dependency caching while retaining its active resource scope. Exiting that isolation SHALL restore the previous cache, including on failure.
+
+#### Scenario: An isolated call fails inside an active resource scope
+- **WHEN** a call isolates its cache while resources are active and then fails
+- **THEN** the resources remain in their original scope
+- **AND** the previous dependency cache is restored

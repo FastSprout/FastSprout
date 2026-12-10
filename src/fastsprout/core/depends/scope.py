@@ -44,6 +44,7 @@ __all__ = [
     "parent_cache",
     "resolve_sync_yield",
     "resolve_yield",
+    "separate_cache",
     "separate_invocations",
     "shared_cache",
     "stream_invocation_scope",
@@ -191,16 +192,24 @@ dependency_cache: ContextVar[DependencyCache | None] = ContextVar(
 
 
 @contextmanager
-def separate_invocations() -> Iterator[None]:
-    cache_token = dependency_cache.set(None)
-    resources_token = dependency_resources.set(None)
-    tracking_token = resource_use.set(None)
+def separate_cache() -> Iterator[None]:
+    token = dependency_cache.set(None)
     try:
         yield
     finally:
-        resource_use.reset(tracking_token)
-        dependency_resources.reset(resources_token)
-        dependency_cache.reset(cache_token)
+        dependency_cache.reset(token)
+
+
+@contextmanager
+def separate_invocations() -> Iterator[None]:
+    with separate_cache():
+        resources_token = dependency_resources.set(None)
+        tracking_token = resource_use.set(None)
+        try:
+            yield
+        finally:
+            resource_use.reset(tracking_token)
+            dependency_resources.reset(resources_token)
 
 
 @contextmanager
