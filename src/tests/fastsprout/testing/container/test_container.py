@@ -5,7 +5,7 @@ import pytest
 from fastsprout.testing.container import container_context
 from fastsprout.testing.core import given, then, when
 
-from .common import RecordedContainer
+from ..common import RecordedContainer
 
 
 class TestContainerContext:
