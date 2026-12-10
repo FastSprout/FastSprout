@@ -2,15 +2,17 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator
-from contextlib import AsyncExitStack
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import AsyncExitStack, ExitStack
+from threading import Event, Thread
 from types import TracebackType
+from typing import Any
 from weakref import ref
 
 import pytest
 
 from fastsprout.core import DependencyInjector, FastSproutError
-from fastsprout.core.depends.providers import provider_scope
+from fastsprout.core.depends.providers import ModuleProvider, provider_scope
 from fastsprout.core.depends.scope import isolate_stream
 
 
@@ -96,3 +98,70 @@ async def test_suspended_stream_preserves_cleanup_failure() -> None:
 
     assert caught.value is cleanup_error
     assert isinstance(caught.value.__context__, RuntimeError)
+
+
+@pytest.fixture
+def stream_registration_barrier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Event, Event]:
+    requested, registered = Event(), Event()
+    original = AsyncExitStack.push_async_callback
+
+    def synchronize(
+        stack: AsyncExitStack,
+        callback: Callable[..., Awaitable[object]],
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        if (
+            getattr(callback, "__func__", None)
+            is ModuleProvider.close_suspended
+        ):
+            requested.set()
+            assert registered.wait(timeout=5)
+        return original(stack, callback, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncExitStack, "push_async_callback", synchronize)
+    return requested, registered
+
+
+async def test_stream_registered_from_thread_during_cleanup(
+    stream_registration_barrier: tuple[Event, Event],
+) -> None:
+    # given
+    requested, registered = stream_registration_barrier
+    release = Event()
+    closed: list[str] = []
+    exits = AsyncExitStack()
+
+    async def close_first(error: BaseException | None) -> None:
+        closed.append("first")
+
+    async def close_second(error: BaseException | None) -> None:
+        closed.append("second")
+
+    with (
+        provider_scope(DependencyInjector(), exits) as provider,
+        ExitStack() as scopes,
+    ):
+        scopes.enter_context(provider.suspend(close_first))
+
+        def register() -> None:
+            if requested.wait(timeout=5):
+                with provider.suspend(close_second):
+                    registered.set()
+                    release.wait(timeout=5)
+
+        worker = Thread(target=register)
+        worker.start()
+        try:
+            # when
+            async with exits:
+                provider.close_streams_on_exit(exits, None)
+        finally:
+            release.set()
+            worker.join(timeout=5)
+
+    # then
+    assert not worker.is_alive()
+    assert closed == ["first", "second"]

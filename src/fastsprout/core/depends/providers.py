@@ -201,7 +201,7 @@ class ModuleProvider:
 
     async def close_streams(self, error: BaseException | None) -> None:
         stack = AsyncExitStack()
-        for close in self.streams:
+        for close in tuple(self.streams):
             stack.push_async_callback(self.close_suspended, close, error)
         await stack.__aexit__(
             None if error is None else type(error),

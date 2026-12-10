@@ -465,3 +465,10 @@ FastSprout dependency markers SHALL remain distinguishable from native FastAPI d
 #### Scenario: FastAPI is not installed
 - **WHEN** FastSprout constructs a dependency marker without FastAPI installed
 - **THEN** the marker remains identifiable and dependency injection works
+
+### Requirement: Registering streams during module cleanup
+Module cleanup SHALL safely handle streams registered concurrently while suspended streams are being scheduled for cleanup.
+
+#### Scenario: A worker registers a suspended stream during cleanup
+- **WHEN** a worker registers a suspended stream while module cleanup schedules previously registered streams
+- **THEN** cleanup closes both streams without failing due to the concurrent registration
