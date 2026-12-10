@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from importlib.metadata import Distribution
 from typing import assert_type
 
 from pydantic_settings import BaseSettings
@@ -42,6 +43,9 @@ class IndependentHost:
 
 
 class IndependentGraph:
+    def distribution(self, facade: type[Facadeable]) -> Distribution | None:
+        return None
+
     def order(self) -> tuple[Moduleable[Facadeable, BaseSettings], ...]:
         return (Module(Public),)
 

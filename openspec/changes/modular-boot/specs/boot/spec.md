@@ -267,3 +267,14 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 - **THEN** `Hostable.active` reports that the host can provide its facades
 - **AND** readiness ends before module cleanup begins
 - **AND** `Boot.run()` waits for module cleanup before returning or propagating a failure
+
+### Requirement: Installed module distribution metadata
+Boot SHALL retain the installed distribution metadata associated with each module facade. Inline modules without an installed distribution SHALL have no distribution metadata.
+
+#### Scenario: An installed module is discovered
+- **WHEN** Boot discovers an installed module facade
+- **THEN** its distribution metadata is available to module composition
+
+#### Scenario: A local module has no installed distribution
+- **WHEN** Boot discovers an inline module without an installed entry point
+- **THEN** the module has no distribution metadata
