@@ -3,6 +3,7 @@
 import importlib.metadata as metadata
 import os
 import re
+from contextlib import suppress
 from csv import reader
 from io import StringIO
 from pathlib import PurePosixPath
@@ -151,7 +152,8 @@ def check_recorded_entry_points(
                 and path.name == ENTRY_POINTS_FILE
             ):
                 # importlib.metadata can report a failed read as no entries.
-                distribution.locate_file(path).read_bytes()
+                with suppress(UnicodeDecodeError):
+                    distribution.locate_file(path).read_text()
     except OSError as error:
         raise FastSproutError(
             f"Invalid module entry-point metadata in {name}"
