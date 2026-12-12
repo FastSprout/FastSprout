@@ -37,6 +37,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** a method can be called through its class with an explicit instance
 - **AND** a static async generator resolves its dependencies
 
+#### Scenario: An async class method belongs to a module
+- **WHEN** an interface declares a group with an async class method
+- **THEN** Python binds the actual group class and dependencies use that group's module settings
+- **AND** interface declarations are preserved in either decorator order
+
 ### Requirement: Ready adapters register declared capabilities automatically
 Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 

@@ -21,7 +21,12 @@ from fastsprout.core.depends.providers import (
     use_group_provider,
 )
 
-__all__ = ["FunctionAction", "GroupFunctionAction", "MethodAction"]
+__all__ = [
+    "ClassMethodAction",
+    "FunctionAction",
+    "GroupFunctionAction",
+    "MethodAction",
+]
 
 
 class FunctionAction[**P, R]:
@@ -136,6 +141,28 @@ class GroupFunctionAction[**P, R](FunctionAction[P, R]):
                 self.bindings[key] = bound
             return bound
         return self
+
+
+class ClassMethodAction(GroupFunctionAction[..., object]):
+    """Bind the class argument while retaining the module-owning instance."""
+
+    def __init__(
+        self,
+        function: Callable[..., Awaitable[object]],
+    ) -> None:
+        super().__init__(function)
+        self.classes: dict[type[object], GroupFunctionAction[..., object]] = {}
+
+    def __get__(
+        self, instance: object | None, owner: type[object] | None = None
+    ) -> FunctionAction[..., object]:
+        if owner is None:
+            owner = type(instance)
+        if owner not in self.classes:
+            self.classes[owner] = GroupFunctionAction(
+                MethodType(self.target, owner)
+            )
+        return self.classes[owner].__get__(instance, owner)
 
 
 class MethodProvider[Owner, **P, R]:

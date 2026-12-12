@@ -33,6 +33,10 @@ class SyncGroupable(Protocol):
 
     async def async_static_outer(self) -> str: ...
 
+    async def async_class(self) -> str: ...
+
+    async def async_class_outer(self) -> str: ...
+
     def sync_stream(self) -> Generator[str, None, None]: ...
 
     def async_stream(self) -> AsyncIterator[str]: ...
@@ -296,6 +300,15 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "    @staticmethod\n"
         "    async def async_static_outer(settings: Settings = Depends()):\n"
         "        return settings.label\n"
+        "    @classmethod\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @operation(Operation.QUERY)\n"
+        "    async def async_class(cls, settings: Settings = Depends()):\n"
+        "        return cls.__name__ + ':' + settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @classmethod\n"
+        "    async def async_class_outer(cls, settings: Settings = Depends()):\n"
+        "        return cls.__name__ + ':' + settings.label\n"
         "    @staticmethod\n"
         "    @operation(Operation.QUERY)\n"
         "    @operation(Operation.QUERY)\n"
@@ -330,6 +343,8 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         static_values = list(catalog.group.sync_static_stream())
         async_static_value = await catalog.group.async_static()
         async_static_outer_value = await catalog.group.async_static_outer()
+        async_class_value = await catalog.group.async_class()
+        async_class_outer_value = await catalog.group.async_class_outer()
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
         async_static = [
@@ -347,6 +362,8 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     async_function_outer_metadata = list(
         bindings(vars(group_type)["async_static_outer"])
     )
+    class_metadata = list(bindings(vars(group_type)["async_class"]))
+    class_outer_metadata = list(bindings(vars(group_type)["async_class_outer"]))
 
     # then
     assert inherited == "catalog"
@@ -357,6 +374,11 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     assert async_static_outer_value == "catalog"
     assert len(async_function_metadata) == 1
     assert len(async_function_outer_metadata) == 1
+    assert async_class_value == "Group:catalog"
+    assert async_class_outer_value == "Group:catalog"
+    assert len(class_metadata) == 2
+    assert len(class_outer_metadata) == 1
+    assert await group_type.async_class() == "Group:default"
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
     assert async_static == ["catalog"]

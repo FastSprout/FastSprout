@@ -1,5 +1,7 @@
 """Metadata attached to native actions without importing a transport."""
 
+from __future__ import annotations
+
 from collections.abc import Awaitable, Callable, Iterator
 from enum import StrEnum, auto
 from importlib import import_module
@@ -79,6 +81,17 @@ def prepare_static_async(function: Callable[..., object]) -> object:
     return actions.GroupFunctionAction(function)
 
 
+def prepare_class_method[Owner, **P, R](
+    member: classmethod[Owner, P, R],
+) -> object:
+    if not iscoroutinefunction(member.__func__):
+        return member
+    actions = import_module("fastsprout.actions.action.function_action")
+    prepared = actions.ClassMethodAction(member.__func__)
+    vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
+    return prepared
+
+
 def prepare_group_member(member: object) -> object:
     static = isinstance(member, staticmethod)
     function = member.__func__ if static else member
@@ -116,7 +129,11 @@ def prepare_group[T](target: type[T]) -> type[T]:
     if vars(target).get("__action_group__") is not True:
         target = actions.action(target)
     for name, member in group_members(target):
-        prepared = prepare_group_member(member)
+        prepared = (
+            prepare_class_method(member)
+            if isinstance(member, classmethod)
+            else prepare_group_member(member)
+        )
         if prepared is not member:
             setattr(target, name, prepared)
     return target
