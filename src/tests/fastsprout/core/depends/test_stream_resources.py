@@ -157,3 +157,27 @@ async def test_stopped_stream_worker_rejects_a_read_without_waiting() -> None:
     await worker.close()
     with pytest.raises(FastSproutError, match="Stream worker has closed"):
         await worker.run(source.__anext__)
+
+
+async def test_finishing_a_closed_stream_keeps_the_error() -> None:
+    # given
+    closed: list[str] = []
+
+    async def values() -> AsyncGenerator[int, None]:
+        try:
+            yield 1
+        finally:
+            closed.append("resource released")
+
+    source = values()
+    worker = InvocationStream(source)
+    await worker.resume(source.__anext__)
+    failure = FastSproutError("response failed")
+
+    # when
+    await worker.close()
+    suppressed = await worker.finish(failure)
+
+    # then
+    assert closed == ["resource released"]
+    assert not suppressed

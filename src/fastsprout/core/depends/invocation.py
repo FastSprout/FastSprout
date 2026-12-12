@@ -4,12 +4,12 @@ from asyncio import CancelledError
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
-    AsyncIterator,
     Awaitable,
     Callable,
+    Generator,
     Sequence,
 )
-from contextlib import aclosing, asynccontextmanager, nullcontext
+from contextvars import copy_context
 from functools import partial, wraps
 from inspect import (
     BoundArguments,
@@ -19,31 +19,126 @@ from inspect import (
     signature,
     unwrap,
 )
-from typing import Protocol, runtime_checkable
+from typing import Protocol, TypeGuard, runtime_checkable
 from uuid import UUID, uuid4
 
 from fastsprout.core.types import Chunk
-from fastsprout.core.types.iterable import resolve_any_iterable
-from fastsprout.core.types.protocols.ables import ACloseable, Hashable
+from fastsprout.core.types.protocols.ables import Hashable
 
 from .bindings import dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
-from .providers import use_group_provider
-from .scope import (
-    async_invocation_scope,
+from .providers import current_provider, use_group_provider
+from .scope import async_invocation_scope, stream_invocation_scope
+from .stream_worker import (
+    STREAM_SOURCE,
+    STREAM_WRAPPER,
+    StreamEnd,
+    close_stream_iterator,
     isolate_stream,
-    stream_invocation_scope,
+    stream_children,
 )
+from .sync_stream import SyncInvocationStream
 
-__all__ = ["DependencyOwnable", "stream_dependencies", "with_dependencies"]
+__all__ = [
+    "DependencyOwnable",
+    "SyncFunctionAction",
+    "is_dependency_stream",
+    "is_sync_action",
+    "stream_dependencies",
+    "sync_dependencies",
+    "sync_generator_dependencies",
+    "with_dependencies",
+]
+
+STREAM_MARKER = "__fastsprout_dependency_stream__"
+
+
+def is_dependency_stream(
+    value: object,
+) -> TypeGuard[Callable[..., AsyncGenerator[object, None]]]:
+    return isasyncgenfunction(value) and bool(
+        getattr(value, STREAM_MARKER, False)
+    )
 
 
 @runtime_checkable
 class DependencyOwnable(Protocol):
     @property
     def dependencies(self) -> Sequence[DependsClass]: ...
+
+
+SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
+
+
+def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
+    return callable(value) and bool(getattr(value, SYNC_ACTION_MARKER, False))
+
+
+class SyncFunctionAction[**P, R]:
+    __fastsprout_sync_action__ = True
+
+    def __init__(self, function: Callable[P, R]) -> None:
+        self.__wrapped__ = function
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        return self.__wrapped__(*args, **kwargs)
+
+    def __get__(
+        self, instance: object | None, owner: type[object]
+    ) -> Callable[P, R]:
+        if instance is None:
+            return self
+
+        @wraps(self.__wrapped__)
+        def bound(*args: P.args, **kwargs: P.kwargs) -> R:
+            with use_group_provider(instance):
+                return self.__wrapped__(*args, **kwargs)
+
+        vars(bound)["binding_owner"] = instance
+        return bound
+
+
+def sync_dependencies[**P, R](
+    function: Callable[P, R], *, receiver: bool | None = None
+) -> Callable[P, R]:
+    if getattr(function, SYNC_ACTION_MARKER, False):
+        return function
+    if receiver is None:
+        receiver = next(iter(signature(function).parameters), None) == "self"
+    injected = inject_depends(function)
+
+    @wraps(function)
+    def call(*args: P.args, **kwargs: P.kwargs) -> R:
+        owner = args[0] if receiver and args else None
+        with use_group_provider(owner):
+            return injected(*args, **kwargs)
+
+    vars(call)[SYNC_ACTION_MARKER] = True
+    return call
+
+
+def sync_generator_dependencies[**P, T, S, R](
+    function: Callable[P, Generator[T, S, R]],
+    *,
+    receiver: bool | None = None,
+) -> Callable[P, Generator[T, S, R]]:
+    if receiver is None:
+        receiver = next(iter(signature(function).parameters), None) == "self"
+    injected = inject_depends(function)
+
+    @wraps(function)
+    def call(*args: P.args, **kwargs: P.kwargs) -> Generator[T, S, R]:
+        owner = args[0] if receiver and args else None
+        with use_group_provider(owner):
+            source = injected(*args, **kwargs)
+            provider = current_provider.get()
+            context = copy_context()
+        return SyncInvocationStream(source, context, provider).iterate()
+
+    vars(call)[SYNC_ACTION_MARKER] = True
+    return call
 
 
 class InvocationBindings:
@@ -133,34 +228,25 @@ def with_dependencies[**P, R](
     return call
 
 
-@asynccontextmanager
-async def close_stream_iterator[T](
-    source: AsyncIterable[T],
-) -> AsyncIterator[AsyncIterator[T]]:
-    iterator = (
-        aiter(source)
-        if isinstance(source, AsyncIterable)
-        else resolve_any_iterable(source)
-    )
-    async with (
-        aclosing(iterator)
-        if isinstance(iterator, AsyncGenerator)
-        or isinstance(iterator, ACloseable)
-        else nullcontext()
-    ):
-        yield iterator
-
-
 async def iterate_stream[**P, T](
     parameters: Signature,
     source: Callable[P, Awaitable[AsyncIterable[T]]],
+    bound_owner: object | None,
+    receiver_name: str,
     *args: P.args,
     **kwargs: P.kwargs,
-) -> AsyncGenerator[T, None]:
-    owner = parameters.bind_partial(*args, **kwargs).arguments.get("self")
+) -> AsyncGenerator[T | StreamEnd, None]:
+    owner = (
+        bound_owner
+        if bound_owner is not None
+        else parameters.bind_partial(*args, **kwargs).arguments.get(
+            receiver_name
+        )
+    )
     with use_group_provider(owner):
         async with (
             stream_invocation_scope(),
+            stream_children(),
             close_stream_iterator(await source(*args, **kwargs)) as iterator,
         ):
             step: Callable[[], Awaitable[T]] = iterator.__anext__
@@ -168,7 +254,7 @@ async def iterate_stream[**P, T](
                 try:
                     item = await step()
                 except StopAsyncIteration:
-                    return
+                    break
                 step = iterator.__anext__
                 try:
                     yield item
@@ -176,19 +262,36 @@ async def iterate_stream[**P, T](
                     if not isinstance(iterator, AsyncGenerator):
                         raise
                     step = partial(iterator.athrow, error)
+            yield StreamEnd()
 
 
 def stream_dependencies[**P, T](
     function: Callable[P, AsyncIterable[T]],
+    *,
+    owner: object | None = None,
+    receiver: bool | None = None,
 ) -> Callable[P, AsyncGenerator[T, None]]:
+    parameters = signature(function)
+    receiver_name = (
+        next(iter(parameters.parameters), "") if receiver else "self"
+    )
+
     @wraps(function)
     async def source(*args: P.args, **kwargs: P.kwargs) -> AsyncIterable[T]:
         return function(*args, **kwargs)
 
-    return isolate_stream(
+    wrapped = isolate_stream(
         wraps(function)(
             partial(
-                iterate_stream, signature(function), with_dependencies(source)
+                iterate_stream,
+                parameters,
+                with_dependencies(source),
+                owner,
+                receiver_name,
             )
         )
     )
+    vars(wrapped)[STREAM_MARKER] = True
+    vars(wrapped)[STREAM_SOURCE] = function
+    vars(wrapped)[STREAM_WRAPPER] = wrapped
+    return wrapped
