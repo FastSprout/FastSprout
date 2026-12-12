@@ -153,7 +153,10 @@ def prepare_static_action(member: staticmethod) -> object:
     return result
 
 
-def prepare_group_action(member: object, owner: type[object]) -> object:
+def prepare_group_action(
+    member: Action[Schema, Schema] | FunctionAction[..., object] | staticmethod,
+    owner: type[object],
+) -> object:
     if isinstance(member, staticmethod):
         return prepare_static_action(member)
     if (
@@ -169,9 +172,7 @@ def prepare_group_action(member: object, owner: type[object]) -> object:
             method = MethodAction(function, dependencies=member.dependencies)
             vars(method)["__wrapped__"] = member
             return method
-    if isinstance(member, Action | FunctionAction):
-        return group_action(member)
-    return member
+    return group_action(member)
 
 
 def decorate_action_group[T](action_group: type[T]) -> type[T]:

@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator, Callable
 from types import ModuleType
 
 from fastsprout.actions import Action, Service, action
+from fastsprout.actions.action.function_action import ClassMethodAction
 from fastsprout.core import Depends, FastSproutError, Schema, dataclass
 from fastsprout.testing.core import given, then, when
 
@@ -122,6 +123,27 @@ async def test_nested_service_resolves_attributes_and_method_dependencies() -> (
     bound_read = Parent().child.read
     assert await bound_read() == 14
     assert await bound_read(increment=1) == 8
+
+
+async def test_class_method_action_infers_the_owner_from_an_instance() -> None:
+    # given
+    async def identify(owner: type[object]) -> str:
+        return owner.__name__
+
+    class Parent:
+        action = ClassMethodAction(identify)
+
+    class Child(Parent):
+        pass
+
+    descriptor = vars(Parent)["action"]
+    assert isinstance(descriptor, ClassMethodAction)
+
+    # when
+    result = await descriptor.__get__(Child())()
+
+    # then
+    assert result == "Child"
 
 
 async def test_group_method_can_be_called_through_its_class() -> None:
