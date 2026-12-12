@@ -80,14 +80,21 @@ def declare_action[**P, R](
 
 def declare_action(target: object, binding: Binding) -> object:
     """Attach interface metadata to an action or group."""
-    if isinstance(target, type):
-        if vars(target).get("__action_group__") is not True:
-            target = import_module("fastsprout.actions.action").action(target)
+    if (
+        isinstance(target, type)
+        and vars(target).get("__action_group__") is not True
+    ):
+        target = import_module("fastsprout.actions.action").action(target)
     elif iscoroutinefunction(target):
         target = import_module("fastsprout.actions.action").action(target)
-    elif isfunction(target) and not (
-        isgeneratorfunction(target) or isasyncgenfunction(target)
-    ):
+    elif isasyncgenfunction(target):
+        invocation = import_module("fastsprout.core.depends.invocation")
+        target = (
+            target
+            if invocation.is_dependency_stream(target)
+            else invocation.stream_dependencies(target)
+        )
+    elif isfunction(target) and not isgeneratorfunction(target):
         target = import_module(
             "fastsprout.core.depends.invocation"
         ).sync_dependencies(target)
