@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from enum import StrEnum, auto
 from importlib import import_module
 from inspect import iscoroutinefunction
+from typing import overload
 
 __all__ = [
     "BINDINGS",
@@ -56,11 +57,22 @@ def declare[T](target: T, binding: Binding) -> T:
     return target
 
 
+@overload
+def declare_action[T](target: type[T], binding: Binding) -> type[T]: ...
+
+
+@overload
 def declare_action[**P, R](
     target: Callable[P, Awaitable[R]], binding: Binding
-) -> Callable[P, Awaitable[R]]:
-    """Attach interface metadata to an async action."""
-    if iscoroutinefunction(target):
+) -> Callable[P, Awaitable[R]]: ...
+
+
+def declare_action(target: object, binding: Binding) -> object:
+    """Attach interface metadata to an async action or group."""
+    if isinstance(target, type):
+        if vars(target).get("__action_group__") is not True:
+            target = import_module("fastsprout.actions.action").action(target)
+    elif iscoroutinefunction(target):
         target = import_module("fastsprout.actions.action").action(target)
     return declare(target, binding)
 

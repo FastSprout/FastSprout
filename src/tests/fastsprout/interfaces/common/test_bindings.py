@@ -82,3 +82,43 @@ async def test_declaring_an_existing_action_keeps_it() -> None:
     # then
     assert declared is find
     assert list(bindings(declared)) == [binding]
+
+
+async def test_declaring_a_group_wraps_its_async_methods() -> None:
+    # given
+    def provide() -> int:
+        return 7
+
+    class Group:
+        async def find(self, value: int = Depends(provide)) -> int:
+            return value
+
+    binding = Binding()
+
+    # when
+    declared = declare_action(Group, binding)
+    result = await declared().find()
+
+    # then
+    assert declared is Group
+    assert result == 7
+    assert list(bindings(declared)) == [binding]
+
+
+def test_declaring_an_existing_group_preserves_its_actions() -> None:
+    # given
+    @action
+    class Group:
+        async def find(self) -> int:
+            return 7
+
+    original = vars(Group)["find"]
+    binding = Binding()
+
+    # when
+    declared = declare_action(Group, binding)
+
+    # then
+    assert declared is Group
+    assert vars(declared)["find"] is original
+    assert list(bindings(declared)) == [binding]
