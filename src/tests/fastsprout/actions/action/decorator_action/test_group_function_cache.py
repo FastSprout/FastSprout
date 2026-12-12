@@ -7,6 +7,25 @@ from fastsprout.actions import Service, action
 from fastsprout.core import Depends
 
 
+async def test_static_action_resolves_its_dependencies_in_a_group() -> None:
+    # given
+    def provide() -> int:
+        return 7
+
+    @action
+    class Catalog:
+        @staticmethod
+        @action
+        async def lookup(value: int = Depends(provide)) -> int:
+            return value
+
+    # when
+    result = await Catalog().lookup()
+
+    # then
+    assert result == 7
+
+
 async def test_group_function_dependency_is_cached_per_instance() -> None:
     calls: list[str] = []
 
