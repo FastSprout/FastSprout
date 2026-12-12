@@ -49,15 +49,26 @@ class OperationBinding(Binding):
         self.value = value
 
 
+def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:
+    current = getattr(source, BINDINGS, ())
+    inherited = getattr(wrapped, BINDINGS, ())
+    if inherited and len(current) >= len(inherited):
+        copied = zip(current[-len(inherited) :], inherited, strict=True)
+        if all(value is original for value, original in copied):
+            return current[: -len(inherited)]
+    return current
+
+
 def bindings(*sources: object) -> Iterator[Binding]:
     for source in sources:
         while source is not None:
+            wrapped = getattr(source, "__wrapped__", None)
             if isinstance(source, type):
                 for base in source.__mro__:
                     yield from vars(base).get(BINDINGS, ())
             else:
-                yield from getattr(source, BINDINGS, ())
-            source = getattr(source, "__wrapped__", None)
+                yield from local_bindings(source, wrapped)
+            source = wrapped
 
 
 def declare[T](target: T, binding: Binding) -> T:
@@ -81,6 +92,17 @@ def prepare_static_async(function: Callable[..., object]) -> object:
     return actions.GroupFunctionAction(function)
 
 
+def prepare_class_stream(function: Callable[..., object]) -> object:
+    invocation = import_module("fastsprout.core.depends.invocation")
+    stream = import_module("fastsprout.core.depends.stream_action")
+    source = (
+        getattr(function, invocation.STREAM_SOURCE)
+        if getattr(function, invocation.STREAM_WRAPPER, None) is function
+        else function
+    )
+    return stream.ClassStreamAction(source)
+
+
 def prepare_class_method[Owner, **P, R](
     member: classmethod[Owner, P, R],
 ) -> object:
@@ -88,14 +110,19 @@ def prepare_class_method[Owner, **P, R](
     if iscoroutinefunction(function):
         actions = import_module("fastsprout.actions.action.function_action")
         prepared = actions.ClassMethodAction(function)
-    elif isfunction(function) and not isasyncgenfunction(function):
+    elif isasyncgenfunction(function):
+        prepared = prepare_class_stream(function)
+    elif isfunction(function):
         implementation = import_module(
             "fastsprout.interfaces.common.implementation.sync_class"
         )
         prepared = implementation.SyncClassMethodAction(function)
     else:
         return member
-    vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
+    vars(prepared)[BINDINGS] = (
+        *vars(member).get(BINDINGS, ()),
+        *local_bindings(function, getattr(prepared, "__wrapped__", None)),
+    )
     return prepared
 
 

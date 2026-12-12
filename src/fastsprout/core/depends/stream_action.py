@@ -1,11 +1,12 @@
 """Bind static async streams to their module owner."""
 
 from collections.abc import AsyncGenerator, AsyncIterable, Callable
+from types import MethodType
 from typing import cast
 
 from .invocation import stream_dependencies
 
-__all__ = ["StaticStreamAction"]
+__all__ = ["ClassStreamAction", "StaticStreamAction"]
 
 
 class StaticStreamAction[**P, T]:
@@ -18,5 +19,21 @@ class StaticStreamAction[**P, T]:
         if getattr(self.__wrapped__, "binding_owner", None) is not None:
             return cast(Callable[P, AsyncGenerator[T, None]], self.__wrapped__)
         wrapped = stream_dependencies(self.__wrapped__, owner=instance)
+        vars(wrapped)["binding_owner"] = instance
+        return wrapped
+
+
+class ClassStreamAction(StaticStreamAction[..., object]):
+    def __get__(
+        self, instance: object | None, owner: type[object]
+    ) -> Callable[..., AsyncGenerator[object, None]]:
+        wrapped = stream_dependencies(
+            MethodType(self.__wrapped__, owner), owner=instance
+        )
+        vars(wrapped).update(
+            (key, value)
+            for key, value in vars(self).items()
+            if key != "__wrapped__"
+        )
         vars(wrapped)["binding_owner"] = instance
         return wrapped

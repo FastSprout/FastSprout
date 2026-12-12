@@ -1,6 +1,7 @@
 """Interface metadata on native actions."""
 
 from collections.abc import AsyncIterator, Generator
+from functools import wraps
 from types import ModuleType
 from typing import Protocol
 
@@ -44,6 +45,12 @@ class SyncGroupable(Protocol):
     def sync_class_stream(self) -> Generator[str, None, None]: ...
 
     def sync_class_stream_outer(self) -> Generator[str, None, None]: ...
+
+    def async_class_stream(self) -> AsyncIterator[str]: ...
+
+    def async_class_stream_outer(self) -> AsyncIterator[str]: ...
+
+    def prepared_class_stream(self) -> AsyncIterator[str]: ...
 
     def sync_stream(self) -> Generator[str, None, None]: ...
 
@@ -279,12 +286,18 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     class Settings(BaseSettings):
         label: str = "default"
 
+    prepared_binding = Binding()
+
+    def mark[T](target: T) -> T:
+        return declare_action(target, prepared_binding)
+
     namespace = ModuleType("sync_group_example")
     namespace.__dict__.update(
         Depends=Depends,
         Settings=Settings,
         operation=operation,
         Operation=Operation,
+        mark=mark,
     )
     exec(
         "def inherited(this, settings: Settings = Depends()):\n"
@@ -335,6 +348,20 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "    @classmethod\n"
         "    def sync_class_stream_outer(cls, settings: Settings = Depends()):\n"
         "        yield cls.__name__ + ':' + settings.label\n"
+        "    @classmethod\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @operation(Operation.QUERY)\n"
+        "    async def async_class_stream(cls, settings: Settings = Depends()):\n"
+        "        yield cls.__name__ + ':' + settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @classmethod\n"
+        "    @operation(Operation.QUERY)\n"
+        "    async def async_class_stream_outer(cls, settings: Settings = Depends()):\n"
+        "        yield cls.__name__ + ':' + settings.label\n"
+        "    @classmethod\n"
+        "    @mark\n"
+        "    async def prepared_class_stream(cls, settings: Settings = Depends()):\n"
+        "        yield cls.__name__ + ':' + settings.label\n"
         "    @staticmethod\n"
         "    @operation(Operation.QUERY)\n"
         "    @operation(Operation.QUERY)\n"
@@ -383,6 +410,22 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         sync_stream_outer_metadata = list(
             bindings(catalog.group.sync_class_stream_outer)
         )
+        async_class_stream = [
+            value async for value in catalog.group.async_class_stream()
+        ]
+        async_class_stream_outer = [
+            value async for value in catalog.group.async_class_stream_outer()
+        ]
+        async_class_stream_metadata = list(
+            bindings(catalog.group.async_class_stream)
+        )
+        async_class_stream_outer_metadata = list(
+            bindings(catalog.group.async_class_stream_outer)
+        )
+        prepared_class_stream = [
+            value async for value in catalog.group.prepared_class_stream()
+        ]
+        prepared_metadata = list(bindings(catalog.group.prepared_class_stream))
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
         async_static = [
@@ -426,6 +469,15 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     assert len(sync_stream_metadata) == 2
     assert len(sync_stream_outer_metadata) == 1
     assert list(group_type.sync_class_stream()) == ["Group:default"]
+    assert async_class_stream == async_class_stream_outer == ["Group:catalog"]
+    assert len(async_class_stream_metadata) == 2
+    assert len(async_class_stream_outer_metadata) == 2
+    assert prepared_class_stream == ["Group:catalog"]
+    assert prepared_metadata == [prepared_binding]
+    assert [value async for value in group_type.async_class_stream()] == [
+        "Group:default"
+    ]
+    assert len(list(bindings(group_type.async_class_stream))) == 2
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
     assert async_static == ["catalog"]
@@ -484,3 +536,25 @@ def test_sync_action_keeps_only_explicit_bindings() -> None:
     # then
     assert result == 7
     assert metadata == [interface, binding, binding]
+
+
+def test_wrapped_action_keeps_only_explicit_bindings() -> None:
+    # given
+    binding = Binding()
+
+    def original() -> int:
+        return 7
+
+    declare(original, binding)
+
+    @wraps(original)
+    def wrapped() -> int:
+        return original()
+
+    declare(wrapped, binding)
+
+    # when
+    metadata = list(bindings(wrapped))
+
+    # then
+    assert metadata == [binding, binding]
