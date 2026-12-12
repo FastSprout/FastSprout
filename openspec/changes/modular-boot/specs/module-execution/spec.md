@@ -30,6 +30,10 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains the group's applicable configuration together with its own route and event binding
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
+#### Scenario: An action group method is called through its class
+- **WHEN** a group method is called through its class with an explicit instance
+- **THEN** it receives that instance and resolves dependencies in its context
+
 ### Requirement: Ready adapters register declared capabilities automatically
 Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 

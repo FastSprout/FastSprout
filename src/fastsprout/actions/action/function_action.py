@@ -62,7 +62,21 @@ class FunctionAction[**P, R]:
             return owner
         return receiver
 
-    async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+    async def __call__(self, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        if (
+            isinstance(self.target, MethodProvider)
+            and args
+            and isinstance(args[0], self.target.owner)
+        ):
+            with use_group_provider(args[0]):
+                return await self.target.function(args[0], *args[1:], **kwargs)
+        if isinstance(self.target, MethodProvider):
+            owner = kwargs.get(self.target.receiver_name)
+            if isinstance(owner, self.target.owner):
+                remaining = dict(kwargs)
+                del remaining[self.target.receiver_name]
+                with use_group_provider(owner):
+                    return await self.target.function(owner, **remaining)
         with use_group_provider(self.binding_owner):
             return await self.function(*args, **kwargs)
 
@@ -135,6 +149,7 @@ class MethodProvider[Owner, **P, R]:
             function
         )
         parameters = signature(function)
+        self.receiver_name = next(iter(parameters.parameters))
         self.__signature__: Signature = parameters.replace(
             parameters=tuple(parameters.parameters.values())[1:]
         )

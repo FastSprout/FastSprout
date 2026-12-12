@@ -121,3 +121,21 @@ async def test_nested_service_resolves_attributes_and_method_dependencies() -> (
     bound_read = Parent().child.read
     assert await bound_read() == 14
     assert await bound_read(increment=1) == 8
+
+
+async def test_group_method_can_be_called_through_its_class() -> None:
+    # given
+    @action
+    class Group:
+        async def greet(self, value: str) -> str:
+            return value
+
+    group = Group()
+
+    # when
+    instance_result = await group.greet("hello")
+    class_result = await Group.greet(group, "hello")
+    keyword_result = await Group.greet(self=group, value="hello")
+
+    # then
+    assert instance_result == class_result == keyword_result == "hello"
