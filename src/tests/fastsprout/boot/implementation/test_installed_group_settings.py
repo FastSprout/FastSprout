@@ -41,6 +41,7 @@ async def test_installed_groups_keep_their_own_settings(
 
             @action
             class Pricing:
+                @staticmethod
                 async def price(value: int = Depends(resource)) -> int:
                     return value
 

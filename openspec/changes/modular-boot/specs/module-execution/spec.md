@@ -30,9 +30,12 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains the group's applicable configuration together with its own route and event binding
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
-#### Scenario: An action group method is called through its class
-- **WHEN** a group method is called through its class with an explicit instance
-- **THEN** it receives that instance and resolves dependencies in its context
+#### Scenario: A group uses another receiver name
+- **WHEN** a group method uses a receiver name other than `self`
+- **THEN** Python binds its receiver and its dependencies resolve from its owning module
+- **AND** a group function without a receiver is declared as `@staticmethod`
+- **AND** a method can be called through its class with an explicit instance
+- **AND** a static async generator resolves its dependencies
 
 ### Requirement: Ready adapters register declared capabilities automatically
 Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.

@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from types import ModuleType
 
 from fastsprout.actions import Action, Service, action
 from fastsprout.core import Depends, FastSproutError, Schema, dataclass
@@ -139,3 +140,41 @@ async def test_group_method_can_be_called_through_its_class() -> None:
 
     # then
     assert instance_result == class_result == keyword_result == "hello"
+
+
+async def test_static_group_stream_resolves_dependencies() -> None:
+    # given
+    def provide() -> int:
+        return 7
+
+    @action
+    class Group:
+        @staticmethod
+        async def values(value: int = Depends(provide)) -> AsyncIterator[int]:
+            yield value
+
+    # when
+    values = [value async for value in Group().values()]
+
+    # then
+    assert values == [7]
+
+
+async def test_group_method_accepts_any_receiver_name() -> None:
+    # given
+    module = ModuleType("receiver_example")
+    module.__dict__["action"] = action
+    exec(
+        "@action\n"
+        "class Group:\n"
+        "    prefix = 'hello '\n"
+        "    async def greet(this, name):\n"
+        "        return this.prefix + name\n",
+        module.__dict__,
+    )
+
+    # when
+    result = await module.Group().greet("world")
+
+    # then
+    assert result == "hello world"

@@ -50,6 +50,8 @@ class FunctionAction[**P, R]:
     @property
     def binding_owner(self) -> object | None:
         source = self.__wrapped__
+        if isinstance(source, staticmethod):
+            source = source.__func__
         receiver = self.bound_owner
         if isinstance(source, FunctionAction) and has_group_provider(
             owner := source.binding_owner

@@ -8,7 +8,12 @@ from types import MethodType
 from typing import Self, TypeGuard, get_type_hints, overload
 
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.depends.invocation import (
+    is_dependency_stream,
+    stream_dependencies,
+)
 from fastsprout.core.depends.providers import use_group_provider
+from fastsprout.core.depends.stream_action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types import AsyncFunctionable, AsyncMethodable
 from fastsprout.core.types.schema import Schema
@@ -124,6 +129,51 @@ def dependency_annotations(
     return result
 
 
+def decorate_group_stream(
+    group: type[object], name: str, member: object
+) -> None:
+    if name.startswith("_") or not inspect.isasyncgenfunction(member):
+        return
+    if not is_dependency_stream(member):
+        setattr(group, name, stream_dependencies(member, receiver=True))
+
+
+def prepare_static_action(member: staticmethod) -> object:
+    function = member.__func__
+    result: object
+    if isinstance(function, Action | FunctionAction):
+        result = group_action(function)
+    elif inspect.isasyncgenfunction(function):
+        result = StaticStreamAction(function)
+    elif inspect.iscoroutinefunction(function):
+        result = GroupFunctionAction(function)
+    else:
+        return member
+    vars(result)["__wrapped__"] = member
+    return result
+
+
+def prepare_group_action(member: object, owner: type[object]) -> object:
+    if isinstance(member, staticmethod):
+        return prepare_static_action(member)
+    if (
+        isinstance(member, FunctionAction)
+        and not isinstance(member, MethodAction)
+        and inspect.isfunction(member.target)
+    ):
+        function = member.target
+        if (
+            function.__qualname__.rpartition(".")[0] == owner.__qualname__
+            and function.__module__ == owner.__module__
+        ):
+            method = MethodAction(function, dependencies=member.dependencies)
+            vars(method)["__wrapped__"] = member
+            return method
+    if isinstance(member, Action | FunctionAction):
+        return group_action(member)
+    return member
+
+
 def decorate_action_group[T](action_group: type[T]) -> type[T]:
     type.__setattr__(action_group, "__action_group__", True)
     names = {
@@ -133,8 +183,10 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
     }
     annotations = dependency_annotations(action_group, names)
     for name, member in vars(action_group).items():
-        if isinstance(member, Action | FunctionAction):
-            setattr(action_group, name, group_action(member))
+        if isinstance(member, Action | FunctionAction | staticmethod):
+            setattr(
+                action_group, name, prepare_group_action(member, action_group)
+            )
             continue
         if isinstance(member, DependsClass):
             setattr(
@@ -144,14 +196,9 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             )
             continue
         if name.startswith("_") or not inspect.iscoroutinefunction(member):
+            decorate_group_stream(action_group, name, member)
             continue
-        first = next(iter(inspect.signature(member).parameters), None)
-        wrapped = (
-            MethodAction(member)
-            if first == "self" and not inspect.ismethod(member)
-            else GroupFunctionAction(member)
-        )
-        setattr(action_group, name, wrapped)
+        setattr(action_group, name, MethodAction(member))
     return action_group
 
 

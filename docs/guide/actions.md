@@ -53,6 +53,17 @@ collaborators, including dependencies declared as attributes:
 --8<-- "examples/actions/02_action_group/01_service/02_decorator/01_standard.py"
 ```
 
+Group methods follow Python's binding rules. Use `@staticmethod` for a group
+function that has no instance parameter:
+
+```python
+@action
+class Prices:
+    @staticmethod
+    async def calculate(quantity: int) -> int:
+        return quantity * 12
+```
+
 You can inherit from `Service` instead of decorating the class. See the
 [Service example](../learn/examples/actions/2-action-group/1-service/1-class/1-standard.md).
 
