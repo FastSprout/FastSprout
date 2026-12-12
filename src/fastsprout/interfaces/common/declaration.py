@@ -73,15 +73,14 @@ def prepare_group[T](target: type[T]) -> type[T]:
     invocation = import_module("fastsprout.core.depends.invocation")
     for name, member in group_members(target):
         if isfunction(member) and not (
-            iscoroutinefunction(member)
-            or isasyncgenfunction(member)
-            or isgeneratorfunction(member)
+            iscoroutinefunction(member) or isasyncgenfunction(member)
         ):
-            setattr(
-                target,
-                name,
-                invocation.sync_dependencies(member, receiver=True),
+            prepare = (
+                invocation.sync_generator_dependencies
+                if isgeneratorfunction(member)
+                else invocation.sync_dependencies
             )
+            setattr(target, name, prepare(member, receiver=True))
     return target
 
 

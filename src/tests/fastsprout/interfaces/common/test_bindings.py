@@ -24,6 +24,10 @@ class SyncGroupable(Protocol):
 
     def overridden(self) -> str: ...
 
+    def sync_stream(self) -> Generator[str, None, None]: ...
+
+    def async_stream(self) -> AsyncIterator[str]: ...
+
 
 async def test_operation_describes_a_native_action() -> None:
     # given
@@ -261,7 +265,11 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "        return 'base ' + settings.label\n"
         "class Group(Base):\n"
         "    def overridden(self, settings: Settings = Depends()):\n"
-        "        return 'group ' + settings.label\n",
+        "        return 'group ' + settings.label\n"
+        "    def sync_stream(this, settings: Settings = Depends()):\n"
+        "        yield settings.label\n"
+        "    async def async_stream(this, settings: Settings = Depends()):\n"
+        "        yield settings.label\n",
         namespace.__dict__,
     )
     group_type = declare_action(namespace.Group, Binding())
@@ -276,7 +284,11 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         inherited = catalog.group.inherited()
         overridden = catalog.group.overridden()
+        sync_values = list(catalog.group.sync_stream())
+        async_values = [value async for value in catalog.group.async_stream()]
 
     # then
     assert inherited == "catalog"
     assert overridden == "group catalog"
+    assert sync_values == ["catalog"]
+    assert async_values == ["catalog"]
