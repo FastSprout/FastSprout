@@ -1,11 +1,44 @@
 from pathlib import Path
 
 import pytest
+from markdown import markdown
 
 from fastsprout.testing.core import given, then, when
-from scripts.docs_nav import run_python_example
+from scripts.docs_nav import replace_source_block, run_python_example
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("fence", ["```", "`````"])
+def test_example_source_keeps_nested_fences_in_code(
+    tmp_path: Path, fence: str
+) -> None:
+    # given
+    source = tmp_path / "example.py"
+    source.write_text(
+        '"""Instructions\n```bash\necho ok\n```\n````\n"""\n'
+        "after_nested_fences = 7\n",
+        encoding="utf-8",
+    )
+    page = f"{fence}python\nold source\n{fence}\n"
+
+    # when
+    page = replace_source_block(page, source, tmp_path)
+    rendered = markdown(
+        page,
+        extensions=["pymdownx.superfences", "pymdownx.snippets"],
+        extension_configs={
+            "pymdownx.snippets": {
+                "base_path": [str(tmp_path)],
+                "check_paths": True,
+            }
+        },
+    )
+
+    # then
+    assert rendered.count("<pre>") == 1
+    assert "<p>" not in rendered
+    assert "after_nested_fences" in rendered
 
 
 @pytest.mark.parametrize(

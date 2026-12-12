@@ -11,6 +11,7 @@ if __package__:
         render_example_output,
         run_python_example,
         shared_name,
+        source_fence,
     )
 else:
     from docs_nav import (
@@ -20,6 +21,7 @@ else:
         render_example_output,
         run_python_example,
         shared_name,
+        source_fence,
     )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,6 +128,7 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     number, title = parts[-1]
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
+    fence = source_fence(example)
     content = [
         f"# {number}. {title}",
         "",
@@ -135,9 +138,9 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
         "## Source",
         "",
-        "```{.python}",
+        f"{fence}{{.python}}",
         f'--8<-- "{source}"',
-        "```",
+        fence,
         "",
         "## Result",
         "",

@@ -286,15 +286,20 @@ def replace_result_block(markdown: str, output: str) -> str:
     )
 
 
+def source_fence(source: Path) -> str:
+    runs = re.findall(r"`+", source.read_text(encoding="utf-8"))
+    return "`" * max(3, max(map(len, runs), default=0) + 1)
+
+
 def replace_source_block(markdown: str, source: Path, root: Path) -> str:
     block = re.search(
-        r"(?ms)^```(?:python|\{\.python\})\n.*?^```[ \t]*$", markdown
+        r"(?ms)^(?P<fence>`{3,})(?:python|\{\.python\})\n.*?^(?P=fence)[ \t]*$",
+        markdown,
     )
     if block is None:
         raise ValueError(f"Missing Python code block for {source}")
-    replacement = (
-        f'```{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n```'
-    )
+    fence = source_fence(source)
+    replacement = f'{fence}{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n{fence}'
     return markdown[: block.start()] + replacement + markdown[block.end() :]
 
 
