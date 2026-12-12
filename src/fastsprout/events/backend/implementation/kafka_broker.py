@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from faststream.kafka import KafkaBroker as NativeKafkaBroker
 
+from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import Event, Eventable
 
 from .transport_broker import EventMessage, TransportBroker, event_route
@@ -16,13 +17,14 @@ class KafkaBroker(TransportBroker):
         *,
         route: Callable[[type[Eventable]], str] = event_route,
         group_id: str | None = "fastsprout",
+        history: EventHistory = DEFAULT_EVENT_HISTORY,
         subscription: Callable[
             [type[Event], Callable[[EventMessage], Awaitable[None]]],
             Callable[[], Awaitable[None]],
         ]
         | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(history=history)
         self.native = native
         self.route = route
         self.group_id = group_id

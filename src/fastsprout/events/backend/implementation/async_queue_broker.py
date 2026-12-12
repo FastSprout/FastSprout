@@ -2,6 +2,7 @@ import asyncio
 from functools import partial
 from uuid import UUID
 
+from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import Eventable, EventState
 
 from .in_memory_broker import InMemoryBroker
@@ -17,8 +18,9 @@ class AsyncQueueBroker(InMemoryBroker):
         queue: asyncio.Queue[UUID] | None = None,
         *,
         semaphore: asyncio.Semaphore | None = None,
+        history: EventHistory = DEFAULT_EVENT_HISTORY,
     ) -> None:
-        super().__init__()
+        super().__init__(history=history)
         self.queue: asyncio.Queue[UUID] = (
             asyncio.Queue[UUID]() if queue is None else queue
         )

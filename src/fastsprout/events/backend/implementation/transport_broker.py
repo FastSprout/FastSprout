@@ -12,6 +12,7 @@ from fastsprout.core.action import (
     SequenceActionable,
 )
 from fastsprout.core.schema import Schema
+from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import Event, Eventable, EventState
 
 from .in_memory_broker import InMemoryBroker
@@ -39,8 +40,10 @@ def event_types(event: Eventable) -> Iterator[type[Eventable]]:
 class TransportBroker(InMemoryBroker, ABC):
     """Keep EventState semantics while transporting events through a broker."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(
+        self, *, history: EventHistory = DEFAULT_EVENT_HISTORY
+    ) -> None:
+        super().__init__(history=history)
         self.registered_events: set[type[Event]] = set()
         self.subscriptions: list[Callable[[], Awaitable[None]]] = []
         self.start_lock: Lock = Lock()
@@ -71,6 +74,8 @@ class TransportBroker(InMemoryBroker, ABC):
         await self.start()
         self.prepare(event_state)
         await self.publish(event_state)
+        if self.tasks.get(event_state.event.__event_id__) == []:
+            await self.deliver(event_state.event.__event_id__)
 
     async def start(self) -> None:
         async with self.start_lock:
