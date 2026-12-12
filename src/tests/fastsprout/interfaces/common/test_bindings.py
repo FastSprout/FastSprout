@@ -29,6 +29,10 @@ class SyncGroupable(Protocol):
 
     def sync_static_stream(self) -> Generator[str, None, None]: ...
 
+    async def async_static(self) -> str: ...
+
+    async def async_static_outer(self) -> str: ...
+
     def sync_stream(self) -> Generator[str, None, None]: ...
 
     def async_stream(self) -> AsyncIterator[str]: ...
@@ -286,6 +290,14 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "        yield settings.label\n"
         "    @staticmethod\n"
         "    @operation(Operation.QUERY)\n"
+        "    async def async_static(settings: Settings = Depends()):\n"
+        "        return settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @staticmethod\n"
+        "    async def async_static_outer(settings: Settings = Depends()):\n"
+        "        return settings.label\n"
+        "    @staticmethod\n"
+        "    @operation(Operation.QUERY)\n"
         "    @operation(Operation.QUERY)\n"
         "    async def async_static_stream(settings: Settings = Depends()):\n"
         "        yield settings.label\n"
@@ -316,6 +328,8 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         overridden = catalog.group.overridden()
         static = catalog.group.sync_static()
         static_values = list(catalog.group.sync_static_stream())
+        async_static_value = await catalog.group.async_static()
+        async_static_outer_value = await catalog.group.async_static_outer()
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
         async_static = [
@@ -329,12 +343,20 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     outer_metadata = list(
         bindings(vars(group_type)["async_static_stream_outer"])
     )
+    async_function_metadata = list(bindings(vars(group_type)["async_static"]))
+    async_function_outer_metadata = list(
+        bindings(vars(group_type)["async_static_outer"])
+    )
 
     # then
     assert inherited == "catalog"
     assert overridden == "group catalog"
     assert static == "catalog"
     assert static_values == ["catalog"]
+    assert async_static_value == "catalog"
+    assert async_static_outer_value == "catalog"
+    assert len(async_function_metadata) == 1
+    assert len(async_function_outer_metadata) == 1
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
     assert async_static == ["catalog"]
