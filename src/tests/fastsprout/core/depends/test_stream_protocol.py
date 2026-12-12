@@ -8,7 +8,10 @@ from typing import Self
 import pytest
 
 from fastsprout.core import Depends
-from fastsprout.core.depends.invocation import stream_dependencies
+from fastsprout.core.depends.invocation import (
+    stream_dependencies,
+    sync_generator_dependencies,
+)
 
 
 class StreamResources:
@@ -21,6 +24,32 @@ class StreamResources:
             yield 7
         finally:
             self.events.append("close")
+
+
+def test_consumer_error_reaches_synchronous_generator() -> None:
+    # given
+    events: list[str] = []
+    failure = ValueError("try again")
+
+    @sync_generator_dependencies
+    def values() -> Generator[int, None, None]:
+        try:
+            yield 7
+        except ValueError as error:
+            assert error is failure
+            yield 8
+        finally:
+            events.append("closed")
+
+    # when
+    stream = values()
+    first = next(stream)
+    second = stream.throw(failure)
+    stream.close()
+
+    # then
+    assert (first, second) == (7, 8)
+    assert events == ["closed"]
 
 
 @pytest.mark.parametrize(
