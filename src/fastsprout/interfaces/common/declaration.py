@@ -11,6 +11,8 @@ from inspect import (
 )
 from typing import overload
 
+from .implementation.method_annotations import group_members
+
 __all__ = [
     "BINDINGS",
     "Binding",
@@ -62,6 +64,27 @@ def declare[T](target: T, binding: Binding) -> T:
     return target
 
 
+def prepare_group[T](target: type[T]) -> type[T]:
+    actions = import_module("fastsprout.actions.action")
+    if issubclass(target, actions.Action):
+        return target
+    if vars(target).get("__action_group__") is not True:
+        target = actions.action(target)
+    invocation = import_module("fastsprout.core.depends.invocation")
+    for name, member in group_members(target):
+        if isfunction(member) and not (
+            iscoroutinefunction(member)
+            or isasyncgenfunction(member)
+            or isgeneratorfunction(member)
+        ):
+            setattr(
+                target,
+                name,
+                invocation.sync_dependencies(member, receiver=True),
+            )
+    return target
+
+
 @overload
 def declare_action[T](target: type[T], binding: Binding) -> type[T]: ...
 
@@ -80,11 +103,8 @@ def declare_action[**P, R](
 
 def declare_action(target: object, binding: Binding) -> object:
     """Attach interface metadata to an action or group."""
-    if (
-        isinstance(target, type)
-        and vars(target).get("__action_group__") is not True
-    ):
-        target = import_module("fastsprout.actions.action").action(target)
+    if isinstance(target, type):
+        target = prepare_group(target)
     elif iscoroutinefunction(target):
         target = import_module("fastsprout.actions.action").action(target)
     elif isasyncgenfunction(target):

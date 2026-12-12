@@ -1,6 +1,10 @@
 """Interface metadata on native actions."""
 
 from collections.abc import AsyncIterator, Generator
+from types import ModuleType
+from typing import Protocol
+
+from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
 from fastsprout.core import Depends
@@ -12,6 +16,13 @@ from fastsprout.interfaces.common import (
     operation,
 )
 from fastsprout.interfaces.common.declaration import OperationBinding
+from fastsprout.modular import Facade, Module
+
+
+class SyncGroupable(Protocol):
+    def inherited(self) -> str: ...
+
+    def overridden(self) -> str: ...
 
 
 async def test_operation_describes_a_native_action() -> None:
@@ -232,3 +243,40 @@ def test_declaring_an_existing_sync_generator_keeps_it() -> None:
     # then
     assert redeclared is declared
     assert list(bindings(redeclared)) == [second, first]
+
+
+async def test_declared_sync_group_uses_its_module_settings() -> None:
+    # given
+    class Settings(BaseSettings):
+        label: str = "default"
+
+    namespace = ModuleType("sync_group_example")
+    namespace.__dict__.update(Depends=Depends, Settings=Settings)
+    exec(
+        "def inherited(this, settings: Settings = Depends()):\n"
+        "    return settings.label\n"
+        "class Base:\n"
+        "    inherited = inherited\n"
+        "    def overridden(self, settings: Settings = Depends()):\n"
+        "        return 'base ' + settings.label\n"
+        "class Group(Base):\n"
+        "    def overridden(self, settings: Settings = Depends()):\n"
+        "        return 'group ' + settings.label\n",
+        namespace.__dict__,
+    )
+    group_type = declare_action(namespace.Group, Binding())
+
+    class Catalog(Facade):
+        group: SyncGroupable
+
+        def __init__(self) -> None:
+            self.group = group_type()
+
+    # when
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+        inherited = catalog.group.inherited()
+        overridden = catalog.group.overridden()
+
+    # then
+    assert inherited == "catalog"
+    assert overridden == "group catalog"
