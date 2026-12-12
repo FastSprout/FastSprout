@@ -94,6 +94,33 @@ async def test_finalizer_can_add_sync_stream_from_worker_to_module_cleanup(
         next(retained)
 
 
+async def test_sync_stream_shutdown_preserves_cleanup_error() -> None:
+    # given
+    failure = ValueError("module failed")
+    cleanup_failure = RuntimeError("stream cleanup failed")
+
+    @sync_generator_dependencies
+    def values() -> Generator[int, None, None]:
+        try:
+            yield 7
+        except ValueError:
+            raise cleanup_failure from failure
+
+    resources = AsyncExitStack()
+
+    # when
+    with pytest.raises(RuntimeError) as caught:
+        with provider_scope(DependencyInjector(), resources) as provider:
+            async with resources:
+                stream = values()
+                assert next(stream) == 7
+                provider.close_streams_on_exit(resources, failure)
+
+    # then
+    assert caught.value is cleanup_failure
+    assert caught.value.__cause__ is failure
+
+
 async def test_tracking_does_not_keep_abandoned_stream_alive() -> None:
     # given
     finalized = asyncio.Event()
