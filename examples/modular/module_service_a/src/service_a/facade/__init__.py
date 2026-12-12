@@ -2,7 +2,6 @@
 
 from typing import Protocol
 
-from fastsprout.core import Depends
 from fastsprout.modular import Facade
 
 from ..contracts.invocation import InvocationID
@@ -37,6 +36,3 @@ class ServiceAFacade(Facade):
     """
 
     pricing: Pricingable
-
-    def __init__(self, pricing: Pricingable = Depends()) -> None:
-        self.pricing = pricing

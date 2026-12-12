@@ -43,6 +43,11 @@ Module and Moduleable SHALL expose an optional configure(injector: DependencyInj
 ### Requirement: Public capabilities retain native types
 A facade SHALL expose selected native action groups, data services, and individual use cases together with their public domain types. Public action and group fields SHALL be declared in the facade's type annotations, or in the return annotation of a read-only property. It SHALL preserve arguments and results without requiring each group method to be redeclared as a facade operation.
 
+#### Scenario: Resolve a declared facade field
+- **WHEN** a facade declares a public dependency field with a type annotation, with or without `Depends()`
+- **THEN** module activation resolves the field using the module's injector and settings
+- **AND** an existing field value is preserved
+
 #### Scenario: Consumer uses a group and a use case
 - **WHEN** a consumer calls a public service method and a public use case with their declared schemas
 - **THEN** both type checkers preserve their argument and result types

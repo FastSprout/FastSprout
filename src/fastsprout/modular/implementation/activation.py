@@ -32,7 +32,7 @@ from fastsprout.core.depends.scope import (
 )
 
 from ..protocols import Facadeable, Moduleable
-from .facade import Facade
+from .facade import Facade, resolve_facade_fields
 from .ownership import (
     bind_public_member,
     check_group_actions,
@@ -254,6 +254,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
                     f"Module provider for {module.facade.__qualname__} "
                     f"returned {type(facade).__qualname__}"
                 )
+            await resolve_facade_fields(facade, injector)
             bind_facade_providers(facade, provider)
         finally:
             dependency_resources.reset(token)

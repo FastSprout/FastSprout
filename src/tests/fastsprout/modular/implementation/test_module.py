@@ -20,10 +20,13 @@ from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 __all__ = [
     "PrepareQuoteable",
+    "PricingService",
     "PricingServiceable",
     "Public",
     "Quote",
     "QuoteRequest",
+    "Settings",
+    "configure",
 ]
 
 
@@ -124,6 +127,20 @@ def create_public(module: Moduleable[Public, Settings]) -> Public:
     if module.configure is not None:
         module.configure(dependencies)
     return dependencies(module.facade)()
+
+
+async def test_facade_resolves_locally_declared_group() -> None:
+    # given
+    class LocalPricing:
+        pass
+
+    class Catalog(Facade):
+        pricing: LocalPricing
+
+    # when
+    async with Module(Catalog) as catalog:
+        # then
+        assert isinstance(catalog.pricing, LocalPricing)
 
 
 class TestModuleDeclaration:

@@ -2,9 +2,12 @@
 
 import pydoc
 import sys
-from inspect import getattr_static
+from inspect import getattr_static, getclosurevars
+from typing import ClassVar, get_origin, get_type_hints
 
 from fastsprout.actions.action import FunctionAction
+from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.providers import group_provider
 
 from .ownership import (
@@ -13,7 +16,53 @@ from .ownership import (
     is_public_capability,
 )
 
-__all__ = ["Facade"]
+__all__ = ["Facade", "resolve_facade_fields"]
+
+
+def facade_field_hint(
+    base: type[object], name: str, annotation: object, *, implicit: bool
+) -> object | None:
+    class Field:
+        pass
+
+    Field.__annotations__ = {name: annotation}
+    annotate = getattr(base, "__annotate__", None) or facade_field_hint
+    localns = dict(getclosurevars(annotate).nonlocals) | dict(vars(base))
+    try:
+        return get_type_hints(
+            Field,
+            vars(sys.modules[base.__module__]),
+            localns,
+            include_extras=True,
+        )[name]
+    except NameError as error:
+        if implicit:
+            return None
+        raise FastSproutError(
+            f"Cannot resolve {base.__qualname__}.{name} annotation"
+        ) from error
+
+
+async def resolve_facade_fields(
+    facade: object, injector: DependencyInjector
+) -> None:
+    missing = object()
+    fields = {
+        name: (base, annotation)
+        for base in reversed(type(facade).__mro__)
+        for name, annotation in facade_annotations(base).items()
+        if not name.startswith("_")
+    }
+    for name, (base, annotation) in fields.items():
+        current = getattr_static(facade, name, missing)
+        if current is not missing and not isinstance(current, DependsClass):
+            continue
+        hint = facade_field_hint(
+            base, name, annotation, implicit=current is missing
+        )
+        if hint is not None and get_origin(hint) is not ClassVar:
+            marker = DependsClass() if current is missing else current
+            setattr(facade, name, await injector.aresolve(marker, hint))
 
 
 class Facade:
