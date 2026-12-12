@@ -3,7 +3,12 @@
 from collections.abc import Awaitable, Callable, Iterator
 from enum import StrEnum, auto
 from importlib import import_module
-from inspect import iscoroutinefunction
+from inspect import (
+    isasyncgenfunction,
+    iscoroutinefunction,
+    isfunction,
+    isgeneratorfunction,
+)
 from typing import overload
 
 __all__ = [
@@ -67,13 +72,25 @@ def declare_action[**P, R](
 ) -> Callable[P, Awaitable[R]]: ...
 
 
+@overload
+def declare_action[**P, R](
+    target: Callable[P, R], binding: Binding
+) -> Callable[P, R]: ...
+
+
 def declare_action(target: object, binding: Binding) -> object:
-    """Attach interface metadata to an async action or group."""
+    """Attach interface metadata to an action or group."""
     if isinstance(target, type):
         if vars(target).get("__action_group__") is not True:
             target = import_module("fastsprout.actions.action").action(target)
     elif iscoroutinefunction(target):
         target = import_module("fastsprout.actions.action").action(target)
+    elif isfunction(target) and not (
+        isgeneratorfunction(target) or isasyncgenfunction(target)
+    ):
+        target = import_module(
+            "fastsprout.core.depends.invocation"
+        ).sync_dependencies(target)
     return declare(target, binding)
 
 

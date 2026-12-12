@@ -122,3 +122,39 @@ def test_declaring_an_existing_group_preserves_its_actions() -> None:
     assert declared is Group
     assert vars(declared)["find"] is original
     assert list(bindings(declared)) == [binding]
+
+
+def test_declaring_a_sync_function_resolves_dependencies() -> None:
+    # given
+    def provide() -> int:
+        return 7
+
+    def find(value: int = Depends(provide)) -> int:
+        return value
+
+    binding = Binding()
+
+    # when
+    declared = declare_action(find, binding)
+    result = declared()
+
+    # then
+    assert result == 7
+    assert list(bindings(declared)) == [binding]
+
+
+def test_declaring_an_existing_sync_action_keeps_it() -> None:
+    # given
+    def find() -> int:
+        return 7
+
+    first = Binding()
+    second = Binding()
+    declared = declare_action(find, first)
+
+    # when
+    redeclared = declare_action(declared, second)
+
+    # then
+    assert redeclared is declared
+    assert list(bindings(redeclared)) == [second, first]
