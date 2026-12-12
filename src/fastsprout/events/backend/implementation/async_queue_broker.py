@@ -40,6 +40,10 @@ class AsyncQueueBroker(InMemoryBroker):
     async def consume(self) -> None:
         while True:
             event_id = await self.queue.get()
+            processing = self.processing.get(event_id)
+            if processing is not None and not processing.done():
+                self.queue.task_done()
+                continue
             try:
                 if self.semaphore is not None:
                     await self.semaphore.acquire()
@@ -50,8 +54,9 @@ class AsyncQueueBroker(InMemoryBroker):
             self.processing[event_id] = task
             task.add_done_callback(partial(self.complete, event_id))
 
-    def complete(self, event_id: UUID, _: asyncio.Task[None]) -> None:
-        self.processing.pop(event_id, None)
+    def complete(self, event_id: UUID, task: asyncio.Task[None]) -> None:
+        if self.processing.get(event_id) is task:
+            self.processing.pop(event_id)
         self.queue.task_done()
         if self.semaphore is not None:
             self.semaphore.release()

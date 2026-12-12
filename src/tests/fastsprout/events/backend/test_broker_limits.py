@@ -131,3 +131,53 @@ async def test_retracted_pending_event_can_be_published_again() -> None:
     # then
     assert retracted
     assert retained is state
+
+
+async def test_retracted_queued_event_releases_all_permits_on_stop() -> None:
+    # given
+    semaphore = asyncio.Semaphore(2)
+    broker = AsyncQueueBroker(semaphore=semaphore)
+    entered = asyncio.Event()
+    waiting = asyncio.Event()
+
+    async def handler(event: Message) -> None:
+        entered.set()
+        await waiting.wait()
+
+    broker.subscribe(Message, handler)
+    state = EventState(Message(value=7))
+    await broker.dispatch(state)
+    assert await broker.retract(state)
+    await broker.dispatch(state)
+
+    # when
+    async with asyncio.timeout(2):
+        await entered.wait()
+        await broker.stop()
+    await semaphore.acquire()
+
+    # then
+    assert not semaphore.locked()
+    semaphore.release()
+
+
+async def test_event_can_be_republished_without_history() -> None:
+    # given
+    broker = AsyncQueueBroker(history=0)
+    received: list[int] = []
+
+    async def handler(event: Message) -> None:
+        received.append(event.value)
+
+    broker.subscribe(Message, handler)
+    state = EventState(Message(value=7))
+
+    # when
+    async with asyncio.timeout(2):
+        for _ in range(2):
+            await broker.dispatch(state)
+            await broker.queue.join()
+        await broker.stop()
+
+    # then
+    assert received == [7, 7]

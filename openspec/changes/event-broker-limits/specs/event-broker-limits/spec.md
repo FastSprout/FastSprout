@@ -25,3 +25,7 @@ The local queue broker SHALL accept an optional semaphore controlling concurrent
 - **WHEN** a queued event awaits delivery
 - **THEN** it waits until a permit is available
 - **AND** stopping the broker releases permits held by cancelled deliveries
+
+#### Scenario: A retracted queued event is submitted again
+- **WHEN** the same event is resubmitted before its old queue entry is processed
+- **THEN** stopping the broker releases all delivery permits
