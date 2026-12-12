@@ -1,10 +1,32 @@
 import asyncio
 import gc
+from types import ModuleType
 from typing import Annotated
 from weakref import ref
 
 from fastsprout.actions import Service, action
 from fastsprout.core import Depends
+
+
+async def test_declared_group_method_accepts_any_receiver_name() -> None:
+    # given
+    module = ModuleType("group_receiver_example")
+    module.__dict__["action"] = action
+    exec(
+        "@action\n"
+        "class Catalog:\n"
+        "    prefix = 'hello '\n"
+        "    @action\n"
+        "    async def greet(this, name):\n"
+        "        return this.prefix + name\n",
+        module.__dict__,
+    )
+
+    # when
+    result = await module.Catalog().greet("world")
+
+    # then
+    assert result == "hello world"
 
 
 async def test_static_action_resolves_its_dependencies_in_a_group() -> None:
