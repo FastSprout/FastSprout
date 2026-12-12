@@ -33,6 +33,10 @@ class SyncGroupable(Protocol):
 
     def async_stream(self) -> AsyncIterator[str]: ...
 
+    def async_static_stream(self) -> AsyncIterator[str]: ...
+
+    def async_static_stream_outer(self) -> AsyncIterator[str]: ...
+
 
 async def test_operation_describes_a_native_action() -> None:
     # given
@@ -280,6 +284,15 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "    @staticmethod\n"
         "    def sync_static_stream(settings: Settings = Depends()):\n"
         "        yield settings.label\n"
+        "    @staticmethod\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @operation(Operation.QUERY)\n"
+        "    async def async_static_stream(settings: Settings = Depends()):\n"
+        "        yield settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @staticmethod\n"
+        "    async def async_static_stream_outer(settings: Settings = Depends()):\n"
+        "        yield settings.label\n"
         "class Group(Base):\n"
         "    def overridden(self, settings: Settings = Depends()):\n"
         "        return 'group ' + settings.label\n"
@@ -305,7 +318,17 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         static_values = list(catalog.group.sync_static_stream())
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
+        async_static = [
+            value async for value in catalog.group.async_static_stream()
+        ]
+        async_static_outer = [
+            value async for value in catalog.group.async_static_stream_outer()
+        ]
     metadata = list(bindings(vars(group_type)["sync_static"]))
+    async_metadata = list(bindings(vars(group_type)["async_static_stream"]))
+    outer_metadata = list(
+        bindings(vars(group_type)["async_static_stream_outer"])
+    )
 
     # then
     assert inherited == "catalog"
@@ -314,6 +337,10 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     assert static_values == ["catalog"]
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
+    assert async_static == ["catalog"]
+    assert async_static_outer == ["catalog"]
+    assert len(async_metadata) == 2
+    assert len(outer_metadata) == 1
     assert group_type.sync_static() == "default"
     assert len(metadata) == 1
     assert isinstance(metadata[0], OperationBinding)

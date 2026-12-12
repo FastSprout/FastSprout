@@ -74,6 +74,11 @@ def discard_copied_bindings(source: object, prepared: object) -> None:
 def prepare_group_member(member: object) -> object:
     static = isinstance(member, staticmethod)
     function = member.__func__ if static else member
+    if static and isasyncgenfunction(function):
+        stream = import_module("fastsprout.core.depends.stream_action")
+        prepared = stream.StaticStreamAction(function)
+        vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
+        return prepared
     if (
         not isfunction(function)
         or iscoroutinefunction(function)
