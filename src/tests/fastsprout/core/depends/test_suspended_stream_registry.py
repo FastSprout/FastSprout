@@ -53,9 +53,10 @@ async def test_failed_finalizer_can_add_a_stream_to_module_cleanup() -> None:
         await anext(retained)
 
 
-async def test_finalizer_can_add_sync_stream_from_worker_to_module_cleanup() -> (
-    None
-):
+@pytest.mark.parametrize("suppress", [False, True])
+async def test_finalizer_can_add_sync_stream_from_worker_to_module_cleanup(
+    suppress: bool,
+) -> None:
     failure = ValueError("finalizer failed")
     seen: list[BaseException | None] = []
     retained: Generator[int, None, None] | None = None
@@ -64,8 +65,10 @@ async def test_finalizer_can_add_sync_stream_from_worker_to_module_cleanup() -> 
     def values() -> Generator[int, None, None]:
         try:
             yield 7
-        finally:
-            seen.append(sys.exception())
+        except ValueError as error:
+            seen.append(error)
+            if not suppress:
+                raise
 
     async def open_stream(
         exc_type: type[BaseException] | None,
