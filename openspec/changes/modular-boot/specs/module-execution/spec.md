@@ -42,6 +42,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** Python binds the actual group class and dependencies use that group's module settings
 - **AND** interface declarations are preserved in either decorator order
 
+#### Scenario: A synchronous class method belongs to a module
+- **WHEN** an interface declares a group with a synchronous class method
+- **THEN** calling the method uses the group class and its module settings
+- **AND** inspecting the bound method preserves each explicit interface declaration once
+
 ### Requirement: Ready adapters register declared capabilities automatically
 Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 

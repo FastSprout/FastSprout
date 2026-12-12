@@ -84,10 +84,21 @@ def prepare_static_async(function: Callable[..., object]) -> object:
 def prepare_class_method[Owner, **P, R](
     member: classmethod[Owner, P, R],
 ) -> object:
-    if not iscoroutinefunction(member.__func__):
+    function = member.__func__
+    if iscoroutinefunction(function):
+        actions = import_module("fastsprout.actions.action.function_action")
+        prepared = actions.ClassMethodAction(function)
+    elif (
+        isfunction(function)
+        and not isgeneratorfunction(function)
+        and not isasyncgenfunction(function)
+    ):
+        implementation = import_module(
+            "fastsprout.interfaces.common.implementation.sync_class"
+        )
+        prepared = implementation.SyncClassMethodAction(function)
+    else:
         return member
-    actions = import_module("fastsprout.actions.action.function_action")
-    prepared = actions.ClassMethodAction(member.__func__)
     vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
     return prepared
 
