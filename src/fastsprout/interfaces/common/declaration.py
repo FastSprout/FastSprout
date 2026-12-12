@@ -88,11 +88,7 @@ def prepare_class_method[Owner, **P, R](
     if iscoroutinefunction(function):
         actions = import_module("fastsprout.actions.action.function_action")
         prepared = actions.ClassMethodAction(function)
-    elif (
-        isfunction(function)
-        and not isgeneratorfunction(function)
-        and not isasyncgenfunction(function)
-    ):
+    elif isfunction(function) and not isasyncgenfunction(function):
         implementation = import_module(
             "fastsprout.interfaces.common.implementation.sync_class"
         )

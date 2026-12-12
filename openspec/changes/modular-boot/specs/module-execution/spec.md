@@ -47,6 +47,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** calling the method uses the group class and its module settings
 - **AND** inspecting the bound method preserves each explicit interface declaration once
 
+#### Scenario: A synchronous class method yields values
+- **WHEN** a synchronous class method yields values
+- **THEN** iteration uses the group class and module settings
+- **AND** inspecting the bound method preserves each explicit interface declaration once
+
 ### Requirement: Ready adapters register declared capabilities automatically
 Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 

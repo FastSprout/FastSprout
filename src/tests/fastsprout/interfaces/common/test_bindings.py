@@ -41,6 +41,10 @@ class SyncGroupable(Protocol):
 
     def sync_class_outer(self) -> str: ...
 
+    def sync_class_stream(self) -> Generator[str, None, None]: ...
+
+    def sync_class_stream_outer(self) -> Generator[str, None, None]: ...
+
     def sync_stream(self) -> Generator[str, None, None]: ...
 
     def async_stream(self) -> AsyncIterator[str]: ...
@@ -322,6 +326,15 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "    @classmethod\n"
         "    def sync_class_outer(cls, settings: Settings = Depends()):\n"
         "        return cls.__name__ + ':' + settings.label\n"
+        "    @classmethod\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @operation(Operation.QUERY)\n"
+        "    def sync_class_stream(cls, settings: Settings = Depends()):\n"
+        "        yield cls.__name__ + ':' + settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @classmethod\n"
+        "    def sync_class_stream_outer(cls, settings: Settings = Depends()):\n"
+        "        yield cls.__name__ + ':' + settings.label\n"
         "    @staticmethod\n"
         "    @operation(Operation.QUERY)\n"
         "    @operation(Operation.QUERY)\n"
@@ -364,6 +377,12 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         sync_class_outer_metadata = list(
             bindings(catalog.group.sync_class_outer)
         )
+        sync_class_stream = list(catalog.group.sync_class_stream())
+        sync_class_stream_outer = list(catalog.group.sync_class_stream_outer())
+        sync_stream_metadata = list(bindings(catalog.group.sync_class_stream))
+        sync_stream_outer_metadata = list(
+            bindings(catalog.group.sync_class_stream_outer)
+        )
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
         async_static = [
@@ -403,6 +422,10 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     assert len(sync_class_outer_metadata) == 1
     assert group_type.sync_class() == "Group:default"
     assert len(list(bindings(group_type.sync_class))) == 2
+    assert sync_class_stream == sync_class_stream_outer == ["Group:catalog"]
+    assert len(sync_stream_metadata) == 2
+    assert len(sync_stream_outer_metadata) == 1
+    assert list(group_type.sync_class_stream()) == ["Group:default"]
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
     assert async_static == ["catalog"]
