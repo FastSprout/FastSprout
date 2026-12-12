@@ -94,10 +94,14 @@ def declare_action(target: object, binding: Binding) -> object:
             if invocation.is_dependency_stream(target)
             else invocation.stream_dependencies(target)
         )
-    elif isfunction(target) and not isgeneratorfunction(target):
-        target = import_module(
-            "fastsprout.core.depends.invocation"
-        ).sync_dependencies(target)
+    elif isfunction(target):
+        invocation = import_module("fastsprout.core.depends.invocation")
+        prepare = (
+            invocation.sync_generator_dependencies
+            if isgeneratorfunction(target)
+            else invocation.sync_dependencies
+        )
+        target = prepare(target)
     return declare(target, binding)
 
 

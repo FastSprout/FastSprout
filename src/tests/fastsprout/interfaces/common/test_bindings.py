@@ -1,6 +1,6 @@
 """Interface metadata on native actions."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Generator
 
 from fastsprout.actions import action
 from fastsprout.core import Depends
@@ -184,6 +184,42 @@ async def test_declaring_an_async_generator_resolves_dependencies() -> None:
 def test_declaring_an_existing_async_generator_keeps_it() -> None:
     # given
     async def values() -> AsyncIterator[int]:
+        yield 7
+
+    first = Binding()
+    second = Binding()
+    declared = declare_action(values, first)
+
+    # when
+    redeclared = declare_action(declared, second)
+
+    # then
+    assert redeclared is declared
+    assert list(bindings(redeclared)) == [second, first]
+
+
+def test_declaring_a_sync_generator_resolves_dependencies() -> None:
+    # given
+    def provide() -> int:
+        return 7
+
+    def values(value: int = Depends(provide)) -> Generator[int, None, None]:
+        yield value
+
+    binding = Binding()
+
+    # when
+    declared = declare_action(values, binding)
+    result = list(declared())
+
+    # then
+    assert result == [7]
+    assert list(bindings(declared)) == [binding]
+
+
+def test_declaring_an_existing_sync_generator_keeps_it() -> None:
+    # given
+    def values() -> Generator[int, None, None]:
         yield 7
 
     first = Binding()
