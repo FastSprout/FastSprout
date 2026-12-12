@@ -1,6 +1,13 @@
 """Shared contracts and metadata for interfaces."""
 
-from .declaration import Binding, Operation, bindings, declare, operation
+from .declaration import (
+    Binding,
+    Operation,
+    bindings,
+    declare,
+    declare_action,
+    operation,
+)
 from .protocols import ModuleSelectionable
 
 __all__ = [
@@ -9,5 +16,6 @@ __all__ = [
     "Operation",
     "bindings",
     "declare",
+    "declare_action",
     "operation",
 ]

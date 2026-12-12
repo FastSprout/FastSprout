@@ -1,7 +1,9 @@
 """Metadata attached to native actions without importing a transport."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from enum import StrEnum, auto
+from importlib import import_module
+from inspect import iscoroutinefunction
 
 __all__ = [
     "BINDINGS",
@@ -10,6 +12,7 @@ __all__ = [
     "OperationBinding",
     "bindings",
     "declare",
+    "declare_action",
     "operation",
 ]
 
@@ -51,6 +54,15 @@ def declare[T](target: T, binding: Binding) -> T:
     current = vars(target).get(BINDINGS, ())
     setattr(target, BINDINGS, (binding, *current))
     return target
+
+
+def declare_action[**P, R](
+    target: Callable[P, Awaitable[R]], binding: Binding
+) -> Callable[P, Awaitable[R]]:
+    """Attach interface metadata to an async action."""
+    if iscoroutinefunction(target):
+        target = import_module("fastsprout.actions.action").action(target)
+    return declare(target, binding)
 
 
 def operation[T](value: Operation) -> Callable[[T], T]:
