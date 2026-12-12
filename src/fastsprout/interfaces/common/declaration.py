@@ -11,13 +11,15 @@ from inspect import (
     isfunction,
     isgeneratorfunction,
 )
-from typing import overload
+from typing import NamedTuple, overload
 
 from .implementation.method_annotations import group_members
 
 __all__ = [
     "BINDINGS",
+    "ActionGroup",
     "Binding",
+    "BoundAction",
     "Operation",
     "OperationBinding",
     "bindings",
@@ -47,6 +49,24 @@ class Operation(StrEnum):
 class OperationBinding(Binding):
     def __init__(self, value: Operation) -> None:
         self.value = value
+
+
+class ActionGroup(NamedTuple):
+    name: str
+    members: int
+    identity: int
+    crud: bool = False
+
+
+class BoundAction(NamedTuple):
+    """The native callable and metadata visible to a transport."""
+
+    action: Callable[..., object]
+    name: str
+    groups: tuple[ActionGroup, ...]
+    bindings: tuple[Binding, ...]
+    group_bindings: tuple[Binding, ...] = ()
+    read_module_major: Callable[[], int | None] | None = None
 
 
 def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:

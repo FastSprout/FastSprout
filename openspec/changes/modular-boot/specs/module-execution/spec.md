@@ -59,7 +59,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** an existing interface-declared generator retains its declaration
 
 ### Requirement: Ready adapters register declared capabilities automatically
-Ready adapters SHALL register the matching declarations of their explicitly included modules' public capabilities. Registration SHALL derive callable inputs, outputs, and descriptions from the existing action contracts. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
+Modular SHALL select the native actions exposed by the explicitly included modules. Boot SHALL pass only those bound actions and their declarations to interface adapters, without passing a host, facade, or settings. Each adapter SHALL register its matching declarations and use the shared action contract to read callable inputs, outputs, and descriptions. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 
 #### Scenario: A web adapter registers an included module
 - **WHEN** web includes catalog and Boot runs the configured adapter

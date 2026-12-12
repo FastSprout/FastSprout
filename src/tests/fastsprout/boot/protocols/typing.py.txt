@@ -4,6 +4,7 @@ from typing import assert_type
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Adapterable, Bootable, Hostable
+from fastsprout.interfaces.common import ActionAdapterable
 from fastsprout.core import DependencyInjector
 from fastsprout.modular import Facadeable, Module, Moduleable
 
@@ -95,7 +96,7 @@ class WrongSelectionAdapter:
 
 
 class IndependentBoot:
-    def __init__(self, *adapters: Adapterable) -> None:
+    def __init__(self, *adapters: Adapterable | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]) -> None:
         self.adapters = adapters
 
     async def run(self) -> None:

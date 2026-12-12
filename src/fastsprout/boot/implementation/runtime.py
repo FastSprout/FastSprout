@@ -1,8 +1,8 @@
 """Compose adapter selections into a shared module lifetime."""
 
 import asyncio
-from collections.abc import Callable, Sequence
-from contextlib import AsyncExitStack
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from pydantic_settings import BaseSettings
 
@@ -15,15 +15,19 @@ from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends.bindings import dependency_bindings
 from fastsprout.core.depends.providers import separate_providers
 from fastsprout.core.depends.scope import separate_invocations
+from fastsprout.interfaces.common import ActionAdapterable, BoundAction
 from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import (
     ensure_module_inactive,
     open_facade,
 )
+from fastsprout.modular.implementation.exposure import public_actions
 
 from .discovery import ModuleGraph
 
 __all__ = ["Boot"]
+
+type ActionAdapter = ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
 
 
 class HostAccessError(FastSproutError, RuntimeError):
@@ -94,11 +98,43 @@ async def activate(
     host.register(module.facade, public)
 
 
+async def run_adapter(
+    adapter: Adapterable | ActionAdapter,
+    host: CompositionHostable,
+    graph: ModuleGraphable,
+) -> None:
+    if isinstance(adapter, ActionAdapterable):
+        await adapter.run_actions(bound_actions(adapter, host, graph))
+    else:
+        await adapter(host)
+
+
+def bound_actions(
+    adapter: ActionAdapter,
+    host: CompositionHostable,
+    graph: ModuleGraphable,
+) -> tuple[BoundAction, ...]:
+    return tuple(
+        action
+        for module in adapter.modules
+        for action in public_actions(
+            host.get(module.facade),
+            module.facade,
+            graph.distribution(module.facade),
+        )
+    )
+
+
 async def run_adapters(
-    adapters: Sequence[Adapterable], host: CompositionHostable
+    adapters: Sequence[Adapterable | ActionAdapter],
+    host: CompositionHostable,
+    graph: ModuleGraphable,
 ) -> None:
     async with asyncio.TaskGroup() as group:
-        pending = {group.create_task(adapter(host)) for adapter in adapters}
+        pending = {
+            group.create_task(run_adapter(adapter, host, graph))
+            for adapter in adapters
+        }
         while pending:
             done, pending = await asyncio.wait(
                 pending, return_when=asyncio.FIRST_COMPLETED
@@ -109,41 +145,57 @@ async def run_adapters(
                     await task
 
 
+@asynccontextmanager
+async def activate_modules(
+    adapters: Sequence[Adapterable | ActionAdapter],
+) -> AsyncIterator[tuple[Host, ModuleGraphable]]:
+    host = Host()
+    graph: ModuleGraphable = ModuleGraph(
+        tuple(module for adapter in adapters for module in adapter.modules)
+    )
+    modules = graph.order()
+    for module in modules:
+        ensure_module_inactive(module.facade)
+    async with AsyncExitStack() as resources:
+        resources.callback(host.facades.clear)
+        try:
+            for module in modules:
+                await activate(
+                    module,
+                    host,
+                    resources,
+                    graph.dependencies(module.facade),
+                    graph.undeclared(module.facade),
+                )
+            host.active = True
+            with (
+                separate_invocations(),
+                dependency_bindings(None),
+                separate_providers(),
+            ):
+                yield host, graph
+        finally:
+            host.active = False
+
+
 class Boot:
     """Run adapters over one activation of each selected module."""
 
-    def __init__(self, *adapters: Adapterable) -> None:
-        self.adapters: Sequence[Adapterable] = adapters
+    def __init__(self, *adapters: Adapterable | ActionAdapter) -> None:
+        self.adapters: Sequence[Adapterable | ActionAdapter] = adapters
 
     async def run(self) -> None:
-        host = Host()
-        graph: ModuleGraphable = ModuleGraph(
-            tuple(
-                module
-                for adapter in self.adapters
-                for module in adapter.modules
+        async with activate_modules(self.adapters) as (host, graph):
+            await run_adapters(self.adapters, host, graph)
+
+    @asynccontextmanager
+    async def action_scope(
+        self, adapter: ActionAdapter, /
+    ) -> AsyncIterator[tuple[BoundAction, ...]]:
+        """Keep a single adapter's modules active in an external server's lifespan."""
+        if len(self.adapters) != 1 or self.adapters[0] is not adapter:
+            raise FastSproutError(
+                "An external server needs its own Boot(adapter)"
             )
-        )
-        modules = graph.order()
-        for module in modules:
-            ensure_module_inactive(module.facade)
-        async with AsyncExitStack() as resources:
-            resources.callback(host.facades.clear)
-            try:
-                for module in modules:
-                    await activate(
-                        module,
-                        host,
-                        resources,
-                        graph.dependencies(module.facade),
-                        graph.undeclared(module.facade),
-                    )
-                host.active = True
-                with (
-                    separate_invocations(),
-                    dependency_bindings(None),
-                    separate_providers(),
-                ):
-                    await run_adapters(self.adapters, host)
-            finally:
-                host.active = False
+        async with activate_modules(self.adapters) as (host, graph):
+            yield bound_actions(adapter, host, graph)

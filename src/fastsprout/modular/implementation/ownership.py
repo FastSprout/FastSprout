@@ -27,9 +27,13 @@ if sys.version_info >= (3, 14):  # pragma: no cover
 
 __all__ = [
     "bind_public_member",
+    "class_members",
+    "declared_fields",
     "facade_annotations",
     "has_native_receiver",
+    "is_native_group",
     "is_public_capability",
+    "is_typed_property",
 ]
 
 
@@ -37,6 +41,26 @@ def facade_annotations(
     owner: type[object] | Callable[..., object],
 ) -> Mapping[str, object]:
     return read_annotations(owner)
+
+
+def declared_fields(facade: object) -> dict[str, None]:
+    fields: dict[str, None] = {}
+    for base in type(facade).__mro__:
+        annotations = facade_annotations(base)
+        fields.update(
+            dict.fromkeys(
+                name for name in annotations if not name.startswith("_")
+            )
+        )
+    return fields
+
+
+def is_typed_property(member: object) -> bool:
+    return (
+        isinstance(member, property)
+        and member.fget is not None
+        and "return" in facade_annotations(member.fget)
+    )
 
 
 def is_native_group(member: object) -> bool:
