@@ -53,6 +53,10 @@ for backlog settings. Delivery starts in queue order and runs concurrently;
 `await queue.join()` waits for delivery to finish. `await broker.stop()` cancels
 unfinished work and stops the queue consumer.
 
+`AsyncQueueBroker(semaphore=asyncio.Semaphore(4))` limits concurrent event
+deliveries. A handler that waits for another event on the same broker also
+occupies a permit, so allow enough permits for nested events or omit the limit.
+
 - [In-memory example](../learn/examples/events/4-brokers/1-in-memory.md)
 - [Async queue example](../learn/examples/events/4-brokers/2-async-queue.md)
 
