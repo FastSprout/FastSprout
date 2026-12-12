@@ -9,9 +9,12 @@ import pytest
 
 from fastsprout.core import Depends
 from fastsprout.core.depends.invocation import (
+    is_sync_action,
     stream_dependencies,
+    sync_dependencies,
     sync_generator_dependencies,
 )
+from fastsprout.core.depends.stream_action import StaticStreamAction
 
 
 class StreamResources:
@@ -24,6 +27,42 @@ class StreamResources:
             yield 7
         finally:
             self.events.append("close")
+
+
+def test_sync_action_marker_distinguishes_wrapped_callables() -> None:
+    # given
+    def plain() -> int:
+        return 7
+
+    # when
+    wrapped = sync_dependencies(plain)
+
+    # then
+    assert is_sync_action(wrapped)
+    assert not is_sync_action(plain)
+    assert not is_sync_action(object())
+
+
+async def test_reused_static_stream_keeps_its_original_owner() -> None:
+    # given
+    async def values() -> AsyncGenerator[int, None]:
+        yield 7
+
+    class First:
+        stream = StaticStreamAction(values)
+
+    bound = First().stream
+
+    class Second:
+        stream = StaticStreamAction(bound)
+
+    # when
+    reused = Second().stream
+    result = [value async for value in reused()]
+
+    # then
+    assert reused is bound
+    assert result == [7]
 
 
 def test_consumer_error_reaches_synchronous_generator() -> None:

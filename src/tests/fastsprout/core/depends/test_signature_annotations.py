@@ -6,6 +6,7 @@ import pytest
 
 from fastsprout.core import Depends
 from fastsprout.core.depends import inject_depends
+from fastsprout.core.depends.annotations import signature_hints
 
 
 @pytest.mark.asyncio
@@ -70,3 +71,17 @@ async def test_callable_instance_signature_drives_dependency_injection() -> (
 
     # then
     assert provider(*bound.args, **bound.kwargs) == "resolved"
+
+
+def test_partial_annotations_resolve_from_the_original_function() -> None:
+    # given
+    def original(prefix: str, value: int) -> str:
+        return prefix * value
+
+    provider = partial(original, "x")
+
+    # when
+    hints = signature_hints(provider, provider, signature(provider))
+
+    # then
+    assert hints == {"prefix": str, "value": int, "return": str}
