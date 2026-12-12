@@ -1,10 +1,5 @@
 """Public module capabilities independent of the facade implementation."""
 
-from typing import Protocol
+from fastsprout.interfaces.common.protocols.facadeable import Facadeable
 
 __all__ = ["Facadeable"]
-
-
-class Facadeable(Protocol):
-    @classmethod
-    def __help__(cls) -> str: ...

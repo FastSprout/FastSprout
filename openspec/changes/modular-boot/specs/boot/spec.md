@@ -13,6 +13,7 @@ Each adapter SHALL accept `include(*modules)` to select the modules it exposes. 
 - **WHEN** an interface implements the common selection protocol
 - **THEN** it can declare the type it selects without importing Modular into Common
 - **AND** Boot's adapter contract retains its typed module selection
+- **AND** the reusable selection implementation exposes concrete module types at runtime
 
 #### Scenario: Web exposes two modules while MCP exposes one
 - **WHEN** web includes an unpacked collection of catalog and orders modules and MCP includes only catalog

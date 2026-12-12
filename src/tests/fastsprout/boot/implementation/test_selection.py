@@ -1,8 +1,21 @@
 """Adapter selection stores declarations without configuring them."""
 
+from typing import get_type_hints
+
+import pytest
+from pydantic_settings import BaseSettings
+
+import fastsprout.interfaces.common as common
 from fastsprout.boot.implementation import ModuleSelection
 from fastsprout.core import DependencyInjector
-from fastsprout.modular import Facade, Module
+from fastsprout.interfaces.common import ModuleSelection as CommonSelection
+from fastsprout.interfaces.common.protocols.facadeable import (
+    Facadeable as CommonFacadeable,
+)
+from fastsprout.interfaces.common.protocols.moduleable import (
+    Moduleable as CommonModuleable,
+)
+from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 
 class Public(Facade):
@@ -14,6 +27,28 @@ class OtherPublic(Facade):
 
 
 class TestModuleSelection:
+    def test_unknown_common_attribute_is_rejected(self) -> None:
+        # given
+        missing = "missing_export"
+
+        # when / then
+        with pytest.raises(AttributeError):
+            getattr(common, missing)
+
+    def test_annotations_are_concrete_at_runtime(self) -> None:
+        # given
+        expected = Moduleable[Facadeable, BaseSettings]
+
+        # when
+        annotations = get_type_hints(ModuleSelection.include)
+        common = get_type_hints(CommonSelection.include)
+
+        # then
+        assert annotations["modules"] == expected
+        assert common["modules"] == expected
+        assert CommonFacadeable is Facadeable
+        assert CommonModuleable is Moduleable
+
     def test_unpacked_module_selections_are_passive_and_independent(
         self,
     ) -> None:

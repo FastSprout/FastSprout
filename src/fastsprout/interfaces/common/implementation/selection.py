@@ -4,7 +4,8 @@ from collections.abc import Sequence
 
 from pydantic_settings import BaseSettings
 
-from fastsprout.modular import Facadeable, Moduleable
+from ..protocols.facadeable import Facadeable
+from ..protocols.moduleable import Moduleable
 
 __all__ = ["ModuleSelection"]
 
