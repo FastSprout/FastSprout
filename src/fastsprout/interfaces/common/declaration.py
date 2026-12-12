@@ -64,23 +64,47 @@ def declare[T](target: T, binding: Binding) -> T:
     return target
 
 
+def discard_copied_bindings(source: object, prepared: object) -> None:
+    copied = vars(source).get(BINDINGS)
+    if prepared is not source and copied is not None:
+        if vars(prepared).get(BINDINGS) is copied:
+            vars(prepared).pop(BINDINGS)
+
+
+def prepare_group_member(member: object) -> object:
+    static = isinstance(member, staticmethod)
+    function = member.__func__ if static else member
+    if (
+        not isfunction(function)
+        or iscoroutinefunction(function)
+        or isasyncgenfunction(function)
+    ):
+        return member
+    invocation = import_module("fastsprout.core.depends.invocation")
+    prepare = (
+        invocation.sync_generator_dependencies
+        if isgeneratorfunction(function)
+        else invocation.sync_dependencies
+    )
+    prepared = prepare(function, receiver=not static)
+    discard_copied_bindings(function, prepared)
+    if static:
+        prepared = invocation.SyncFunctionAction(prepared)
+        if inherited := vars(member).get(BINDINGS, ()):
+            vars(prepared)[BINDINGS] = inherited
+    return prepared
+
+
 def prepare_group[T](target: type[T]) -> type[T]:
     actions = import_module("fastsprout.actions.action")
     if issubclass(target, actions.Action):
         return target
     if vars(target).get("__action_group__") is not True:
         target = actions.action(target)
-    invocation = import_module("fastsprout.core.depends.invocation")
     for name, member in group_members(target):
-        if isfunction(member) and not (
-            iscoroutinefunction(member) or isasyncgenfunction(member)
-        ):
-            prepare = (
-                invocation.sync_generator_dependencies
-                if isgeneratorfunction(member)
-                else invocation.sync_dependencies
-            )
-            setattr(target, name, prepare(member, receiver=True))
+        prepared = prepare_group_member(member)
+        if prepared is not member:
+            setattr(target, name, prepared)
     return target
 
 
@@ -120,7 +144,9 @@ def declare_action(target: object, binding: Binding) -> object:
             if isgeneratorfunction(target)
             else invocation.sync_dependencies
         )
-        target = prepare(target)
+        source = target
+        target = prepare(source)
+        discard_copied_bindings(source, target)
     return declare(target, binding)
 
 

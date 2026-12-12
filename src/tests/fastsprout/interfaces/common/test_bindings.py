@@ -12,6 +12,7 @@ from fastsprout.interfaces.common import (
     Binding,
     Operation,
     bindings,
+    declare,
     declare_action,
     operation,
 )
@@ -23,6 +24,10 @@ class SyncGroupable(Protocol):
     def inherited(self) -> str: ...
 
     def overridden(self) -> str: ...
+
+    def sync_static(self) -> str: ...
+
+    def sync_static_stream(self) -> Generator[str, None, None]: ...
 
     def sync_stream(self) -> Generator[str, None, None]: ...
 
@@ -255,7 +260,12 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         label: str = "default"
 
     namespace = ModuleType("sync_group_example")
-    namespace.__dict__.update(Depends=Depends, Settings=Settings)
+    namespace.__dict__.update(
+        Depends=Depends,
+        Settings=Settings,
+        operation=operation,
+        Operation=Operation,
+    )
     exec(
         "def inherited(this, settings: Settings = Depends()):\n"
         "    return settings.label\n"
@@ -263,6 +273,13 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
         "    inherited = inherited\n"
         "    def overridden(self, settings: Settings = Depends()):\n"
         "        return 'base ' + settings.label\n"
+        "    @operation(Operation.QUERY)\n"
+        "    @staticmethod\n"
+        "    def sync_static(settings: Settings = Depends()):\n"
+        "        return settings.label\n"
+        "    @staticmethod\n"
+        "    def sync_static_stream(settings: Settings = Depends()):\n"
+        "        yield settings.label\n"
         "class Group(Base):\n"
         "    def overridden(self, settings: Settings = Depends()):\n"
         "        return 'group ' + settings.label\n"
@@ -284,11 +301,68 @@ async def test_declared_sync_group_uses_its_module_settings() -> None:
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         inherited = catalog.group.inherited()
         overridden = catalog.group.overridden()
+        static = catalog.group.sync_static()
+        static_values = list(catalog.group.sync_static_stream())
         sync_values = list(catalog.group.sync_stream())
         async_values = [value async for value in catalog.group.async_stream()]
+    metadata = list(bindings(vars(group_type)["sync_static"]))
 
     # then
     assert inherited == "catalog"
     assert overridden == "group catalog"
+    assert static == "catalog"
+    assert static_values == ["catalog"]
     assert sync_values == ["catalog"]
     assert async_values == ["catalog"]
+    assert group_type.sync_static() == "default"
+    assert len(metadata) == 1
+    assert isinstance(metadata[0], OperationBinding)
+    assert metadata[0].value == Operation.QUERY
+
+
+def test_static_method_keeps_only_explicit_bindings() -> None:
+    # given
+    binding = Binding()
+
+    def mark[T](target: T) -> T:
+        return declare(target, binding)
+
+    class Group:
+        @staticmethod
+        @mark
+        @mark
+        def find() -> int:
+            return 7
+
+    # when
+    declared = declare_action(Group, Binding())
+    result = declared().find()
+    metadata = list(bindings(vars(declared)["find"]))
+
+    # then
+    assert result == 7
+    assert metadata == [binding, binding]
+
+
+def test_sync_action_keeps_only_explicit_bindings() -> None:
+    # given
+    binding = Binding()
+
+    def mark[T](target: T) -> T:
+        return declare(target, binding)
+
+    @mark
+    @mark
+    def find() -> int:
+        return 7
+
+    interface = Binding()
+
+    # when
+    declared = declare_action(find, interface)
+    result = declared()
+    metadata = list(bindings(declared))
+
+    # then
+    assert result == 7
+    assert metadata == [interface, binding, binding]
