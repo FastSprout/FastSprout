@@ -1,5 +1,7 @@
 """Individual facade actions use their owning module's settings."""
 
+from collections.abc import Awaitable, Callable
+
 import pytest
 from pydantic_settings import BaseSettings
 
@@ -45,21 +47,23 @@ async def test_class_action_uses_its_module_settings(
     async with Module(LabelPublic, Settings(value="owner")) as facade:
         read = facade.read
 
-        class Consumer(Facade):
-            @action
-            async def direct(
-                self, settings: Settings = Depends()
-            ) -> tuple[str, str]:
-                return (await read(payload)).value, settings.value
+        @action
+        async def read_direct(
+            settings: Settings = Depends(),
+        ) -> tuple[str, str]:
+            return (await read(payload)).value, settings.value
 
-            @action
-            async def injected(
-                self,
-                payload: Label,
-                result: Label = Depends(read),
-                settings: Settings = Depends(),
-            ) -> tuple[str, str]:
-                return result.value, settings.value
+        @action
+        async def read_injected(
+            payload: Label,
+            result: Label = Depends(read),
+            settings: Settings = Depends(),
+        ) -> tuple[str, str]:
+            return result.value, settings.value
+
+        class Consumer(Facade):
+            direct: Callable[[], Awaitable[tuple[str, str]]] = read_direct
+            injected: Callable[[Label], Awaitable[tuple[str, str]]] = read_injected
 
         async with Module(Consumer, Settings(value="consumer")) as consumer:
             if as_dependency:

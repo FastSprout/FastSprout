@@ -37,10 +37,12 @@ async def test_consumer_provider_cannot_replace_a_bound_action() -> None:
         injector.dependency_overrides[unwrap(execute)] = replacement
 
     async def consume(bound: Callable[[], Awaitable[str]]) -> str:
+        @action
+        async def read_value(value: str = Depends(bound)) -> str:
+            return value
+
         class Consumer(Facade):
-            @action
-            async def read(self, value: str = Depends(bound)) -> str:
-                return value
+            read: Callable[[], Awaitable[str]] = read_value
 
         async with Module(Consumer, configure=configure) as consumer:
             return await consumer.read()
@@ -85,22 +87,25 @@ async def test_partial_action_keeps_owner_for_dependencies() -> None:
         resolved.append(settings.value)
         return settings.value
 
+    @action
+    async def read_source(
+        prefix: str,
+        settings: "Settings" = Depends(),
+        value: str = Depends(source),
+    ) -> str:
+        assert settings.value == value
+        return prefix + value
+
     class Source(Facade):
-        @action
-        async def run(
-            self,
-            prefix: str,
-            settings: "Settings" = Depends(),
-            value: str = Depends(source),
-        ) -> str:
-            assert settings.value == value
-            return prefix + value
+        run: Callable[[str], Awaitable[str]] = read_source
 
     async def consume(bound: Callable[[], Awaitable[str]]) -> str:
+        @action
+        async def read_value(value: str = Depends(bound)) -> str:
+            return value
+
         class Consumer(Facade):
-            @action
-            async def read(self, value: str = Depends(bound)) -> str:
-                return value
+            read: Callable[[], Awaitable[str]] = read_value
 
         async with Module(Consumer, Settings(value="consumer")) as consumer:
             return await consumer.read()
