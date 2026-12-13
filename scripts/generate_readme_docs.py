@@ -30,7 +30,7 @@ LEARN_DIR = ROOT / "docs/learn/examples"
 
 README_BRAND = (
     "# FastSprout\n\n"
-    '<img src="https://raw.githubusercontent.com/FastSprout/fastsprout/development/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
+    '<img src="https://fastsprout.dev/dev/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
     "**Typed building blocks for Python backends.**\n\n"
 )
 DOCS_BRAND = (
@@ -45,7 +45,7 @@ project_readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if not project_readme.startswith(README_BRAND):
     raise ValueError("README.md brand header changed")
 home = project_readme[len(README_BRAND) :].replace(
-    "[Runnable examples](https://github.com/FastSprout/fastsprout/tree/development/examples)",
+    "[Runnable examples](https://fastsprout.dev/dev/learn/examples/)",
     "[Runnable examples](learn/examples/index.md)",
 )
 home = home.replace(
