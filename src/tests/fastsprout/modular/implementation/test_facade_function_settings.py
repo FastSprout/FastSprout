@@ -1,14 +1,22 @@
 """One native function can serve independent facade activations."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
+from inspect import getattr_static
 
 import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
 from fastsprout.core import Depends, FastSproutError
+from fastsprout.core.depends.invocation import sync_dependencies
+from fastsprout.interfaces.common import (
+    Binding,
+    bindings,
+    declare,
+    declare_action,
+)
 from fastsprout.modular import Facade, Module
 
 
@@ -84,3 +92,141 @@ async def test_bound_action_is_not_a_public_action_of_another_module(
                 pytest.fail("A foreign action was re-exported")
 
         assert await catalog.label() == "catalog"
+
+
+async def test_standalone_sync_action_uses_its_facade_module() -> None:
+    # given
+    def value(settings: Settings = Depends()) -> str:
+        return settings.label
+
+    read = declare_action(value, Binding())
+
+    class Catalog(Facade):
+        label: Callable[[], str] = read
+
+    class Archive(Catalog):
+        pass
+
+    # when
+    async with (
+        Module(Catalog, Settings(label="catalog")) as catalog,
+        Module(Archive, Settings(label="archive")) as archive,
+    ):
+        saved = catalog.label
+        results = saved(), archive.label()
+
+        class Foreign(Facade):
+            label: Callable[[], str] = saved
+
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Foreign):
+                pass
+
+    # then
+    assert results == ("catalog", "archive")
+    with pytest.raises(FastSproutError, match="closed"):
+        saved()
+
+
+async def test_structural_facade_exposes_a_sync_action() -> None:
+    # given
+    def value(settings: Settings = Depends()) -> str:
+        return settings.label
+
+    read = declare_action(value, Binding())
+
+    class Catalog:
+        label: Callable[[], str] = read
+
+        @classmethod
+        def __help__(cls) -> str:
+            return "Catalog"
+
+    # when
+    async with Module(Catalog, Settings(label="owned")) as catalog:
+        saved = catalog.label
+        result = saved()
+
+    # then
+    assert result == "owned"
+    with pytest.raises(FastSproutError, match="closed"):
+        saved()
+
+
+def test_sync_action_preserves_declarations_and_direct_calls() -> None:
+    # given
+    def value() -> str:
+        return "ok"
+
+    binding = Binding()
+    read = declare_action(value, binding)
+    read = declare(read, binding)
+
+    class Catalog(Facade):
+        label: Callable[[], str] = read
+
+    # when
+    result = Catalog().label()
+    declarations = tuple(bindings(getattr_static(Catalog, "label")))
+
+    # then
+    assert result == "ok"
+    assert declarations == (binding, binding)
+
+
+async def test_sync_action_implemented_in_facade_is_rejected() -> None:
+    # given
+    def expose(target: Callable[..., str]) -> Callable[..., str]:
+        return declare_action(target, Binding())
+
+    class Catalog(Facade):
+        @expose
+        def label(self) -> str:
+            return "invalid"
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        async with Module(Catalog):
+            pass
+
+    # then
+    assert "Catalog.label implements a facade action" in str(error.value)
+
+
+async def test_sync_action_needs_no_interface_binding() -> None:
+    # given
+    def value(settings: Settings = Depends()) -> str:
+        return settings.label
+
+    read = sync_dependencies(value)
+
+    class Catalog(Facade):
+        label: Callable[[], str] = read
+
+    # when
+    async with Module(Catalog, Settings(label="owned")) as catalog:
+        result = catalog.label()
+
+    # then
+    assert result == "owned"
+
+
+async def test_facade_exposes_a_standalone_sync_generator() -> None:
+    # given
+    def values(settings: Settings = Depends()) -> Iterator[str]:
+        yield settings.label
+
+    stream = declare_action(values, Binding())
+
+    class Catalog(Facade):
+        rows: Callable[[], Iterator[str]] = stream
+
+    # when
+    async with Module(Catalog, Settings(label="owned")) as catalog:
+        saved = catalog.rows
+        result = list(saved())
+
+    # then
+    assert result == ["owned"]
+    with pytest.raises(FastSproutError, match="closed"):
+        list(saved())

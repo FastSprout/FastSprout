@@ -34,7 +34,7 @@ from fastsprout.core.depends.scope import (
 from ..protocols import Facadeable, Moduleable
 from .facade import (
     Facade,
-    prepare_facade_streams,
+    prepare_facade_members,
     resolve_facade_fields,
     validate_facade_actions,
 )
@@ -248,7 +248,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
                     f"Module provider for {module.facade.__qualname__} "
                     f"returned {type(facade).__qualname__}"
                 )
-            prepare_facade_streams(type(facade))
+            prepare_facade_members(type(facade))
             validate_facade_actions(type(facade))
             await resolve_facade_fields(facade, injector)
             bind_facade_providers(facade, provider)

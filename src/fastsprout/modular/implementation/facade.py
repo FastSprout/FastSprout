@@ -14,7 +14,10 @@ from typing import ClassVar, get_origin, get_type_hints
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
-from fastsprout.core.depends.invocation import is_sync_action
+from fastsprout.core.depends.invocation import (
+    SyncFunctionAction,
+    is_sync_action,
+)
 from fastsprout.core.depends.providers import group_provider
 from fastsprout.interfaces.common import bindings
 from fastsprout.interfaces.common.declaration import prepare_static_stream
@@ -27,7 +30,7 @@ from .ownership import (
 
 __all__ = [
     "Facade",
-    "prepare_facade_streams",
+    "prepare_facade_members",
     "resolve_facade_fields",
     "validate_facade_actions",
 ]
@@ -115,13 +118,15 @@ async def resolve_facade_fields(
             setattr(facade, name, await injector.aresolve(marker, hint))
 
 
-def prepare_facade_streams(facade: type[object]) -> None:
+def prepare_facade_members(facade: type[object]) -> None:
     for base in facade.__mro__:
         for name, member in vars(base).items():
             if (
                 name.startswith("_")
-                or not isasyncgenfunction(member)
-                or not any(bindings(member))
+                or not (
+                    (isfunction(member) and is_sync_action(member))
+                    or (isasyncgenfunction(member) and any(bindings(member)))
+                )
             ):
                 continue
             source = unwrap(
@@ -129,7 +134,12 @@ def prepare_facade_streams(facade: type[object]) -> None:
                 stop=lambda value, owner=base: is_facade_method(value, owner),
             )
             if not is_facade_method(source, base):
-                setattr(base, name, prepare_static_stream(member))
+                prepared = (
+                    prepare_static_stream(member)
+                    if isasyncgenfunction(member)
+                    else SyncFunctionAction(member)
+                )
+                setattr(base, name, prepared)
 
 
 class Facade:
@@ -137,7 +147,7 @@ class Facade:
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        prepare_facade_streams(cls)
+        prepare_facade_members(cls)
 
     def __getattribute__(self, name: str) -> object:
         member = super().__getattribute__(name)
