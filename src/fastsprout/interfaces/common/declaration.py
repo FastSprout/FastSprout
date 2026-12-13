@@ -29,6 +29,7 @@ __all__ = [
     "declare",
     "declare_action",
     "operation",
+    "prepare_static_stream",
 ]
 
 BINDINGS = "__interface_bindings__"
@@ -123,6 +124,21 @@ def discard_copied_bindings(source: object, prepared: object) -> None:
             vars(prepared).pop(BINDINGS)
 
 
+def prepare_static_stream(function: Callable[..., object]) -> object:
+    invocation = import_module("fastsprout.core.depends.invocation")
+    stream = import_module("fastsprout.core.depends.stream.action")
+    source = (
+        getattr(function, invocation.STREAM_SOURCE)
+        if stream.is_original_stream(function)
+        and getattr(function, "binding_owner", None) is None
+        else function
+    )
+    result = stream.StaticStreamAction(source)
+    if inherited := local_bindings(function, source):
+        vars(result)[BINDINGS] = inherited
+    return result
+
+
 def prepare_async_group_method(
     member: object, function: Callable[..., object]
 ) -> object:
@@ -162,9 +178,8 @@ def prepare_class_stream(function: Callable[..., object]) -> object:
 
 
 def is_function_action(value: object) -> TypeGuard[FunctionAction[..., object]]:
-    return isinstance(
-        value, import_module("fastsprout.actions.action").FunctionAction
-    )
+    actions = import_module("fastsprout.actions.action")
+    return isinstance(value, actions.FunctionAction)
 
 
 def prepare_class_method[Owner, **P, R](

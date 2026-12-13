@@ -1,5 +1,6 @@
 """Intentionally invalid facades used to test runtime validation."""
 
+from collections.abc import AsyncIterator
 from functools import wraps
 
 from fastsprout.actions import action
@@ -56,3 +57,10 @@ class ClassCatalog(Facade):
     @action
     async def price(cls) -> int:
         return 12
+
+
+class StaticStreamCatalog(Facade):
+    @staticmethod
+    @interface
+    async def price() -> AsyncIterator[int]:
+        yield 12

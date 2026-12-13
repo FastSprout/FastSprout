@@ -114,9 +114,10 @@ class TestFacadeActions:
         # given
         static = invalid_facade("StaticCatalog")
         class_method = invalid_facade("ClassCatalog")
+        static_stream = invalid_facade("StaticStreamCatalog")
 
         # when
-        for facade in (static, class_method):
+        for facade in (static, class_method, static_stream):
             with pytest.raises(FastSproutError) as error:
                 async with Module(facade):
                     pass
