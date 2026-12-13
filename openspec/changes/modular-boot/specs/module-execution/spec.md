@@ -30,6 +30,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains the group's applicable configuration together with its own route and event binding
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
+#### Scenario: An action is bound before another interface declaration is added
+- **WHEN** an interface reads both the source action and an earlier bound callable
+- **THEN** each explicit declaration is reported once, including a declaration added after binding
+- **AND** two explicit uses of the same binding object are still reported separately
+
 #### Scenario: A group annotation uses Python class scope
 - **WHEN** a deferred method annotation resolves a name in its class
 - **THEN** interface declaration preserves Python's resolution and its errors

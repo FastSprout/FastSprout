@@ -34,13 +34,19 @@ __all__ = [
 ]
 
 BINDINGS = "__interface_bindings__"
-COPIED_BINDINGS = "__interface_copied_bindings__"
 
 
 class Binding:
     """Base for passive transport metadata."""
 
     __slots__ = ()
+
+
+class Declaration:
+    __slots__ = ("binding",)
+
+    def __init__(self, binding: Binding) -> None:
+        self.binding = binding
 
 
 class Operation(StrEnum):
@@ -75,46 +81,35 @@ class BoundAction(NamedTuple):
     read_module_major: Callable[[], int | None] | None = None
 
 
-def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:
-    if source is wrapped:
-        return ()
-    current = getattr(source, BINDINGS, ())
-    saved = getattr(source, COPIED_BINDINGS, None)
-    if saved is not None and saved[0] == id(source):
-        return current[: -saved[1]] if saved[1] else current
-    inherited = getattr(wrapped, BINDINGS, ())
-    copied = 0
-    for value, original in zip(
-        reversed(current), reversed(inherited), strict=False
-    ):
-        if value is not original:
-            break
-        copied += 1
-    return current[:-copied] if copied else current
+def local_declarations(
+    source: object, wrapped: object
+) -> Iterator[Declaration]:
+    if isinstance(source, type):
+        for base in source.__mro__:
+            yield from vars(base).get(BINDINGS, ())
+        return
+    current: tuple[Declaration, ...] = getattr(source, BINDINGS, ())
+    inherited: tuple[Declaration, ...] = getattr(wrapped, BINDINGS, ())
+    yield from (value for value in current if value not in inherited)
 
 
 def bindings(*sources: object) -> Iterator[Binding]:
     seen: dict[int, object] = {}
+    declared: set[Declaration] = set()
     for source in sources:
         while source is not None and id(source) not in seen:
             seen[id(source)] = source
             wrapped = getattr(source, "__wrapped__", None)
-            if isinstance(source, type):
-                for base in source.__mro__:
-                    yield from vars(base).get(BINDINGS, ())
-            else:
-                yield from local_bindings(source, wrapped)
+            for declaration in local_declarations(source, wrapped):
+                if declaration not in declared:
+                    declared.add(declaration)
+                    yield declaration.binding
             source = wrapped
 
 
 def declare[T](target: T, binding: Binding) -> T:
     current = vars(target).get(BINDINGS, ())
-    wrapped = getattr(target, "__wrapped__", None)
-    saved = vars(target).get(COPIED_BINDINGS)
-    if saved is None or saved[0] != id(target):
-        copied = len(current) - len(local_bindings(target, wrapped))
-        setattr(target, COPIED_BINDINGS, (id(target), copied))
-    setattr(target, BINDINGS, (binding, *current))
+    setattr(target, BINDINGS, (Declaration(binding), *current))
     return target
 
 
@@ -153,7 +148,7 @@ def prepare_static_stream(function: Callable[..., object]) -> object:
         else function
     )
     action = actions.StaticStreamAction(source)
-    if inherited := local_bindings(function, source):
+    if inherited := tuple(local_declarations(function, source)):
         vars(action)[BINDINGS] = inherited
     return action
 
@@ -220,7 +215,7 @@ def prepare_class_method[Owner, **P, R](
         return member
     vars(action)[BINDINGS] = (
         *vars(member).get(BINDINGS, ()),
-        *local_bindings(original, getattr(action, "__wrapped__", None)),
+        *local_declarations(original, getattr(action, "__wrapped__", None)),
     )
     return action
 

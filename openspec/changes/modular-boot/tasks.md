@@ -151,6 +151,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
 - [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
 - [x] 7.1b Read shared wrapped action metadata once while preserving repeated explicit declarations, including repeated use of the same binding object.
+- [x] 7.1b1 Count each explicit Common declaration once across the source and bound callable, even when the callable was captured before a later declaration. Preserve two declarations of the same binding object.
 - [x] 7.1c Prepare inherited async methods and generators in interface groups with module settings and Python receiver binding, without wrapping existing action-group streams twice.
 - [x] 7.1c1 Preserve module settings for synchronous group methods and generators called with their receiver as a keyword argument.
 - [x] 7.1c1a Run declared group and class-action dependencies for methods whose receiver has any valid Python name, without applying those dependencies to standalone functions.

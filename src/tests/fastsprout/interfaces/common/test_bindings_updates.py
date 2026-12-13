@@ -2,6 +2,7 @@
 
 from functools import wraps
 
+from fastsprout.actions import action
 from fastsprout.interfaces.common import Binding, bindings, declare
 
 
@@ -74,3 +75,25 @@ def test_linking_an_already_declared_wrapper_keeps_its_binding() -> None:
 
     # then
     assert list(bindings(wrapper)) == [binding, binding]
+
+
+def test_bound_action_counts_copied_declarations_once() -> None:
+    # given
+    async def find() -> int:
+        return 1
+
+    query = Binding()
+    method = Binding()
+    declared = action(find)
+    declare(declared, query)
+    bound = declared.bind_owner(object())
+    declare(declared, method)
+
+    # when
+    metadata = list(bindings(declared, bound))
+    declare(declared, query)
+    repeated = list(bindings(declared, bound))
+
+    # then
+    assert metadata == [method, query]
+    assert repeated == [query, method, query]
