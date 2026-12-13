@@ -66,6 +66,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7p Report invalid test phase annotations as FastSprout errors while retaining TypeError compatibility.
 - [x] 3.7q Use a FastSprout value error inside identifier validation while preserving Pydantic validation errors.
 - [x] 3.7r Report unavailable LazyAwait special attributes as FastSprout errors while retaining AttributeError behavior.
+- [x] 3.7s Report event bus and in-memory broker configuration and lifecycle errors as FastSprout errors while retaining built-in exception compatibility.
 
 ## 4. Facades, imports, and local B -> A
 

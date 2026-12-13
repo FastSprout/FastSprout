@@ -22,7 +22,12 @@ from fastsprout.core.action import (
     NullableActionable,
     SequenceActionable,
 )
-from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.exceptions import (
+    FastSproutError,
+    FastSproutLookupError,
+    FastSproutModuleNotFoundError,
+    FastSproutValueError,
+)
 from fastsprout.events.backend.protocols import Brokerable
 from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import (
@@ -66,7 +71,7 @@ class InMemoryBroker(Brokerable):
     def native_bus(self) -> "BubusEventBus":
         if not self.registered:
             if NativeBubusEventBus is None:
-                raise ModuleNotFoundError(
+                raise FastSproutModuleNotFoundError(
                     "Install fastsprout[events] for bubus"
                 )
             self.bus = self.bus or NativeBubusEventBus()
@@ -99,7 +104,7 @@ class InMemoryBroker(Brokerable):
         event = event_state.event
         event_id = event.__event_id__
         if event_id in self.states:
-            raise ValueError(f"Event already dispatched: {event_id}")
+            raise FastSproutValueError(f"Event already dispatched: {event_id}")
 
         start: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         tasks: list[asyncio.Task[Any]] = []
@@ -135,7 +140,7 @@ class InMemoryBroker(Brokerable):
         tasks = self.tasks[event_id]
         try:
             if BaseEvent is None:
-                raise ModuleNotFoundError(
+                raise FastSproutModuleNotFoundError(
                     "Install fastsprout[events] for bubus"
                 )
             envelope = BaseEvent[None](
@@ -216,7 +221,9 @@ class InMemoryBroker(Brokerable):
         for event in items:
             state = self.states.get(event.__event_id__)
             if state is None:
-                raise LookupError(f"Event is not published: {event!r}")
+                raise FastSproutLookupError(
+                    f"Event is not published: {event!r}"
+                )
             states.append(state)
         return EventStatesGroup(*states)
 

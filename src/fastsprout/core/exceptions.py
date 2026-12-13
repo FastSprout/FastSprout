@@ -3,6 +3,8 @@ __all__ = [
     "FastSproutAttributeError",
     "FastSproutError",
     "FastSproutLookupError",
+    "FastSproutModuleNotFoundError",
+    "FastSproutRuntimeError",
     "FastSproutTypeError",
     "FastSproutValueError",
 ]
@@ -26,6 +28,14 @@ class FastSproutAttributeError(FastSproutError, AttributeError):
 
 class FastSproutLookupError(FastSproutError, LookupError):
     """A requested item was not found."""
+
+
+class FastSproutModuleNotFoundError(FastSproutError, ModuleNotFoundError):
+    """A required optional dependency is unavailable."""
+
+
+class FastSproutRuntimeError(FastSproutError, RuntimeError):
+    """An operation cannot run in the current state."""
 
 
 class FastSproutValueError(FastSproutError, ValueError):
