@@ -1,6 +1,7 @@
 """Resolve unbound method dependencies without changing Python method binding."""
 
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from inspect import Signature, signature
 from typing import Concatenate
 from weakref import ref
@@ -8,10 +9,16 @@ from weakref import ref
 from fastsprout.core.exceptions import FastSproutError
 
 from .injector import inject_depends
-from .marker import SYNC_METHOD_PROVIDER, DependsClass
+from .marker import METHOD_DEPENDENCY, DependsClass
 from .providers import current_group, current_provider, provider_group
 
-__all__ = ["SyncMethodProvider", "method_receiver", "sync_method"]
+__all__ = [
+    "AsyncGeneratorMethodProvider",
+    "SyncMethodProvider",
+    "async_generator_method",
+    "method_receiver",
+    "sync_method",
+]
 
 
 def method_receiver[T](owner: type[T]) -> T | None:
@@ -64,12 +71,38 @@ class SyncMethodProvider[Owner, **P, R]:
         return self.function(instance, *args, **kwargs)
 
 
+class AsyncGeneratorMethodProvider[Owner, **P, T](
+    SyncMethodProvider[Owner, P, AsyncGenerator[T, None]]
+):
+    async def __call__(
+        self, *args: P.args, **kwargs: P.kwargs
+    ) -> AsyncGenerator[T, None]:
+        owner = self.owner_type()
+        instance = method_receiver(owner)
+        if instance is None:
+            instance = await inject_depends.aresolve(DependsClass(owner), owner)
+        async with asynccontextmanager(
+            lambda: self.function(instance, *args, **kwargs)
+        )() as result:
+            yield result
+
+
+def async_generator_method[Owner, **P, T](
+    function: Callable[Concatenate[Owner, P], AsyncGenerator[T, None]],
+    owner: type[Owner],
+) -> Callable[Concatenate[Owner, P], AsyncGenerator[T, None]]:
+    existing = getattr(function, METHOD_DEPENDENCY, None)
+    if getattr(existing, "function", None) is not function:
+        vars(function)[METHOD_DEPENDENCY] = AsyncGeneratorMethodProvider(
+            function, owner
+        )
+    return function
+
+
 def sync_method[Owner, **P, R](
     function: Callable[Concatenate[Owner, P], R], owner: type[Owner]
 ) -> Callable[Concatenate[Owner, P], R]:
-    existing = getattr(function, SYNC_METHOD_PROVIDER, None)
+    existing = getattr(function, METHOD_DEPENDENCY, None)
     if getattr(existing, "function", None) is not function:
-        vars(function)[SYNC_METHOD_PROVIDER] = SyncMethodProvider(
-            function, owner
-        )
+        vars(function)[METHOD_DEPENDENCY] = SyncMethodProvider(function, owner)
     return function

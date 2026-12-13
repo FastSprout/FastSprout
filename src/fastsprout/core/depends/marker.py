@@ -10,7 +10,7 @@ from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 from .resolver import DependencyResolvable
 
 __all__ = [
-    "SYNC_METHOD_PROVIDER",
+    "METHOD_DEPENDENCY",
     "Depends",
     "DependsClass",
     "FastSproutDepends",
@@ -18,12 +18,12 @@ __all__ = [
     "method_dependency",
 ]
 
-SYNC_METHOD_PROVIDER = "__fastsprout_sync_method_provider__"
+METHOD_DEPENDENCY = "__fastsprout_method_dependency__"
 
 
 def method_dependency(provider: Callable[..., Any]) -> Callable[..., Any]:
     if isfunction(provider):
-        method = getattr(provider, SYNC_METHOD_PROVIDER, None)
+        method = getattr(provider, METHOD_DEPENDENCY, None)
         if callable(method) and getattr(method, "function", None) is provider:
             return method
     return provider

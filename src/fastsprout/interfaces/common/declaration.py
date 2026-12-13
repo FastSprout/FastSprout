@@ -13,7 +13,7 @@ from inspect import (
 )
 from typing import TYPE_CHECKING, NamedTuple, TypeGuard, overload
 
-from fastsprout.core.depends.method import sync_method
+from fastsprout.core.depends.method import async_generator_method, sync_method
 
 from .implementation.method_annotations import group_members
 
@@ -142,22 +142,21 @@ def prepare_static_stream(function: Callable[..., object]) -> object:
 
 
 def prepare_async_group_method(
-    member: object, function: Callable[..., object]
+    member: object, function: Callable[..., object], owner: type[object]
 ) -> object:
     if isinstance(member, staticmethod):
         prepared = prepare_static_async(function)
         vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
         return prepared
-    if iscoroutinefunction(function):
+    if not isasyncgenfunction(function):
         actions = import_module("fastsprout.actions.action.function_action")
         return actions.MethodAction(function)
     invocation = import_module("fastsprout.core.depends.invocation")
     stream = import_module("fastsprout.core.depends.stream.action")
-    return (
-        function
-        if stream.is_original_stream(function)
-        else invocation.stream_dependencies(function, receiver=True)
-    )
+    if stream.is_original_stream(function):
+        return async_generator_method(function, owner)
+    prepared = invocation.stream_dependencies(function, receiver=True)
+    return async_generator_method(prepared, owner)
 
 
 def prepare_static_async(function: Callable[..., object]) -> object:
@@ -215,7 +214,7 @@ def prepare_group_member(member: object, owner: type[object]) -> object:
     static = isinstance(member, staticmethod)
     function = member.__func__ if static else member
     if iscoroutinefunction(function) or isasyncgenfunction(function):
-        return prepare_async_group_method(member, function)
+        return prepare_async_group_method(member, function, owner)
     if not isfunction(function):
         return member
     invocation = import_module("fastsprout.core.depends.invocation")

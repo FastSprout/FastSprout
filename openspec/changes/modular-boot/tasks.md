@@ -59,10 +59,11 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0c Migrate action provider override and class-action ownership tests to separate facade actions, preserving module settings and dependency isolation checks.
 - [ ] 4.0d Check class-method dependencies on an exposed action group: `Depends(Group.method)` currently resolves a different group instance from the one exposed by the facade. Preserve intended dependency and cleanup behavior when migrating the facade dependency tests.
 - [x] 4.0d1 Preserve each receiver when two instances of the same group resolve a method dependency within one invocation; do not reuse the first instance's cached result for the second.
-- [ ] 4.0d2 Resolve an unbound group-method dependency called from a different group to the appropriate exposed instance without guessing when several instances match. Async generator methods remain open.
+- [x] 4.0d2 Resolve an unbound group-method dependency called from a different group to the appropriate exposed instance without guessing when several instances match.
 - [x] 4.0d2a Resolve an unbound async group-method dependency against the unique exposed group, honoring explicit providers and rejecting ambiguity.
 - [x] 4.0d2b Resolve an unbound synchronous group-method dependency against the unique exposed group while preserving Python method and decorator behavior.
 - [x] 4.0d2c Resolve an unbound synchronous generator dependency against the exposed group and preserve yield-resource cleanup and caching.
+- [x] 4.0d2d Resolve an unbound async generator dependency against the exposed group, including async construction and yield-resource cleanup.
 - [x] 4.0g Preserve outer generator decorators without resolving an already-injected stream twice, while still resolving dependencies explicitly declared by a decorator.
 - [ ] 4.0h Bind exposed group actions to their module, reject forwarding them to another module, and release their ownership when activation fails. Support groups with `__slots__` without requiring `__weakref__`.
 - [x] 4.0h1 Bind exposed methods of weak-referenceable groups, including decorated and partial actions, and roll back ownership after a failed activation. Slotted groups remain in 4.0h.
@@ -75,7 +76,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0o Use separate action groups in the direct-module and adapter examples.
 - [x] 4.0o1 Declare Service B's action as a facade field without a forwarding constructor; verify the installed-module flow still resolves its implementation.
 - [x] 4.0p Keep negative facade-action regression cases testable while enforcing the facade-action lint rule on project code and tests.
-- [x] 4.0q Reject public and private facade action methods at activation and report statically detectable declarations in the module boundary linter; keep separately implemented facade fields valid. Cross-group method dependency resolution remains in 4.0d2.
+- [x] 4.0q Reject public and private facade action methods at activation and report statically detectable declarations in the module boundary linter; keep separately implemented facade fields valid. Cross-group method dependencies are covered by 4.0d2.
 - [x] 4.0s Reject a foreign standalone async generator re-exported as an unannotated facade field, including non-callable stream descriptors.
 - [x] 4.0t Expose a separately declared async generator through a facade field without implicit method binding. Preserve module settings, ownership, stream cleanup and repeated interface declarations for inherited and structural facades.
 - [x] 4.0u Expose standalone synchronous actions and generators as facade fields without implicit method binding. Preserve module settings, ownership, direct calls and repeated declarations for structural facades.
