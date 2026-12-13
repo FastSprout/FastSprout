@@ -1,5 +1,7 @@
 # Design
 
+Group dependency-stream implementation and test files in a `stream` package. This is an internal layout change and preserves public imports and runtime behavior.
+
 ## Context
 
 See [proposal.md](proposal.md) for the migration scope and motivation. The five capability deltas retain the existing epic's requirements; they are not a claim that its runtime is implemented.

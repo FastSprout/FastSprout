@@ -14,7 +14,7 @@ from fastsprout.core.depends.invocation import (
     sync_dependencies,
     sync_generator_dependencies,
 )
-from fastsprout.core.depends.stream_action import StaticStreamAction
+from fastsprout.core.depends.stream.action import StaticStreamAction
 
 
 class StreamResources:

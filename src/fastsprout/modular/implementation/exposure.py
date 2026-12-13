@@ -17,7 +17,7 @@ from fastsprout.core.depends.invocation import (
     is_sync_action,
 )
 from fastsprout.core.depends.providers import group_provider
-from fastsprout.core.depends.stream_action import StaticStreamAction
+from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import (
     ActionGroup,

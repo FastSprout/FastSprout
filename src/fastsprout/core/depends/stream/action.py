@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator, AsyncIterable, Callable
 from types import MethodType
 from typing import cast
 
-from .invocation import stream_dependencies
+from ..invocation import stream_dependencies
 
 __all__ = ["ClassStreamAction", "StaticStreamAction"]
 

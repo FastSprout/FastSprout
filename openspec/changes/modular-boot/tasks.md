@@ -68,6 +68,13 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.4 Migrate module_service_a/module_service_b to the accepted API. On Python 3.12–3.14, fresh environments installed FastSprout and B from local wheels, resolved A as B's dependency, and passed all 26 example tests per version with no source checkout on the import path. The tests cover the B -> A quote, concurrent invocation cleanup, and closed facade rejection.
 - [x] 6.5 Review examples for readable default structure and real implementations; verify there are no mandatory ModuleInfo/describe operations, empty layers, .py.example files, shared external startup scripts, or deployment-mode branches.
 
+## Code organization and review
+
+- [x] Group Core dependency-stream implementations and their tests by responsibility without changing runtime behavior.
+- [ ] Group the existing Common partial/source and REST PATCH/exception prototype by responsibility; verify coverage and import boundaries.
+- [ ] Fix prototype CRUD PATCH re-running a `mode="before"` validator for unchanged fields: a stored value of 4 becomes 5 when only another field changes. AutoPATCH remains limited to CRUD services.
+- [ ] Fix the prototype standalone SSE generator exposed as a facade field: on Python 3.14 and FastAPI 0.166 the facade instance is supplied instead of its integer lifespan dependency, in both Boot and external ASGI execution.
+
 ## 7. Application adapters and process separation before 1.0.0 — deferred
 
 - [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.

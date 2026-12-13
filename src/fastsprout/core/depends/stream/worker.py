@@ -33,7 +33,7 @@ from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.core.types.protocols.ables import ACloseable
 
-from .providers import ModuleProvider, current_provider
+from ..providers import ModuleProvider, current_provider
 
 __all__ = [
     "STREAM_SOURCE",

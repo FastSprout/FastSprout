@@ -9,7 +9,7 @@ from fastsprout.core.depends.invocation import (
     stream_dependencies,
     with_dependencies,
 )
-from fastsprout.core.depends.stream_worker import InvocationStream
+from fastsprout.core.depends.stream.worker import InvocationStream
 
 
 async def test_stream_reads_on_demand_and_closes_in_its_worker() -> None:

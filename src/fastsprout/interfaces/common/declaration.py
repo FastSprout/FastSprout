@@ -106,7 +106,7 @@ def discard_copied_bindings(source: object, prepared: object) -> None:
 
 def prepare_static_async(function: Callable[..., object]) -> object:
     if isasyncgenfunction(function):
-        stream = import_module("fastsprout.core.depends.stream_action")
+        stream = import_module("fastsprout.core.depends.stream.action")
         return stream.StaticStreamAction(function)
     actions = import_module("fastsprout.actions.action.function_action")
     return actions.GroupFunctionAction(function)
@@ -114,7 +114,7 @@ def prepare_static_async(function: Callable[..., object]) -> object:
 
 def prepare_class_stream(function: Callable[..., object]) -> object:
     invocation = import_module("fastsprout.core.depends.invocation")
-    stream = import_module("fastsprout.core.depends.stream_action")
+    stream = import_module("fastsprout.core.depends.stream.action")
     source = (
         getattr(function, invocation.STREAM_SOURCE)
         if getattr(function, invocation.STREAM_WRAPPER, None) is function

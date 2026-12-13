@@ -31,7 +31,8 @@ from .injector import inject_depends
 from .marker import DependsClass
 from .providers import current_provider, use_group_provider
 from .scope import async_invocation_scope, stream_invocation_scope
-from .stream_worker import (
+from .stream.sync import SyncInvocationStream
+from .stream.worker import (
     STREAM_SOURCE,
     STREAM_WRAPPER,
     StreamEnd,
@@ -39,7 +40,6 @@ from .stream_worker import (
     isolate_stream,
     stream_children,
 )
-from .sync_stream import SyncInvocationStream
 
 __all__ = [
     "DependencyOwnable",

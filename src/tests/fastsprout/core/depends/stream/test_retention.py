@@ -8,7 +8,7 @@ import pytest
 
 from fastsprout.core import Depends
 from fastsprout.core.depends.invocation import stream_dependencies
-from fastsprout.core.depends.stream_worker import (
+from fastsprout.core.depends.stream.worker import (
     RetentionScope,
     defer_stream_exit,
 )

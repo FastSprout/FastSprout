@@ -29,7 +29,7 @@ from .resource_tracking import (
     resource_used,
     uses_resource,
 )
-from .stream_worker import isolate_stream
+from .stream.worker import isolate_stream
 
 __all__ = [
     "InvocationResources",

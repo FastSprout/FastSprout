@@ -10,10 +10,10 @@ from typing import TYPE_CHECKING
 
 from fastsprout.core.exceptions import FastSproutError
 
-from .providers import ModuleProvider
+from ..providers import ModuleProvider
 
 if TYPE_CHECKING:
-    from .injector import DependencyInjector
+    from ..injector import DependencyInjector
 
 __all__ = ["SyncInvocationStream"]
 
