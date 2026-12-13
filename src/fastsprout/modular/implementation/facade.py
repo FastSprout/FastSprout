@@ -2,6 +2,7 @@
 
 import pydoc
 import sys
+from collections.abc import Callable
 from inspect import (
     getattr_static,
     getclosurevars,
@@ -20,12 +21,17 @@ from fastsprout.core.depends.invocation import (
 )
 from fastsprout.core.depends.providers import group_provider
 from fastsprout.interfaces.common import bindings
-from fastsprout.interfaces.common.declaration import prepare_static_stream
+from fastsprout.interfaces.common.declaration import (
+    prepare_class_method,
+    prepare_static_method,
+    prepare_static_stream,
+)
 
 from .ownership import (
     bind_public_member,
     facade_annotations,
     is_public_capability,
+    is_typed_property,
 )
 
 __all__ = [
@@ -41,6 +47,13 @@ def is_facade_method(member: object, owner: type[object]) -> bool:
         isfunction(member)
         and member.__code__.co_qualname.rpartition(".")[0] == owner.__qualname__
     )
+
+
+def defines_facade_action(
+    member: Callable[..., object], owner: type[object]
+) -> bool:
+    source = unwrap(member, stop=lambda value: is_facade_method(value, owner))
+    return is_facade_method(source, owner)
 
 
 def validate_facade_actions(facade: type[object]) -> None:
@@ -61,11 +74,7 @@ def validate_facade_actions(facade: type[object]) -> None:
             )
         ):
             continue
-        source = unwrap(
-            member,
-            stop=lambda value, owner=owner: is_facade_method(value, owner),
-        )
-        if is_facade_method(source, owner):
+        if defines_facade_action(member, owner):
             raise FastSproutError(
                 f"{owner.__qualname__}.{name} implements a facade action; "
                 "expose a separately defined action or service as a field"
@@ -118,27 +127,35 @@ async def resolve_facade_fields(
             setattr(facade, name, await injector.aresolve(marker, hint))
 
 
+def prepare_facade_member(member: object, owner: type[object]) -> object:
+    if isinstance(member, classmethod | staticmethod) and any(bindings(member)):
+        if defines_facade_action(member.__func__, owner):
+            return member
+        return (
+            prepare_class_method(member)
+            if isinstance(member, classmethod)
+            else prepare_static_method(member)
+        )
+    if (isfunction(member) and is_sync_action(member)) or (
+        isasyncgenfunction(member) and any(bindings(member))
+    ):
+        if not defines_facade_action(member, owner):
+            return (
+                SyncFunctionAction(member)
+                if is_sync_action(member)
+                else prepare_static_stream(member)
+            )
+    return member
+
+
 def prepare_facade_members(facade: type[object]) -> None:
     for base in facade.__mro__:
         for name, member in vars(base).items():
             if (
-                name.startswith("_")
-                or not (
-                    (isfunction(member) and is_sync_action(member))
-                    or (isasyncgenfunction(member) and any(bindings(member)))
-                )
+                not name.startswith("_")
+                and (prepared := prepare_facade_member(member, base))
+                is not member
             ):
-                continue
-            source = unwrap(
-                member,
-                stop=lambda value, owner=base: is_facade_method(value, owner),
-            )
-            if not is_facade_method(source, base):
-                prepared = (
-                    prepare_static_stream(member)
-                    if isasyncgenfunction(member)
-                    else SyncFunctionAction(member)
-                )
                 setattr(base, name, prepared)
 
 
@@ -159,9 +176,7 @@ class Facade:
                 return member
         descriptor = getattr_static(type(self), name, None)
         if (
-            isinstance(descriptor, property)
-            and descriptor.fget is not None
-            and "return" in facade_annotations(descriptor.fget)
+            is_typed_property(descriptor)
             and (provider := group_provider(self)) is not None
         ):
             bind_public_member(

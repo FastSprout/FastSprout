@@ -1,6 +1,7 @@
 """Facade action groups resolve settings from their own activation."""
 
 import asyncio
+from collections.abc import AsyncIterator
 from functools import partial
 
 import pytest
@@ -10,6 +11,7 @@ from fastsprout.actions import action
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import Depends, FastSproutError
+from fastsprout.interfaces.common import Binding, declare_action
 from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 
@@ -232,3 +234,27 @@ async def test_static_action_uses_its_module_settings() -> None:
 
     # then
     assert results == ("first", "second")
+
+
+async def test_facade_exports_declared_method_descriptors() -> None:
+    # given
+    async def stream(label: str = Depends(module_label)) -> AsyncIterator[str]:
+        yield label
+
+    async def label_for(
+        cls: type[Facade], label: str = Depends(module_label)
+    ) -> str:
+        return f"{cls.__name__}:{label}"
+
+    class Public(Facade):
+        rows = staticmethod(declare_action(stream, Binding()))
+        describe = classmethod(declare_action(label_for, Binding()))
+
+    # when
+    async with Module(Public, Settings(label="owned")) as public:
+        values = [value async for value in public.rows()]
+        description = await public.describe()
+
+    # then
+    assert values == ["owned"]
+    assert description == "Public:owned"
