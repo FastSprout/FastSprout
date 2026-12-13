@@ -84,12 +84,26 @@ def read_contracts(
     return entries, None
 
 
+def unclosed_header(content: str, group: str) -> bool:
+    return any(
+        re.fullmatch(rf"\[{re.escape(group)}(?:\s+[^\]]*)?", line.strip())
+        for line in content.splitlines()
+    )
+
+
 def read_module_groups(
     distribution: metadata.Distribution, content: str
 ) -> tuple[metadata.EntryPoints, EntryPointError | None]:
     contracts, error = read_contracts(distribution, content)
     if error is not None:
         return contracts, error
+    groups: tuple[tuple[Literal["contract", "implementation"], str], ...] = (
+        ("contract", MODULE_ENTRY_POINT),
+        ("implementation", IMPLEMENTATION_ENTRY_POINT),
+    )
+    for kind, group in groups:
+        if unclosed_header(content, group):
+            return contracts, (kind, ValueError(f"Unclosed {group} header"))
     try:
         implementations = FilteredEntryPoints(
             distribution,
@@ -214,8 +228,7 @@ def check_unmatched_entry_points(
     except UnicodeDecodeError as error:
         content = error.object.decode(error.encoding, errors="replace")
     if any(
-        re.fullmatch(rf"\[{re.escape(group)}(?:\s+[^\]]*)?", line.strip())
-        for line in content.splitlines()
+        unclosed_header(content, group)
         for group in (MODULE_ENTRY_POINT, IMPLEMENTATION_ENTRY_POINT)
     ):
         raise FastSproutError(f"Invalid module entry-point metadata in {name}")
