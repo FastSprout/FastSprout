@@ -130,6 +130,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.2b Point package and site documentation links to fastsprout.dev and the primary source repository to GitLab; keep examples runnable from the published documentation.
 - [x] 6.2c Keep README-based documentation generation aligned with the published logo and examples links.
 - [x] 6.2d Regenerate the documentation home page after the source links move to GitLab.
+- [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
 - [x] 6.4 Migrate module_service_a/module_service_b to the accepted API. On Python 3.12–3.14, fresh environments installed FastSprout and B from local wheels, resolved A as B's dependency, and passed all 26 example tests per version with no source checkout on the import path. The tests cover the B -> A quote, concurrent invocation cleanup, and closed facade rejection.
 - [x] 6.5 Review examples for readable default structure and real implementations; verify there are no mandatory ModuleInfo/describe operations, empty layers, .py.example files, shared external startup scripts, or deployment-mode branches.

@@ -75,6 +75,12 @@ Modular SHALL select the native actions exposed by the explicitly included modul
 - **THEN** catalog's public REST-declared actions are registered as endpoints invoking those native actions
 - **AND** unrelated private actions and declarations for unselected interfaces are not published
 
+#### Scenario: Test a REST application with the shared testing extra
+- **WHEN** a project installs `fastsprout[rest,testing]`
+- **THEN** its REST test client and required HTTP client are available without a separate testing-rest extra
+- **AND** the app's lifespan surrounds the HTTP client, including when a test raises
+- **AND** each request receives its own copy of the lifespan state
+
 #### Scenario: Other interfaces reuse the same action contracts
 - **WHEN** MCP, CLI, TUI, and events adapters include catalog and run alongside web
 - **THEN** they register their declared tools, commands, basic input/result forms, and subscriptions from the same public actions
