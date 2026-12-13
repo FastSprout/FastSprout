@@ -112,6 +112,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1e Preserve explicit repeated interface bindings when a wrapped action gains declarations after its wrapper is created.
 - [x] 7.1f Preserve an action's existing interface bindings when a `__wrapped__` link is assigned after the action was declared, without duplicating metadata on prepared class methods.
 - [x] 7.1g Accept `@action` around a static method, preserving action dependencies, module settings, type checking and interface bindings in either decorator order.
+- [x] 7.1g1 Keep the static-method example title and navigation in sync with generated documentation.
 - [x] 7.1h Describe bound actions in Common without a transport dependency, including typed inputs, group operation defaults and action overrides, hierarchy, stream items and framework errors for invalid signatures.
 - [x] 7.1i Inspect actions wrapping callable instances and partial callable streams, preserving their typed signatures through Boot.
 - [x] 7.1j Declare REST methods, query and WebSocket metadata on native actions and groups without importing an HTTP server; retain typed status names.

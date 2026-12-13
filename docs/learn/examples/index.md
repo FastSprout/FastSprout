@@ -53,6 +53,7 @@ Find an example by layer. Each page shows the code and its recorded output.
       - [1. Standard](actions/2-action-group/1-service/2-decorator/1-standard.md)
       - [2. Composite](actions/2-action-group/1-service/2-decorator/2-composite.md)
       - [3. Composite Classes](actions/2-action-group/1-service/2-decorator/3-composite-classes.md)
+      - [4. Static Method](actions/2-action-group/1-service/2-decorator/4-static-method.md)
     - [3. Dependencies](actions/2-action-group/1-service/3-dependencies.md)
   - **2. CRUD Service**
     - [1. Standard](actions/2-action-group/2-crud-service/1-standard.md)
