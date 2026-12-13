@@ -23,27 +23,27 @@ class Settings(BaseSettings):
     value: str = "default"
 
 
-class Public(Facade):
-    @action
-    async def read(self, settings: Settings = Depends()) -> tuple[int, str]:
-        return id(self), settings.value
+@action
+class Reads:
+    async def read(
+        self, public: "Public" = Depends(), settings: Settings = Depends()
+    ) -> tuple[int, str]:
+        return id(public), settings.value
 
-    @action
-    async def indirect(self) -> tuple[int, str]:
-        return await call()
+
+class Public(Facade):
+    reads: Reads
 
 
 @action
-async def call(
-    result: tuple[int, str] = Depends(Public.read),
-) -> tuple[int, str]:
-    return result
+async def call(public: Public = Depends()) -> tuple[int, str]:
+    return await public.reads.read()
 
 
 @pytest.mark.parametrize(
     "registry", ["dependency_providers", "dependency_overrides"]
 )
-async def test_class_method_dependency_uses_the_active_facade(
+async def test_action_dependency_uses_the_active_facade(
     registry: str,
 ) -> None:
     # given
@@ -71,7 +71,7 @@ async def test_class_method_dependency_uses_the_active_facade(
 
     # when
     async with module as public:
-        actual = await public.indirect()
+        actual = await public.reads.read()
 
     # then
     assert actual == (id(public), "owned")

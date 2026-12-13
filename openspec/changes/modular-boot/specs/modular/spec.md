@@ -189,9 +189,9 @@ Public module and facade protocols SHALL support compatible implementations with
 - **WHEN** a caller requests help from a facade whose defining namespace is not loaded
 - **THEN** help documents the class without importing the namespace
 
-#### Scenario: An action method satisfies a public protocol
-- **WHEN** a facade implements a public protocol method with `@action`
-- **THEN** mypy and basedpyright accept the facade as an implementation of that protocol
+#### Scenario: A facade exposes a typed action group
+- **WHEN** a facade exposes a separately implemented action group through a public protocol
+- **THEN** mypy and basedpyright check consumers against that protocol
 
 ### Requirement: Explicit facade exports define dependency access
 Module consumers SHALL use only explicitly exported contracts, schemas, constants, enums, events, services, actions, errors, and utilities. The boundary SHALL also apply in TYPE_CHECKING and SHALL be enforceable for flat files and nested packages with source-location diagnostics.

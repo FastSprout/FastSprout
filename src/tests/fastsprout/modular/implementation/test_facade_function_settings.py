@@ -48,21 +48,24 @@ async def test_shared_action_uses_settings_of_each_facade() -> None:
         await saved()
 
 
-class MethodCatalog(Facade):
-    label: Callable[[], Awaitable[str]]
-
-    def __init__(self) -> None:
-        self.label = self.read
-
-    @action
+@action
+class Labels:
     async def read(self, settings: Settings = Depends()) -> str:
         return settings.label
 
 
-@pytest.mark.parametrize("facade_type", [Catalog, MethodCatalog])
+class GroupCatalog(Facade):
+    label: Callable[[], Awaitable[str]]
+
+    def __init__(self) -> None:
+        self.label = Labels().read
+
+
+@pytest.mark.parametrize("facade_type", [Catalog, GroupCatalog])
 @pytest.mark.parametrize("wrapped", [False, True])
 async def test_bound_action_is_not_a_public_action_of_another_module(
-    facade_type: type[Catalog] | type[MethodCatalog], wrapped: bool
+    facade_type: type[Catalog] | type[GroupCatalog],
+    wrapped: bool,
 ) -> None:
     async with Module(facade_type, Settings(label="catalog")) as catalog:
         saved = catalog.label

@@ -2,13 +2,15 @@
 
 import pydoc
 import sys
-from inspect import getattr_static, getclosurevars
+from inspect import getattr_static, getclosurevars, isfunction, unwrap
 from typing import ClassVar, get_origin, get_type_hints
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.depends.invocation import is_sync_action
 from fastsprout.core.depends.providers import group_provider
+from fastsprout.interfaces.common import bindings
 
 from .ownership import (
     bind_public_member,
@@ -16,7 +18,43 @@ from .ownership import (
     is_public_capability,
 )
 
-__all__ = ["Facade", "resolve_facade_fields"]
+__all__ = ["Facade", "resolve_facade_fields", "validate_facade_actions"]
+
+
+def is_facade_method(member: object, owner: type[object]) -> bool:
+    return (
+        isfunction(member)
+        and member.__code__.co_qualname.rpartition(".")[0] == owner.__qualname__
+    )
+
+
+def validate_facade_actions(facade: type[object]) -> None:
+    members = {
+        name: (owner, member)
+        for owner in reversed(facade.__mro__)
+        for name, member in vars(owner).items()
+    }
+    for name, (owner, member) in members.items():
+        if isinstance(member, staticmethod | classmethod):
+            member = member.__func__
+        if not (
+            callable(member)
+            and (
+                isinstance(member, FunctionAction)
+                or is_sync_action(member)
+                or any(bindings(member))
+            )
+        ):
+            continue
+        source = unwrap(
+            member,
+            stop=lambda value, owner=owner: is_facade_method(value, owner),
+        )
+        if is_facade_method(source, owner):
+            raise FastSproutError(
+                f"{owner.__qualname__}.{name} implements a facade action; "
+                "expose a separately defined action or service as a field"
+            )
 
 
 def facade_field_hint(

@@ -22,8 +22,11 @@ from fastsprout.boot.implementation.entry_points import module_entry_points
 
 from .modular_actions import (
     ReexportSource,
+    action_decorated,
     dependency_facade,
     facade_reexport,
+    interface_decorated,
+    is_facade_class,
     reexport_source,
     stored_dependency,
 )
@@ -131,6 +134,11 @@ class ModuleBoundaryChecker(BaseChecker):
                 "foreign-module-action",
                 "Call an action through its owning module's facade.",
             ),
+            "E9514": (
+                "Facade method %s implements an action",
+                "facade-action-method",
+                "Implement the action separately and expose it as a facade field.",
+            ),
         }
 
     def open(self) -> None:
@@ -150,6 +158,21 @@ class ModuleBoundaryChecker(BaseChecker):
             if project is not None:
                 self.editable.setdefault(project, set()).add(distribution.name)
         self.facades: set[str] | None = None
+
+    def visit_functiondef(self, node: nodes.FunctionDef) -> None:
+        if not (
+            isinstance(owner := node.parent, nodes.ClassDef)
+            and (action_decorated(node) or interface_decorated(node))
+        ):
+            return
+        if self.facades is None:
+            self.facades = facade_names(self.entries)
+        if is_facade_class(owner, self.facades):
+            self.add_message(
+                "facade-action-method", node=node, args=(node.name,)
+            )
+
+    visit_asyncfunctiondef = visit_functiondef
 
     def owner(self, module: nodes.Module) -> str | None:
         if module.file is None:
