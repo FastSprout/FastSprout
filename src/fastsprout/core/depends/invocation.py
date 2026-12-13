@@ -31,6 +31,7 @@ from .injector import inject_depends
 from .marker import DependsClass
 from .providers import current_provider, use_group_provider
 from .scope import async_invocation_scope, stream_invocation_scope
+from .stream import is_forwarding_wrapper
 from .stream.sync import SyncInvocationStream
 from .stream.worker import (
     STREAM_SOURCE,
@@ -272,22 +273,22 @@ def stream_dependencies[**P, T](
     receiver: bool | None = None,
 ) -> Callable[P, AsyncGenerator[T, None]]:
     parameters = signature(function)
-    receiver_name = (
-        next(iter(parameters.parameters), "") if receiver else "self"
-    )
 
     @wraps(function)
     async def source(*args: P.args, **kwargs: P.kwargs) -> AsyncIterable[T]:
         return function(*args, **kwargs)
 
+    already_injected = is_dependency_stream(function) and is_forwarding_wrapper(
+        function, getattr(function, STREAM_WRAPPER, None)
+    )
     wrapped = isolate_stream(
         wraps(function)(
             partial(
                 iterate_stream,
                 parameters,
-                with_dependencies(source),
+                source if already_injected else with_dependencies(source),
                 owner,
-                receiver_name,
+                next(iter(parameters.parameters), "") if receiver else "self",
             )
         )
     )

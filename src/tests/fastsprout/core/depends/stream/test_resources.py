@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from functools import wraps
 
 import pytest
 
@@ -10,6 +11,48 @@ from fastsprout.core.depends.invocation import (
     with_dependencies,
 )
 from fastsprout.core.depends.stream.worker import InvocationStream
+
+
+async def test_outer_decorator_runs_before_stream_dependencies() -> None:
+    events: list[str] = []
+
+    async def resource() -> AsyncGenerator[int, None]:
+        events.append("open")
+        try:
+            yield 1
+        finally:
+            events.append("close")
+
+    @stream_dependencies
+    async def read(value: int = Depends(resource)) -> AsyncGenerator[int, None]:
+        yield value
+
+    @wraps(read)
+    async def decorated() -> AsyncGenerator[int, None]:
+        events.append("decorator")
+        async for value in read():
+            yield value
+
+    assert [value async for value in stream_dependencies(decorated)()] == [1]
+    assert events == ["decorator", "open", "close"]
+
+
+async def test_outer_decorator_can_declare_its_own_dependency() -> None:
+    def resource() -> int:
+        return 2
+
+    @stream_dependencies
+    async def read(value: int = Depends(resource)) -> AsyncGenerator[int, None]:
+        yield value
+
+    @wraps(read)
+    async def decorated(
+        value: int = Depends(resource),
+    ) -> AsyncGenerator[int, None]:
+        async for result in read(value):
+            yield result
+
+    assert [value async for value in stream_dependencies(decorated)()] == [2]
 
 
 async def test_stream_reads_on_demand_and_closes_in_its_worker() -> None:
