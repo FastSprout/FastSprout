@@ -20,7 +20,11 @@ class RunServiceB:
         self.check = check
         self.modules: Sequence[Moduleable[Facadeable, BaseSettings]] = ()
         self.include(
-            Module(module.facade, settings, configure=module.configure)
+            Module(
+                module.facade,
+                settings if settings is not None else ServiceBSettings,
+                configure=module.configure,
+            )
         )
 
     def include(self, *modules: Moduleable[Facadeable, BaseSettings]) -> None:

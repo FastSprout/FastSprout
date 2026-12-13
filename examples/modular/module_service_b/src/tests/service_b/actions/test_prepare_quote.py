@@ -10,7 +10,6 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import Context, FastSproutError
-from pydantic import ValidationError
 from service_a.facade import PriceRequest, ServiceAFacade
 
 from service_b.facade import (
@@ -253,7 +252,7 @@ async def test_invalid_module_environment_fails_before_adapter_startup(
     async def check(facade: ServiceBFacade) -> None:
         pytest.fail("adapter started with invalid module settings")
 
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(FastSproutError, match=field):
         await local_provider(check, None).run()
 
 
