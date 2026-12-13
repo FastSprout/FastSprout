@@ -27,7 +27,9 @@ __all__ = [
     "bindings",
     "declare",
     "declare_action",
+    "discard_copied_bindings",
     "operation",
+    "prepare_class_method",
     "prepare_static_stream",
 ]
 
