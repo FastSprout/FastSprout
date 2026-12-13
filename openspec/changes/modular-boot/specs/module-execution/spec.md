@@ -452,6 +452,11 @@ Streams and lazy results SHALL remain lazy and retain required invocation resour
 - **THEN** those resources close with the module's settings before shutdown finishes
 - **AND** subsequent consumption cannot use the closed activation
 
+#### Scenario: An adapter interrupts a data-service stream
+- **WHEN** an adapter fails or is cancelled with a partially consumed DataS query
+- **THEN** its database session closes before Boot returns the interruption
+- **AND** subsequent consumption cannot use the closed activation
+
 #### Scenario: An adapter fails with streams open
 - **WHEN** an adapter fails or Boot is cancelled while suspended streams own resources
 - **THEN** each resource receives the failure or cancellation during cleanup

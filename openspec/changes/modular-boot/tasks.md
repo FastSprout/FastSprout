@@ -50,6 +50,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
 - [x] 3.7a Verify a synchronous iterator propagates the original consumer error during streaming.
 - [x] 3.7b Keep dependency-injector imports within the repository's module-size limit without changing resolution behavior.
+- [x] 3.7c Verify a real DataS query releases its SQLite session after adapter failure or cancellation, and rejects consumption after shutdown.
 
 ## 4. Facades, imports, and local B -> A
 
