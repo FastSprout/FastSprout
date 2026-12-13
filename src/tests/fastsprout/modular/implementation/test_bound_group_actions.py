@@ -8,7 +8,11 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
 from fastsprout.core import Depends, FastSproutError
-from fastsprout.core.depends.invocation import sync_dependencies
+from fastsprout.core.depends.invocation import (
+    stream_dependencies,
+    sync_dependencies,
+)
+from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.modular import Facade, Module
 
 
@@ -172,3 +176,21 @@ async def test_group_data_is_not_inspected_as_an_action() -> None:
 
     async with Module(Catalog) as catalog:
         assert await catalog.read() == "ok"
+
+
+async def test_unannotated_stream_descriptor_rejects_foreign_owner() -> None:
+    @stream_dependencies
+    async def values() -> AsyncGenerator[str, None]:
+        yield "owned"
+
+    class Source(Facade):
+        rows = StaticStreamAction(values)
+
+    async with Module(Source) as source:
+
+        class Other(Facade):
+            rows = StaticStreamAction(source.rows)
+
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Other):
+                pytest.fail("A foreign stream was re-exported")

@@ -88,10 +88,9 @@ def action_sources(action: object) -> Iterator[object]:
         yield action
         if isinstance(action, partial):
             action = action.func
-        elif (
-            callable(action)
-            and (wrapped := getattr(action, "__wrapped__", None)) is not None
-        ):
+        elif (callable(action) or isinstance(action, StaticStreamAction)) and (
+            wrapped := getattr(action, "__wrapped__", None)
+        ) is not None:
             action = wrapped
         else:
             break
@@ -103,7 +102,7 @@ def check_action_owner(
     for source in action_sources(action):
         if isinstance(source, Action):
             check_group_owner(source, provider, field)
-        elif callable(source) and (
+        elif (callable(source) or isinstance(source, StaticStreamAction)) and (
             isinstance(source, FunctionAction | StaticStreamAction)
             or is_dependency_stream(source)
             or is_sync_action(source)
