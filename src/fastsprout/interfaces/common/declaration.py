@@ -83,8 +83,10 @@ def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:
 
 
 def bindings(*sources: object) -> Iterator[Binding]:
+    seen: dict[int, object] = {}
     for source in sources:
-        while source is not None:
+        while source is not None and id(source) not in seen:
+            seen[id(source)] = source
             wrapped = getattr(source, "__wrapped__", None)
             if isinstance(source, type):
                 for base in source.__mro__:

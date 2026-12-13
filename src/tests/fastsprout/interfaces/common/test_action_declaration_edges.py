@@ -1,5 +1,7 @@
 """Preserve native class actions and Python classmethod descriptors."""
 
+from functools import wraps
+
 import pytest
 from pydantic_settings import BaseSettings
 
@@ -9,6 +11,7 @@ from fastsprout.interfaces.common import (
     Binding,
     Operation,
     bindings,
+    declare,
     declare_action,
     operation,
 )
@@ -51,6 +54,26 @@ def test_classmethod_can_wrap_a_callable_instance() -> None:
 
     # then
     assert result == "Group"
+
+
+def test_shared_wrapped_source_keeps_explicit_repeated_bindings() -> None:
+    # given
+    binding = Binding()
+
+    def original() -> None:
+        pass
+
+    declare(declare(original, binding), binding)
+
+    @wraps(original)
+    def wrapped() -> None:
+        original()
+
+    # when
+    metadata = list(bindings(original, wrapped))
+
+    # then
+    assert metadata == [binding, binding]
 
 
 @pytest.mark.parametrize("inherited", [False, True])

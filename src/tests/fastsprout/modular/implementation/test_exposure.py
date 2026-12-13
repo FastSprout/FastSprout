@@ -9,6 +9,8 @@ import pytest
 import fastsprout.modular.implementation.exposure as exposure
 from fastsprout.actions import action
 from fastsprout.core import FastSproutError
+from fastsprout.interfaces.common import Operation, operation
+from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade
 
 
@@ -25,6 +27,29 @@ def major_version(distribution: Distribution | None = None) -> int | None:
     item = next(exposure.public_actions(Catalog(), Catalog, distribution))
     assert item.read_module_major is not None
     return item.read_module_major()
+
+
+def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
+    # given
+    @action
+    class Prices:
+        @operation(Operation.QUERY)
+        @operation(Operation.QUERY)
+        async def read(self) -> int:
+            return 12
+
+    class Public(Facade):
+        prices: Prices = Prices()
+
+    # when
+    (item,) = exposure.public_actions(Public(), Public, None)
+
+    # then
+    assert [
+        binding.value
+        for binding in item.bindings
+        if isinstance(binding, OperationBinding)
+    ] == [Operation.QUERY, Operation.QUERY]
 
 
 @pytest.mark.parametrize(
