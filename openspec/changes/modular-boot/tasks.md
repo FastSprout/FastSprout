@@ -63,6 +63,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7m Report field visibility and missing-value errors as FastSprout errors while retaining AttributeError compatibility.
 - [x] 3.7n Report invalid DTO declarations, construction and field access as FastSprout errors while retaining built-in exception compatibility.
 - [x] 3.7o Report invalid workflow inputs and missing branches as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7p Report invalid test phase annotations as FastSprout errors while retaining TypeError compatibility.
 
 ## 4. Facades, imports, and local B -> A
 
