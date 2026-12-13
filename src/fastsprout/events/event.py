@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Iterator, Sequence
+from contextvars import ContextVar
 from datetime import timedelta
 from typing import (
     Any,
@@ -31,6 +32,7 @@ __all__ = [
     "EventStatesGroup",
     "Eventable",
     "ScheduleEvent",
+    "transport_projection",
 ]
 
 
@@ -54,11 +56,20 @@ class Event(BaseSchema):
     @classmethod
     def from_transport(cls, payload: str, event_id: UUID) -> Self:
         """Restore the sender's identity when decoding a transported event."""
-        event = cls.model_validate_json(payload)
+        event = (
+            cls.model_validate_json(payload, extra="ignore")
+            if transport_projection.get() is cls
+            else cls.model_validate_json(payload)
+        )
         event.__pydantic_private__ = dict(
             event.__pydantic_private__ or {}, _event_id=event_id
         )
         return event
+
+
+transport_projection: ContextVar[type[Event] | None] = ContextVar(
+    "fastsprout_event_projection", default=None
+)
 
 
 class ScheduleEvent(Event):

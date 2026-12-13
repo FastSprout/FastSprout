@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import ClassVar
 from uuid import uuid4
 
 import pytest
@@ -9,12 +10,15 @@ from faststream.nats import NatsBroker as NATSClient
 from faststream.nats import TestNatsBroker as NATSHarness
 from faststream.rabbit import RabbitBroker as RabbitClient
 from faststream.rabbit import TestRabbitBroker as RabbitHarness
+from pydantic import ConfigDict
 
 from fastsprout.core import BaseSchema
 from fastsprout.events import Event, EventResult, EventState
 from fastsprout.events.backend.implementation.transport_broker import (
     EventMessage,
     TransportBroker,
+    event_route,
+    event_types,
 )
 from fastsprout.events.backend.kafka import KafkaBroker
 from fastsprout.events.backend.nats import NATSBroker
@@ -27,6 +31,15 @@ class Notification(Event):
 
 
 class Message(Notification): ...
+
+
+class StrictNotification(Event):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    text: str
+
+
+class StrictMessage(StrictNotification):
+    detail: str
 
 
 class Reply(BaseSchema):
@@ -162,6 +175,46 @@ class BaseTestTransport:
             result.state.event.__event_id__
         ]
         assert not retracted
+
+    @when("a transported child reaches its parent and child routes")
+    async def inherited_delivery(
+        self, broker: TransportBroker, register_child: bool
+    ) -> list[str]:
+        received: list[str] = []
+
+        async def parent(event: StrictNotification) -> None:
+            received.append(event.text)
+
+        async def child(event: StrictMessage) -> None:
+            received.append(event.detail)
+
+        broker.subscribe(StrictNotification, parent)
+        if register_child:
+            broker.subscribe(StrictMessage, child)
+        await broker.start()
+        event = StrictMessage(text="parent", detail="child")
+        message = EventMessage(
+            event_id=event.__event_id__,
+            payload=event.model_dump_json(),
+            event_types=tuple(event_route(kind) for kind in event_types(event)),
+        )
+        routes = (
+            (StrictNotification, StrictMessage)
+            if register_child
+            else (StrictNotification,)
+        )
+        for kind in routes:
+            await broker.send(message, kind)
+        return received
+
+    @pytest.mark.parametrize("register_child", [False, True])
+    @then("each matching handler receives the event once")
+    def test_inherited_delivery(
+        self, inherited_delivery: list[str], register_child: bool
+    ) -> None:
+        assert inherited_delivery == (
+            ["parent", "child"] if register_child else ["parent"]
+        )
 
 
 class TestKafka(BaseTestTransport):

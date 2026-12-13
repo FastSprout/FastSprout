@@ -13,7 +13,12 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.schema import Schema
 from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
-from fastsprout.events.event import Event, Eventable, EventState
+from fastsprout.events.event import (
+    Event,
+    Eventable,
+    EventState,
+    transport_projection,
+)
 
 from .in_memory_broker import InMemoryBroker
 
@@ -23,6 +28,7 @@ __all__ = ["EventMessage", "TransportBroker", "event_route", "event_types"]
 class EventMessage(BaseSchema):
     event_id: UUID
     payload: str
+    event_types: tuple[str, ...] = ()
 
 
 def event_route(event_type: type[Eventable]) -> str:
@@ -35,6 +41,42 @@ def event_types(event: Eventable) -> Iterator[type[Eventable]]:
         for parent in type(event).__mro__[1:]:
             if issubclass(parent, Event):
                 yield parent
+
+
+def read_event(message: EventMessage, event_type: type[Event]) -> Event:
+    if not message.event_types or message.event_types[0] == event_route(
+        event_type
+    ):
+        return event_type.from_transport(message.payload, message.event_id)
+    token = transport_projection.set(event_type)
+    try:
+        return event_type.from_transport(message.payload, message.event_id)
+    finally:
+        transport_projection.reset(token)
+
+
+def handler_events(
+    message: EventMessage,
+    candidates: list[type[Event]],
+    event: Event,
+    registered: set[type[Event]],
+) -> dict[type[Event], Event]:
+    decoded = {type(event): event}
+    result: dict[type[Event], Event] = {}
+    for subscribed in registered:
+        match = next(
+            (
+                candidate
+                for candidate in candidates
+                if issubclass(candidate, subscribed)
+            ),
+            None,
+        )
+        if match is not None:
+            if match not in decoded:
+                decoded[match] = read_event(message, match)
+            result[subscribed] = decoded[match]
+    return result
 
 
 class TransportBroker(InMemoryBroker, ABC):
@@ -61,10 +103,29 @@ class TransportBroker(InMemoryBroker, ABC):
             return
 
         async def receive(message: EventMessage) -> None:
-            event = event_type.from_transport(message.payload, message.event_id)
+            registered = {
+                event_route(candidate): candidate
+                for candidate in self.registered_events
+            }
+            candidates = [
+                registered[name]
+                for name in message.event_types
+                if name in registered
+            ]
+            concrete = next(iter(candidates), event_type)
+            if concrete is not event_type:
+                return
+            event = read_event(message, concrete)
             state = await self.get(event)
             if state is None:
-                self.prepare(EventState(event))
+                self.prepare(
+                    EventState(event),
+                    handler_events=handler_events(
+                        message, candidates, event, self.registered_events
+                    )
+                    if candidates
+                    else None,
+                )
             await self.deliver(message.event_id, raise_errors=True)
 
         self.subscriptions.append(self.register(event_type, receive))
@@ -88,13 +149,15 @@ class TransportBroker(InMemoryBroker, ABC):
 
     async def publish[E: Eventable](self, state: EventState[E]) -> None:
         try:
+            types = tuple(event_types(state.event))
             message = EventMessage(
                 event_id=state.event.__event_id__,
+                event_types=tuple(event_route(kind) for kind in types),
                 payload=TypeAdapter(type(state.event))
                 .dump_json(state.event)
                 .decode(),
             )
-            for event_type in event_types(state.event):
+            for event_type in types:
                 await self.send(message, event_type)
         except BaseException:
             await super().retract(state)

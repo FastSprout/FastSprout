@@ -90,7 +90,12 @@ class InMemoryBroker(Brokerable):
         self.prepare(event_state)
         self.enqueue(event_state)
 
-    def prepare[E: Eventable](self, event_state: EventState[E]) -> None:
+    def prepare[E: Eventable](
+        self,
+        event_state: EventState[E],
+        *,
+        handler_events: dict[type[Event], Event] | None = None,
+    ) -> None:
         event = event_state.event
         event_id = event.__event_id__
         if event_id in self.states:
@@ -103,15 +108,23 @@ class InMemoryBroker(Brokerable):
         self.tasks[event_id] = tasks
 
         for event_type, handler in self.handlers:
-            if not isinstance(event, event_type):
+            value = (
+                handler_events.get(event_type)
+                if handler_events is not None
+                else event
+                if isinstance(event, event_type)
+                else None
+            )
+            if value is None:
                 continue
 
             async def invoke(
                 action: Callable[[Event], Awaitable[object]] = handler,
+                argument: Event = value,
             ) -> object:
                 await asyncio.shield(start)
                 self.started.add(event_id)
-                return await action(cast(Event, event))
+                return await action(argument)
 
             task = asyncio.create_task(invoke())
             tasks.append(task)
