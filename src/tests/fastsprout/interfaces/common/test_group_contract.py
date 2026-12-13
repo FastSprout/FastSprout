@@ -1,6 +1,16 @@
 """Operation defaults follow the declared action group hierarchy."""
 
-from fastsprout.interfaces.common import BoundAction, Operation
+import inspect
+import sys
+
+import pytest
+
+from fastsprout.interfaces.common import (
+    Binding,
+    BoundAction,
+    Operation,
+    declare_action,
+)
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.interfaces.common.implementation.contract import action_contract
 
@@ -41,3 +51,20 @@ def test_action_operation_overrides_its_group() -> None:
 
     # then
     assert contract.operation is Operation.CREATE
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="deferred annotations")
+def test_group_annotations_follow_python_class_scope() -> None:
+    # given
+    class Catalog:
+        def list(self) -> list[int]:
+            return [1]
+
+    # when
+    with pytest.raises(TypeError, match="not subscriptable") as native:
+        inspect.signature(Catalog.list)
+    with pytest.raises(TypeError, match="not subscriptable") as declared:
+        declare_action(Catalog, Binding())
+
+    # then
+    assert str(declared.value) == str(native.value)

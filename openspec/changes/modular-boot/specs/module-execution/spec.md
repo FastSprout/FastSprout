@@ -30,6 +30,10 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains the group's applicable configuration together with its own route and event binding
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
+#### Scenario: A group annotation uses Python class scope
+- **WHEN** a deferred method annotation resolves a name in its class
+- **THEN** interface declaration preserves Python's resolution and its errors
+
 #### Scenario: A group uses another receiver name
 - **WHEN** a group method uses a receiver name other than `self`
 - **THEN** Python binds its receiver and its dependencies resolve from its owning module
