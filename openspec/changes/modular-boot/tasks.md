@@ -70,6 +70,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7t Report repeated test database context entry as a FastSprout error while retaining RuntimeError compatibility.
 - [x] 3.7u Run async callables on an inactive loop without using an exception for control flow.
 - [ ] 3.7v Fix synchronous invocation of async callables with an active event loop: execute the coroutine, propagate its result and errors, and avoid unawaited coroutine warnings.
+- [x] 3.7w Preserve ValueError compatibility for invalid step declarations and cases while reporting FastSprout errors before the pytest boundary.
 
 ## 4. Facades, imports, and local B -> A
 
