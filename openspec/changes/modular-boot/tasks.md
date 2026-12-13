@@ -29,6 +29,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4a Isolate adapter tasks from an enclosing invocation's dependency cache, resources, and argument bindings; verified by the boot-adapter-invocation-isolation change.
 - [x] 3.4b Resolve native action dependencies during facade construction using module providers and settings; verified by the module-startup-action-providers change.
 - [x] 3.4c Verify shared and independent module activations across concurrent hosts and restarts; verified by the boot-independent-activations change.
+- [x] 3.4c1 Verify explicitly supplied settings reach both constructors and actions in Service and DataS, including concurrent activations with distinct settings.
 - [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.

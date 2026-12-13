@@ -3,9 +3,11 @@ from collections.abc import Sequence
 
 from pydantic_settings import BaseSettings
 
+from fastsprout.actions import DataS, Service
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import DependencyInjector, Depends
+from fastsprout.data.entity import BaseEntity
 from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
@@ -31,6 +33,35 @@ class Public(Facade):
     ) -> None:
         self.settings = settings
         self.other = other
+
+
+class Record(BaseEntity[int]):
+    pass
+
+
+class Labels(Service):
+    def __init__(self, settings: Settings = Depends()) -> None:
+        super().__init__()
+        self.initial = settings
+
+    async def read(self, settings: Settings = Depends()) -> Settings:
+        await asyncio.sleep(0)
+        return settings
+
+
+class Records(DataS[Record]):
+    def __init__(self, settings: Settings = Depends()) -> None:
+        super().__init__()
+        self.initial = settings
+
+    async def read_settings(self, settings: Settings = Depends()) -> Settings:
+        await asyncio.sleep(0)
+        return settings
+
+
+class Catalog(Facade):
+    labels: Labels
+    records: Records
 
 
 async def test_subclass_settings_resolve_as_the_declared_type() -> None:
@@ -74,3 +105,27 @@ async def test_independent_boot_runs_keep_subclass_settings() -> None:
 
     assert first_adapter.observed is first
     assert second_adapter.observed is second
+
+
+async def test_services_and_crud_receive_their_module_settings() -> None:
+    # given
+    async def activate(settings: Settings) -> tuple[Settings, ...]:
+        async with Module(Catalog, settings) as catalog:
+            label, record = await asyncio.gather(
+                catalog.labels.read(), catalog.records.read_settings()
+            )
+            return (
+                catalog.labels.initial,
+                label,
+                catalog.records.initial,
+                record,
+            )
+
+    first, second = Settings(value="first"), Settings(value="second")
+
+    # when
+    results = await asyncio.gather(activate(first), activate(second))
+
+    # then
+    assert all(value is first for value in results[0])
+    assert all(value is second for value in results[1])
