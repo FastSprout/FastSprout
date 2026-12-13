@@ -11,9 +11,12 @@ from inspect import (
     isfunction,
     isgeneratorfunction,
 )
-from typing import NamedTuple, overload
+from typing import TYPE_CHECKING, NamedTuple, TypeGuard, overload
 
 from .implementation.method_annotations import group_members
+
+if TYPE_CHECKING:
+    from fastsprout.actions.action import FunctionAction
 
 __all__ = [
     "BINDINGS",
@@ -123,13 +126,23 @@ def prepare_class_stream(function: Callable[..., object]) -> object:
     return stream.ClassStreamAction(source)
 
 
+def is_function_action(value: object) -> TypeGuard[FunctionAction[..., object]]:
+    return isinstance(
+        value, import_module("fastsprout.actions.action").FunctionAction
+    )
+
+
 def prepare_class_method[Owner, **P, R](
     member: classmethod[Owner, P, R],
 ) -> object:
-    function = member.__func__
+    original: object = member.__func__
+    actions = import_module("fastsprout.actions.action.function_action")
+    function = original.target if is_function_action(original) else original
+    dependencies = original.dependencies if is_function_action(original) else ()
     if iscoroutinefunction(function):
-        actions = import_module("fastsprout.actions.action.function_action")
-        prepared = actions.ClassMethodAction(function)
+        prepared = actions.ClassMethodAction(
+            function, dependencies=dependencies
+        )
     elif isasyncgenfunction(function):
         prepared = prepare_class_stream(function)
     elif isfunction(function):
@@ -141,7 +154,7 @@ def prepare_class_method[Owner, **P, R](
         return member
     vars(prepared)[BINDINGS] = (
         *vars(member).get(BINDINGS, ()),
-        *local_bindings(function, getattr(prepared, "__wrapped__", None)),
+        *local_bindings(original, getattr(prepared, "__wrapped__", None)),
     )
     return prepared
 

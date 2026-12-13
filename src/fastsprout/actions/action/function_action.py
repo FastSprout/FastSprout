@@ -149,8 +149,10 @@ class ClassMethodAction(GroupFunctionAction[..., object]):
     def __init__(
         self,
         function: Callable[..., Awaitable[object]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
     ) -> None:
-        super().__init__(function)
+        super().__init__(function, dependencies=dependencies)
         self.classes: dict[type[object], GroupFunctionAction[..., object]] = {}
 
     def __get__(
@@ -160,7 +162,7 @@ class ClassMethodAction(GroupFunctionAction[..., object]):
             owner = type(instance)
         if owner not in self.classes:
             self.classes[owner] = GroupFunctionAction(
-                MethodType(self.target, owner)
+                MethodType(self.target, owner), dependencies=self.dependencies
             )
         return self.classes[owner].__get__(instance, owner)
 
