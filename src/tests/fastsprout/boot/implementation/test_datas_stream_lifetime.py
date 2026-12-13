@@ -40,17 +40,26 @@ async def test_datas_stream_outlives_the_action_that_opens_it(
                 await anext(reader.stream)
 
 
-class Catalog(Facade):
-    def __init__(self) -> None:
-        self.records = DataS(Record)
+@action
+class CatalogActions:
+    def __init__(self, records: DataS[Record]) -> None:
+        self.records = records
 
-    @action
     async def open(self) -> AsyncGenerator[Record, None]:
         stream = resolve_any_iterable(
             self.records.stream(sql.SQLQuery(Record).order_by(Record.name))
         )
         assert (await anext(stream)).name == "Ada"
         return stream
+
+
+class Catalog(Facade):
+    records: DataS[Record]
+    actions: CatalogActions
+
+    def __init__(self) -> None:
+        self.records = DataS(Record)
+        self.actions = CatalogActions(self.records)
 
 
 class Reader(Adapter):
@@ -64,7 +73,7 @@ class Reader(Adapter):
             for name in ("Ada", "Grace"):
                 await catalog.records.create(Record(name=name), datar=seed)
 
-        self.stream = await catalog.open()
+        self.stream = await catalog.actions.open()
         assert len(self.sessions) == 1
         assert self.sessions[0].bindings is not None
         if self.finish == "exhaust":
