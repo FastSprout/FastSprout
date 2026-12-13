@@ -109,6 +109,7 @@ class TestQueryFor:
         explicit, failure = unbound_queries
         assert explicit.entity is Hero
         assert isinstance(failure, TypeError)
+        assert isinstance(failure, FastSproutError)
         assert "unbound ability" in str(failure)
 
     @when("DataR constructs an ability and its query")
