@@ -1,7 +1,9 @@
 """Module settings for group methods called with a named receiver."""
 
 from collections.abc import Iterator
+from functools import lru_cache
 
+import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.core import Depends
@@ -36,3 +38,34 @@ async def test_named_receiver_uses_its_module_settings() -> None:
 async def test_named_receiver_preserves_settings_during_iteration() -> None:
     async with Module(Catalog, Settings(value="owned")) as catalog:
         assert list(Prices.values(this=catalog.prices)) == ["owned"]
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_cached_method_keeps_its_module_settings(explicit: bool) -> None:
+    # given
+    calls: list[str] = []
+
+    def label(settings: Settings = Depends()) -> str:
+        return settings.value
+
+    class Labels:
+        @lru_cache(maxsize=1)  # noqa: B019 - scoped test class and instance.
+        def read(self, value: str = Depends(label)) -> str:
+            calls.append(value)
+            return value
+
+        if explicit:
+            read = declare_action(read, Binding())
+
+    declare_action(Labels, Binding())
+
+    class Public(Facade):
+        labels: Labels
+
+    # when
+    async with Module(Public, Settings(value="owned")) as public:
+        results = public.labels.read(), public.labels.read()
+
+    # then
+    assert results == ("owned", "owned")
+    assert calls == ["owned"]

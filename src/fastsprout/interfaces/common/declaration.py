@@ -15,7 +15,11 @@ from typing import NamedTuple, overload
 
 from fastsprout.core.depends.method import async_generator_method, sync_method
 
-from .implementation.method_annotations import group_members, is_function_action
+from .implementation.method_annotations import (
+    group_members,
+    is_function_action,
+    is_sync_function,
+)
 
 __all__ = [
     "BINDINGS",
@@ -209,7 +213,7 @@ def prepare_group_member(member: object, owner: type[object]) -> object:
     function = member.__func__ if static else member
     if iscoroutinefunction(function) or isasyncgenfunction(function):
         return prepare_async_group_method(member, function, owner)
-    if not isfunction(function):
+    if not (isgeneratorfunction(function) or is_sync_function(function)):
         return member
     invocation = import_module("fastsprout.core.depends.invocation")
     prepared = (
@@ -271,7 +275,7 @@ def declare_action(target: object, binding: Binding) -> object:
             if stream.is_original_stream(target)
             else invocation.stream_dependencies(target)
         )
-    elif isfunction(target):
+    elif isgeneratorfunction(target) or is_sync_function(target):
         invocation = import_module("fastsprout.core.depends.invocation")
         prepare = (
             invocation.sync_generator_dependencies

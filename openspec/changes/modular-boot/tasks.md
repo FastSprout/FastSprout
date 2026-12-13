@@ -155,6 +155,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c1a Run declared group and class-action dependencies for methods whose receiver has any valid Python name, without applying those dependencies to standalone functions.
 - [x] 7.1c1a1 Preserve resolved annotations on already supplied arguments in dependency binding results.
 - [x] 7.1c1a2 Propagate errors raised by annotation metadata on supplied arguments.
+- [x] 7.1c1c Preserve cached synchronous methods and their module dependencies when declaring the whole group or decorating the method explicitly.
+- [ ] An explicitly declared synchronous method whose receiver is named differently from `self` must use its module's settings, including when wrapped with `lru_cache`.
 - [ ] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.
