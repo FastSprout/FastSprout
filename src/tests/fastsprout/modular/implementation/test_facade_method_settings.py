@@ -206,3 +206,29 @@ async def test_plain_structural_facade_does_not_need_action_ownership() -> None:
 
     async with Module(Plain) as facade:
         assert type(facade) is Plain
+
+
+async def test_static_action_uses_its_module_settings() -> None:
+    # given
+    @action
+    class Group:
+        @action
+        @staticmethod
+        async def label(settings: Settings = Depends()) -> str:
+            return settings.label
+
+    class Catalog(Facade):
+        group: Group
+
+    class Archive(Catalog):
+        pass
+
+    # when
+    async with (
+        Module(Catalog, Settings(label="first")) as first,
+        Module(Archive, Settings(label="second")) as second,
+    ):
+        results = await first.group.label(), await second.group.label()
+
+    # then
+    assert results == ("first", "second")

@@ -225,7 +225,11 @@ class ActionDecorator:
         target: type[T]
         | AsyncMethodable[Owner, P, R]
         | Callable[P, Awaitable[R]],
-    ) -> type[T] | MethodAction[Owner, P, R] | FunctionAction[P, R]:
+    ) -> type[T] | Callable[P, Awaitable[R]] | MethodAction[Owner, P, R]:
+        if isinstance(target, staticmethod):
+            result = staticmethod(self.function(target.__func__))
+            vars(result).update(vars(target))
+            return result
         if isinstance(target, type):
             if self.dependencies:
                 type.__setattr__(target, "dependencies", self.dependencies)
@@ -286,7 +290,10 @@ def action[T, Owner, **P, R](
     *,
     dependencies: Sequence[DependsClass] = (),
 ) -> (
-    type[T] | MethodAction[Owner, P, R] | FunctionAction[P, R] | ActionDecorator
+    type[T]
+    | Callable[P, Awaitable[R]]
+    | MethodAction[Owner, P, R]
+    | ActionDecorator
 ):
     """Make a function or action_group participate in direct-call dependency injection."""
     decorator = ActionDecorator(dependencies)

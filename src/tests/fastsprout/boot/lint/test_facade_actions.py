@@ -36,6 +36,30 @@ def test_facade_action_method_is_reported(
     assert result == [("facade-action-method", 7)]
 
 
+@pytest.mark.parametrize(
+    "decorators", [("action", "staticmethod"), ("staticmethod", "action")]
+)
+def test_static_facade_action_is_reported(
+    package: Path, decorators: tuple[str, str]
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Facade\n"
+        "class Catalog(Facade):\n"
+        f"    @{decorators[0]}\n"
+        f"    @{decorators[1]}\n"
+        "    async def price(): return 12\n"
+    )
+
+    # when
+    result = lint(source, "--disable=all", "--enable=facade-action-method")
+
+    # then
+    assert result == [("facade-action-method", 6)]
+
+
 def test_unrelated_decorator_alias_is_allowed(package: Path) -> None:
     # given
     source = package / "catalog.py"

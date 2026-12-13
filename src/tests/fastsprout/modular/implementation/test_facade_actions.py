@@ -113,11 +113,12 @@ class TestFacadeActions:
     async def test_static_and_class_actions_are_rejected(self) -> None:
         # given
         static = invalid_facade("StaticCatalog")
+        reverse_static = invalid_facade("ReverseStaticCatalog")
         class_method = invalid_facade("ClassCatalog")
         static_stream = invalid_facade("StaticStreamCatalog")
 
         # when
-        for facade in (static, class_method, static_stream):
+        for facade in (static, reverse_static, class_method, static_stream):
             with pytest.raises(FastSproutError) as error:
                 async with Module(facade):
                     pass

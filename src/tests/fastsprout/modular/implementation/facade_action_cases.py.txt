@@ -52,6 +52,13 @@ class StaticCatalog(Facade):
         return 12
 
 
+class ReverseStaticCatalog(Facade):
+    @action
+    @staticmethod
+    async def price() -> int:
+        return 12
+
+
 class ClassCatalog(Facade):
     @classmethod
     @action

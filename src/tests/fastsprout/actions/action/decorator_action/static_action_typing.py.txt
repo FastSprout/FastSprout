@@ -1,0 +1,20 @@
+from typing import assert_type
+from fastsprout.actions import action
+
+
+class Group:
+    @action
+    @staticmethod
+    async def direct(value: int) -> str:
+        return str(value)
+
+    @action()
+    @staticmethod
+    async def configured(value: int) -> str:
+        return str(value)
+
+
+async def test() -> None:
+    assert_type(await Group.direct(1), str)
+    assert_type(await Group().configured(1), str)
+    await Group.direct("invalid")  # error: reportArgumentType; mypy: arg-type
