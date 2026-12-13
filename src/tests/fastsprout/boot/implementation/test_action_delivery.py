@@ -10,7 +10,8 @@ from fastsprout.actions.action import FunctionAction
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation import ModuleSelection
 from fastsprout.core import Depends, FastSproutError
-from fastsprout.interfaces.common import BoundAction
+from fastsprout.interfaces.common import BoundAction, Operation, operation
+from fastsprout.interfaces.common.implementation.contract import action_contract
 from fastsprout.modular import Facade, Module
 
 
@@ -158,3 +159,40 @@ async def test_cyclic_group_is_rejected() -> None:
     with pytest.raises(FastSproutError, match="Cyclic public action group"):
         async with scope:
             pass
+
+
+async def test_common_contract_describes_delivered_actions() -> None:
+    # given
+    @operation(Operation.QUERY)
+    @action
+    class Pricing:
+        async def calculate(
+            self, quantity: int, settings: Settings = Depends()
+        ) -> str:
+            return f"{settings.label}:{quantity}"
+
+    class Public(Facade):
+        pricing: Pricing
+
+    class Inspecting(Capture):
+        async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
+            for item in actions:
+                contract = action_contract(item)
+                self.actions.append(item)
+                assert contract.hierarchy == ("pricing",)
+                assert contract.operation is Operation.QUERY
+                assert tuple(contract.signature.parameters) == ("quantity",)
+                assert contract.key is contract.signature.parameters["quantity"]
+                assert isinstance(item.action, FunctionAction)
+                value = await item.action(3)
+                assert isinstance(value, str)
+                self.values.append(value)
+
+    adapter = Inspecting()
+    adapter.include(Module(Public, Settings(label="catalog")))
+
+    # when
+    await Boot(adapter).run()
+
+    # then
+    assert adapter.values == ["catalog:3"]
