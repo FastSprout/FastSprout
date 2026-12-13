@@ -1,5 +1,6 @@
 __all__ = [
     "BaseFastSproutError",
+    "FastSproutAttributeError",
     "FastSproutError",
     "FastSproutTypeError",
     "FastSproutValueError",
@@ -16,6 +17,10 @@ class FastSproutError(BaseFastSproutError):
 
 class FastSproutTypeError(FastSproutError, TypeError):
     """Invalid argument type."""
+
+
+class FastSproutAttributeError(FastSproutError, AttributeError):
+    """Invalid attribute access."""
 
 
 class FastSproutValueError(FastSproutError, ValueError):
