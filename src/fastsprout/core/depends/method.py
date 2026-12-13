@@ -1,7 +1,7 @@
 """Resolve unbound method dependencies without changing Python method binding."""
 
 from collections.abc import Callable
-from inspect import Signature, isgeneratorfunction, signature, unwrap
+from inspect import Signature, signature
 from typing import Concatenate
 from weakref import ref
 
@@ -67,8 +67,6 @@ class SyncMethodProvider[Owner, **P, R]:
 def sync_method[Owner, **P, R](
     function: Callable[Concatenate[Owner, P], R], owner: type[Owner]
 ) -> Callable[Concatenate[Owner, P], R]:
-    if isgeneratorfunction(unwrap(function)):
-        return function
     existing = getattr(function, SYNC_METHOD_PROVIDER, None)
     if getattr(existing, "function", None) is not function:
         vars(function)[SYNC_METHOD_PROVIDER] = SyncMethodProvider(

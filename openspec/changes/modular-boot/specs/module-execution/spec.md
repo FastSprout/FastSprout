@@ -124,6 +124,12 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** explicit providers and ambiguous groups follow the same rules as async methods
 - **AND** ordinary Python calls, inherited methods, and decorated functions retain their behavior
 
+#### Scenario: An action depends on another group's synchronous yield resource
+- **WHEN** a module action depends on an unbound synchronous generator method of another exposed group
+- **THEN** it receives the resource from that group's instance with its module settings
+- **AND** the resource closes after the action, including on failure
+- **AND** explicit providers, ambiguity, and dependency caching retain their normal behavior
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations
