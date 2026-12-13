@@ -57,6 +57,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7g Report invalid CRUD query and join fields as FastSprout errors while retaining TypeError and AttributeError compatibility.
 - [x] 3.7h Report invalid CRUD configuration and disabled operations as FastSprout errors while retaining built-in exception compatibility.
 - [x] 3.7i Report invalid CRUD writes, cyclic payloads and missing related entities as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7j Report invalid SQL entity, source and primary-key declarations as FastSprout errors while retaining built-in exception compatibility.
 
 ## 4. Facades, imports, and local B -> A
 
