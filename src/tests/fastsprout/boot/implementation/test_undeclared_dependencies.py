@@ -86,10 +86,12 @@ async def test_undeclared_facade_is_not_constructed_by_a_native_action() -> (
 ):
     first = import_module("example_a")
 
+    @action
+    async def read_action(other: object = Depends(first.Public)) -> object:
+        return other
+
     class Consumer(Facade):
-        @action
-        async def read(self, other: object = Depends(first.Public)) -> object:
-            return other
+        read = read_action
 
     class ActionAdapter(Adapter):
         async def __call__(self, host: Hostable) -> None:
