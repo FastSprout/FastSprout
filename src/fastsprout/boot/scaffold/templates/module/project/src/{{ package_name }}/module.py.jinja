@@ -15,6 +15,6 @@ def configure(injector: DependencyInjector) -> None:
     injector.dependency_providers[CalculatePriceable] = lambda: calculate_price
 
 
-{% endif %}module: Module[{{ class_name }}Facade, {{ class_name }}Settings] = Module(
-    {{ class_name }}Facade{% if has_actions %}, configure=configure{% endif %}
+{% endif %}module = Module(
+    {{ class_name }}Facade, {{ class_name }}Settings{% if has_actions %}, configure=configure{% endif %}
 )
