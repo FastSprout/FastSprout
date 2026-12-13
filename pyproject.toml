@@ -182,7 +182,7 @@ extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/
 [tool.pylint.main]
 ignore = ["CVS", ".venv"]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source"]
+load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "tools.pylint.interfaces"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -191,6 +191,8 @@ enable = [
     "import-outside-toplevel",
     "non-fastsprout-exception",
     "non-ascii-source",
+    "interface-decorator-order",
+    "incompatible-rest-decorators",
     "missing-module-all",
     "import-outside-all",
     "foreign-module-action-group",
