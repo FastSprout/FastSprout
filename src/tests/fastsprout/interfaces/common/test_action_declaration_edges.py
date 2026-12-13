@@ -1,5 +1,6 @@
 """Preserve native class actions and Python classmethod descriptors."""
 
+from collections.abc import AsyncIterator
 from functools import wraps
 
 import pytest
@@ -9,6 +10,7 @@ from fastsprout.actions import Action, action
 from fastsprout.core import Depends, FastSproutError, Schema
 from fastsprout.interfaces.common import (
     Binding,
+    BoundAction,
     Operation,
     bindings,
     declare,
@@ -18,6 +20,14 @@ from fastsprout.interfaces.common import (
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade, Module
 from fastsprout.modular.implementation.exposure import public_actions
+
+
+def operations(item: BoundAction) -> list[Operation]:
+    return [
+        binding.value
+        for binding in item.bindings
+        if isinstance(binding, OperationBinding)
+    ]
 
 
 async def test_declaring_a_class_action_keeps_the_action_type() -> None:
@@ -113,10 +123,63 @@ async def test_classmethod_action_keeps_dependencies_and_module_settings(
     # then
     assert result == ("RetailPrices" if inherited else "Prices", "module")
     assert calls == ["check"]
-    assert [
-        item.value
-        for item in exposed.bindings
-        if isinstance(item, OperationBinding)
-    ] == [Operation.QUERY]
+    assert operations(exposed) == [Operation.QUERY]
     with pytest.raises(FastSproutError, match="activation is closed"):
         await read()
+
+
+@pytest.mark.parametrize("prepared", [False, True])
+async def test_inherited_async_methods_use_module_settings(
+    prepared: bool,
+) -> None:
+    # given
+    class Settings(BaseSettings):
+        value: str = "default"
+
+    @operation(Operation.QUERY)
+    async def read_price(this: object, settings: Settings = Depends()) -> str:
+        return settings.value
+
+    @operation(Operation.QUERY)
+    async def price_history(
+        this: object, settings: Settings = Depends()
+    ) -> AsyncIterator[str]:
+        yield settings.value
+
+    class SharedPrices:
+        read = read_price
+        history = price_history
+
+        @operation(Operation.QUERY)
+        async def current(self, settings: Settings = Depends()) -> str:
+            return settings.value
+
+    if prepared:
+        action(SharedPrices)
+
+    class Prices(SharedPrices):
+        pass
+
+    declare_action(Prices, Binding())
+
+    class Catalog(Facade):
+        prices: Prices = Prices()
+
+    # when
+    async with Module(Catalog, Settings(value="module")) as catalog:
+        read = catalog.prices.read
+        history = catalog.prices.history
+        value = await read()
+        current = await catalog.prices.current()
+        values = [item async for item in history()]
+        exposed = tuple(public_actions(catalog, Catalog, None))
+
+    # then
+    assert value == current == "module"
+    assert values == ["module"]
+    assert {item.name for item in exposed} == {"read", "history", "current"}
+    assert [operations(item) for item in exposed] == [[Operation.QUERY]] * 3
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await read()
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        _ = [item async for item in history()]

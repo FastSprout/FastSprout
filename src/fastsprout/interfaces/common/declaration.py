@@ -109,6 +109,24 @@ def discard_copied_bindings(source: object, prepared: object) -> None:
             vars(prepared).pop(BINDINGS)
 
 
+def prepare_async_group_method(
+    member: object, function: Callable[..., object]
+) -> object:
+    if isinstance(member, staticmethod):
+        prepared = prepare_static_async(function)
+        vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
+        return prepared
+    if iscoroutinefunction(function):
+        actions = import_module("fastsprout.actions.action.function_action")
+        return actions.MethodAction(function)
+    invocation = import_module("fastsprout.core.depends.invocation")
+    return (
+        function
+        if invocation.is_dependency_stream(function)
+        else invocation.stream_dependencies(function, receiver=True)
+    )
+
+
 def prepare_static_async(function: Callable[..., object]) -> object:
     if isasyncgenfunction(function):
         stream = import_module("fastsprout.core.depends.stream.action")
@@ -164,17 +182,9 @@ def prepare_class_method[Owner, **P, R](
 def prepare_group_member(member: object) -> object:
     static = isinstance(member, staticmethod)
     function = member.__func__ if static else member
-    if static and (
-        iscoroutinefunction(function) or isasyncgenfunction(function)
-    ):
-        prepared = prepare_static_async(function)
-        vars(prepared)[BINDINGS] = vars(member).get(BINDINGS, ())
-        return prepared
-    if (
-        not isfunction(function)
-        or iscoroutinefunction(function)
-        or isasyncgenfunction(function)
-    ):
+    if iscoroutinefunction(function) or isasyncgenfunction(function):
+        return prepare_async_group_method(member, function)
+    if not isfunction(function):
         return member
     invocation = import_module("fastsprout.core.depends.invocation")
     prepare = (
