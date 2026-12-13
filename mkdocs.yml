@@ -2,8 +2,8 @@
 site_name: FastSprout
 site_description: Typed building blocks for Python backends.
 site_url: https://fastsprout.dev/dev/
-repo_url: https://github.com/FastSprout/fastsprout
-repo_name: FastSprout/fastsprout
+repo_url: https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout
+repo_name: FastSprout
 docs_dir: docs
 exclude_docs: |
   AGENTS.md
@@ -18,7 +18,7 @@ theme:
   logo: assets/fastsprout-mark.svg
   favicon: assets/fastsprout-mark.svg
   icon:
-    repo: fontawesome/brands/github
+    repo: fontawesome/brands/gitlab
   features:
     - navigation.instant
     - navigation.tracking
