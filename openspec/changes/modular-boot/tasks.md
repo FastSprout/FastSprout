@@ -63,6 +63,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.2 Execute a real B -> A business flow through the provider's facade with native DI. Installed wheels verify price calculation, customer budget and module limit validation, and shared invocation identity.
 - [x] 4.3 Enforce actual public exports for flat and nested module packages, including TYPE_CHECKING; verified source locations for private imports in a generated project using the installed plugin and import-linter.
 - [x] 4.3a Report statically detectable cases where module B exposes module A's action group as B's own; verified that the installed plugin flags the assignment without rejecting legitimate calls through A's facade.
+- [x] 4.3b Recognize assigned aliases of the action decorator when checking module capability ownership.
 - [x] 4.4 Keep business code independent of transport and deployment mode; Service B calls Service A through its facade and verifies an ordinary public utility without activating it. The example's import contracts enforce the public path.
 
 ## 5. Context and middleware — deferred

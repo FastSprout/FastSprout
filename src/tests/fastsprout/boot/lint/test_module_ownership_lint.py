@@ -12,6 +12,11 @@ from tests.tools.test_pylint import lint
     ("action_import", "decorator"),
     [
         ("from fastsprout.actions import action as group", "group"),
+        ("from fastsprout.actions import action\nalias = action", "alias"),
+        (
+            "from fastsprout.actions import action\nalias = action\nchain = alias",
+            "chain",
+        ),
         ("import fastsprout.actions as actions", "actions.action"),
         ("import fastsprout.actions", "fastsprout.actions.action"),
         ("from fastsprout import actions", "actions.action"),

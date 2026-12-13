@@ -83,17 +83,40 @@ def reexport_source(value: nodes.NodeNG | None) -> ReexportSource | None:
     return None
 
 
+def assigned_value(name: nodes.NodeNG) -> nodes.NodeNG | None:
+    if not isinstance(name, nodes.Name):
+        return None
+    _, assignments = name.lookup(name.name)
+    if (
+        len(assignments) != 1
+        or not isinstance(assignments[0], nodes.AssignName)
+        or not isinstance(assignments[0].parent, nodes.Assign | nodes.AnnAssign)
+    ):
+        return None
+    return assignments[0].parent.value
+
+
+def action_symbol(name: nodes.NodeNG) -> bool:
+    current: nodes.NodeNG | None = name
+    seen: set[nodes.NodeNG] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        if imported_symbol(current, "fastsprout.actions", "action"):
+            return True
+        current = assigned_value(current)
+    return False
+
+
 def action_decorated(definition: nodes.ClassDef | nodes.FunctionDef) -> bool:
     decorators = definition.decorators
     if decorators is None:
         return False
-    for decorator in decorators.nodes:
-        name = (
+    return any(
+        action_symbol(
             decorator.func if isinstance(decorator, nodes.Call) else decorator
         )
-        if imported_symbol(name, "fastsprout.actions", "action"):
-            return True
-    return False
+        for decorator in decorators.nodes
+    )
 
 
 def group_has_action(group: nodes.ClassDef, member: str) -> bool:
