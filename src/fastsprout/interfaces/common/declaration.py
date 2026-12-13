@@ -32,6 +32,7 @@ __all__ = [
 ]
 
 BINDINGS = "__interface_bindings__"
+COPIED_BINDINGS = "__interface_copied_bindings__"
 
 
 class Binding:
@@ -74,12 +75,18 @@ class BoundAction(NamedTuple):
 
 def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:
     current = getattr(source, BINDINGS, ())
+    saved = getattr(source, COPIED_BINDINGS, None)
+    if saved is not None and saved[0] == id(source):
+        return current[: -saved[1]] if saved[1] else current
     inherited = getattr(wrapped, BINDINGS, ())
-    if inherited and len(current) >= len(inherited):
-        copied = zip(current[-len(inherited) :], inherited, strict=True)
-        if all(value is original for value, original in copied):
-            return current[: -len(inherited)]
-    return current
+    copied = 0
+    for value, original in zip(
+        reversed(current), reversed(inherited), strict=False
+    ):
+        if value is not original:
+            break
+        copied += 1
+    return current[:-copied] if copied else current
 
 
 def bindings(*sources: object) -> Iterator[Binding]:
@@ -98,6 +105,11 @@ def bindings(*sources: object) -> Iterator[Binding]:
 
 def declare[T](target: T, binding: Binding) -> T:
     current = vars(target).get(BINDINGS, ())
+    wrapped = getattr(target, "__wrapped__", None)
+    saved = vars(target).get(COPIED_BINDINGS)
+    if wrapped is not None and (saved is None or saved[0] != id(target)):
+        copied = len(current) - len(local_bindings(target, wrapped))
+        setattr(target, COPIED_BINDINGS, (id(target), copied))
     setattr(target, BINDINGS, (binding, *current))
     return target
 

@@ -1,0 +1,56 @@
+"""Preserve interface declarations when wrapped actions change."""
+
+from functools import wraps
+
+from fastsprout.interfaces.common import Binding, bindings, declare
+
+
+def test_source_and_wrapper_keep_later_declarations() -> None:
+    # given
+    repeated = Binding()
+
+    def original() -> None:
+        pass
+
+    declare(declare(original, repeated), repeated)
+
+    @wraps(original)
+    def wrapped() -> None:
+        original()
+
+    # when
+    later = Binding()
+    declare(original, later)
+
+    # then
+    assert list(bindings(original, wrapped)) == [later, repeated, repeated]
+    assert list(bindings(wrapped)) == [later, repeated, repeated]
+
+    # when
+    declare(wrapped, repeated)
+    declare(original, repeated)
+
+    # then
+    assert list(bindings(wrapped)) == [
+        repeated,
+        repeated,
+        later,
+        repeated,
+        repeated,
+    ]
+
+    # A wrapper and source can independently add the same binding object.
+    @wraps(original)
+    def other() -> None:
+        original()
+
+    declare(other, repeated)
+    declare(original, repeated)
+    assert list(bindings(other)) == [
+        repeated,
+        repeated,
+        repeated,
+        later,
+        repeated,
+        repeated,
+    ]
