@@ -62,11 +62,13 @@ class TestModuleContextIsolation:
         class Configured(Facade):
             group: cached_property[Group] = cached_property(create_group)
 
+        @action
+        async def activate_module() -> tuple[str, str]:
+            async with Module(Configured, Settings(name="inner")) as module:
+                return await module.group.read()
+
         class Caller(Facade):
-            @action
-            async def activate(self) -> tuple[str, str]:
-                async with Module(Configured, Settings(name="inner")) as module:
-                    return await module.group.read()
+            activate = activate_module
 
         # when
         async with Module(Caller, Settings(name="outer")) as caller:
