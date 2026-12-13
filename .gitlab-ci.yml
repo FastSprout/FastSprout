@@ -225,7 +225,7 @@ rabbitmq-tests:
     TEST_SERVICE_CASE: src/tests/fastsprout/events/backend/test_services.py::TestRabbitMQService
     TEST_SERVICE_URL: amqp://tester:testing@backend:5672/
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/rabbitmq:4.1.0-alpine
+    - name: harbor.3dcra.net/dockerhub-proxy/library/rabbitmq:4.4.1-alpine
       alias: backend
       variables:
         RABBITMQ_DEFAULT_USER: tester
