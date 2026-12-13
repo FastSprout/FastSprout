@@ -134,3 +134,78 @@ def test_shadowed_rest_alias_is_not_reported(package: Path) -> None:
         )
         == []
     )
+
+
+@pytest.mark.parametrize(
+    ("assignments", "stack", "expected"),
+    [
+        (
+            "read = api.get\nwrite = api.post",
+            "@read()\n@write()",
+            [("incompatible-rest-decorators", 7)],
+        ),
+        (
+            "query = api.query\nterminal = command",
+            "@terminal\n@query",
+            [("interface-decorator-order", 5)],
+        ),
+        (
+            "first = api\nsecond = first",
+            "@second.get()\n@second.post()",
+            [("incompatible-rest-decorators", 7)],
+        ),
+        (
+            "read: object = api.get\nwrite: object = api.post",
+            "@read()\n@write()",
+            [("incompatible-rest-decorators", 7)],
+        ),
+        (
+            "read = api.get('/items')\nwrite = api.post('/items')",
+            "@read\n@write",
+            [("incompatible-rest-decorators", 7)],
+        ),
+        (
+            "query = api.query(summary='List')\nwrite = api.post()",
+            "@query\n@write",
+            [("incompatible-rest-decorators", 7)],
+        ),
+        (
+            "read = api.query(existing_action)\nwrite = api.post()",
+            "@read\n@write",
+            [],
+        ),
+        (
+            "read = api.get('/items')(existing_action)\nwrite = api.post()",
+            "@read\n@write",
+            [],
+        ),
+        (
+            "route = api.get('/items')\nread = route(existing_action)",
+            "@read\n@api.post()",
+            [],
+        ),
+        ("read = api.get\nread = custom", "@read\n@api.post()", []),
+        ("first = second\nsecond = first", "@first\n@api.post()", []),
+    ],
+)
+def test_assigned_interface_aliases(
+    package: Path,
+    assignments: str,
+    stack: str,
+    expected: list[tuple[str, int]],
+) -> None:
+    path = package / "assigned_interface.py"
+    path.write_text(
+        "from fastsprout.interfaces.rest import rest as api\n"
+        "from fastsprout.interfaces.cli import cli as command\n"
+        f"{assignments}\n{stack}\ndef action(): pass\n"
+    )
+
+    assert (
+        lint(
+            path,
+            "--disable=all",
+            "--enable=interface-decorator-order,incompatible-rest-decorators",
+        )
+        == expected
+    )

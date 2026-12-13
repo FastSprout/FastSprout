@@ -38,7 +38,34 @@ def import_path(name: str, binding: nodes.Import) -> tuple[str, ...]:
     return ()
 
 
-def imported_path(name: nodes.Name) -> tuple[tuple[str, ...], bool]:
+def assigned_path(
+    binding: nodes.AssignName, seen: set[int]
+) -> tuple[tuple[str, ...], bool]:
+    if id(binding) in seen or not isinstance(
+        binding.parent, nodes.Assign | nodes.AnnAssign
+    ):
+        return (), False
+    seen.add(id(binding))
+    value = binding.parent.value
+    if isinstance(value, nodes.Name | nodes.Attribute):
+        return decorator_path(value, seen)
+    if isinstance(value, nodes.Call):
+        path, reexport = decorator_path(value.func, seen)
+        mode = rest_mode(path)
+        path_argument = (
+            mode != "query"
+            and len(value.args) == 1
+            and isinstance(value.args[0], nodes.Const)
+            and isinstance(value.args[0].value, str | type(None))
+        )
+        if mode is not None and (not value.args or path_argument):
+            return path, reexport
+    return (), False
+
+
+def imported_path(
+    name: nodes.Name, seen: set[int]
+) -> tuple[tuple[str, ...], bool]:
     _, bindings = name.lookup(name.name)
     if len(bindings) != 1:
         return (), False
@@ -47,11 +74,14 @@ def imported_path(name: nodes.Name) -> tuple[tuple[str, ...], bool]:
         return import_from_path(name.name, binding)
     if isinstance(binding, nodes.Import):
         return import_path(name.name, binding), False
+    if isinstance(binding, nodes.AssignName):
+        return assigned_path(binding, seen)
     return (), False
 
 
 def decorator_path(
     decorator: nodes.NodeNG,
+    seen: set[int] | None = None,
 ) -> tuple[tuple[str, ...], bool]:
     target = decorator.func if isinstance(decorator, nodes.Call) else decorator
     attributes: list[str] = []
@@ -60,7 +90,7 @@ def decorator_path(
         target = target.expr
     if not isinstance(target, nodes.Name):
         return (), False
-    imported, reexport = imported_path(target)
+    imported, reexport = imported_path(target, set() if seen is None else seen)
     return (*imported, *reversed(attributes)), reexport or imported == NAMESPACE
 
 
