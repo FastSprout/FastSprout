@@ -5,6 +5,7 @@ from sqlalchemy import and_, false, func, not_, or_, true
 from sqlalchemy.sql import ColumnElement
 from sqlmodel import SQLModel
 
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.types import FilterValue
 from fastsprout.data.capabilities.query import (
     And,
@@ -173,12 +174,16 @@ def compile_field[E](
         if expression.source not in source or not issubclass(
             expression.source, SQLEntity
         ):
-            raise TypeError("Filter field must belong to the joined entities")
+            raise FastSproutTypeError(
+                "Filter field must belong to the joined entities"
+            )
         return compile_value(
             expression.source.__table__.c[expression.name], expression.condition
         )
     if expression.source is not source:
-        raise TypeError("Filter field must belong to the stream entity")
+        raise FastSproutTypeError(
+            "Filter field must belong to the stream entity"
+        )
     return compile_value(column(expression.name), expression.condition)
 
 

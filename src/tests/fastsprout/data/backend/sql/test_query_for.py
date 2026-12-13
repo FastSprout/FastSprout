@@ -47,11 +47,10 @@ class TestQueryFor:
     )
     @then("the runtime owner guard rejects the mismatched parent")
     def test_owner_guard(
-        self, mismatched_owner: TypeError | None, message: str, operation: str
+        self, mismatched_owner: TypeError | None, message: str
     ) -> None:
         assert isinstance(mismatched_owner, TypeError)
-        if operation != "filter":
-            assert isinstance(mismatched_owner, FastSproutError)
+        assert isinstance(mismatched_owner, FastSproutError)
         assert str(mismatched_owner) == message
 
     @given("an ability bound to Hero")
