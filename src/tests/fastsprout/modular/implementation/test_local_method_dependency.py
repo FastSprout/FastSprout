@@ -171,6 +171,28 @@ async def test_local_decorated_method_as_dependency() -> None:
     assert result == id(group)
 
 
+async def test_local_dependency_skips_other_group_methods() -> None:
+    # given
+    @action
+    class Group:
+        async def unrelated(self) -> int:
+            raise AssertionError("Unexpected dependency")
+
+        async def identify(self) -> int:
+            return id(self)
+
+        async def read(self, value: int = Depends(identify)) -> int:
+            return value
+
+    group = Group()
+
+    # when
+    result = await group.read()
+
+    # then
+    assert result == id(group)
+
+
 async def test_original_method_remains_usable_as_independent_provider() -> None:
     # given
     class Other:

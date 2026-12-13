@@ -72,6 +72,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0d3a Resolve async methods and async generators captured in the same class body against the current receiver, preserving individual action declarations, resource cleanup, overrides, and independently used functions.
 - [x] 4.0d3b Resolve synchronous methods and generators captured in the same class body against the current receiver while preserving enclosing arguments, caching, and generator lifetimes.
 - [x] 4.0d3c Distinguish an explicitly supplied `None` receiver from an inherited invocation receiver when resolving a same-group dependency.
+- [x] 4.0d3d Resolve a same-group dependency past unrelated methods without invoking them.
 - [x] 4.0g Preserve outer generator decorators without resolving an already-injected stream twice, while still resolving dependencies explicitly declared by a decorator.
 - [ ] 4.0h Bind exposed group actions to their module, reject forwarding them to another module, and release their ownership when activation fails. Support groups with `__slots__` without requiring `__weakref__`.
 - [x] 4.0h1 Bind exposed methods of weak-referenceable groups, including decorated and partial actions, and roll back ownership after a failed activation. Slotted groups remain in 4.0h.
