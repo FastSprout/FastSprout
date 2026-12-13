@@ -15,9 +15,9 @@ Each adapter SHALL accept `include(*modules)` to select the modules it exposes. 
 - **AND** Boot's adapter contract retains its typed module selection
 - **AND** the reusable selection implementation exposes concrete module types at runtime
 
-#### Scenario: Web exposes two modules while MCP exposes one
-- **WHEN** web includes an unpacked collection of catalog and orders modules and MCP includes only catalog
-- **THEN** web exposes the declared REST capabilities of both modules and MCP exposes only catalog's declared MCP capabilities
+#### Scenario: REST exposes two modules while MCP exposes one
+- **WHEN** REST includes an unpacked collection of catalog and orders modules and MCP includes only catalog
+- **THEN** REST exposes the declared HTTP capabilities of both modules and MCP exposes only catalog's declared MCP capabilities
 - **AND** registration creates no settings, services, connections, or servers
 
 ### Requirement: Explicit Boot adapter composition

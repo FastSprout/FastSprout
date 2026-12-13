@@ -61,8 +61,8 @@ Interface declarations SHALL support function actions, classes decorated with `@
 ### Requirement: Ready adapters register declared capabilities automatically
 Modular SHALL select the native actions exposed by the explicitly included modules. Boot SHALL pass only those bound actions and their declarations to interface adapters, without passing a host, facade, or settings. Each adapter SHALL register its matching declarations and use the shared action contract to read callable inputs, outputs, and descriptions. Users SHALL NOT need to write forwarding endpoints, tools, commands, forms, or event handlers for ordinary declared bindings.
 
-#### Scenario: A web adapter registers an included module
-- **WHEN** web includes catalog and Boot runs the configured adapter
+#### Scenario: A REST adapter registers an included module
+- **WHEN** REST includes catalog and Boot runs the configured adapter
 - **THEN** catalog's public REST-declared actions are registered as endpoints invoking those native actions
 - **AND** unrelated private actions and declarations for unselected interfaces are not published
 
