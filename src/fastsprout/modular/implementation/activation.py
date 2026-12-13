@@ -35,8 +35,8 @@ from ..protocols import Facadeable, Moduleable
 from .facade import Facade, resolve_facade_fields
 from .ownership import (
     bind_public_member,
-    check_group_actions,
-    facade_annotations,
+    check_action_members,
+    declared_fields,
     has_native_receiver,
 )
 
@@ -157,25 +157,13 @@ def register_settings(
     )
 
 
-def declared_fields(facade: Facadeable) -> dict[str, None]:
-    fields: dict[str, None] = {}
-    for base in type(facade).__mro__:
-        annotations = facade_annotations(base)
-        fields.update(
-            dict.fromkeys(
-                name for name in annotations if not name.startswith("_")
-            )
-        )
-    return fields
-
-
 def bind_facade_receiver(
     facade: Facadeable, provider: ModuleProvider, name: str
 ) -> None:
     if not isinstance(facade, Facade) and not has_native_receiver(facade):
         return
-    if not bind_public_member(facade, provider, name):
-        check_group_actions(facade, provider, name)
+    if bind_public_member(facade, provider, name) is None:
+        check_action_members(facade, provider, name)
         bind_group_provider(facade, provider, name)
 
 
@@ -184,8 +172,9 @@ def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
     with ExitStack() as rollback:
         for field in declared_fields(facade):
             group = getattr(facade, field, None)
-            if bind_public_member(group, provider, f"{name}.{field}"):
-                rollback.callback(unbind_group_provider, group, provider)
+            bound = bind_public_member(group, provider, f"{name}.{field}")
+            if bound is not None:
+                rollback.callback(unbind_group_provider, bound, provider)
         bind_facade_receiver(facade, provider, name)
         rollback.pop_all()
 
