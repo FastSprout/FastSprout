@@ -120,9 +120,10 @@ def prepare_async_group_method(
         actions = import_module("fastsprout.actions.action.function_action")
         return actions.MethodAction(function)
     invocation = import_module("fastsprout.core.depends.invocation")
+    stream = import_module("fastsprout.core.depends.stream.action")
     return (
         function
-        if invocation.is_dependency_stream(function)
+        if stream.is_original_stream(function)
         else invocation.stream_dependencies(function, receiver=True)
     )
 
@@ -242,9 +243,10 @@ def declare_action(target: object, binding: Binding) -> object:
         target = import_module("fastsprout.actions.action").action(target)
     elif isasyncgenfunction(target):
         invocation = import_module("fastsprout.core.depends.invocation")
+        stream = import_module("fastsprout.core.depends.stream.action")
         target = (
             target
-            if invocation.is_dependency_stream(target)
+            if stream.is_original_stream(target)
             else invocation.stream_dependencies(target)
         )
     elif isfunction(target):

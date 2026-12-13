@@ -5,8 +5,16 @@ from types import MethodType
 from typing import cast
 
 from ..invocation import stream_dependencies
+from .worker import STREAM_WRAPPER
 
-__all__ = ["ClassStreamAction", "StaticStreamAction"]
+__all__ = ["ClassStreamAction", "StaticStreamAction", "is_original_stream"]
+
+
+def is_original_stream(value: object) -> bool:
+    function = getattr(value, "__func__", value)
+    return callable(function) and function is getattr(
+        function, STREAM_WRAPPER, None
+    )
 
 
 class StaticStreamAction[**P, T]:

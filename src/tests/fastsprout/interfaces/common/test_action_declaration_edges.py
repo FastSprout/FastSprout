@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from functools import wraps
+from inspect import signature
 
 import pytest
 from pydantic_settings import BaseSettings
@@ -84,6 +85,112 @@ def test_shared_wrapped_source_keeps_explicit_repeated_bindings() -> None:
 
     # then
     assert metadata == [binding, binding]
+
+
+async def test_stream_decorator_resolves_its_own_dependency() -> None:
+    # given
+    calls: list[str] = []
+
+    def provide() -> int:
+        calls.append("provide")
+        return 2
+
+    async def values(amount: int) -> AsyncIterator[int]:
+        yield amount
+
+    inner_binding = Binding()
+    outer_binding = Binding()
+    inner = declare_action(values, inner_binding)
+
+    @wraps(inner)
+    async def outer(
+        amount: int, value: int = Depends(provide)
+    ) -> AsyncIterator[int]:
+        async for item in inner(amount):
+            yield item + value
+
+    # when
+    declared = declare_action(outer, outer_binding)
+    result = [value async for value in declared(5)]
+
+    # then
+    assert result == [7]
+    assert calls == ["provide"]
+    assert list(bindings(declared)) == [outer_binding, inner_binding]
+    assert tuple(signature(declared).parameters) == ("amount",)
+
+
+async def test_forwarding_stream_decorator_runs_before_dependencies() -> None:
+    # given
+    events: list[str] = []
+
+    async def resource() -> AsyncIterator[int]:
+        events.append("open")
+        try:
+            yield 2
+        finally:
+            events.append("close")
+
+    async def values(value: int = Depends(resource)) -> AsyncIterator[int]:
+        yield value
+
+    inner = declare_action(values, Binding())
+
+    @wraps(inner)
+    async def outer() -> AsyncIterator[int]:
+        events.append("decorator")
+        async for item in inner():
+            yield item
+
+    # when
+    declared = declare_action(outer, Binding())
+    result = [value async for value in declared()]
+
+    # then
+    assert result == [2]
+    assert events == ["decorator", "open", "close"]
+
+
+async def test_inherited_stream_decorator_uses_module_settings() -> None:
+    # given
+    class Settings(BaseSettings):
+        value: str = "default"
+
+    def provide(settings: Settings = Depends()) -> str:
+        return settings.value
+
+    async def values(this: object) -> AsyncIterator[str]:
+        yield "value"
+
+    inner = declare_action(values, Binding())
+
+    @wraps(inner)
+    async def outer(
+        this: object, value: str = Depends(provide)
+    ) -> AsyncIterator[str]:
+        async for item in inner(this):
+            yield f"{item}:{value}"
+
+    class Base:
+        history = outer
+
+    class Prices(Base):
+        pass
+
+    declare_action(Prices, Binding())
+
+    class Catalog(Facade):
+        prices: Prices = Prices()
+
+    # when
+    async with Module(Catalog, Settings(value="module")) as catalog:
+        history = catalog.prices.history
+        result = [value async for value in history()]
+
+    # then
+    assert result == ["value:module"]
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        _ = [value async for value in history()]
 
 
 @pytest.mark.parametrize("inherited", [False, True])
