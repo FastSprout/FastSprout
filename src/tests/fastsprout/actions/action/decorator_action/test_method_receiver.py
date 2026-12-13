@@ -4,7 +4,7 @@ from types import ModuleType
 
 import pytest
 
-from fastsprout.actions import action
+from fastsprout.actions import FunctionAction, action
 from fastsprout.core import Depends
 
 
@@ -67,14 +67,20 @@ async def test_action_fields_and_static_methods_stay_unbound(
     assert await catalog.second("second") == "second"
 
 
-async def test_group_binds_action_assigned_after_class_creation() -> None:
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_group_binds_action_assigned_after_class_creation(
+    explicit: bool,
+) -> None:
     # given
     class Catalog:
         async def greet(self, name: str) -> str:
             return f"hello {name}"
 
     name = "greet"
-    setattr(Catalog, name, action(Catalog.greet))
+    wrapped = (
+        FunctionAction(Catalog.greet) if explicit else action(Catalog.greet)
+    )
+    setattr(Catalog, name, wrapped)
 
     # when
     action(Catalog)
