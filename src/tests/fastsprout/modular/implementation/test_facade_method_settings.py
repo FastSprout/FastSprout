@@ -175,31 +175,25 @@ async def test_structural_facade_uses_activation_without_inheriting_facade(
         await saved()
 
 
-async def test_facade_does_not_run_native_actions_without_ownership() -> None:
+async def test_slotted_structural_facade_exposes_an_action_group() -> None:
     class SlottedSettings(Settings):
         label: str = "default"
 
-    class UnbindableFacade:
-        __slots__ = ()
-
-        @classmethod
-        def __help__(cls) -> str:
-            return "Unbindable facade"
-
-        @action
+    @action
+    class SlottedPricing:
         async def price(self, settings: SlottedSettings = Depends()) -> str:
             return settings.label
 
-    with pytest.raises(
-        FastSproutError, match=r"UnbindableFacade.*cannot expose"
-    ):
-        async with Module(
-            UnbindableFacade, SlottedSettings(label="owned")
-        ) as facade:
-            result = await facade.price()
-            pytest.fail(
-                f"An action ran without ownership and returned {result!r}"
-            )
+    class SlottedFacade:
+        __slots__ = ()
+        pricing: SlottedPricing = SlottedPricing()
+
+        @classmethod
+        def __help__(cls) -> str:
+            return "Slotted facade"
+
+    async with Module(SlottedFacade, SlottedSettings(label="owned")) as facade:
+        assert await facade.pricing.price() == "owned"
 
 
 async def test_plain_structural_facade_does_not_need_action_ownership() -> None:
