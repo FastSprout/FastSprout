@@ -67,6 +67,22 @@ class TestPythonTarget:
         with pytest.raises(FastSproutError):
             PythonTarget.resolve(requirement, framework)
 
+    @pytest.mark.parametrize(
+        "requested", ["3.14rc1", "3.14.dev1", "3.14.post1", "3.14+local"]
+    )
+    def test_exact_special_release(
+        self, framework: FrameworkMetadata, requested: str
+    ) -> None:
+        # when
+        target = PythonTarget.resolve(requested, framework)
+
+        # then
+        expected = SpecifierSet(f"=={requested}")
+        actual = SpecifierSet(target.requires_python)
+        assert target.versions == ("3.14",)
+        assert actual.is_subset(expected)
+        assert expected.is_subset(actual)
+
     def test_no_declared_minor(self, framework: FrameworkMetadata) -> None:
         # given
         framework.classifiers = ()
