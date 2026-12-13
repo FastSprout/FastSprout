@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -50,15 +51,19 @@ async def test_group_binding_does_not_evaluate_lazy_facade_fields() -> None:
         assert await catalog.pricing.price() == "catalog"
 
 
+@action
+async def quote(
+    catalog: Catalog, pricing: Pricing = Depends()
+) -> tuple[str, str]:
+    return await catalog.pricing.price(), await pricing.function()
+
+
 class Orders(Facade):
     pricing: Pricing
+    quote: Callable[[Catalog], Awaitable[tuple[str, str]]] = quote
 
     def __init__(self) -> None:
         self.pricing = Pricing()
-
-    @action
-    async def quote(self, catalog: Catalog) -> tuple[str, str]:
-        return await catalog.pricing.price(), await self.pricing.function()
 
 
 async def test_groups_use_own_settings_until_their_module_closes() -> None:

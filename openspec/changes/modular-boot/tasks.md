@@ -48,6 +48,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 4. Facades, imports, and local B -> A
 
 - [ ] 4.0 Reject business actions declared as facade methods at runtime and in the module boundary linter. Keep separately implemented actions and services exposed as facade fields; migrate existing examples and tests to this contract.
+- [x] 4.0a Migrate Boot action delivery, context and suspended-stream tests, and modular group-settings and resource-cleanup tests to separate facade action fields. Verify settings, concurrent contexts, stream lifetime and cleanup remain covered.
 - [x] 4.1 The installed A/B examples expose a native pricing group, an individual quote action, their contracts and schemas, the minimum quantity, typed rejection reasons, a native quote event, public errors, and the pricing utility. Public imports, help, and valid and invalid calls were checked on Python 3.12–3.14.
 - [x] 4.2 Execute a real B -> A business flow through the provider's facade with native DI. Installed wheels verify price calculation, customer budget and module limit validation, and shared invocation identity.
 - [x] 4.3 Enforce actual public exports for flat and nested module packages, including TYPE_CHECKING; verified source locations for private imports in a generated project using the installed plugin and import-linter.

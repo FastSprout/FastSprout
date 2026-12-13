@@ -1,6 +1,6 @@
 """Boot supplies an interface with the actions owned by selected modules."""
 
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 
 import pytest
 from pydantic_settings import BaseSettings
@@ -24,12 +24,14 @@ class Prices:
         return settings.label
 
 
+@action
+async def catalog_name(settings: Settings = Depends()) -> str:
+    return settings.label
+
+
 class Catalog(Facade):
     prices: Prices
-
-    @action
-    async def name(self, settings: Settings = Depends()) -> str:
-        return settings.label
+    name: Callable[[], Awaitable[str]] = catalog_name
 
 
 class Capture(ModuleSelection):
