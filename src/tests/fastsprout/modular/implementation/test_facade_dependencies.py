@@ -99,21 +99,23 @@ async def test_uncached_resources_can_open_concurrently() -> None:
         finally:
             closed.append(value)
 
-    class Concurrent(Facade):
-        @action
+    @action
+    class ConcurrentActions:
         async def read(
             self, value: tuple[int, str] = Depends(resource, use_cache=False)
         ) -> tuple[int, str]:
             return value
 
-        @action
         async def both(self) -> list[tuple[int, str]]:
             return list(await asyncio.gather(self.read(), self.read()))
+
+    class Concurrent(Facade):
+        actions: ConcurrentActions
 
     # when
     async with Module(Concurrent, Settings(value="owned")) as public:
         async with asyncio.timeout(1):
-            results = await public.both()
+            results = await public.actions.both()
 
     # then
     assert results == opened == [(0, "owned"), (1, "owned")]
@@ -129,6 +131,9 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
     closed: list[str] = []
     errors: list[BaseException | None] = []
     failure = FastSproutError("module failed")
+
+    class Empty(Facade):
+        pass
 
     @stream_dependencies
     async def values(
@@ -146,10 +151,10 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
         finally:
             closed.append("outer")
 
-    async def create(parent: str = Depends(outer)) -> AsyncIterator[Public]:
+    async def create(parent: str = Depends(outer)) -> AsyncIterator[Empty]:
         assert parent == "outer"
         try:
-            yield Public()
+            yield Empty()
         finally:
             stream = values()
             pending.push_async_callback(stream.aclose)
@@ -158,13 +163,13 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
                 raise failure
 
     def configure(injector: DependencyInjector) -> None:
-        injector.dependency_providers[Public] = create
+        injector.dependency_providers[Empty] = create
 
     # when
     async with pending:
         with pytest.raises(FastSproutError) as caught:
             async with Module(
-                Public, Settings(value="owned"), configure=configure
+                Empty, Settings(value="owned"), configure=configure
             ):
                 if not fail_in_cleanup:
                     raise failure
