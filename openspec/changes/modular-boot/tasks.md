@@ -48,6 +48,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 3.6a Optionally report statically detectable calls through groups or methods after their module context has closed; runtime checks remain required without a linter.
 - [ ] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
   Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
+- [x] 3.7a Verify a synchronous iterator propagates the original consumer error during streaming.
 
 ## 4. Facades, imports, and local B -> A
 

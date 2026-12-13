@@ -92,3 +92,17 @@ async def test_plain_async_iterator_propagates_consumer_error() -> None:
             await stream.athrow(failure)
 
     assert caught.value is failure
+
+
+async def test_plain_sync_iterator_propagates_consumer_error() -> None:
+    # given
+    failure = ValueError("consumer failed")
+
+    # when
+    async with aclosing(resolve_any_iterable(iter([1]))) as stream:
+        assert await anext(stream) == 1
+        with pytest.raises(ValueError) as caught:
+            await stream.athrow(failure)
+
+    # then
+    assert caught.value is failure
