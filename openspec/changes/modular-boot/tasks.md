@@ -114,6 +114,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1h Describe bound actions in Common without a transport dependency, including typed inputs, group operation defaults and action overrides, hierarchy, stream items and framework errors for invalid signatures.
 - [x] 7.1i Inspect actions wrapping callable instances and partial callable streams, preserving their typed signatures through Boot.
 - [x] 7.1j Declare REST methods, query and WebSocket metadata on native actions and groups without importing an HTTP server; retain typed status names.
+- [x] 7.1j1 Verify REST declarations remain usable when the optional FastAPI dependency is unavailable.
 - [x] 7.1k Lint interface decorator order and incompatible REST method stacks while allowing GET/query and PUT/PATCH pairs.
 - [ ] 7.2 Implement the ready web adapter's automatic REST registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
 - [ ] 7.3 Define serializable context fields and reconstruction for request/response and events; verify runtime resources/caches stay local and no unsupported context values cross the boundary.

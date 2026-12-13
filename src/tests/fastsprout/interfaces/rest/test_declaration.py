@@ -1,5 +1,7 @@
 """REST metadata on native actions and groups."""
 
+import subprocess
+import sys
 from http import HTTPMethod
 
 import pytest
@@ -9,6 +11,18 @@ from fastsprout.interfaces.common import BoundAction, Operation, bindings
 from fastsprout.interfaces.common.implementation.contract import action_contract
 from fastsprout.interfaces.rest import rest
 from fastsprout.interfaces.rest.declaration import RouteBinding
+
+
+def test_rest_declarations_work_without_fastapi() -> None:
+    code = (
+        "import sys; sys.modules['fastapi'] = None; "
+        "from fastsprout.interfaces.rest import rest; "
+        "assert callable(rest.query(lambda: 1))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, check=False
+    )
+    assert result.returncode == 0, result.stderr.decode()
 
 
 async def test_rest_query_keeps_native_action_and_http_metadata() -> None:
