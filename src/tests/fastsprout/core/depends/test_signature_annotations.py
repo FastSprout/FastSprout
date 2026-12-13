@@ -85,3 +85,22 @@ def test_partial_annotations_resolve_from_the_original_function() -> None:
 
     # then
     assert hints == {"prefix": str, "value": int, "return": str}
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_supplied_argument_keeps_resolved_annotation(
+    asynchronous: bool,
+) -> None:
+    # given
+    def provider(value: "int") -> int:
+        return value
+
+    # when
+    bound = (
+        await inject_depends.ainject(provider, (1,), {})
+        if asynchronous
+        else inject_depends.inject(provider, (1,), {})
+    )
+
+    # then
+    assert bound.signature.parameters["value"].annotation is int
