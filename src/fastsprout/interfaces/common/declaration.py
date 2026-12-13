@@ -74,6 +74,8 @@ class BoundAction(NamedTuple):
 
 
 def local_bindings(source: object, wrapped: object) -> tuple[Binding, ...]:
+    if source is wrapped:
+        return ()
     current = getattr(source, BINDINGS, ())
     saved = getattr(source, COPIED_BINDINGS, None)
     if saved is not None and saved[0] == id(source):
@@ -107,7 +109,7 @@ def declare[T](target: T, binding: Binding) -> T:
     current = vars(target).get(BINDINGS, ())
     wrapped = getattr(target, "__wrapped__", None)
     saved = vars(target).get(COPIED_BINDINGS)
-    if wrapped is not None and (saved is None or saved[0] != id(target)):
+    if saved is None or saved[0] != id(target):
         copied = len(current) - len(local_bindings(target, wrapped))
         setattr(target, COPIED_BINDINGS, (id(target), copied))
     setattr(target, BINDINGS, (binding, *current))

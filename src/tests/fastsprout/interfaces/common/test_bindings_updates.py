@@ -54,3 +54,23 @@ def test_source_and_wrapper_keep_later_declarations() -> None:
         repeated,
         repeated,
     ]
+
+
+def test_linking_an_already_declared_wrapper_keeps_its_binding() -> None:
+    # given
+    binding = Binding()
+
+    def original() -> None:
+        pass
+
+    def wrapper() -> None:
+        original()
+
+    declare(original, binding)
+    declare(wrapper, binding)
+
+    # when
+    vars(wrapper)["__wrapped__"] = original
+
+    # then
+    assert list(bindings(wrapper)) == [binding, binding]
