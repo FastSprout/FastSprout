@@ -9,6 +9,10 @@ from fastsprout.core.depends import inject_depends
 from fastsprout.core.depends.annotations import signature_hints
 
 
+def annotation_failure() -> object:
+    raise NameError("annotation failed")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "binding", ["function", "partial", "partial_signature"]
@@ -104,3 +108,16 @@ async def test_supplied_argument_keeps_resolved_annotation(
 
     # then
     assert bound.signature.parameters["value"].annotation is int
+
+
+def test_supplied_argument_does_not_hide_annotation_errors() -> None:
+    # given
+    def provider(value: "Annotated[int, annotation_failure()]") -> int:
+        return value
+
+    # when
+    with pytest.raises(NameError, match="annotation failed") as error:
+        inject_depends.inject(provider, (1,), {})
+
+    # then
+    assert str(error.value) == "annotation failed"
