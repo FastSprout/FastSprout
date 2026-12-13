@@ -14,10 +14,14 @@ from fastsprout.interfaces.common import BoundAction
 from fastsprout.modular import Facade, Module
 
 
-class Catalog(Facade):
-    @action
+@action
+class Prices:
     async def price(self) -> int:
         return 12
+
+
+class Catalog(Facade):
+    prices: Prices
 
 
 class Console(ModuleSelection):

@@ -1,4 +1,4 @@
-"""Run a native facade action with explicit module settings.
+"""Run a native action through a facade with explicit module settings.
 
 Run: uv run --extra modular python examples/boot/single_module.py
 """
@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     unit_price: Decimal
 
 
-class Pricing(Facade):
-    @action
+@action
+class Prices:
     async def calculate(
         self, quantity: int, settings: Settings = Depends()
     ) -> Decimal:
@@ -28,10 +28,14 @@ class Pricing(Facade):
         return settings.unit_price * quantity
 
 
+class Pricing(Facade):
+    prices: Prices
+
+
 async def main() -> None:
     module = Module(Pricing, Settings(unit_price=Decimal("7.25")))
     async with module as pricing:
-        result = await pricing.calculate(quantity=3)
+        result = await pricing.prices.calculate(quantity=3)
     assert result == Decimal("21.75")
     print(result)
 
