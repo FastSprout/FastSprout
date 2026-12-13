@@ -83,6 +83,23 @@ async def test_two_interfaces_share_one_module_activation() -> None:
     assert groups[0].identity == groups[1].identity
 
 
+async def test_boot_loads_module_settings_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    module = Module(Catalog, Settings)
+    first, second = Capture(), Capture()
+    first.include(module)
+    second.include(module)
+    monkeypatch.setenv("LABEL", "boot")
+
+    # when
+    await Boot(first, second).run()
+
+    # then
+    assert first.values == second.values == ["boot", "boot"]
+
+
 async def test_external_server_keeps_actions_active_until_shutdown() -> None:
     # given
     adapter = Capture()

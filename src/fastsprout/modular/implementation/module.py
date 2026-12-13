@@ -17,7 +17,9 @@ from .activation import open_facade
 __all__ = ["Module"]
 
 FacadeT = TypeVar("FacadeT", bound=Facadeable)
-SettingsT = TypeVar("SettingsT", bound=BaseSettings, default=BaseSettings)
+SettingsT = TypeVar(
+    "SettingsT", bound=BaseSettings | type[BaseSettings], default=BaseSettings
+)
 
 
 class InactiveModuleError(FastSproutError, RuntimeError):

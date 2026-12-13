@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from inspect import isawaitable, iscoroutine
 from types import TracebackType
 
+from pydantic import ValidationError
 from pydantic_settings import BaseSettings
 
 from fastsprout.core import DependencyInjector, FastSproutError
@@ -141,7 +142,10 @@ def validate_configuration(settings: object, configure: object) -> None:
             "Module configure must be callable, "
             f"got {type(configure).__qualname__}"
         )
-    if settings is not None and not isinstance(settings, BaseSettings):
+    if settings is not None and not (
+        isinstance(settings, BaseSettings)
+        or (isinstance(settings, type) and issubclass(settings, BaseSettings))
+    ):
         raise FastSproutError(
             "Module settings must be BaseSettings, "
             f"got {type(settings).__qualname__}"
@@ -160,6 +164,17 @@ def register_settings(
             if issubclass(settings_type, BaseSettings)
         }
     )
+
+
+def load_settings[S: BaseSettings](settings: S | type[S] | None) -> S | None:
+    if not isinstance(settings, type):
+        return settings
+    try:
+        return settings()
+    except ValidationError as error:
+        raise FastSproutError(
+            f"Invalid settings for {settings.__qualname__}"
+        ) from error
 
 
 def bind_facade_receiver(
@@ -208,6 +223,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     settings, configure = module.settings, module.configure
     validate_configuration(settings, configure)
     register_activation(module.facade, resources)
+    settings = load_settings(settings)
     module_resources = ModuleResources(suppress_errors=suppress_errors)
     binding = ExitStack()
     resources.callback(binding.close)

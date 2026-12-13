@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Sequence
 
+import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import DataS, Service
@@ -129,3 +130,21 @@ async def test_services_and_crud_receive_their_module_settings() -> None:
     # then
     assert all(value is first for value in results[0])
     assert all(value is second for value in results[1])
+
+
+async def test_settings_class_reaches_service_and_crud(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    declaration = Module(Catalog, TestSettings)
+    monkeypatch.setenv("VALUE", "from-environment")
+
+    # when
+    async with declaration as catalog:
+        label = await catalog.labels.read()
+        record = await catalog.records.read_settings()
+        initial = (catalog.labels.initial, catalog.records.initial)
+
+    # then
+    assert label is record is initial[0] is initial[1]
+    assert label.value == "from-environment"

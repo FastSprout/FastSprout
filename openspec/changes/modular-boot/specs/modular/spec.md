@@ -287,3 +287,21 @@ A module's complete source and distribution SHALL remain unchanged when moving f
 - **WHEN** the same module artifact is run locally and then in a separate process before 1.0.0
 - **THEN** the actual B -> A business flow succeeds with unchanged business code
 - **AND** public input, result, error, and context behavior remain compatible
+
+### Requirement: Module-owned settings are available to module capabilities
+A module SHALL own its settings independently of deployment mode, Boot CLI, and interface selection. `Module(Facade, Settings)` SHALL construct the settings class at each activation, and `Module(Facade, settings)` SHALL use the supplied instance. Required fields SHALL be validated at activation.
+
+#### Scenario: An action and services access the same module settings
+- **WHEN** an active module exposes an action, a Service and a CRUD DataS that request its settings through the existing dependency mechanism
+- **THEN** each receives the settings belonging to that module activation without deployment-specific code or per-method settings plumbing
+- **AND** an explicit settings instance supplied for a test takes precedence over default construction
+
+#### Scenario: Required settings are missing
+- **WHEN** a module's settings require values that are unavailable at activation
+- **THEN** activation fails with a useful validation error instead of silently constructing invalid settings
+- **AND** importing or inspecting its declaration does not require the values
+
+#### Scenario: The deployment topology changes
+- **WHEN** the same module is selected in a modular monolith or deployed separately
+- **THEN** its business code and facade contract do not need deployment-mode branches
+- **AND** remote communication requires a separately implemented provider and is not implied by selecting a module

@@ -172,3 +172,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 12.2 Generate the module and public-facade views using existing metadata and inspection facilities without activating modules, reading secrets or requiring documentation tools. Verify deterministic output and source navigation.
 - [ ] 12.3 Investigate statically observed imports and calls, distinguish them from declared dependencies, and document unresolved dynamic calls and analysis limits. Decide the supported call-analysis scope before implementation.
 - [ ] 12.4 Verify representative A/B modules, typed contracts and dependency-only packages, and document how an LLM and a developer use the output.
+
+## 13. Module-owned settings
+
+- [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.

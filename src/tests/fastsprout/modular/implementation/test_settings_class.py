@@ -1,0 +1,83 @@
+"""Module settings declared as a class are loaded at activation."""
+
+import pytest
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from fastsprout.actions import action
+from fastsprout.core import Depends, FastSproutError
+from fastsprout.modular import Facade, Module
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FASTSPROUT_TEST_MODULE_")
+    label: str
+
+
+@action
+class Prices:
+    def __init__(self, settings: Settings = Depends()) -> None:
+        self.settings = settings
+
+    async def read(self, settings: Settings = Depends()) -> Settings:
+        return settings
+
+
+class Catalog(Facade):
+    prices: Prices
+
+
+async def test_settings_class_is_loaded_at_each_activation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.delenv("FASTSPROUT_TEST_MODULE_LABEL", raising=False)
+    module = Module(Catalog, Settings)
+    monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "first")
+
+    # when
+    async with module as catalog:
+        first = await catalog.prices.read()
+        assert first is catalog.prices.settings
+    monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "second")
+    async with module as catalog:
+        second = await catalog.prices.read()
+        assert second is catalog.prices.settings
+
+    # then
+    assert module.settings is Settings
+    assert (first.label, second.label) == ("first", "second")
+    assert first is not second
+
+
+async def test_invalid_settings_fail_before_activation_and_allow_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.delenv("FASTSPROUT_TEST_MODULE_LABEL", raising=False)
+    module = Module(Catalog, Settings)
+
+    # when
+    with pytest.raises(FastSproutError, match="Settings"):
+        async with module:
+            pytest.fail("Settings validation must happen before activation")
+    monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "recovered")
+    async with module as catalog:
+        settings = await catalog.prices.read()
+
+    # then
+    assert settings.label == "recovered"
+
+
+async def test_explicit_settings_instance_takes_precedence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "environment")
+    expected = Settings(label="explicit")
+
+    # when
+    async with Module(Catalog, expected) as catalog:
+        actual = await catalog.prices.read()
+
+    # then
+    assert actual is expected
