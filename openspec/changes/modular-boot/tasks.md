@@ -57,6 +57,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0k Keep concurrent resource and stream cleanup tests independent of facade action methods.
 - [x] 4.0l Migrate facade settings, concurrent host, and cross-module injection tests to separate action groups while preserving structural facade coverage.
 - [x] 4.0m Verify a slotted structural facade can expose an action group without weak-reference bookkeeping.
+- [x] 4.0n Test public-action version metadata using a separately declared action.
 - [x] 4.1 The installed A/B examples expose a native pricing group, an individual quote action, their contracts and schemas, the minimum quantity, typed rejection reasons, a native quote event, public errors, and the pricing utility. Public imports, help, and valid and invalid calls were checked on Python 3.12–3.14.
 - [x] 4.2 Execute a real B -> A business flow through the provider's facade with native DI. Installed wheels verify price calculation, customer budget and module limit validation, and shared invocation identity.
 - [x] 4.3 Enforce actual public exports for flat and nested module packages, including TYPE_CHECKING; verified source locations for private imports in a generated project using the installed plugin and import-linter.

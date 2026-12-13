@@ -1,5 +1,6 @@
 """Public actions carry lazily resolved package-version metadata."""
 
+from collections.abc import Awaitable, Callable
 from importlib.metadata import Distribution
 from pathlib import Path
 
@@ -11,10 +12,13 @@ from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade
 
 
+@action
+async def price() -> int:
+    return 12
+
+
 class Catalog(Facade):
-    @action
-    async def price(self) -> int:
-        return 12
+    price: Callable[[], Awaitable[int]] = price
 
 
 def major_version(distribution: Distribution | None = None) -> int | None:
