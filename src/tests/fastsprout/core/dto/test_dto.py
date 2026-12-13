@@ -19,6 +19,7 @@ from fastsprout.core import (
     dto,
 )
 from fastsprout.core.dto.conversion import project_read
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import then, when
 
 
@@ -149,10 +150,14 @@ def test_constructor_checks_names_and_required_fields(read: ReadDTO) -> None:
     read_type = type(read)
     with pytest.raises(
         TypeError, match="Missing DTO fields: created_at, email"
-    ):
+    ) as error:
         read_type()
-    with pytest.raises(AttributeError, match="Unknown DTO field 'typo'"):
+    assert isinstance(error.value, FastSproutError)
+    with pytest.raises(
+        AttributeError, match="Unknown DTO field 'typo'"
+    ) as error:
         read_type(email="a", created_at=datetime.now(), typo=True)
+    assert isinstance(error.value, FastSproutError)
     with pytest.raises(AttributeError, match="Unknown DTO field"):
         read.typo = 1
     # DTOs deliberately perform no boundary validation or value coercion.
@@ -216,8 +221,9 @@ def test_subclasses_preserve_methods_and_each_visibility_mode() -> None:
 
 
 def test_malformed_declarations_fail_when_created() -> None:
-    with pytest.raises(TypeError, match="Declare class"):
+    with pytest.raises(TypeError, match="Declare class") as error:
         type("MissingSource", (ReadDTO,), {})
+    assert isinstance(error.value, FastSproutError)
     with pytest.raises(TypeError, match="Declare class"):
         type("MixedModes", (ReadDTO, WriteDTO, User), {})
     with pytest.raises(TypeError, match="Derive each DTO"):
@@ -241,8 +247,9 @@ def test_inherited_validation_cannot_return_an_unrestricted_source(
     method: str,
     read: ReadDTO,
 ) -> None:
-    with pytest.raises(TypeError, match="DTOs use their constructor"):
+    with pytest.raises(TypeError, match="DTOs use their constructor") as error:
         getattr(type(read), method)({"password_hash": "secret"})
+    assert isinstance(error.value, FastSproutError)
 
 
 def test_repr_and_runtime_guard_after_widening(read: ReadDTO) -> None:
@@ -275,6 +282,7 @@ def test_missing_fields(
     missing_fields: list[AttributeError], name: str
 ) -> None:
     assert len(missing_fields) == 3
+    assert all(isinstance(error, FastSproutError) for error in missing_fields)
     assert "has not been set" in str(missing_fields[0])
     assert str(missing_fields[1]) == name
     assert "Unknown DTO field" in str(missing_fields[2])
