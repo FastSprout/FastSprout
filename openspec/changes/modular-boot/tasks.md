@@ -170,6 +170,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1g2 Share the section layout between the example index and sidebar, so generated REST examples appear under Interfaces / REST in both.
 - [x] 7.1h Describe bound actions in Common without a transport dependency, including typed inputs, group operation defaults and action overrides, hierarchy, stream items and framework errors for invalid signatures.
 - [x] 7.1i Inspect actions wrapping callable instances and partial callable streams, preserving their typed signatures through Boot.
+- [x] 7.1i2 Prepare generator actions and static and class methods in Common, preserving their Python receiver behavior and existing declarations.
 - [x] 7.1j Declare REST methods, query and WebSocket metadata on native actions and groups without importing an HTTP server; retain typed status names.
 - [x] 7.1j1 Verify REST declarations remain usable when the optional FastAPI dependency is unavailable.
 - [x] 7.1k Lint interface decorator order and incompatible REST method stacks while allowing the GET/query pair.

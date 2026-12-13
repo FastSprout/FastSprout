@@ -1,5 +1,6 @@
 """Module settings for group methods called with a named receiver."""
 
+import builtins
 from collections.abc import Iterator
 from functools import lru_cache
 
@@ -75,3 +76,20 @@ async def test_cached_method_keeps_its_module_settings(explicit: bool) -> None:
     assert results == ("owned", "owned")
     assert values == ["owned"]
     assert calls == ["owned"]
+
+
+def test_reused_generator_keeps_its_receiver() -> None:
+    # given
+    class Source:
+        def list(this: object) -> Iterator[builtins.list[int]]:  # noqa: N805  # Python allows receiver names other than self.
+            yield [4]
+
+    class Group:
+        list = Source.list
+
+    # when
+    declare_action(Group, Binding())
+    result = list(Group().list())
+
+    # then
+    assert result == [[4]]
