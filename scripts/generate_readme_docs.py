@@ -6,8 +6,8 @@ from pathlib import Path
 if __package__:
     from .docs_nav import (  # type: ignore[import-not-found]
         Navigation,
-        example_pages,
         example_parts,
+        example_sections,
         render_example_output,
         run_python_example,
         shared_name,
@@ -16,8 +16,8 @@ if __package__:
 else:
     from docs_nav import (
         Navigation,
-        example_pages,
         example_parts,
+        example_sections,
         render_example_output,
         run_python_example,
         shared_name,
@@ -246,11 +246,10 @@ for path, content in pages.items():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
 
-for layer in LAYER_DESCRIPTION:
-    if not generated[layer]:
-        continue
-    learn.extend((f"## {layer.title()}", ""))
-    learn.extend(index_links(example_pages(ROOT / "docs", layer)))
+generated_layers = (layer for layer in LAYER_DESCRIPTION if generated[layer])
+for label, items in example_sections(ROOT / "docs", generated_layers).items():
+    learn.extend((f"## {label}", ""))
+    learn.extend(index_links(items))
     learn.append("")
 
 if (LEARN_DIR / "modular/index.md").is_file():
