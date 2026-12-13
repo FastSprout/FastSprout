@@ -111,8 +111,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## Code organization and review
 
 - [x] Group Core dependency-stream implementations and their tests by responsibility without changing runtime behavior.
-- [ ] Group the existing Common partial/source and REST PATCH/exception prototype by responsibility; verify coverage and import boundaries.
-- [ ] Fix prototype CRUD PATCH re-running a `mode="before"` validator for unchanged fields: a stored value of 4 becomes 5 when only another field changes. AutoPATCH remains limited to CRUD services.
+- [ ] Group the existing Common source and REST exception prototype by responsibility; verify coverage and import boundaries.
+- [ ] Deferred: design and implement automatic PATCH for CRUD services later. The previous requirements and unresolved validation cases are in [future-auto-patch.md](future-auto-patch.md); they are not part of the current REST implementation.
 - [ ] Fix the prototype standalone SSE generator exposed as a facade field: on Python 3.14 and FastAPI 0.166 the facade instance is supplied instead of its integer lifespan dependency, in both Boot and external ASGI execution.
 
 ## 7. Application adapters and process separation before 1.0.0 — deferred
@@ -135,7 +135,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1i Inspect actions wrapping callable instances and partial callable streams, preserving their typed signatures through Boot.
 - [x] 7.1j Declare REST methods, query and WebSocket metadata on native actions and groups without importing an HTTP server; retain typed status names.
 - [x] 7.1j1 Verify REST declarations remain usable when the optional FastAPI dependency is unavailable.
-- [x] 7.1k Lint interface decorator order and incompatible REST method stacks while allowing GET/query and PUT/PATCH pairs.
+- [x] 7.1k Lint interface decorator order and incompatible REST method stacks while allowing the GET/query pair.
 - [x] 7.1k1 Follow unambiguous assigned decorator aliases in the interface-order and REST-stack linter without treating shadowed names as framework decorators.
 - [ ] 7.2 Implement the FastAPI REST adapter's automatic registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
 - [ ] 7.3 Define serializable context fields and reconstruction for request/response and events; verify runtime resources/caches stay local and no unsupported context values cross the boundary.

@@ -20,7 +20,7 @@ REST_MODES = frozenset(
     }
 )
 
-PAIRS = (frozenset({"get", "query"}), frozenset({"patch", "put"}))
+PAIRS = (frozenset({"get", "query"}),)
 
 
 def valid_rest_stack(modes: Sequence[str]) -> bool:

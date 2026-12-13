@@ -78,8 +78,8 @@ def test_interface_decorator_order(
     [
         ("@api.get('/prices')\n@api.query", True),
         ("@api.query\n@api.get('/prices')", True),
-        ("@api.patch()\n@api.put('/prices')", True),
-        ("@api.put('/prices')\n@api.patch()", True),
+        ("@api.patch()\n@api.put('/prices')", False),
+        ("@api.put('/prices')\n@api.patch()", False),
         ("@api.get('/prices')\n@api.post('/prices')", False),
         ("@api.delete()\n@api.patch()", False),
         ("@api.head()\n@api.get()", False),
