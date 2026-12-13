@@ -1,4 +1,4 @@
-"""A facade method resolves settings from its own activation."""
+"""Facade action groups resolve settings from their own activation."""
 
 import asyncio
 from functools import partial
@@ -21,25 +21,34 @@ def module_label(settings: Settings = Depends()) -> str:
     return settings.label
 
 
-class Catalog(Facade):
-    @action
+@action
+class Pricing:
     async def price(self, label: str = Depends(module_label)) -> str:
         await asyncio.sleep(0)
         return label
 
 
-class Orders(Facade):
-    @action
+class Catalog(Facade):
+    pricing: Pricing
+
+
+@action
+class Quoting:
     async def quote(
         self, catalog: Catalog, settings: Settings = Depends()
     ) -> tuple[str, str]:
-        return settings.label, await catalog.price()
+        return settings.label, await catalog.pricing.price()
+
+
+class Orders(Facade):
+    quoting: Quoting
 
 
 class StructuralBase:
-    @action
-    async def price(self, label: str = Depends(module_label)) -> str:
-        return label
+    pricing: Pricing
+
+    def __init__(self) -> None:
+        self.pricing = Pricing()
 
 
 class StructuralCatalog(StructuralBase):
@@ -52,12 +61,14 @@ class StructuralCatalog(StructuralBase):
 
 @action
 class StructuralGroupCatalog:
+    pricing: Pricing
+
+    def __init__(self) -> None:
+        self.pricing = Pricing()
+
     @classmethod
     def __help__(cls) -> str:
         return "Structural action group"
-
-    async def price(self, label: str = Depends(module_label)) -> str:
-        return label
 
 
 async def test_nested_and_concurrent_facade_methods_use_owned_settings() -> (
@@ -67,8 +78,10 @@ async def test_nested_and_concurrent_facade_methods_use_owned_settings() -> (
         Module(Catalog, Settings(label="catalog")) as catalog,
         Module(Orders, Settings(label="orders")) as orders,
     ):
-        saved = catalog.price
-        price, quote = await asyncio.gather(saved(), orders.quote(catalog))
+        saved = catalog.pricing.price
+        price, quote = await asyncio.gather(
+            saved(), orders.quoting.quote(catalog)
+        )
         assert price == "catalog"
         assert quote == ("orders", "catalog")
 
@@ -105,7 +118,7 @@ async def test_two_boot_hosts_keep_distinct_facade_method_settings(
             if waiting == 2:
                 both_ready.set()
             await both_ready.wait()
-            results.append(await host.get(facade_type).price())
+            results.append(await host.get(facade_type).pricing.price())
 
     async with asyncio.timeout(2):
         await asyncio.gather(Boot(Adapter("a")).run(), Boot(Adapter("b")).run())
@@ -118,17 +131,18 @@ async def test_bound_facade_method_can_be_injected_in_another_module(
     wrapped: bool,
 ) -> None:
     async with Module(Catalog, Settings(label="catalog")) as catalog:
-        method = catalog.price
+        method = catalog.pricing.price
         upstream: str = Depends(partial(method) if wrapped else method)
 
+        @action
+        async def quote_action(
+            label: str = upstream,
+            own_label: str = Depends(module_label),
+        ) -> tuple[str, str]:
+            return own_label, label
+
         class Consumer(Facade):
-            @action
-            async def quote(
-                self,
-                label: str = upstream,
-                own_label: str = Depends(module_label),
-            ) -> tuple[str, str]:
-                return own_label, label
+            quote = quote_action
 
         async with Module(Consumer, Settings(label="consumer")) as consumer:
             assert await consumer.quote() == ("consumer", "catalog")
@@ -141,15 +155,17 @@ async def test_structural_facade_uses_activation_without_inheriting_facade(
     facade_type: type[StructuralCatalog] | type[StructuralGroupCatalog],
 ) -> None:
     async with Module(facade_type, Settings(label="structural")) as facade:
-        saved = facade.price
+        saved = facade.pricing.price
         price: str = Depends(partial(saved))
 
+        @action
+        async def build_action(
+            upstream: str = price, own: str = Depends(module_label)
+        ) -> tuple[str, str]:
+            return own, upstream
+
         class Quote(Facade):
-            @action
-            async def build(
-                self, upstream: str = price, own: str = Depends(module_label)
-            ) -> tuple[str, str]:
-                return own, upstream
+            build = build_action
 
         async with Module(Quote, Settings(label="quote")) as quote:
             assert await quote.build() == ("quote", "structural")
