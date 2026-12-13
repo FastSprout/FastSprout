@@ -5,6 +5,7 @@ from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
 from typing_extensions import TypeForm
 
+from ..exceptions import FastSproutValueError
 from .protocols.identificable import Identificatable
 
 __all__ = ["IDType", "IdentificatableType", "IdentificatorType", "PublicIDType"]
@@ -20,7 +21,7 @@ class IdentificatablePydanticValidator:
         def validate_protocol[V](v: V) -> V:
             # Enforce the runtime_checkable protocol check explicitly
             if v is None or not isinstance(v, Identificatable):
-                raise ValueError(
+                raise FastSproutValueError(
                     "Object does not implement the Identificatable protocol"
                 )
             return v
