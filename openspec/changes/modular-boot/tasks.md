@@ -180,3 +180,4 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
 - [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.
+- [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
