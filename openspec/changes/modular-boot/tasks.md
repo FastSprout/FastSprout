@@ -32,6 +32,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
+- [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [ ] 3.4f Allow independent hosts to configure an internal dependency without global mutation, an extra adapter, or exposing the dependency through the consumer's adapter; verify concurrent hosts use different settings.
 - [x] 3.5 Validate missing dependencies and cycles before side effects, start dependencies first, and unwind in reverse order; tests cover absent distributions, missing local providers, cycles, and partial startup failure. Malformed entry-point handling is tracked separately in 3.5d.
 - [x] 3.5a Report malformed dependency metadata as a FastSprout error before activation; verified by the boot-invalid-dependency-metadata change.
