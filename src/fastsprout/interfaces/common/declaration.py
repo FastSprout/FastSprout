@@ -259,9 +259,7 @@ def declare_action[**P, R](
 
 
 @overload
-def declare_action[**P, R](
-    target: Callable[P, R], binding: Binding
-) -> Callable[P, R]: ...
+def declare_action[TargetT](target: TargetT, binding: Binding) -> TargetT: ...
 
 
 def declare_action(target: object, binding: Binding) -> object:
