@@ -120,11 +120,13 @@ def current_bindings() -> DependencyBindable | None:
 
 @contextmanager
 def dependency_bindings(
-    bindings: DependencyBindable | None, *, receiver: object | None = None
+    bindings: DependencyBindable | None,
+    receiver: object | None = None,
+    has_receiver: bool = False,
 ) -> Iterator[None]:
     previous = current_bindings()
     scope = BindingScope(bindings)
-    if receiver is not None:
+    if receiver is not None or has_receiver:
         scope.receiver = receiver
     token = binding_scope.set(scope)
     try:

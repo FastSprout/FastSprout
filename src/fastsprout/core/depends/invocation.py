@@ -110,7 +110,7 @@ def sync_dependencies[**P, R](
             owner = kwargs.get(next(iter(signature(function).parameters), ""))
         with (
             use_group_provider(owner),
-            dependency_bindings(current_bindings(), receiver=owner),
+            dependency_bindings(current_bindings(), owner, receiver),
         ):
             return injected(*args, **kwargs)
 
@@ -133,7 +133,7 @@ def sync_generator_dependencies[**P, T, S, R](
         if receiver and not args and kwargs:
             owner = kwargs.get(next(iter(signature(function).parameters), ""))
         with use_group_provider(owner):
-            with dependency_bindings(current_bindings(), receiver=owner):
+            with dependency_bindings(current_bindings(), owner, receiver):
                 source = injected(*args, **kwargs)
             provider = current_provider.get()
             context = copy_context()

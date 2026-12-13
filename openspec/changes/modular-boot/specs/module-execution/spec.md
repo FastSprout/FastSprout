@@ -152,6 +152,11 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** enclosing invocation arguments and dependency cache remain available
 - **AND** yield resources and generator actions retain their normal lifetimes
 
+#### Scenario: An explicit absent receiver is not replaced
+- **WHEN** a synchronous method or generator is explicitly called with `None` as its receiver inside another group invocation
+- **THEN** a local method dependency does not use the enclosing group's instance
+- **AND** a standalone function still inherits the enclosing invocation context
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations
