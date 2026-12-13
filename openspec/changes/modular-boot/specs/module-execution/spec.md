@@ -112,6 +112,12 @@ Public native action calls SHALL select their module's invocation scope before r
 - **THEN** the new dependency uses the current module settings
 - **AND** neither the old consumer action nor the old dependency group can be called within the new activation
 
+#### Scenario: An action depends on another exposed group's async method
+- **WHEN** a module action depends on an unbound async method of another group exposed once by that module
+- **THEN** the dependency uses that exposed group and the module's settings
+- **AND** an explicit provider remains authoritative
+- **AND** multiple matching exposed groups without a provider produce a FastSprout error
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations

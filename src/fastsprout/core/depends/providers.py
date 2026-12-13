@@ -28,6 +28,7 @@ __all__ = [
     "has_group_provider",
     "has_provider_owner",
     "partial_target",
+    "provider_group",
     "provider_injectors",
     "provider_scope",
     "registered_provider",
@@ -40,25 +41,20 @@ __all__ = [
 
 type ProviderMap = dict[Callable[..., Any], Callable[..., Any]]
 type Resolution = tuple[int, Callable[[], "DependencyInjector"] | None]
+type GroupBinding = tuple[
+    ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
+]
 
 current_provider: ContextVar[Callable[[], "DependencyInjector"] | None] = (
     ContextVar("fastsprout_construction_provider", default=None)
 )
 
-current_group: ContextVar[
-    tuple[
-        ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
-    ]
-    | None
-] = ContextVar("fastsprout_current_group", default=None)
+current_group: ContextVar[GroupBinding | None] = ContextVar(
+    "fastsprout_current_group", default=None
+)
 
 
-group_providers: dict[
-    int,
-    tuple[
-        ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
-    ],
-] = {}
+group_providers: dict[int, GroupBinding] = {}
 
 
 def uses_receiver(provider: object) -> bool:
@@ -126,6 +122,24 @@ def group_provider(
         raise FastSproutError("Module activation is closed")
     provider()
     return provider
+
+
+def provider_group[T](
+    group_type: type[T], provider: Callable[[], "DependencyInjector"]
+) -> T | None:
+    provider()
+    groups = [
+        group
+        for reference, owner in tuple(group_providers.values())
+        if owner() is provider
+        and (group := reference()) is not None
+        and isinstance(group, group_type)
+    ]
+    if len(groups) > 1:
+        raise FastSproutError(
+            f"Cannot resolve dependency: multiple instances of {group_type.__qualname__} are exposed"
+        )
+    return groups[0] if groups else None
 
 
 @contextmanager
