@@ -19,16 +19,17 @@ from inspect import (
     signature,
     unwrap,
 )
-from typing import Protocol, TypeGuard, runtime_checkable
+from typing import TypeGuard
 from uuid import UUID, uuid4
 
 from fastsprout.core.types import Chunk
 from fastsprout.core.types.protocols.ables import Hashable
 
-from .bindings import dependency_bindings, provider_key
+from .bindings import current_bindings, dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
+from .protocols import DependencyOwnable
 from .providers import current_provider, use_group_provider, uses_receiver
 from .scope import async_invocation_scope, stream_invocation_scope
 from .stream import prepare_stream_source
@@ -63,12 +64,6 @@ def is_dependency_stream(
     return isasyncgenfunction(value) and bool(
         getattr(value, STREAM_MARKER, False)
     )
-
-
-@runtime_checkable
-class DependencyOwnable(Protocol):
-    @property
-    def dependencies(self) -> Sequence[DependsClass]: ...
 
 
 def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
@@ -113,7 +108,10 @@ def sync_dependencies[**P, R](
         owner = args[0] if receiver and args else None
         if receiver and not args and kwargs:
             owner = kwargs.get(next(iter(signature(function).parameters), ""))
-        with use_group_provider(owner):
+        with (
+            use_group_provider(owner),
+            dependency_bindings(current_bindings(), receiver=owner),
+        ):
             return injected(*args, **kwargs)
 
     vars(call)[SYNC_ACTION_MARKER] = True
@@ -135,7 +133,8 @@ def sync_generator_dependencies[**P, T, S, R](
         if receiver and not args and kwargs:
             owner = kwargs.get(next(iter(signature(function).parameters), ""))
         with use_group_provider(owner):
-            source = injected(*args, **kwargs)
+            with dependency_bindings(current_bindings(), receiver=owner):
+                source = injected(*args, **kwargs)
             provider = current_provider.get()
             context = copy_context()
         return SyncInvocationStream(source, context, provider).iterate()

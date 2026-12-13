@@ -17,6 +17,7 @@ from fastsprout.core.types.protocols.ables import Hashable
 from .annotations import provider_hints, provider_signature
 from .errors import DependencyScopeError, DependencyTypeError
 from .marker import DependsClass
+from .protocols import DependencyBindable
 from .providers import partial_target
 from .resolver import DependencyResolvable
 from .scope import (
@@ -33,6 +34,7 @@ __all__ = [
     "SyncProviderCall",
     "bind_arguments",
     "bind_forwarded",
+    "binding_scope",
     "cache_key",
     "call_async",
     "call_sync",
@@ -96,17 +98,6 @@ def provider_key(value: object) -> Hashable:
     return IdentityKey(value)
 
 
-class DependencyBindable(Protocol):
-    receiver: object | None
-    cache_keys: set[Hashable]
-
-    def bind(self, arguments: BoundArguments) -> None: ...
-
-    def key[**P, R](
-        self, signature: Signature, provider: Callable[P, R]
-    ) -> UUID | None: ...
-
-
 class CircularDependencyError(FastSproutError, RuntimeError):
     """A dependency provider recursively requires itself."""
 
@@ -114,6 +105,7 @@ class CircularDependencyError(FastSproutError, RuntimeError):
 class BindingScope:
     def __init__(self, bindings: DependencyBindable | None) -> None:
         self.bindings = bindings
+        self.receiver = None if bindings is None else bindings.receiver
 
 
 binding_scope: ContextVar[BindingScope | None] = ContextVar(
@@ -127,15 +119,21 @@ def current_bindings() -> DependencyBindable | None:
 
 
 @contextmanager
-def dependency_bindings(bindings: DependencyBindable | None) -> Iterator[None]:
+def dependency_bindings(
+    bindings: DependencyBindable | None, *, receiver: object | None = None
+) -> Iterator[None]:
+    previous = current_bindings()
     scope = BindingScope(bindings)
+    if receiver is not None:
+        scope.receiver = receiver
     token = binding_scope.set(scope)
     try:
         yield
     finally:
         scope.bindings = None
+        scope.receiver = None
         binding_scope.reset(token)
-        cache = current_dependency_cache()
+        cache = None if bindings is previous else current_dependency_cache()
         if cache is not None and bindings is not None:
             for key in bindings.cache_keys:
                 cache.pop(key, None)

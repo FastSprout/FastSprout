@@ -145,6 +145,13 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** independently decorated methods work as dependencies
 - **AND** using the original function independently preserves its dependency behavior
 
+#### Scenario: A synchronous action depends on a method in its own group
+- **WHEN** a synchronous action uses `Depends(method)` to refer to a method defined earlier in the same class body
+- **THEN** the dependency uses the current group instance, including outside a module
+- **AND** separate instances retain their own identity and module settings
+- **AND** enclosing invocation arguments and dependency cache remain available
+- **AND** yield resources and generator actions retain their normal lifetimes
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations
