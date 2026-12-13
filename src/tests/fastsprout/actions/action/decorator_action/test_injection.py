@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator, Callable
 from types import ModuleType
+from typing import Self
 
 from fastsprout.actions import Action, Service, action
 from fastsprout.actions.action.function_action import ClassMethodAction
@@ -10,6 +11,55 @@ from fastsprout.testing.core import given, then, when
 @dataclass
 class Value(Schema):
     value: int
+
+
+async def test_group_dependencies_follow_the_receiver_name() -> None:
+    # given
+    calls: list[str] = []
+
+    def check() -> None:
+        calls.append("check")
+
+    @action(dependencies=[Depends(check)])
+    class Group:
+        async def execute(this: Self) -> int:  # noqa: N805  # Python allows other receiver names.
+            return 7
+
+    @action
+    async def independent(group: Group) -> int:
+        return 8
+
+    group = Group()
+
+    # when
+    positional = await group.execute()
+    keyword = await Group.execute(this=group)
+    standalone = await independent(group)
+
+    # then
+    assert (positional, keyword, standalone) == (7, 7, 8)
+    assert calls == ["check", "check"]
+
+
+async def test_class_action_dependencies_follow_the_receiver_name() -> None:
+    # given
+    calls: list[str] = []
+
+    def check() -> None:
+        calls.append("check")
+
+    class Execute(Action[Value, Value]):
+        async def __call__(this: Self, payload: Value) -> Value:  # noqa: N805  # Python allows other receiver names.
+            return payload
+
+    execute = Execute(dependencies=[Depends(check)])
+
+    # when
+    result = await execute(Value(7))
+
+    # then
+    assert result.value == 7
+    assert calls == ["check"]
 
 
 class TestActionGroup:

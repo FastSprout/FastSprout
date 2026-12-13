@@ -34,6 +34,8 @@ __all__ = [
 class FunctionAction[**P, R]:
     """Callable object so assignment to an action never binds ``self``."""
 
+    __fastsprout_has_receiver__ = False
+
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
@@ -48,7 +50,7 @@ class FunctionAction[**P, R]:
             WeakValueDictionary[int, FunctionAction[P, R]] | None
         ) = None
         self.function: Callable[P, Awaitable[R]] = with_dependencies(
-            function, dependencies
+            function, dependencies, method=self.__fastsprout_has_receiver__
         )
         self.__wrapped__: Callable[P, Awaitable[R]] = (
             function if source is None else source
@@ -217,6 +219,8 @@ class MethodProvider[Owner, **P, R]:
 
 
 class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
+    __fastsprout_has_receiver__ = True
+
     def __init__(
         self,
         function: Callable[Concatenate[Owner, P], Awaitable[R]],

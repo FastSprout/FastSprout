@@ -167,13 +167,10 @@ class InvocationBindings:
         arguments = signature.bind_partial()
         self.bind(arguments)
         resource = isasyncgenfunction(provider) or isgeneratorfunction(provider)
-        return (
-            self.token
-            if arguments.arguments
-            or uses_receiver(provider)
-            or (provider_key(provider) in self.providers and not resource)
-            else None
-        )
+        if arguments.arguments or uses_receiver(provider):
+            return self.token
+        cached = provider_key(provider) in self.providers and not resource
+        return self.token if cached else None
 
     def replace_chunk[T](
         self, replacement: Chunk[T], bound: BoundArguments
@@ -196,15 +193,18 @@ class InvocationBindings:
 def with_dependencies[**P, R](
     function: Callable[P, Awaitable[R]],
     dependencies: Sequence[DependsClass] = (),
+    *,
+    method: bool = False,
 ) -> Callable[P, Awaitable[R]]:
     parameters = signature(function)
+    name = next(iter(parameters.parameters), "self") if method else "self"
 
     @wraps(function)
     async def call(*args: P.args, **kwargs: P.kwargs) -> R:
         bindings = InvocationBindings(
             parameters.bind_partial(*args, **kwargs), function
         )
-        owner = bindings.arguments.arguments.get("self")
+        owner = bindings.arguments.arguments.get(name)
         with use_group_provider(owner):
             inherited = (
                 owner.dependencies
