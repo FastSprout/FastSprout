@@ -10,6 +10,7 @@ from pydantic.alias_generators import to_snake
 from fastsprout.actions.action import Action
 from fastsprout.core.depends.annotations import signature_hints
 from fastsprout.core.depends.marker import dependency_marker
+from fastsprout.core.depends.providers import partial_target
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
@@ -60,8 +61,11 @@ def stream_item_type(source: object, result: object) -> object:
         abc.Iterator,
     ):
         items = get_args(result)
-    elif inspect.isasyncgenfunction(source) or inspect.isgeneratorfunction(
-        source
+    elif (
+        inspect.isasyncgenfunction(source)
+        or inspect.isgeneratorfunction(source)
+        or inspect.isgeneratorfunction(original_function(source))
+        or inspect.isasyncgenfunction(original_function(source))
     ):
         items = get_args(result) if origin is abc.Iterable else ()
     else:
@@ -84,10 +88,17 @@ def inspect_action(
 ) -> tuple[object, inspect.Signature, dict[str, object]]:
     try:
         original = inspect.unwrap(source)
-        if isinstance(original, Action):
-            original = inspect.unwrap(original.__call__)
+        target = (
+            inspect.unwrap(partial_target(original))
+            if isinstance(original, partial)
+            else original
+        )
+        if not inspect.isroutine(target) and not inspect.isclass(target):
+            target = inspect.unwrap(target.__call__)
+            if not isinstance(original, partial):
+                original = target
         native = inspect.signature(source)
-        return original, native, signature_hints(source, original, native)
+        return original, native, signature_hints(source, target, native)
     except FastSproutError:
         raise
     except (

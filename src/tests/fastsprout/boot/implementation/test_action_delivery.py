@@ -1,6 +1,7 @@
 """Boot supplies an interface with the actions owned by selected modules."""
 
 from collections.abc import Awaitable, Callable, Iterable
+from functools import wraps
 
 import pytest
 from pydantic_settings import BaseSettings
@@ -196,3 +197,34 @@ async def test_common_contract_describes_delivered_actions() -> None:
 
     # then
     assert adapter.values == ["catalog:3"]
+
+
+async def test_boot_exposes_a_wrapped_callable_action() -> None:
+    class Calculator:
+        async def __call__(self, value: int) -> int:
+            return value * 2
+
+    calculator = Calculator()
+
+    @action
+    @wraps(calculator)
+    async def calculate(value: int) -> int:
+        return await calculator(value)
+
+    class Public(Facade):
+        price: Callable[[int], Awaitable[int]] = calculate
+
+    class Inspecting(Capture):
+        async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
+            for item in actions:
+                contract = action_contract(item)
+                assert contract.signature.parameters["value"].annotation is int
+                assert contract.signature.return_annotation is int
+                assert isinstance(item.action, FunctionAction)
+                assert await item.action(6) == 12
+                self.actions.append(item)
+
+    adapter = Inspecting()
+    adapter.include(Module(Public))
+    await Boot(adapter).run()
+    assert len(adapter.actions) == 1
