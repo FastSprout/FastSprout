@@ -9,6 +9,7 @@ from typing import overload
 
 from typing_extensions import TypeIs
 
+from ..exceptions import FastSproutAttributeError
 from .iterable import stream_source
 from .protocols.ables import AsyncIterableResolvable, AwaitGenerator
 
@@ -47,7 +48,7 @@ class LazyAwait[R](Awaitable[R]):
 
     def __getattr__(self, name: str) -> Callable[..., "LazyAwait"]:
         if name.startswith("__") and name.endswith("__"):
-            raise AttributeError(name)
+            raise FastSproutAttributeError(name)
 
         def call(*args, **kwargs) -> LazyAwait:
             async def step():
