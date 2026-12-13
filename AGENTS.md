@@ -20,6 +20,10 @@
 
 ## Framework purpose and ergonomics
 
+- A module facade exposes public capabilities; it must not implement business
+  actions as its own methods. Put actions and services in separate objects and
+  expose them as facade fields. The same rule applies to examples and tests,
+  except tests that explicitly verify the rejection of invalid facades.
 - FastSprout exists to make application development easier. The framework owns
   its bookkeeping, lifecycle, and integration details.
 - Do not require people, AI-generated code, or generators to add boilerplate

@@ -196,23 +196,6 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** reading a property that returns an individual action already owned by another module raises a FastSprout error naming the property
 - **AND** the owning module can still call the original action
 
-#### Scenario: A facade method is an action
-- **WHEN** a facade exposes an `@action` method, including on a structural facade with `__slots__`
-- **THEN** direct calls and dependency resolution use that facade's module settings
-- **AND** both saved and newly accessed methods reject calls after the module closes
-- **AND** an inherited action method follows the same lifetime when saved during construction
-
-#### Scenario: An active facade method is resolved through its class
-- **WHEN** a module uses its own facade method as a class-declared action dependency
-- **THEN** it uses the active facade instance through invocation and resource cleanup
-- **AND** the factory or override that built that instance is not called again
-
-#### Scenario: An action group is itself the public facade
-- **WHEN** a module activates an action group that implements the facade protocol and exposes a native function action
-- **THEN** direct and dependency calls to that function use the group's activation settings
-- **AND** saving the function does not extend its lifetime beyond activation
-- **AND** activation rejects another facade exposing the same bound function as its own
-
 #### Scenario: An action dependency returns to its consumer module
 - **WHEN** an action in module B resolves an action from module A as a dependency
 - **THEN** A's action uses A's settings

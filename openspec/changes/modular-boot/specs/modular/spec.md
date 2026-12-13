@@ -29,7 +29,7 @@ Module SHALL accept Module(Facade, settings) with settings: S | None = None and 
 
 #### Scenario: An example runs one module directly
 - **WHEN** the standalone example opens its module with explicit settings
-- **THEN** the native facade action receives the settings without a Boot adapter or a separate operation binding
+- **THEN** the native action exposed through the facade receives the settings without a Boot adapter or a separate operation binding
 - **AND** the example runs with just the Modular extra
 
 ### Requirement: Module-owned native provider configuration
@@ -42,6 +42,12 @@ Module and Moduleable SHALL expose an optional configure(injector: DependencyInj
 
 ### Requirement: Public capabilities retain native types
 A facade SHALL expose selected native action groups, data services, and individual use cases together with their public domain types. Public action and group fields SHALL be declared in the facade's type annotations, or in the return annotation of a read-only property. It SHALL preserve arguments and results without requiring each group method to be redeclared as a facade operation.
+
+#### Scenario: An action is implemented as a facade method
+- **WHEN** a facade declares a business action as its own method
+- **THEN** module activation rejects the facade with a FastSprout error
+- **AND** the module boundary linter reports statically detectable cases
+- **AND** a separately implemented action exposed as a facade field remains valid
 
 #### Scenario: Resolve a declared facade field
 - **WHEN** a facade declares a public dependency field with a type annotation, with or without `Depends()`
