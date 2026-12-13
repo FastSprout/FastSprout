@@ -114,8 +114,9 @@ async def test_similar_unrelated_entry_point_group_is_not_a_module(
     ("group", "kind"),
     [("modules", "contract"), ("implementations", "implementation")],
 )
-async def test_unclosed_header_with_valid_contract_fails(
-    installed_modules: Path, group: str, kind: str
+@pytest.mark.parametrize("suffix", [" # missing closing bracket", "] trailing"])
+async def test_invalid_header_with_valid_contract_fails(
+    installed_modules: Path, group: str, kind: str, suffix: str
 ) -> None:
     # given
     manifest = (
@@ -123,7 +124,7 @@ async def test_unclosed_header_with_valid_contract_fails(
     )
     manifest.write_text(
         "[fastsprout.modules]\na = example_a:Public\n"
-        f"[fastsprout.{group} # missing closing bracket\n"
+        f"[fastsprout.{group}{suffix}\n"
         "a = example_a:module\n"
     )
     first = import_module("example_a")

@@ -274,11 +274,12 @@ async def test_bad_encoding_preserves_selected_facade_identity(
 @pytest.mark.parametrize(
     "group", ["fastsprout.modules", IMPLEMENTATION_ENTRY_POINT]
 )
-async def test_unclosed_module_header_is_not_a_non_module_dependency(
-    installed_modules: Path, group: str
+@pytest.mark.parametrize("suffix", ["", "] trailing", "]: "])
+async def test_invalid_module_header_is_not_a_non_module_dependency(
+    installed_modules: Path, group: str, suffix: str
 ) -> None:
     entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
-    entries.write_text(f"[{group}\na = example_a:Public\n")
+    entries.write_text(f"[{group}{suffix}\na = example_a:Public\n")
     adapter = InlineAdapter(Module(Facade))
     selected = import_module("example_b")
 

@@ -84,11 +84,25 @@ def read_contracts(
     return entries, None
 
 
-def unclosed_header(content: str, group: str) -> bool:
+def invalid_header(content: str, group: str) -> bool:
     return any(
-        re.fullmatch(rf"\[{re.escape(group)}(?:\s+[^\]]*)?", line.strip())
+        re.fullmatch(
+            rf"\[{re.escape(group)}(?:\s+[^\]]*)?|\[{re.escape(group)}\].+",
+            line.strip(),
+        )
         for line in content.splitlines()
     )
+
+
+def module_header_error(content: str) -> EntryPointError | None:
+    groups: tuple[tuple[Literal["contract", "implementation"], str], ...] = (
+        ("contract", MODULE_ENTRY_POINT),
+        ("implementation", IMPLEMENTATION_ENTRY_POINT),
+    )
+    for kind, group in groups:
+        if invalid_header(content, group):
+            return kind, ValueError(f"Invalid {group} header")
+    return None
 
 
 def read_module_groups(
@@ -97,13 +111,8 @@ def read_module_groups(
     contracts, error = read_contracts(distribution, content)
     if error is not None:
         return contracts, error
-    groups: tuple[tuple[Literal["contract", "implementation"], str], ...] = (
-        ("contract", MODULE_ENTRY_POINT),
-        ("implementation", IMPLEMENTATION_ENTRY_POINT),
-    )
-    for kind, group in groups:
-        if unclosed_header(content, group):
-            return contracts, (kind, ValueError(f"Unclosed {group} header"))
+    if (error := module_header_error(content)) is not None:
+        return contracts, error
     try:
         implementations = FilteredEntryPoints(
             distribution,
@@ -128,11 +137,22 @@ def module_encoding_is_damaged(content: str) -> bool:
     return False
 
 
+def selected_header_error(
+    distribution: metadata.Distribution, entries: metadata.EntryPoints
+) -> EntryPointError | None:
+    if entries.select(group=MODULE_ENTRY_POINT):
+        return module_header_error(
+            distribution.read_text(ENTRY_POINTS_FILE) or ""
+        )
+    return None
+
+
 def module_entry_points(
     distribution: metadata.Distribution,
 ) -> tuple[metadata.EntryPoints, EntryPointError | None]:
     try:
-        return distribution.entry_points, None
+        entries = distribution.entry_points
+        return entries, selected_header_error(distribution, entries)
     except UnicodeDecodeError as error:
         content = error.object.decode(error.encoding, errors="surrogateescape")
         if not module_encoding_is_damaged(content):
@@ -227,10 +247,7 @@ def check_unmatched_entry_points(
         content = distribution.read_text(ENTRY_POINTS_FILE) or ""
     except UnicodeDecodeError as error:
         content = error.object.decode(error.encoding, errors="replace")
-    if any(
-        unclosed_header(content, group)
-        for group in (MODULE_ENTRY_POINT, IMPLEMENTATION_ENTRY_POINT)
-    ):
+    if module_header_error(content) is not None:
         raise FastSproutError(f"Invalid module entry-point metadata in {name}")
     if entries.select(group=IMPLEMENTATION_ENTRY_POINT) and not entries.select(
         group=MODULE_ENTRY_POINT
