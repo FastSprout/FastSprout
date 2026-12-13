@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
@@ -94,3 +95,16 @@ def test_resolve_callable_to_sync_with_stopped_loop() -> None:
         assert result == 42
     finally:
         loop.close()
+
+
+def test_resolve_callable_to_sync_without_event_loop() -> None:
+    # given
+    async def double(value: int) -> int:
+        return value * 2
+
+    # when
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(resolve_callable_to_sync(double), 21).result()
+
+    # then
+    assert result == 42
