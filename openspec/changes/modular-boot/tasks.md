@@ -145,6 +145,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 9.1a Generate an annotation-only facade for the sample action without a forwarding constructor, and verify the generated module runs.
 - [x] 9.1b Declare the generated settings class on the module and verify its action reads environment values on activation.
 - [x] 9.2 Generate valid distribution/import names, destination, Python ranges, selected layers/structure, module dependencies, and ordinary/runtime-only requirements from metadata; test invalid names, incompatible versions, local-source validation, and existing-destination protection.
+- [x] 9.2a Honor patch-level Python constraints in generated local and CI interpreter requests.
 - [x] 9.3 Generate useful settings, facade exports, business capabilities, tests, import configuration, lockfile, and optional docs/assets; verify the output contains real implementations and the documented commands work.
 - [x] 9.4 Initialize Git and install standard prek hooks by default, reusing an existing repository root with per-project configuration; verify a real invalid commit is rejected without manual prek install, with no nested .git or custom dispatcher, and explicit opt-out works.
 - [x] 9.5 Generate from an installed wheel for multiple valid project names and selected layers; verify clean dependency resolution, lock, installation, execution, package builds, and project checks without parent environments or inaccessible paths.
