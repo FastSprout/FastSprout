@@ -50,12 +50,16 @@ async def test_cached_method_keeps_its_module_settings(explicit: bool) -> None:
 
     class Labels:
         @lru_cache(maxsize=1)  # noqa: B019 - scoped test class and instance.
-        def read(self, value: str = Depends(label)) -> str:
+        def read(this, value: str = Depends(label)) -> str:  # noqa: N805 - exercise a valid receiver name.
             calls.append(value)
             return value
 
+        def values(this, value: str = Depends(label)) -> Iterator[str]:  # noqa: N805 - exercise a valid receiver name.
+            yield value
+
         if explicit:
             read = declare_action(read, Binding())
+            values = declare_action(values, Binding())
 
     declare_action(Labels, Binding())
 
@@ -65,7 +69,9 @@ async def test_cached_method_keeps_its_module_settings(explicit: bool) -> None:
     # when
     async with Module(Public, Settings(value="owned")) as public:
         results = public.labels.read(), public.labels.read()
+        values = list(Labels.values(this=public.labels))
 
     # then
     assert results == ("owned", "owned")
+    assert values == ["owned"]
     assert calls == ["owned"]

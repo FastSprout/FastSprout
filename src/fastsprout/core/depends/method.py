@@ -9,16 +9,25 @@ from weakref import ref
 from fastsprout.core.exceptions import FastSproutError
 
 from .injector import inject_depends
-from .marker import METHOD_DEPENDENCY, DependsClass
+from .marker import METHOD_DEPENDENCY, DependsClass, method_dependency
 from .providers import current_group, current_provider, provider_group
 
 __all__ = [
     "AsyncGeneratorMethodProvider",
     "SyncMethodProvider",
     "async_generator_method",
+    "has_invocation_receiver",
     "method_receiver",
     "sync_method",
 ]
+
+
+def has_invocation_receiver(
+    function: Callable[..., object], name: str, receiver: bool | None
+) -> bool:
+    if receiver is not None:
+        return receiver
+    return name == "self" or method_dependency(function) is not function
 
 
 def method_receiver[T](owner: type[T]) -> T | None:

@@ -29,6 +29,7 @@ from .bindings import current_bindings, dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
+from .method import has_invocation_receiver
 from .protocols import DependencyOwnable
 from .providers import current_provider, use_group_provider, uses_receiver
 from .scope import async_invocation_scope, stream_invocation_scope
@@ -99,18 +100,18 @@ def sync_dependencies[**P, R](
 ) -> Callable[P, R]:
     if getattr(function, SYNC_ACTION_MARKER, False):
         return function
-    if receiver is None:
-        receiver = next(iter(signature(function).parameters), None) == "self"
+    name = next(iter(signature(function).parameters), "")
     injected = inject_depends(function)
 
     @wraps(function)
     def call(*args: P.args, **kwargs: P.kwargs) -> R:
-        owner = args[0] if receiver and args else None
-        if receiver and not args and kwargs:
-            owner = kwargs.get(next(iter(signature(function).parameters), ""))
+        method = has_invocation_receiver(call, name, receiver)
+        owner = None
+        if method:
+            owner = args[0] if args else kwargs.get(name)
         with (
             use_group_provider(owner),
-            dependency_bindings(current_bindings(), owner, receiver),
+            dependency_bindings(current_bindings(), owner, method),
         ):
             return injected(*args, **kwargs)
 
@@ -123,17 +124,17 @@ def sync_generator_dependencies[**P, T, S, R](
     *,
     receiver: bool | None = None,
 ) -> Callable[P, Generator[T, S, R]]:
-    if receiver is None:
-        receiver = next(iter(signature(function).parameters), None) == "self"
+    name = next(iter(signature(function).parameters), "")
     injected = inject_depends(function)
 
     @wraps(function)
     def call(*args: P.args, **kwargs: P.kwargs) -> Generator[T, S, R]:
-        owner = args[0] if receiver and args else None
-        if receiver and not args and kwargs:
-            owner = kwargs.get(next(iter(signature(function).parameters), ""))
+        method = has_invocation_receiver(call, name, receiver)
+        owner = None
+        if method:
+            owner = args[0] if args else kwargs.get(name)
         with use_group_provider(owner):
-            with dependency_bindings(current_bindings(), owner, receiver):
+            with dependency_bindings(current_bindings(), owner, method):
                 source = injected(*args, **kwargs)
             provider = current_provider.get()
             context = copy_context()
