@@ -90,20 +90,22 @@ class TestParameters:
 
     @then("invalid step declarations fail before parametrization")
     @pytest.mark.parametrize(
-        "pattern",
+        "pattern, message",
         [
-            "{missing}",
-            "{count:d} {count:d}",
-            "{count:x}",
-            "{count!r}",
-            "{count",
+            ("{missing}", "must name a distinct function parameter"),
+            ("{count:d} {count:d}", "must name a distinct function parameter"),
+            ("{count:x}", "Unsupported step format"),
+            ("{count!r}", "Unsupported step format"),
+            ("{count", "expected '}'"),
+            ("{missing} {", "must name a distinct function parameter"),
         ],
     )
     def test_invalid_patterns(
-        self, compilation_error: ValueError | None
+        self, compilation_error: ValueError | None, message: str
     ) -> None:
         assert isinstance(compilation_error, ValueError)
         assert isinstance(compilation_error, FastSproutError)
+        assert message in str(compilation_error)
 
     @when("a project containing invalid step cases is collected")
     def invalid_run(
