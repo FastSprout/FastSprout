@@ -14,13 +14,11 @@ from fastsprout.core.depends.invocation import (
     DependencyOwnable,
     with_dependencies,
 )
+from fastsprout.core.depends.method import method_receiver
 from fastsprout.core.depends.providers import (
     check_group_owner,
-    current_group,
-    current_provider,
     group_provider,
     has_group_provider,
-    provider_group,
     use_group_provider,
 )
 
@@ -197,23 +195,7 @@ class MethodProvider[Owner, **P, R]:
         )
 
     def receiver(self) -> Owner | None:
-        binding = current_group.get()
-        if binding is not None:
-            current, provider = binding[0](), binding[1]()
-            if (
-                isinstance(current, self.owner)
-                and provider is not None
-                and provider is current_provider.get()
-            ):
-                provider()
-                return current
-        provider = current_provider.get()
-        if provider is not None and (
-            inject_depends.provider(DependsClass(self.owner), self.owner)
-            is self.owner
-        ):
-            return provider_group(self.owner, provider)
-        return None
+        return method_receiver(self.owner)
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         instance = self.receiver()

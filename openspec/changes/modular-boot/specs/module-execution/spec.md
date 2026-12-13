@@ -118,6 +118,12 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** an explicit provider remains authoritative
 - **AND** multiple matching exposed groups without a provider produce a FastSprout error
 
+#### Scenario: An action depends on another exposed group's synchronous method
+- **WHEN** a module action depends on an unbound synchronous method of another group exposed once by that module
+- **THEN** the dependency uses that exposed group and the module's settings
+- **AND** explicit providers and ambiguous groups follow the same rules as async methods
+- **AND** ordinary Python calls, inherited methods, and decorated functions retain their behavior
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations

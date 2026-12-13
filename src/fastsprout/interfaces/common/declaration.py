@@ -13,6 +13,8 @@ from inspect import (
 )
 from typing import TYPE_CHECKING, NamedTuple, TypeGuard, overload
 
+from fastsprout.core.depends.method import sync_method
+
 from .implementation.method_annotations import group_members
 
 if TYPE_CHECKING:
@@ -209,7 +211,7 @@ def prepare_class_method[Owner, **P, R](
     return prepared
 
 
-def prepare_group_member(member: object) -> object:
+def prepare_group_member(member: object, owner: type[object]) -> object:
     static = isinstance(member, staticmethod)
     function = member.__func__ if static else member
     if iscoroutinefunction(function) or isasyncgenfunction(function):
@@ -217,17 +219,17 @@ def prepare_group_member(member: object) -> object:
     if not isfunction(function):
         return member
     invocation = import_module("fastsprout.core.depends.invocation")
-    prepare = (
-        invocation.sync_generator_dependencies
+    prepared = (
+        invocation.sync_generator_dependencies(function, receiver=not static)
         if isgeneratorfunction(function)
-        else invocation.sync_dependencies
+        else invocation.sync_dependencies(function, receiver=not static)
     )
-    prepared = prepare(function, receiver=not static)
     discard_copied_bindings(function, prepared)
-    if static:
-        prepared = invocation.SyncFunctionAction(prepared)
-        if inherited := vars(member).get(BINDINGS, ()):
-            vars(prepared)[BINDINGS] = inherited
+    if not static:
+        return sync_method(prepared, owner)
+    prepared = invocation.SyncFunctionAction(prepared)
+    if inherited := vars(member).get(BINDINGS, ()):
+        vars(prepared)[BINDINGS] = inherited
     return prepared
 
 
@@ -241,7 +243,7 @@ def prepare_group[T](target: type[T]) -> type[T]:
         prepared = (
             prepare_class_method(member)
             if isinstance(member, classmethod)
-            else prepare_group_member(member)
+            else prepare_group_member(member, target)
         )
         if prepared is not member:
             setattr(target, name, prepared)

@@ -20,7 +20,7 @@ from .bindings import (
     prepare_arguments,
 )
 from .errors import DependencyTypeError
-from .marker import Depends, DependsClass, dependency_marker
+from .marker import Depends, DependsClass, dependency_marker, method_dependency
 from .providers import (
     ProviderMap,
     Resolution,
@@ -60,9 +60,10 @@ class DependencyInjector:
             )
         if has_provider_owner(dependency):
             return dependency
-        return registered_provider(
+        provider = registered_provider(
             dependency, provider_injectors(self, ambient=self is inject_depends)
         )
+        return method_dependency(provider)
 
     def dependency_key[**P, R](
         self,

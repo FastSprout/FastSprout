@@ -2,14 +2,31 @@
 
 from collections.abc import Callable
 from contextlib import suppress
-from inspect import Parameter
+from inspect import Parameter, isfunction
 from typing import TYPE_CHECKING, Annotated, Any, TypeAliasType, get_origin
 
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
 from .resolver import DependencyResolvable
 
-__all__ = ["Depends", "DependsClass", "FastSproutDepends", "dependency_marker"]
+__all__ = [
+    "SYNC_METHOD_PROVIDER",
+    "Depends",
+    "DependsClass",
+    "FastSproutDepends",
+    "dependency_marker",
+    "method_dependency",
+]
+
+SYNC_METHOD_PROVIDER = "__fastsprout_sync_method_provider__"
+
+
+def method_dependency(provider: Callable[..., Any]) -> Callable[..., Any]:
+    if isfunction(provider):
+        method = getattr(provider, SYNC_METHOD_PROVIDER, None)
+        if callable(method) and getattr(method, "function", None) is provider:
+            return method
+    return provider
 
 
 if TYPE_CHECKING:
