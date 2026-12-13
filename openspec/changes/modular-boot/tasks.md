@@ -52,6 +52,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7b Keep dependency-injector imports within the repository's module-size limit without changing resolution behavior.
 - [x] 3.7c Verify a real DataS query releases its SQLite session after adapter failure or cancellation, and rejects consumption after shutdown.
 - [x] 3.7d Reject an unbound DataR stream signpost with a FastSprout error while preserving TypeError compatibility.
+- [x] 3.7e Report invalid Data query parameters as FastSprout errors while preserving TypeError and ValueError compatibility.
 
 ## 4. Facades, imports, and local B -> A
 

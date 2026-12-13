@@ -1,4 +1,9 @@
-__all__ = ["BaseFastSproutError", "FastSproutError"]
+__all__ = [
+    "BaseFastSproutError",
+    "FastSproutError",
+    "FastSproutTypeError",
+    "FastSproutValueError",
+]
 
 
 class BaseFastSproutError(Exception):
@@ -7,3 +12,11 @@ class BaseFastSproutError(Exception):
 
 class FastSproutError(BaseFastSproutError):
     """Fastsprout exceptions."""
+
+
+class FastSproutTypeError(FastSproutError, TypeError):
+    """Invalid argument type."""
+
+
+class FastSproutValueError(FastSproutError, ValueError):
+    """Invalid argument value."""

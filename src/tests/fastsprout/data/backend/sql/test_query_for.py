@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from fastsprout.core import Undefined
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
@@ -46,9 +47,11 @@ class TestQueryFor:
     )
     @then("the runtime owner guard rejects the mismatched parent")
     def test_owner_guard(
-        self, mismatched_owner: TypeError | None, message: str
+        self, mismatched_owner: TypeError | None, message: str, operation: str
     ) -> None:
         assert isinstance(mismatched_owner, TypeError)
+        if operation != "filter":
+            assert isinstance(mismatched_owner, FastSproutError)
         assert str(mismatched_owner) == message
 
     @given("an ability bound to Hero")
