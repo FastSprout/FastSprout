@@ -68,6 +68,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0m Verify a slotted structural facade can expose an action group without weak-reference bookkeeping.
 - [x] 4.0n Test public-action version metadata using a separately declared action.
 - [x] 4.0o Use separate action groups in the direct-module and adapter examples.
+- [x] 4.0o1 Declare Service B's action as a facade field without a forwarding constructor; verify the installed-module flow still resolves its implementation.
 - [x] 4.0p Keep negative facade-action regression cases testable while enforcing the facade-action lint rule on project code and tests.
 - [x] 4.0q Reject public and private facade action methods at activation and report statically detectable declarations in the module boundary linter; keep separately implemented facade fields valid. Cross-group method dependency resolution remains in 4.0d2.
 - [x] 4.0s Reject a foreign standalone async generator re-exported as an unannotated facade field, including non-callable stream descriptors.

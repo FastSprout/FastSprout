@@ -2,7 +2,6 @@
 
 from typing import Protocol
 
-from fastsprout.core import Depends
 from fastsprout.modular import Facade
 from service_a.facade import InvalidQuantity, InvocationID
 
@@ -36,9 +35,3 @@ class ServiceBFacade(Facade):
     """
 
     prepare_quote: PrepareQuoteable
-
-    def __init__(
-        self,
-        prepare_quote: PrepareQuoteable = Depends(),
-    ) -> None:
-        self.prepare_quote = prepare_quote
