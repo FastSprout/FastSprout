@@ -148,6 +148,7 @@ class InvocationBindings:
     def __init__[**P, R](
         self, arguments: BoundArguments, function: Callable[P, R]
     ) -> None:
+        self.receiver = getattr(function, "__self__", None)
         self.token: UUID = uuid4()
         self.providers: set[Hashable] = set()
         self.cache_keys: set[Hashable] = set()
@@ -196,15 +197,14 @@ def with_dependencies[**P, R](
     *,
     method: bool = False,
 ) -> Callable[P, Awaitable[R]]:
-    parameters = signature(function)
-    name = next(iter(parameters.parameters), "self") if method else "self"
+    sig = signature(function)
+    name = next(iter(sig.parameters), "self") if method else "self"
 
     @wraps(function)
     async def call(*args: P.args, **kwargs: P.kwargs) -> R:
-        bindings = InvocationBindings(
-            parameters.bind_partial(*args, **kwargs), function
-        )
-        owner = bindings.arguments.arguments.get(name)
+        ctx = InvocationBindings(sig.bind_partial(*args, **kwargs), function)
+        owner = ctx.arguments.arguments.get(name)
+        ctx.receiver = owner if method else ctx.receiver
         with use_group_provider(owner):
             inherited = (
                 owner.dependencies
@@ -212,19 +212,19 @@ def with_dependencies[**P, R](
                 else ()
             )
             checks = (*inherited, *dependencies)
-            bindings.providers = {
+            ctx.providers = {
                 provider_key(inject_depends.provider(dependency, None))
                 for dependency in checks
             }
             async with async_invocation_scope():
-                with dependency_bindings(bindings):
+                with dependency_bindings(ctx):
                     bound = await inject_depends.ainject(function, args, kwargs)
                     bound.apply_defaults()
-                    bindings.arguments.arguments.update(bound.arguments)
+                    ctx.arguments.arguments.update(bound.arguments)
                     for dependency in checks:
                         result = await inject_depends.aresolve(dependency, None)
                         if isinstance(result, Chunk):
-                            bindings.replace_chunk(result, bound)
+                            ctx.replace_chunk(result, bound)
                     return await function(*bound.args, **bound.kwargs)
 
     return call

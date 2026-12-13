@@ -52,7 +52,9 @@ class DependencyInjector:
         provider = registered_provider(
             dependency, provider_injectors(self, ambient=self is inject_depends)
         )
-        return method_dependency(provider)
+        scope = bindings.current_bindings()
+        receiver = None if scope is None else scope.receiver
+        return method_dependency(provider, receiver)
 
     def dependency_key[**P, R](
         self,

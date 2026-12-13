@@ -137,6 +137,14 @@ Public native action calls SHALL select their module's invocation scope before r
 - **AND** an unowned group can be constructed using asynchronous dependencies
 - **AND** explicit providers, ambiguity, and dependency caching retain their normal behavior
 
+#### Scenario: An action depends on an async method declared in its own group
+- **WHEN** an action uses `Depends(method)` to refer to an async method or async generator defined earlier in the same class body
+- **THEN** the dependency uses the current group instance, including outside a module
+- **AND** different group instances keep their own identity and module settings
+- **AND** generator dependencies close their resources after the action
+- **AND** independently decorated methods work as dependencies
+- **AND** using the original function independently preserves its dependency behavior
+
 #### Scenario: An action group has no weak-reference support
 - **WHEN** a public action group uses ordinary slots without weak-reference support
 - **THEN** it uses the owning module's settings without additional declarations

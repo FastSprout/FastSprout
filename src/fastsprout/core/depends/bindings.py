@@ -36,6 +36,7 @@ __all__ = [
     "cache_key",
     "call_async",
     "call_sync",
+    "current_bindings",
     "dependency_bindings",
     "dependency_key",
     "enter_provider",
@@ -96,6 +97,7 @@ def provider_key(value: object) -> Hashable:
 
 
 class DependencyBindable(Protocol):
+    receiver: object | None
     cache_keys: set[Hashable]
 
     def bind(self, arguments: BoundArguments) -> None: ...
