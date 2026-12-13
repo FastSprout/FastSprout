@@ -1,8 +1,9 @@
 import os
 from asyncio import Event as Signal
-from asyncio import timeout
+from asyncio import sleep, timeout
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import ClassVar
 from uuid import uuid4
 
 import pytest
@@ -11,8 +12,9 @@ from aiokafka.structs import ConsumerRecord
 from faststream.kafka import KafkaBroker as KafkaClient
 from faststream.nats import NatsBroker as NATSClient
 from faststream.rabbit import RabbitBroker as RabbitClient
+from pydantic import ConfigDict
 
-from fastsprout.events import EventBus, EventState, sub
+from fastsprout.events import Event, EventBus, EventState, sub
 from fastsprout.events.backend.implementation.transport_broker import (
     EventMessage,
     TransportBroker,
@@ -26,6 +28,15 @@ from fastsprout.testing.core import then, when
 from tests.services import wait_for_service
 
 from .base_test_broker import BaseTestBroker, Message
+
+
+class Parent(Event):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    value: int
+
+
+class Child(Parent):
+    detail: str
 
 
 def unique_route() -> Callable[[type[Eventable]], str]:
@@ -89,6 +100,55 @@ class BaseTestBrokerService(BaseTestBroker):
         assert received.value == event.value
         assert state is not None
         assert state.event is received
+
+    @when("a child event reaches a parent and optionally a child subscriber")
+    async def inherited_delivery(
+        self, with_child: bool
+    ) -> tuple[Child, list[Parent], list[Child]]:
+        route = unique_route()
+        parents: list[Parent] = []
+        children: list[Child] = []
+        delivered = Signal()
+
+        async def parent(event: Parent) -> None:
+            parents.append(event)
+            if not with_child:
+                delivered.set()
+
+        async def child(event: Child) -> None:
+            children.append(event)
+            delivered.set()
+
+        async with broker_service(self.make_service(route)) as receiver:
+            receiver.subscribe(Parent, parent)
+            if with_child:
+                receiver.subscribe(Child, child)
+            await receiver.start()
+            async with broker_service(self.make_service(route)) as sender:
+                async with timeout(30):
+                    event = Child(value=7, detail="child")
+                    state = await EventBus(sender).publish(event)
+                    await state.wait()
+                    await delivered.wait()
+                    await sleep(0.1)
+        return event, parents, children
+
+    @pytest.mark.parametrize("with_child", [False, True])
+    @then("each subscriber receives the inherited event once")
+    def test_inherited_delivery(
+        self,
+        inherited_delivery: tuple[Child, list[Parent], list[Child]],
+        with_child: bool,
+    ) -> None:
+        event, parents, children = inherited_delivery
+        assert [event.value for event in parents] == [7]
+        assert [event.detail for event in children] == (
+            ["child"] if with_child else []
+        )
+        assert all(
+            received.__event_id__ == event.__event_id__
+            for received in (*parents, *children)
+        )
 
 
 @pytest.mark.integration
