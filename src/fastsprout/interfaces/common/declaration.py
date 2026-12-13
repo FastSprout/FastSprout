@@ -11,14 +11,11 @@ from inspect import (
     isfunction,
     isgeneratorfunction,
 )
-from typing import TYPE_CHECKING, NamedTuple, TypeGuard, overload
+from typing import NamedTuple, overload
 
 from fastsprout.core.depends.method import async_generator_method, sync_method
 
-from .implementation.method_annotations import group_members
-
-if TYPE_CHECKING:
-    from fastsprout.actions.action import FunctionAction
+from .implementation.method_annotations import group_members, is_function_action
 
 __all__ = [
     "BINDINGS",
@@ -176,11 +173,6 @@ def prepare_class_stream(function: Callable[..., object]) -> object:
         else function
     )
     return stream.ClassStreamAction(source)
-
-
-def is_function_action(value: object) -> TypeGuard[FunctionAction[..., object]]:
-    actions = import_module("fastsprout.actions.action")
-    return isinstance(value, actions.FunctionAction)
 
 
 def prepare_class_method[Owner, **P, R](
