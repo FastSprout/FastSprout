@@ -299,6 +299,7 @@ A module SHALL own its settings independently of deployment mode, Boot CLI, and 
 #### Scenario: Required settings are missing
 - **WHEN** a module's settings require values that are unavailable at activation
 - **THEN** activation fails with a useful validation error instead of silently constructing invalid settings
+- **AND** the error identifies invalid fields and their validation codes without including input values
 - **AND** importing or inspecting its declaration does not require the values
 
 #### Scenario: The deployment topology changes

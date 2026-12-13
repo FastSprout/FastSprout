@@ -177,3 +177,4 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 13. Module-owned settings
 
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
+- [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.

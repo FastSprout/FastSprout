@@ -172,9 +172,13 @@ def load_settings[S: BaseSettings](settings: S | type[S] | None) -> S | None:
     try:
         return settings()
     except ValidationError as error:
+        fields = ", ".join(
+            f"{'.'.join(map(str, issue['loc'])) or '<model>'}: {issue['type']}"
+            for issue in error.errors(include_input=False, include_url=False)
+        )
         raise FastSproutError(
-            f"Invalid settings for {settings.__qualname__}"
-        ) from error
+            f"Invalid settings for {settings.__qualname__}: {fields}"
+        ) from None
 
 
 def bind_facade_receiver(

@@ -1,6 +1,9 @@
 """Module settings declared as a class are loaded at activation."""
 
+from traceback import format_exception
+
 import pytest
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fastsprout.actions import action
@@ -57,7 +60,7 @@ async def test_invalid_settings_fail_before_activation_and_allow_retry(
     module = Module(Catalog, Settings)
 
     # when
-    with pytest.raises(FastSproutError, match="Settings"):
+    with pytest.raises(FastSproutError, match=r"Settings: label: missing"):
         async with module:
             pytest.fail("Settings validation must happen before activation")
     monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "recovered")
@@ -66,6 +69,38 @@ async def test_invalid_settings_fail_before_activation_and_allow_retry(
 
     # then
     assert settings.label == "recovered"
+
+
+async def test_invalid_settings_message_does_not_expose_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    class PortSettings(BaseSettings):
+        port: int
+
+    monkeypatch.setenv("PORT", "secret-not-a-number")
+
+    # when
+    with pytest.raises(FastSproutError, match="port: int_parsing") as failure:
+        async with Module(Catalog, PortSettings):
+            pytest.fail("Invalid settings were accepted")
+
+    # then
+    assert "secret-not-a-number" not in str(failure.value)
+    assert "secret-not-a-number" not in "".join(format_exception(failure.value))
+
+
+async def test_settings_model_validation_error_identifies_model() -> None:
+    # given
+    class InvalidSettings(BaseSettings):
+        @model_validator(mode="after")
+        def validate_model(self) -> "InvalidSettings":
+            raise ValueError("invalid combination")
+
+    # when
+    with pytest.raises(FastSproutError, match="<model>: value_error"):
+        async with Module(Catalog, InvalidSettings):
+            pytest.fail("Invalid settings were accepted")
 
 
 async def test_explicit_settings_instance_takes_precedence(
