@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from copy import copy
-from inspect import Signature, signature
+from inspect import Signature, isfunction, signature
 from types import MethodType
 from typing import Concatenate
 from weakref import WeakValueDictionary
@@ -31,7 +31,7 @@ __all__ = [
 
 
 class FunctionAction[**P, R]:
-    """Callable object so assignment to an action never binds ``self``."""
+    """Callable action that leaves separately assigned functions unbound."""
 
     __fastsprout_has_receiver__ = False
 
@@ -60,6 +60,18 @@ class FunctionAction[**P, R]:
             isinstance(self.target, MethodProvider)
             and self.target.receiver() is not None
         )
+
+    def __set_name__(self, owner: type[object], name: str) -> None:
+        function = self.target
+        if (
+            type(self) is FunctionAction
+            and isfunction(function)
+            and function.__qualname__.rpartition(".")[0] == owner.__qualname__
+            and function.__module__ == owner.__module__
+        ):
+            method = MethodAction(function, dependencies=self.dependencies)
+            vars(method)["__wrapped__"] = self
+            type.__setattr__(owner, name, method)
 
     @property
     def binding_owner(self) -> object | None:

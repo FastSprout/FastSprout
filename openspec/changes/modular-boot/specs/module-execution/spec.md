@@ -37,6 +37,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** a method can be called through its class with an explicit instance, including as a keyword argument
 - **AND** a static async generator resolves its dependencies
 
+#### Scenario: An individual action method uses another receiver name
+- **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
+- **THEN** Python binds the instance at runtime whether or not its class is an action group
+- **AND** separately declared action fields and static methods remain unbound
+
 #### Scenario: An async class method belongs to a module
 - **WHEN** an interface declares a group with an async class method
 - **THEN** Python binds the actual group class and dependencies use that group's module settings

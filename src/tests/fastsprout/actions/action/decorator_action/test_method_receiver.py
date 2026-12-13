@@ -1,0 +1,67 @@
+"""Individual actions follow Python method binding."""
+
+from types import ModuleType
+
+import pytest
+
+from fastsprout.actions import action
+from fastsprout.core import Depends
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+async def test_action_method_binds_any_receiver_name(grouped: bool) -> None:
+    calls: list[str] = []
+
+    def check() -> None:
+        calls.append("check")
+
+    module = ModuleType("receiver_example")
+    module.__dict__.update(action=action, check=check, Depends=Depends)
+    exec(
+        "class Catalog:\n"
+        "    prefix = 'hello '\n"
+        "    @action(dependencies=[Depends(check)])\n"
+        "    async def greet(this, name: str) -> str:\n"
+        "        return this.prefix + name\n",
+        module.__dict__,
+    )
+    catalog_type = module.Catalog
+
+    if grouped:
+        action(catalog_type)
+
+    catalog = catalog_type()
+    assert await catalog.greet("world") == "hello world"
+    assert await catalog_type.greet(catalog, "there") == "hello there"
+    assert await catalog_type.greet(this=catalog, name="again") == "hello again"
+    assert calls == ["check", "check", "check"]
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+async def test_action_fields_and_static_methods_stay_unbound(
+    grouped: bool,
+) -> None:
+    @action
+    async def lookup(value: str) -> str:
+        return value
+
+    class Catalog:
+        read = lookup
+
+        @staticmethod
+        @action
+        async def first(value: str) -> str:
+            return value
+
+        @action
+        @staticmethod
+        async def second(value: str) -> str:
+            return value
+
+    if grouped:
+        action(Catalog)
+
+    catalog = Catalog()
+    assert await catalog.read("field") == "field"
+    assert await catalog.first("first") == "first"
+    assert await catalog.second("second") == "second"
