@@ -1,5 +1,6 @@
 """Convert explicit schemas while preserving field visibility and supplied values."""
 
+from ..exceptions import FastSproutAttributeError, FastSproutTypeError
 from ..fields.field import Field
 from ..fields.visibility import EntityVisibility
 from ..types.schema import Schema
@@ -43,7 +44,7 @@ def project_read[R](entity: Schema | EntityVisibility, read: type[R]) -> R:
         not issubclass(read, DTO)
         or "read" not in read.__fastsprout_operations__
     ):
-        raise TypeError("Read projection requires a ReadDTO")
+        raise FastSproutTypeError("Read projection requires a ReadDTO")
     return read(
         **{
             name: getattr(entity, name)
@@ -71,7 +72,9 @@ def check_write_names[E: Schema | EntityVisibility](
 ) -> None:
     forbidden = names - writable_names(source)
     if forbidden:
-        raise AttributeError(f"Field {sorted(forbidden)[0]!r} is not writable")
+        raise FastSproutAttributeError(
+            f"Field {sorted(forbidden)[0]!r} is not writable"
+        )
 
 
 def prepare_create[E: Schema | EntityVisibility, C: Schema | EntityVisibility](
