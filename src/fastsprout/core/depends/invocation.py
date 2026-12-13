@@ -29,7 +29,7 @@ from .bindings import dependency_bindings, provider_key
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .marker import DependsClass
-from .providers import current_provider, use_group_provider
+from .providers import current_provider, use_group_provider, uses_receiver
 from .scope import async_invocation_scope, stream_invocation_scope
 from .stream import prepare_stream_source
 from .stream.sync import SyncInvocationStream
@@ -170,6 +170,7 @@ class InvocationBindings:
         return (
             self.token
             if arguments.arguments
+            or uses_receiver(provider)
             or (provider_key(provider) in self.providers and not resource)
             else None
         )

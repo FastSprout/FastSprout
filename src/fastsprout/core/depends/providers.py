@@ -11,6 +11,8 @@ from weakref import ReferenceType, ref
 
 from fastsprout.core.exceptions import FastSproutError
 
+from .protocols import ReceiverDependencyable
+
 if TYPE_CHECKING:
     from .injector import DependencyInjector
 
@@ -20,6 +22,7 @@ __all__ = [
     "Resolution",
     "bind_group_provider",
     "check_group_owner",
+    "current_group",
     "current_provider",
     "group_provider",
     "has_group_provider",
@@ -32,6 +35,7 @@ __all__ = [
     "separate_providers",
     "unbind_group_provider",
     "use_group_provider",
+    "uses_receiver",
 ]
 
 type ProviderMap = dict[Callable[..., Any], Callable[..., Any]]
@@ -41,6 +45,13 @@ current_provider: ContextVar[Callable[[], "DependencyInjector"] | None] = (
     ContextVar("fastsprout_construction_provider", default=None)
 )
 
+current_group: ContextVar[
+    tuple[
+        ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
+    ]
+    | None
+] = ContextVar("fastsprout_current_group", default=None)
+
 
 group_providers: dict[
     int,
@@ -48,6 +59,13 @@ group_providers: dict[
         ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
     ],
 ] = {}
+
+
+def uses_receiver(provider: object) -> bool:
+    return (
+        isinstance(provider, ReceiverDependencyable)
+        and provider.__depends_receiver__()
+    )
 
 
 def has_group_provider(group: object) -> bool:
@@ -117,9 +135,11 @@ def use_group_provider(group: object) -> Iterator[bool]:
         yield False
         return
     token = current_provider.set(provider)
+    group_token = current_group.set((ref(group), ref(provider)))
     try:
         yield True
     finally:
+        current_group.reset(group_token)
         current_provider.reset(token)
 
 

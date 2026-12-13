@@ -16,6 +16,8 @@ from fastsprout.core.depends.invocation import (
 )
 from fastsprout.core.depends.providers import (
     check_group_owner,
+    current_group,
+    current_provider,
     group_provider,
     has_group_provider,
     use_group_provider,
@@ -50,6 +52,12 @@ class FunctionAction[**P, R]:
         )
         self.__wrapped__: Callable[P, Awaitable[R]] = (
             function if source is None else source
+        )
+
+    def __depends_receiver__(self) -> bool:
+        return (
+            isinstance(self.target, MethodProvider)
+            and self.target.receiver() is not None
         )
 
     @property
@@ -185,10 +193,26 @@ class MethodProvider[Owner, **P, R]:
             parameters=tuple(parameters.parameters.values())[1:]
         )
 
+    def receiver(self) -> Owner | None:
+        binding = current_group.get()
+        if binding is None:
+            return None
+        current, provider = binding[0](), binding[1]()
+        if (
+            isinstance(current, self.owner)
+            and provider is not None
+            and provider is current_provider.get()
+        ):
+            provider()
+            return current
+        return None
+
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        instance: Owner = await inject_depends.aresolve(
-            DependsClass(self.owner), self.owner
-        )
+        instance = self.receiver()
+        if instance is None:
+            instance = await inject_depends.aresolve(
+                DependsClass(self.owner), self.owner
+            )
         return await self.function(instance, *args, **kwargs)
 
 

@@ -7,7 +7,12 @@ from weakref import ref
 import pytest
 
 from fastsprout.core import DependencyInjector, FastSproutError
-from fastsprout.core.depends.providers import current_provider, provider_scope
+from fastsprout.core.depends.providers import (
+    bind_group_provider,
+    current_provider,
+    provider_scope,
+    use_group_provider,
+)
 from fastsprout.core.depends.scope import (
     async_invocation_scope,
     current_dependency_cache,
@@ -74,3 +79,26 @@ def test_closed_context_releases_cached_dependencies() -> None:
     assert inherited.run(current_dependency_cache) is None
     assert not cache
     assert reference() is None
+
+
+async def test_copied_context_does_not_keep_group_alive() -> None:
+    # given
+    class Group:
+        pass
+
+    injector = DependencyInjector()
+    group = Group()
+    reference = ref(group)
+
+    async with AsyncExitStack() as resources:
+        with provider_scope(injector, resources) as provider:
+            bind_group_provider(group, provider, "group")
+            with use_group_provider(group):
+                inherited = copy_context()
+
+            # when
+            del group
+
+            # then
+            assert reference() is None
+            assert inherited.get(current_provider) is provider
