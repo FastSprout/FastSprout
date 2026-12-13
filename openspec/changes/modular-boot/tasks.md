@@ -179,3 +179,4 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
+- [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.

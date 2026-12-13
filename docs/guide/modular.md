@@ -27,8 +27,8 @@ action group. Importing the declaration does not start the module.
 ```
 
 `Pricing.calculate` receives `ServiceASettings` through `Depends()`. The
-callback creates default settings during activation if none were supplied.
-To set them explicitly, pass an instance to
+module declares the settings class and loads it from the environment at each
+activation. To set values explicitly in a test, pass an instance to
 `Module(ServiceAFacade, settings, configure=configure)`.
 
 ## Package metadata

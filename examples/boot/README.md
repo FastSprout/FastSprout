@@ -94,13 +94,10 @@ from installed package metadata before running the adapter.
 
 ```python
 from fastsprout.boot import Adapterable, Boot
-from fastsprout.modular import Module
-from orders.facade import OrdersSettings
 from orders.module import module
 
 async def run(adapter: Adapterable) -> None:
-    orders = Module(module.facade, OrdersSettings(), configure=module.configure)
-    adapter.include(orders)
+    adapter.include(module)
     await Boot(adapter).run()
 ```
 
