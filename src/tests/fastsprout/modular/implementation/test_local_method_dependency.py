@@ -1,9 +1,13 @@
 """Dependencies declared inside the same action group."""
 
 from collections.abc import AsyncIterator
+from gc import collect
+from weakref import ReferenceType, ref
+
+import pytest
 
 from fastsprout.actions import action
-from fastsprout.core import Depends
+from fastsprout.core import DependencyInjector, Depends
 from fastsprout.modular import Facade, Module
 
 from .test_group_method_dependency import Settings
@@ -97,8 +101,6 @@ async def test_local_method_dependency_preserves_inherited_receiver() -> None:
 
 async def test_local_method_dependency_honors_explicit_override() -> None:
     # given
-    from fastsprout.core import DependencyInjector
-
     original = vars(Reader)["identify"].__wrapped__
 
     def configure(injector: DependencyInjector) -> None:
@@ -117,9 +119,6 @@ async def test_local_method_dependency_honors_explicit_override() -> None:
 
 async def test_local_method_invocation_does_not_keep_its_class_alive() -> None:
     # given
-    from gc import collect
-    from weakref import ReferenceType, ref
-
     async def create() -> ReferenceType[type[object]]:
         @action
         class Temporary:
@@ -238,8 +237,6 @@ async def test_decorated_local_method_resolves_arguments_and_caches() -> None:
 
 async def test_local_generator_dependency_closes_after_failure() -> None:
     # given
-    import pytest
-
     events: list[str] = []
 
     @action

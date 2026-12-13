@@ -1,15 +1,18 @@
 """Explicit and inherited action receivers remain distinct."""
 
+from collections.abc import Iterator
+
+import pytest
+
 from fastsprout.actions import action
 from fastsprout.core import Depends
+from fastsprout.core.depends.invocation import sync_dependencies
 from fastsprout.interfaces.common import Binding, declare_action
 from fastsprout.modular import Facade, Module
 
 
 async def test_explicit_none_receiver_does_not_use_enclosing_group() -> None:
     # given
-    import pytest
-
     @action
     class Group:
         def identify(self) -> object:
@@ -24,15 +27,16 @@ async def test_explicit_none_receiver_does_not_use_enclosing_group() -> None:
     declare_action(Group, Binding())
     group = Group()
 
-    # when / then
-    with pytest.raises(TypeError, match="self"):
+    # when
+    with pytest.raises(TypeError) as caught:
         await group.outer()
+
+    # then
+    assert "self" in str(caught.value)
 
 
 async def test_none_receiver_does_not_use_owned_group() -> None:
     # given
-    import pytest
-
     @action
     class Group:
         def identify(self) -> object:
@@ -50,15 +54,16 @@ async def test_none_receiver_does_not_use_owned_group() -> None:
         group: Group
 
     async with Module(Public) as public:
-        # when / then
-        with pytest.raises(TypeError, match="self"):
+        # when
+        with pytest.raises(TypeError) as caught:
             await public.group.outer()
+
+        # then
+        assert "self" in str(caught.value)
 
 
 async def test_standalone_sync_function_keeps_enclosing_receiver() -> None:
     # given
-    from fastsprout.core.depends.invocation import sync_dependencies
-
     @action
     class Group:
         def identify(self) -> int:
@@ -84,10 +89,6 @@ async def test_none_receiver_for_generator_does_not_use_enclosing_group() -> (
     None
 ):
     # given
-    from collections.abc import Iterator
-
-    import pytest
-
     @action
     class Group:
         def identify(self) -> object:
@@ -102,6 +103,9 @@ async def test_none_receiver_for_generator_does_not_use_enclosing_group() -> (
     declare_action(Group, Binding())
     group = Group()
 
-    # when / then
-    with pytest.raises(TypeError, match="self"):
+    # when
+    with pytest.raises(TypeError) as caught:
         await group.outer()
+
+    # then
+    assert "self" in str(caught.value)

@@ -31,9 +31,12 @@ class TestModuleSelection:
         # given
         missing = "missing_export"
 
-        # when / then
-        with pytest.raises(AttributeError):
+        # when
+        with pytest.raises(AttributeError) as caught:
             getattr(common, missing)
+
+        # then
+        assert missing in str(caught.value)
 
     def test_annotations_are_concrete_at_runtime(self) -> None:
         # given

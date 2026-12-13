@@ -121,6 +121,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.0a Group existing Common action-type inspection with method inspection while preserving declaration behavior.
 - [x] 7.0b Export shared binding and class-method helpers from their owning Common module.
 - [x] 7.0c Group Common binding tests by behavior within the module-size limit.
+- [x] 7.0d Keep Boot selection and Modular receiver tests compatible with import and test-phase lint rules.
 - [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
 - [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
 - [x] 7.1b Read shared wrapped action metadata once while preserving repeated explicit declarations, including repeated use of the same binding object.

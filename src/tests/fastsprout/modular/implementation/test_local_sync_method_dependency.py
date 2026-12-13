@@ -1,6 +1,9 @@
 """Synchronous dependencies declared inside an action group."""
 
+from asyncio import Event, create_task
 from collections.abc import Iterator
+from gc import collect
+from weakref import ref
 
 from fastsprout.actions import action
 from fastsprout.core import Depends
@@ -182,10 +185,6 @@ async def test_sync_generator_keeps_outer_arguments_during_iteration() -> None:
 
 async def test_sync_action_receiver_does_not_leak_into_child_task() -> None:
     # given
-    from asyncio import Event, create_task
-    from gc import collect
-    from weakref import ref
-
     ready = Event()
 
     class Group:
