@@ -64,3 +64,47 @@ async def test_required_implementation_without_contract_fails_before_activation(
 
     # then
     assert first.events == second.events == []
+
+
+@pytest.mark.parametrize(
+    "group", ["fastsprout.modules", "fastsprout.implementations"]
+)
+async def test_unclosed_required_entry_point_header_fails_before_activation(
+    installed_modules: Path, group: str
+) -> None:
+    # given
+    manifest = (
+        installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
+    )
+    manifest.write_text(
+        f"[{group} # missing closing bracket\na = example_a:Public\n"
+    )
+    first = import_module("example_a")
+    second = import_module("example_b")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
+    with pytest.raises(
+        FastSproutError, match="Invalid module entry-point metadata"
+    ):
+        await Boot(AdapterWithoutFacadeLookup(second.module)).run()
+
+    # then
+    assert first.events == second.events == []
+
+
+async def test_similar_unrelated_entry_point_group_is_not_a_module(
+    installed_modules: Path,
+) -> None:
+    # given
+    manifest = (
+        installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
+    )
+    manifest.write_text("[fastsprout.modules-extra]\na = example_a:Public\n")
+    second = import_module("example_b")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(second.module)).run()
+
+    # then
+    assert second.events == ["configured"]

@@ -213,10 +213,11 @@ def check_unmatched_entry_points(
         content = distribution.read_text(ENTRY_POINTS_FILE) or ""
     except UnicodeDecodeError as error:
         content = error.object.decode(error.encoding, errors="replace")
-    if {line.strip() for line in content.splitlines()} & {
-        f"[{MODULE_ENTRY_POINT}",
-        f"[{IMPLEMENTATION_ENTRY_POINT}",
-    }:
+    if any(
+        re.fullmatch(rf"\[{re.escape(group)}(?:\s+[^\]]*)?", line.strip())
+        for line in content.splitlines()
+        for group in (MODULE_ENTRY_POINT, IMPLEMENTATION_ENTRY_POINT)
+    ):
         raise FastSproutError(f"Invalid module entry-point metadata in {name}")
     if entries.select(group=IMPLEMENTATION_ENTRY_POINT) and not entries.select(
         group=MODULE_ENTRY_POINT
