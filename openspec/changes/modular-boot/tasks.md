@@ -230,10 +230,18 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 12.3 Investigate statically observed imports and calls, distinguish them from declared dependencies, and document unresolved dynamic calls and analysis limits. Decide the supported call-analysis scope before implementation.
 - [ ] 12.4 Verify representative A/B modules, typed contracts and dependency-only packages, and document how an LLM and a developer use the output.
 
-## 13. Module-owned settings
+## 13. Unified startup, project settings and documentation — planned
 
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
 - [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.
 - [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
+- [ ] 13.2 Add a Typer Boot command that selects the execution mode for modules declared in Python code, without listing modules on the command line. Define startup parameters with pydantic-settings. Verify dependency ordering, selecting B without exposing its dependency A, shared activation for multiple interfaces, diagnostics and coordinated shutdown. Application declaration and mode syntax are open.
+- [ ] 13.3 Connect REST to Boot startup with a usable server configuration and no handwritten application entrypoint. Verify native FastAPI routes and lifespan remain available, server settings stay separate from module settings, and each worker opens and closes its own activation. Define a separate point for once-before-all-workers work.
+- [ ] 13.4 Implement optional combined project `.env.example` and settings-reference generation using pydantic-settings-export, covering selected modules and their activated dependencies. Verify isolated defaults, required fields, package ownership, collision diagnostics and absence of runtime environment values or secrets.
+- [ ] 13.5 Generate optional project documentation from installed module public facades, services, actions, contracts, settings, dependencies and selected interface documentation. Generate service references by default with an opt-out, preserving typed signatures without inventing undocumented business rules.
+- [ ] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
+- [ ] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
+- [ ] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
+- [ ] 13.9 Design and verify a separately deployed module provider behind the same public facade contract. Keep the local monolith as the first milestone and do not claim remote transport works until a cross-process example passes.

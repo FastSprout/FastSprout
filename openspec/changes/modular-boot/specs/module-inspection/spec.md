@@ -67,3 +67,38 @@ Optional code graph generation SHALL provide machine-readable relationships that
 #### Scenario: An LLM consumes the graph without documentation
 - **WHEN** a consumer requests machine-readable graph output without documentation tooling
 - **THEN** the output remains usable independently of a documentation site and includes symbol identities and source locations where available
+
+### Requirement: Environment examples cover the selected project
+Optional tooling SHALL use pydantic-settings-export to produce a combined environment example from settings definitions of the selected modules and dependencies included in their activation graph. It SHALL preserve module ownership in the generated output and SHALL NOT copy current environment values or secrets.
+
+#### Scenario: Generate configuration for dependent modules
+- **WHEN** B is selected and depends on A
+- **THEN** the generated environment example and settings reference include the settings for both A and B
+- **AND** generation does not activate the modules or execute their business actions
+- **AND** missing required runtime values do not force the generator to copy local secrets
+
+### Requirement: Project documentation combines generated and authored content
+Project documentation generation SHALL remain optional. When selected, it SHALL generate public service and action documentation by default with an opt-out, including public signatures and types obtainable from facade declarations. It SHALL allow project and module Markdown to supply additional context without requiring comments or docstrings for every API.
+
+#### Scenario: Generate documentation for installed modules
+- **WHEN** documentation is generated for a project using installed modules
+- **THEN** it combines their public facades, services, actions, contracts, settings, dependency information and requested interface documentation with available authored project and module Markdown
+- **AND** module-provided authored documentation can be included from the installed distribution without cloning its source repository
+- **AND** generated references are published with the static site rather than fetched from a repository by readers
+
+#### Scenario: Regenerate without replacing authored guides
+- **WHEN** generated references are refreshed
+- **THEN** generated content is kept under `docs/generated/` and authored module guides remain separate and unmodified
+- **AND** the resulting site links both forms of content
+
+#### Scenario: A service has no authored description
+- **WHEN** a public service or action has no docstring or handwritten description
+- **THEN** its discoverable signature and types remain documented without requiring filler comments or inventing business rules
+- **AND** the user can disable automatic service documentation
+
+### Requirement: A skill directs LLMs to current project knowledge
+A skill SHALL guide LLMs to inspect current project documentation, public facades, settings, service and action contracts, and dependencies before changing code. It SHALL refer to generated references and authored module guides rather than hardcoding a project's changing module inventory. MCP is not required for this increment.
+
+#### Scenario: The project changes its modules
+- **WHEN** a module is added, removed or its public contract changes and documentation is regenerated
+- **THEN** the skill directs the LLM to the updated project knowledge without manually updating a static list in the skill

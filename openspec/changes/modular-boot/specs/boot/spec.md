@@ -274,6 +274,36 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 - **AND** readiness ends before module cleanup begins
 - **AND** `Boot.run()` waits for module cleanup before returning or propagating a failure
 
+### Requirement: One Boot entry point starts selected modules and interfaces
+Boot SHALL provide a Typer CLI for selecting an execution mode and starting the application's interfaces under one Boot. The application SHALL declare its modules in Python code instead of requiring a module list in CLI arguments. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without requiring an application-specific FastAPI entrypoint. The application declaration and mode syntax are not yet fixed.
+
+#### Scenario: Business code receives only module settings
+- **WHEN** Boot loads settings for an execution mode and activates a module
+- **THEN** the module's business code receives its own settings through the module's dependencies
+- **AND** it does not depend on the execution mode or its settings
+
+#### Scenario: Run installed modules as a monolith
+- **WHEN** the application declares modules A and B and the user selects REST mode
+- **THEN** Boot loads their declarations, resolves installed dependencies and activates each module once per Boot activation
+- **AND** REST exposes eligible public facade actions and starts the server without an application-specific forwarding app
+- **AND** module code does not need to know the selected interface or command
+
+#### Scenario: Run multiple interfaces together
+- **WHEN** supported interfaces select the same module in one Boot
+- **THEN** they share its activation and receive the appropriate capabilities
+- **AND** Boot coordinates their execution and shutdown
+
+#### Scenario: Run a single module in another process
+- **WHEN** the application declaration for a separate process contains only A
+- **THEN** the same declaration and facade can run without changing A's business code
+- **AND** this does not claim that cross-process B-to-A calls are already implemented
+
+#### Scenario: Run startup and shutdown with server workers
+- **WHEN** the REST server starts and stops its workers
+- **THEN** each worker opens and closes its own module activation and application lifespan
+- **AND** FastAPI-native startup and shutdown hooks remain usable
+- **AND** work required exactly once before all workers has a separate explicit execution point
+
 ### Requirement: Installed module distribution metadata
 Boot SHALL retain the installed distribution metadata associated with each module facade. Inline modules without an installed distribution SHALL have no distribution metadata.
 
