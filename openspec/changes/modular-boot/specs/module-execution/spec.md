@@ -34,7 +34,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **WHEN** a group method uses a receiver name other than `self`
 - **THEN** Python binds its receiver and its dependencies resolve from its owning module
 - **AND** a group function without a receiver is declared as `@staticmethod`
-- **AND** a method can be called through its class with an explicit instance
+- **AND** a method can be called through its class with an explicit instance, including as a keyword argument
 - **AND** a static async generator resolves its dependencies
 
 #### Scenario: An async class method belongs to a module

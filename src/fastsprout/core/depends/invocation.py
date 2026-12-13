@@ -54,6 +54,7 @@ __all__ = [
 ]
 
 STREAM_MARKER = "__fastsprout_dependency_stream__"
+SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
 
 
 def is_dependency_stream(
@@ -68,9 +69,6 @@ def is_dependency_stream(
 class DependencyOwnable(Protocol):
     @property
     def dependencies(self) -> Sequence[DependsClass]: ...
-
-
-SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
 
 
 def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
@@ -113,6 +111,8 @@ def sync_dependencies[**P, R](
     @wraps(function)
     def call(*args: P.args, **kwargs: P.kwargs) -> R:
         owner = args[0] if receiver and args else None
+        if receiver and not args and kwargs:
+            owner = kwargs.get(next(iter(signature(function).parameters), ""))
         with use_group_provider(owner):
             return injected(*args, **kwargs)
 
@@ -132,6 +132,8 @@ def sync_generator_dependencies[**P, T, S, R](
     @wraps(function)
     def call(*args: P.args, **kwargs: P.kwargs) -> Generator[T, S, R]:
         owner = args[0] if receiver and args else None
+        if receiver and not args and kwargs:
+            owner = kwargs.get(next(iter(signature(function).parameters), ""))
         with use_group_provider(owner):
             source = injected(*args, **kwargs)
             provider = current_provider.get()
@@ -144,9 +146,7 @@ def sync_generator_dependencies[**P, T, S, R](
 
 class InvocationBindings:
     def __init__[**P, R](
-        self,
-        arguments: BoundArguments,
-        function: Callable[P, R],
+        self, arguments: BoundArguments, function: Callable[P, R]
     ) -> None:
         self.token: UUID = uuid4()
         self.providers: set[Hashable] = set()

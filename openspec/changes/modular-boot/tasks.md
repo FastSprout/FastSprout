@@ -107,6 +107,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
 - [x] 7.1b Read shared wrapped action metadata once while preserving repeated explicit declarations, including repeated use of the same binding object.
 - [x] 7.1c Prepare inherited async methods and generators in interface groups with module settings and Python receiver binding, without wrapping existing action-group streams twice.
+- [x] 7.1c1 Preserve module settings for synchronous group methods and generators called with their receiver as a keyword argument.
 - [x] 7.1d Resolve explicitly provided dependencies added by decorators around async stream actions, including inherited group methods, while retaining forwarding order, the public signature and distinct interface bindings.
 - [x] 7.1e Preserve explicit repeated interface bindings when a wrapped action gains declarations after its wrapper is created.
 - [x] 7.1f Preserve an action's existing interface bindings when a `__wrapped__` link is assigned after the action was declared, without duplicating metadata on prepared class methods.
