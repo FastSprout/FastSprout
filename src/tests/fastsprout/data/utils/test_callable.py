@@ -78,3 +78,19 @@ async def test_resolve_callable_to_sync_runtime_error():
     # then
     with pytest.raises(RuntimeError):
         resolved_callable()
+
+
+def test_resolve_callable_to_sync_with_stopped_loop() -> None:
+    # given
+    async def double(value: int) -> int:
+        return value * 2
+
+    loop = asyncio.new_event_loop()
+    try:
+        # when
+        result = resolve_callable_to_sync(double, loop=loop)(21)
+
+        # then
+        assert result == 42
+    finally:
+        loop.close()

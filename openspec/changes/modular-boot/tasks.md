@@ -68,6 +68,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7r Report unavailable LazyAwait special attributes as FastSprout errors while retaining AttributeError behavior.
 - [x] 3.7s Report event bus and in-memory broker configuration and lifecycle errors as FastSprout errors while retaining built-in exception compatibility.
 - [x] 3.7t Report repeated test database context entry as a FastSprout error while retaining RuntimeError compatibility.
+- [x] 3.7u Run async callables on an inactive loop without using an exception for control flow.
+- [ ] 3.7v Fix synchronous invocation of async callables with an active event loop: execute the coroutine, propagate its result and errors, and avoid unawaited coroutine warnings.
 
 ## 4. Facades, imports, and local B -> A
 
