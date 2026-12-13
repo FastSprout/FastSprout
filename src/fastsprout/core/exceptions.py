@@ -2,6 +2,7 @@ __all__ = [
     "BaseFastSproutError",
     "FastSproutAttributeError",
     "FastSproutError",
+    "FastSproutLookupError",
     "FastSproutTypeError",
     "FastSproutValueError",
 ]
@@ -21,6 +22,10 @@ class FastSproutTypeError(FastSproutError, TypeError):
 
 class FastSproutAttributeError(FastSproutError, AttributeError):
     """Invalid attribute access."""
+
+
+class FastSproutLookupError(FastSproutError, LookupError):
+    """A requested item was not found."""
 
 
 class FastSproutValueError(FastSproutError, ValueError):

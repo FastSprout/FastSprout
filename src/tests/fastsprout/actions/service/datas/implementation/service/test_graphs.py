@@ -5,7 +5,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fastsprout.actions import DataS
-from fastsprout.core import ReadDTO
+from fastsprout.core import FastSproutError, ReadDTO
 from fastsprout.testing.core import then, when
 
 from ...common import loaded_query
@@ -191,6 +191,7 @@ async def test_nested_update_failure_rolls_back_entire_graph(
 ) -> None:
     created, failure = rejected_graph
     assert isinstance(failure, LookupError)
+    assert isinstance(failure, FastSproutError)
     assert "No SecretTeam" in str(failure)
     loaded = await DataS(TeamHero).get(loaded_query(TeamHero, created.id))
     assert loaded is not None

@@ -4,6 +4,7 @@ from typing import overload
 
 from fastsprout.core import Depends
 from fastsprout.core.dto.conversion import writable_names
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.data.capabilities.query import BaseQuery
@@ -92,5 +93,5 @@ async def update_by_query[
     )
     selection = queries.validated(self, datar, query, *predicates)
     if any(item.name not in writable_names(self.entity) for item in updates):
-        raise AttributeError("Update field is not writable")
+        raise FastSproutAttributeError("Update field is not writable")
     return await datar.ability(self.entity).update_by_query(selection, *updates)
