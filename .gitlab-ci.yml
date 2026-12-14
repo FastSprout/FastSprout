@@ -157,7 +157,7 @@ mariadb-tests:
   variables:
     TEST_SERVICE_URL: mysql+asyncmy://tester:testing@backend:3306/heroes
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/mariadb:11.4
+    - name: harbor.3dcra.net/dockerhub-proxy/library/mariadb:13.1
       alias: backend
       variables:
         MARIADB_ROOT_PASSWORD: testing_root
