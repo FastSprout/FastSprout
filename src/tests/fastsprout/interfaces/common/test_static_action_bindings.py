@@ -32,19 +32,22 @@ async def test_static_action_preserves_interface_bindings() -> None:
         async def third() -> int:
             return 3
 
+        @operation(Operation.QUERY)
+        @staticmethod
+        async def fourth() -> int:
+            return 4
+
     declare_action(Group, Binding())
     group = Group()
 
     # when
-    values = await group.first(), await group.second(), await group.third()
-    declarations = tuple(
-        tuple(bindings(member))
-        for member in (group.first, group.second, group.third)
-    )
+    members = (group.first, group.second, group.third, group.fourth)
+    values = [await member() for member in members]
+    declarations = [tuple(bindings(member)) for member in members]
 
     # then
-    assert values == (1, 2, 3)
-    assert tuple(len(items) for items in declarations) == (1, 1, 2)
+    assert values == [1, 2, 3, 4]
+    assert [len(items) for items in declarations] == [1, 1, 2, 1]
     assert all(
         isinstance(item, OperationBinding) and item.value == Operation.QUERY
         for items in declarations

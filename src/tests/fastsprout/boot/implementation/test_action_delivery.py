@@ -33,7 +33,7 @@ async def catalog_name(settings: Settings = Depends()) -> str:
 
 class Catalog(Facade):
     prices: Prices
-    name: Callable[[], Awaitable[str]] = catalog_name
+    name = catalog_name
 
 
 class Capture(ModuleSelection):
