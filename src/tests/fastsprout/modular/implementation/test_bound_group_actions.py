@@ -1,6 +1,7 @@
 """Bound group actions retain their owning module."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextvars import Context, copy_context
 from functools import partial, wraps
 
 import pytest
@@ -12,6 +13,7 @@ from fastsprout.core.depends.invocation import (
     stream_dependencies,
     sync_dependencies,
 )
+from fastsprout.core.depends.providers import current_group, has_group_provider
 from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.modular import Facade, Module
 
@@ -194,3 +196,51 @@ async def test_unannotated_stream_descriptor_rejects_foreign_owner() -> None:
         with pytest.raises(FastSproutError, match="already owned"):
             async with Module(Other):
                 pytest.fail("A foreign stream was re-exported")
+
+
+async def test_bound_action_does_not_require_weak_references() -> None:
+    # given
+    contexts: list[Context] = []
+
+    @action
+    class SlottedLabels:
+        __slots__ = ()
+
+        async def read(self, settings: Settings = Depends()) -> str:
+            return settings.label
+
+        async def other(self, settings: Settings = Depends()) -> str:
+            contexts.append(copy_context())
+            return settings.label
+
+    group = SlottedLabels()
+
+    class Catalog(Facade):
+        read: Callable[[], Awaitable[str]] = group.read
+        other: Callable[[], Awaitable[str]] = group.other
+
+    # when
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+        saved = catalog.other
+
+        # then
+        assert await catalog.read() == "catalog"
+        assert await saved() == "catalog"
+
+        class Foreign(Facade):
+            read: Callable[[], Awaitable[str]] = saved
+
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Foreign):
+                pytest.fail("A foreign action was re-exported")
+
+    delattr(Catalog, "read")
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await saved()
+    delattr(Catalog, "other")
+    delattr(Foreign, "read")
+    del saved
+    assert not has_group_provider(group)
+    binding = contexts[0].get(current_group)
+    assert binding is not None
+    assert binding[0]() is None

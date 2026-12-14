@@ -148,7 +148,7 @@ def check_action_members(
                 check_action_owner(member, provider, path)
 
 
-def bound_group(member: object) -> object | None:
+def bound_group(member: object) -> tuple[object, object] | None:
     for target in action_sources(member):
         if (
             isinstance(target, FunctionAction)
@@ -159,19 +159,22 @@ def bound_group(member: object) -> object | None:
                 target, "binding_owner", getattr(target, "__self__", None)
             )
             if is_native_group(owner):
-                return owner
+                return owner, target
     return None
 
 
 def bind_public_member(
     member: object, provider: Callable[[], DependencyInjector], field: str
 ) -> object | None:
-    if (owner := bound_group(member)) is not None:
+    receiver = None
+    if (bound := bound_group(member)) is not None:
         check_action_owner(member, provider, field)
-        member = owner
+        member, action = bound
+        if isinstance(action, FunctionAction) and action.bound_owner is member:
+            receiver = action
     if is_native_group(member):
         check_action_members(member, provider, field)
-        bind_group_provider(member, provider, field)
+        bind_group_provider(member, provider, field, receiver=receiver)
         return member
     if isinstance(member, Action):
         bind_group_provider(member, provider, field)
