@@ -1,11 +1,6 @@
 from typing import Protocol, runtime_checkable
 
-__all__ = ["BoundReceiverable", "ReceiverDependencyable"]
-
-
-class BoundReceiverable(Protocol):
-    @property
-    def bound_owner(self) -> object | None: ...
+__all__ = ["ReceiverDependencyable"]
 
 
 @runtime_checkable

@@ -96,7 +96,6 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 4.0g Preserve outer generator decorators without resolving an already-injected stream twice, while still resolving dependencies explicitly declared by a decorator.
 - [ ] 4.0h Bind exposed group actions to their module, reject forwarding them to another module, and release their ownership when activation fails. Support groups with `__slots__` without requiring `__weakref__`.
 - [x] 4.0h1 Bind exposed methods of weak-referenceable groups, including decorated and partial actions, and roll back ownership after a failed activation. Slotted groups remain in 4.0h.
-- [x] 4.0h2 Bind a captured action from a group with `__slots__ = ()` through the action handle. Keep module settings and ownership while the handle exists, and reject a saved action after shutdown. Exposing the group object itself remains in 4.0h.
 - [x] 4.0i Migrate the nested module context isolation example to a separately declared action.
 - [x] 4.0j Migrate the undeclared-module dependency check to a separately declared action.
 - [x] 4.0k Keep concurrent resource and stream cleanup tests independent of facade action methods.
