@@ -44,6 +44,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** Python binds its receiver and its dependencies resolve from its owning module
 - **AND** a group function without a receiver is declared as `@staticmethod`
 - **AND** a method can be called through its class with an explicit instance, including as a keyword argument
+- **AND** bound methods and streams use their module's settings even when called from a fresh task context
 - **AND** a static async generator resolves its dependencies
 
 #### Scenario: An individual action method uses another receiver name

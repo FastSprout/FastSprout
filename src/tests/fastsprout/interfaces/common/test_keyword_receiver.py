@@ -1,12 +1,16 @@
 """Module settings for group methods called with a named receiver."""
 
+import asyncio
 import builtins
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextvars import Context
 from functools import lru_cache
+from typing import Protocol, runtime_checkable
 
 import pytest
 from pydantic_settings import BaseSettings
 
+from fastsprout.actions import action
 from fastsprout.core import Depends
 from fastsprout.interfaces.common import Binding, declare_action
 from fastsprout.modular import Facade, Module
@@ -93,3 +97,85 @@ def test_reused_generator_keeps_its_receiver() -> None:
 
     # then
     assert result == [[4]]
+
+
+@runtime_checkable
+class ReceiverGroup(Protocol):
+    def sync(self) -> str: ...
+
+    async def asynchronous(self) -> str: ...
+
+    async def decorated(self) -> str: ...
+
+    async def static(self) -> str: ...
+
+    async def decorated_static(self) -> str: ...
+
+    def stream(self) -> AsyncIterator[str]: ...
+
+    def static_stream(self) -> AsyncIterator[str]: ...
+
+
+@pytest.mark.parametrize("native_group", [False, True])
+async def test_group_methods_use_module_settings_with_any_receiver_name(
+    native_group: bool,
+) -> None:
+    # given
+    # Define a legal receiver name that the style linter would otherwise reject.
+    namespace: dict[str, object] = {}
+    exec(
+        "class Group:\n"
+        "    def sync(this, settings: Settings = Depends()) -> str:\n"
+        "        return settings.value\n"
+        "    async def asynchronous(this: object, settings: Settings = Depends()) -> str:\n"
+        "        return settings.value\n"
+        "    @action\n"
+        "    async def decorated(this, settings: Settings = Depends()) -> str:\n"
+        "        return settings.value\n"
+        "    @staticmethod\n"
+        "    async def static(settings: Settings = Depends()) -> str:\n"
+        "        return settings.value\n"
+        "    @staticmethod\n"
+        "    @action\n"
+        "    async def decorated_static(settings: Settings = Depends()) -> str:\n"
+        "        return settings.value\n"
+        "    async def stream(this, settings: Settings = Depends()):\n"
+        "        yield settings.value\n"
+        "    @staticmethod\n"
+        "    async def static_stream(settings: Settings = Depends()):\n"
+        "        yield settings.value\n",
+        globals(),
+        namespace,
+    )
+    group = namespace["Group"]
+    assert isinstance(group, type)
+    if native_group:
+        group = action(group)
+    declare_action(group, Binding())
+    instance: object = group()
+    assert isinstance(instance, ReceiverGroup)
+
+    class Public(Facade):
+        group: ReceiverGroup = instance
+
+    async def collect(values: AsyncIterator[str]) -> list[str]:
+        return [item async for item in values]
+
+    # when
+    async with Module(Public, Settings(value="module")) as public:
+        sync = Context().run(public.group.sync)
+        calls = (
+            public.group.asynchronous(),
+            public.group.decorated(),
+            public.group.static(),
+            public.group.decorated_static(),
+            collect(public.group.stream()),
+            collect(public.group.static_stream()),
+        )
+        async_results = await asyncio.gather(
+            *(asyncio.create_task(call, context=Context()) for call in calls)
+        )
+
+    # then
+    assert sync == "module"
+    assert async_results == ["module"] * 4 + [["module"], ["module"]]
