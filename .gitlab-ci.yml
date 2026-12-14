@@ -185,7 +185,7 @@ kafka-tests:
     TEST_SERVICE_CASE: src/tests/fastsprout/events/backend/test_services.py::TestKafkaService
     TEST_SERVICE_URL: backend:9092
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/confluentinc/cp-kafka:7.6.0
+    - name: harbor.3dcra.net/dockerhub-proxy/confluentinc/cp-kafka:8.4.1
       alias: backend
       variables:
         CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
