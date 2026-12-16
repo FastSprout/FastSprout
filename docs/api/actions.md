@@ -14,6 +14,7 @@ For usage, see [actions and workflows](../guide/actions.md) or
         - Service
         - DataS
         - DataSable
+        - Join
         - Page
         - WriteOperation
         - Workflow

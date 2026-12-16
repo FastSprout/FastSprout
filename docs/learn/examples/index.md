@@ -148,6 +148,43 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [1. In Memory](events/4-brokers/1-in-memory.md)
   - [2. Async Queue](events/4-brokers/2-async-queue.md)
 
+## Interfaces
+
+- **REST**
+  - **1. Decorators**
+    - [1. Action](interfaces/rest/1-decorators/1-action.md)
+    - [2. Service](interfaces/rest/1-decorators/2-service.md)
+  - **2. Routing**
+    - [1. Nested Routes](interfaces/rest/2-routing/1-nested-routes.md)
+    - [2. Path Parameter](interfaces/rest/2-routing/2-path-parameter.md)
+  - **3. Requests**
+    - [1. Validate Request](interfaces/rest/3-requests/1-validate-request.md)
+    - [2. Query](interfaces/rest/3-requests/2-query.md)
+    - [3. Form](interfaces/rest/3-requests/3-form.md)
+    - [4. Upload](interfaces/rest/3-requests/4-upload.md)
+  - **4. Responses**
+    - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
+    - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
+  - **5. Dependencies**
+    - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
+    - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)
+  - **6. CRUD**
+    - [1. CRUD](interfaces/rest/6-crud/1-crud.md)
+    - [2. CRUD with Join](interfaces/rest/6-crud/2-crud-join.md)
+    - [3. Custom CRUD](interfaces/rest/6-crud/3-custom-crud.md)
+  - **7. Streaming**
+    - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
+  - **8. Websocket**
+    - [1. Websocket](interfaces/rest/8-websocket/1-websocket.md)
+  - **9. Application**
+    - [1. Native Router](interfaces/rest/9-application/1-native-router.md)
+    - [2. Cors](interfaces/rest/9-application/2-cors.md)
+    - [3. Exception Handler](interfaces/rest/9-application/3-exception-handler.md)
+    - [4. Background Task](interfaces/rest/9-application/4-background-task.md)
+    - [5. Multiple Modules](interfaces/rest/9-application/5-multiple-modules.md)
+  - **10. Security**
+    - [1. Bearer](interfaces/rest/10-security/1-bearer.md)
+
 ## Testing
 
 - **1. Core**
@@ -165,6 +202,8 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [3. Async Queue](testing/3-events/3-async-queue.md)
   - [4. NATS](testing/3-events/4-nats.md)
   - [5. Kafka](testing/3-events/5-kafka.md)
+- **4. Interfaces**
+  - [1. REST](testing/4-interfaces/1-rest.md)
 
 ## Modular and Boot
 
