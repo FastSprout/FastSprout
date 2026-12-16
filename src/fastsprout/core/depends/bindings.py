@@ -105,7 +105,9 @@ class CircularDependencyError(FastSproutError, RuntimeError):
 class BindingScope:
     def __init__(self, bindings: DependencyBindable | None) -> None:
         self.bindings = bindings
-        self.receiver = None if bindings is None else bindings.receiver
+        self.receiver: object | None = (
+            None if bindings is None else bindings.receiver
+        )
 
 
 binding_scope: ContextVar[BindingScope | None] = ContextVar(

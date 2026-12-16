@@ -148,7 +148,7 @@ class InvocationBindings:
     def __init__[**P, R](
         self, arguments: BoundArguments, function: Callable[P, R]
     ) -> None:
-        self.receiver = getattr(function, "__self__", None)
+        self.receiver: object | None = getattr(function, "__self__", None)
         self.token: UUID = uuid4()
         self.providers: set[Hashable] = set()
         self.cache_keys: set[Hashable] = set()

@@ -51,8 +51,12 @@ __all__ = [
     "stream_resources",
 ]
 
-stream_background = ContextVar[BackgroundTasks]("rest_stream_background")
-inline_response = ContextVar("rest_inline_response", default=False)
+stream_background: ContextVar[BackgroundTasks] = ContextVar(
+    "rest_stream_background"
+)
+inline_response: ContextVar[bool] = ContextVar(
+    "rest_inline_response", default=False
+)
 STREAM_FINISHED = object()
 
 

@@ -273,7 +273,7 @@ def prepare_action(target: object, binding: Binding) -> object:
 
 class OperationDeclaration:
     def __init__(self, value: Operation) -> None:
-        self.binding = OperationBinding(value)
+        self.binding: OperationBinding = OperationBinding(value)
 
     @overload
     def __call__[T](self, target: type[T], /) -> type[T]: ...

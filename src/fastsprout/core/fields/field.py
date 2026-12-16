@@ -1,7 +1,16 @@
 import contextvars
 from collections.abc import Callable
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, overload
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Generic,
+    Self,
+    TypedDict,
+    cast,
+    overload,
+)
 
 from typing_extensions import TypeVar
 
@@ -49,6 +58,16 @@ FieldOwner = TypeVar("FieldOwner", default=object)
 FieldOrm = TypeVar("FieldOrm", default=None)
 
 
+class FieldConstraints(TypedDict, total=False):
+    gt: int | float
+    ge: int | float
+    lt: int | float
+    le: int | float
+    min_length: int
+    max_length: int
+    alias: str
+
+
 class Field(Generic[T, FieldOwner, FieldOrm]):
     """Typed field descriptor.
 
@@ -91,19 +110,22 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self.orm: FieldOrm | None = None
         self.default: T | UndefinedType = default
         self.default_factory: Callable[[], T] | None = default_factory
-        self.constraints = {
-            key: value
-            for key, value in {
-                "gt": gt,
-                "ge": ge,
-                "lt": lt,
-                "le": le,
-                "min_length": min_length,
-                "max_length": max_length,
-                "alias": alias,
-            }.items()
-            if value is not None
-        }
+        self.constraints: FieldConstraints = cast(
+            FieldConstraints,
+            {
+                key: value
+                for key, value in {
+                    "gt": gt,
+                    "ge": ge,
+                    "lt": lt,
+                    "le": le,
+                    "min_length": min_length,
+                    "max_length": max_length,
+                    "alias": alias,
+                }.items()
+                if value is not None
+            },
+        )
 
     @classmethod
     def descriptor(cls, name: str, orm: FieldOrm | None = None) -> Self:

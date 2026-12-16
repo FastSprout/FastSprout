@@ -1,5 +1,7 @@
 """Decorate ordinary async functions and callable action groups."""
 
+from __future__ import annotations
+
 import inspect
 import sys
 from collections.abc import (
@@ -28,7 +30,9 @@ from fastsprout.core.types.schema import Schema
 from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 
-read_annotations = inspect.get_annotations
+read_annotations: Callable[[type], Mapping[str, object]] = (
+    inspect.get_annotations
+)
 if sys.version_info >= (3, 14):  # pragma: no cover
     from annotationlib import Format, get_annotations
 
@@ -145,7 +149,7 @@ def decorate_group_stream(
         setattr(group, name, stream_dependencies(member, receiver=True))
 
 
-def prepare_static_action(member: staticmethod) -> object:
+def prepare_static_action(member: staticmethod[..., object]) -> object:
     function = member.__func__
     result: object
     if isinstance(function, Action | FunctionAction):
@@ -161,7 +165,9 @@ def prepare_static_action(member: staticmethod) -> object:
 
 
 def prepare_group_action(
-    member: Action[Schema, Schema] | FunctionAction[..., object] | staticmethod,
+    member: Action[Schema, Schema]
+    | FunctionAction[..., object]
+    | staticmethod[..., object],
     owner: type[object],
 ) -> object:
     if isinstance(member, staticmethod):
@@ -219,7 +225,7 @@ class ActionDecorator:
     @overload
     def __call__(
         self, *, dependencies: Sequence[DependsClass] = ()
-    ) -> "ActionDecorator": ...
+    ) -> ActionDecorator: ...
 
     @overload
     def __call__[T](
@@ -288,4 +294,4 @@ class ActionDecorator:
         return FunctionAction(target, dependencies=self.dependencies)
 
 
-action = ActionDecorator()
+action: ActionDecorator = ActionDecorator()

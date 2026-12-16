@@ -1,5 +1,6 @@
 """Keep synchronous generators within their owning module lifecycle."""
 
+from _thread import LockType
 from asyncio import CancelledError, to_thread
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, nullcontext
@@ -28,8 +29,8 @@ class SyncInvocationStream[T, S, R]:
         self.source = source
         self.context = context
         self.provider = provider
-        self.closed = False
-        self.lock = Lock()
+        self.closed: bool = False
+        self.lock: LockType = Lock()
 
     def finish(self, error: BaseException | None) -> None:
         try:

@@ -201,7 +201,7 @@ class MethodProvider[Owner, **P, R]:
             function
         )
         parameters = signature(function)
-        self.receiver_name = next(iter(parameters.parameters))
+        self.receiver_name: str = next(iter(parameters.parameters))
         self.__signature__: Signature = parameters.replace(
             parameters=tuple(parameters.parameters.values())[1:]
         )

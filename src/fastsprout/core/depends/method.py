@@ -54,7 +54,7 @@ class SyncMethodProvider[Owner, **P, R]:
         self, function: Callable[Concatenate[Owner, P], R], owner: type[Owner]
     ) -> None:
         self.function = function
-        self.owner = ref(owner)
+        self.owner: ref[type[Owner]] = ref(owner)
         self.__wrapped__ = function
         parameters = signature(function)
         self.__signature__: Signature = parameters.replace(

@@ -11,6 +11,7 @@ from typing import (
     get_args,
 )
 
+from pydantic_core import PydanticUndefined
 from sqlalchemy import MetaData
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,7 @@ from fastsprout.core import Field, InternalField, ReadField, Schema
 from fastsprout.core.dto import is_dto_base
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field import (
+    FieldConstraints,
     check_field_visibility,
     model_building_context_var,
 )
@@ -113,15 +115,16 @@ def inject_relationship_keys(
         keys.append(fk_name)
         default = key.default if isinstance(key, Field) else None
         factory = key.default_factory if isinstance(key, Field) else None
+        constraints: FieldConstraints = (
+            key.constraints if isinstance(key, Field) else {}
+        )
+        default = None if default is Undefined else default
         namespace[fk_name] = SQLPydField(
-            **(
-                {"default_factory": factory}
-                if factory is not None
-                else {"default": None if default is Undefined else default}
-            ),
+            default=PydanticUndefined if factory is not None else default,
+            default_factory=factory,
             foreign_key=f"{table.name}.id",
             nullable=optional,
-            **(key.constraints if isinstance(key, Field) else {}),
+            **constraints,
         )
     return keys
 

@@ -26,7 +26,7 @@ class Declaration:
     __slots__ = ("binding",)
 
     def __init__(self, binding: Binding) -> None:
-        self.binding = binding
+        self.binding: Binding = binding
 
 
 def local_declarations(

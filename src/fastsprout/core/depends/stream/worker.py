@@ -5,6 +5,7 @@ from asyncio import (
     CancelledError,
     Future,
     Queue,
+    Task,
     create_task,
     current_task,
     get_running_loop,
@@ -26,7 +27,7 @@ from contextlib import (
     contextmanager,
     nullcontext,
 )
-from contextvars import ContextVar, copy_context
+from contextvars import Context, ContextVar, copy_context
 from functools import partial, wraps
 
 from fastsprout.core.exceptions import FastSproutError
@@ -62,7 +63,7 @@ type StreamRetention = Callable[[], StreamExit | None]
 class RetentionScope:
     def __init__(self, begin: StreamRetention) -> None:
         self.begin = begin
-        self.owner = current_task()
+        self.owner: Task[object] | None = current_task()
 
 
 defer_stream_exit: ContextVar[RetentionScope | None] = ContextVar(
@@ -126,10 +127,10 @@ def stream_retention() -> StreamExit | None:
 class InvocationStream[T]:
     def __init__(self, iterator: AsyncGenerator[T, None]) -> None:
         self.iterator = iterator
-        self.context = copy_context()
-        self.closed = False
+        self.context: Context = copy_context()
+        self.closed: bool = False
         self.commands: Queue[Callable[[], Awaitable[bool]] | None] = Queue(1)
-        self.task = create_task(
+        self.task: Task[None] = create_task(
             self.consume(active_scope()), context=self.context
         )
 

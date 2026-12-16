@@ -148,8 +148,8 @@ class MountedState(MutableMapping[str, object]):
         self, parent: MutableMapping[str, object], local: Mapping[str, object]
     ) -> None:
         self.parent = parent
-        self.local = dict(local)
-        self.local_keys = frozenset(local)
+        self.local: dict[str, object] = dict(local)
+        self.local_keys: frozenset[str] = frozenset(local)
 
     def state_for(self, key: str) -> MutableMapping[str, object]:
         return self.local if key in self.local_keys else self.parent

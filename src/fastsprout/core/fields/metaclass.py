@@ -115,7 +115,9 @@ def validate_numeric_type(name: str, annotation: Any) -> None:  # noqa: C901
         )
 
 
-def pydantic_field(name: str, annotation: Any, value: Field) -> Any:
+def pydantic_field[T, Owner, Orm](
+    name: str, annotation: object, value: Field[T, Owner, Orm]
+) -> object:
     if value.constraints.keys() & {"gt", "ge", "lt", "le"}:
         validate_numeric_type(name, annotation)
     if value.default_factory is not None:
