@@ -7,17 +7,17 @@ from fastsprout.actions import action
 from fastsprout.core import BaseSchema, Depends, Field
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class SignedDocument(BaseSchema):
+class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[str]
 
 
 class DocumentRenderer:
-    async def render(self, document: Document) -> bytes:
+    async def render(self, document: DocumentSchema) -> bytes:
         return document.content.encode()
 
 
@@ -31,13 +31,13 @@ class DocumentService:
     renderer: DocumentRenderer = Depends()
     signer: Signer = Depends()
 
-    async def render(self, document: Document) -> bytes:
+    async def render(self, document: DocumentSchema) -> bytes:
         return await self.renderer.render(document)
 
-    async def sign(self, document: Document) -> SignedDocument:
+    async def sign(self, document: DocumentSchema) -> SignedDocumentSchema:
         content = await self.render(document)
 
-        return SignedDocument(
+        return SignedDocumentSchema(
             content=content,
             signature=await self.signer.sign(content),
         )
@@ -45,13 +45,13 @@ class DocumentService:
 
 async def main() -> None:
     documents = DocumentService()
-    document = Document(content="FastSprout")
+    document = DocumentSchema(content="FastSprout")
 
     content = await documents.render(document)
     assert_type(content, bytes)
 
     signed = await documents.sign(document)
-    assert_type(signed, SignedDocument)
+    assert_type(signed, SignedDocumentSchema)
     print(signed)
 
 

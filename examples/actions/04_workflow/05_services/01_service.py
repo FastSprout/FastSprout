@@ -7,35 +7,35 @@ from fastsprout.actions import Workflow, action
 from fastsprout.core import BaseSchema, Depends
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-class SignedDocument(BaseSchema):
+class SignedDocumentSchema(BaseSchema):
     content: bytes
     signature: str
 
 
 @action
-class DocumentRenderer:
+class DocumentRendererService:
     async def render(
         self,
-        document: Document,
-    ) -> RenderedDocument:
-        return RenderedDocument(content=document.content.encode())
+        document: DocumentSchema,
+    ) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(content=document.content.encode())
 
 
 @action
-class DocumentSigner:
+class DocumentSignerService:
     async def sign(
         self,
-        document: RenderedDocument,
-    ) -> SignedDocument:
-        return SignedDocument(
+        document: RenderedDocumentSchema,
+    ) -> SignedDocumentSchema:
+        return SignedDocumentSchema(
             content=document.content,
             signature=f"signed:{len(document.content)}",
         )
@@ -43,14 +43,14 @@ class DocumentSigner:
 
 @action
 class DocumentService:
-    renderer: DocumentRenderer = Depends()
-    signer: DocumentSigner = Depends()
+    renderer: DocumentRendererService = Depends()
+    signer: DocumentSignerService = Depends()
 
     async def prepare(
         self,
-        document: Document,
-    ) -> Document:
-        return Document(
+        document: DocumentSchema,
+    ) -> DocumentSchema:
+        return DocumentSchema(
             content=document.content.strip(),
         )
 
@@ -65,7 +65,7 @@ workflow = (
 
 
 async def main() -> None:
-    async for signed in workflow(Document(content="FastSprout")):
+    async for signed in workflow(DocumentSchema(content="FastSprout")):
         print(signed)
 
 

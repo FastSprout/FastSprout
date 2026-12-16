@@ -3,7 +3,7 @@
 <!-- example-source: examples/actions/02_action_group/02_crud_service/21_operation_dependencies.py -->
 
 Let the injector create a Service for DataS operation dependencies.
-Both access and audit use the same HeroChecks instance within an operation.
+Both access and audit use the same HeroChecksService instance within an operation.
 The next operation gets a new instance. Deletion is rejected by the policy.
 
 ## Source

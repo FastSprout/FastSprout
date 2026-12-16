@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
 
 @action
-class Prices:
+class PricesService:
     async def calculate(
         self, quantity: int, settings: Settings = Depends()
     ) -> Decimal:
@@ -29,7 +29,7 @@ class Prices:
 
 
 class Pricing(Facade):
-    prices: Prices
+    prices: PricesService
 
 
 async def main() -> None:

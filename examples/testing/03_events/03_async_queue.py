@@ -6,7 +6,7 @@ typed pytest phases as the container examples, without requiring Docker.
 """
 
 from asyncio import Queue
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 from uuid import UUID
 
 from fastsprout.events import Event, EventBus, EventResult, sub

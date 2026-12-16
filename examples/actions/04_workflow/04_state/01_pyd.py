@@ -7,7 +7,7 @@ from fastsprout.actions import Workflow, action
 from fastsprout.core import BaseSchema
 
 
-class OrderState(BaseSchema):
+class OrderStateSchema(BaseSchema):
     quantity: int
     unit_price: int
     total: int = 0
@@ -16,8 +16,8 @@ class OrderState(BaseSchema):
 
 @action
 async def calculate(
-    state: OrderState,
-) -> OrderState:
+    state: OrderStateSchema,
+) -> OrderStateSchema:
     return state.model_copy(
         update={
             "total": state.quantity * state.unit_price,
@@ -27,8 +27,8 @@ async def calculate(
 
 @action
 async def pay(
-    state: OrderState,
-) -> OrderState:
+    state: OrderStateSchema,
+) -> OrderStateSchema:
     return state.model_copy(
         update={
             "paid": True,
@@ -41,12 +41,12 @@ workflow = Workflow(calculate).then(pay)
 
 async def main() -> None:
     async for state in workflow(
-        OrderState(
+        OrderStateSchema(
             quantity=2,
             unit_price=50,
         )
     ):
-        assert_type(state, OrderState)
+        assert_type(state, OrderStateSchema)
         print(state)
 
 

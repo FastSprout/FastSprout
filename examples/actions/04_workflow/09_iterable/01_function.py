@@ -3,45 +3,45 @@ Each document is read and rendered before the next one is requested.
 """
 
 import asyncio
-from collections.abc import Iterable, Iterator
+from typing import Iterable, Iterator
 
 from fastsprout.actions import Workflow
 from fastsprout.core import BaseSchema
 from fastsprout.core.action import IterableActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     contents: tuple[str, ...]
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-def documents_from(request: DocumentRequest) -> Iterator[Document]:
+def documents_from(request: DocumentRequestSchema) -> Iterator[DocumentSchema]:
     for text in request.contents:
         print("Reading:", text)
-        yield Document(content=text)
+        yield DocumentSchema(content=text)
 
 
-async def load(request: DocumentRequest) -> Iterable[Document]:
+async def load(request: DocumentRequestSchema) -> Iterable[DocumentSchema]:
     return documents_from(request)
 
 
-async def render(document: Document) -> RenderedDocument:
-    return RenderedDocument(content=document.content.encode())
+async def render(document: DocumentSchema) -> RenderedDocumentSchema:
+    return RenderedDocumentSchema(content=document.content.encode())
 
 
-iterable: IterableActionable[DocumentRequest, Document] = load
+iterable: IterableActionable[DocumentRequestSchema, DocumentSchema] = load
 workflow = Workflow(iterable).then(render)
 
 
 async def main() -> None:
-    request = DocumentRequest(contents=("Guide", "Reference"))
+    request = DocumentRequestSchema(contents=("Guide", "Reference"))
     documents = workflow(request)
     print("Stream ready; documents have not been read yet")
     async for document in documents:

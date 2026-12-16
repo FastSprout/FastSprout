@@ -15,12 +15,12 @@ class OrderCreated(Event):
     order_id: int
 
 
-class Receipt(BaseSchema):
+class ReceiptSchema(BaseSchema):
     number: str
 
 
-async def issue_receipt(event: OrderCreated) -> Receipt:
-    return Receipt(number=f"R-{event.order_id}")
+async def issue_receipt(event: OrderCreated) -> ReceiptSchema:
+    return ReceiptSchema(number=f"R-{event.order_id}")
 
 
 async def audit(event: OrderCreated) -> str:
@@ -34,7 +34,7 @@ async def main() -> None:
     bus.subscribe(OrderCreated, audit)
     try:
         state = await bus.publish(OrderCreated(order_id=42))
-        receipts, _ = await state.wait(Receipt)
+        receipts, _ = await state.wait(ReceiptSchema)
         for receipt in receipts:
             print(receipt.number)
         results, _ = await state.wait()

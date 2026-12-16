@@ -7,46 +7,46 @@ from fastsprout.actions import Service
 from fastsprout.core import BaseSchema, Depends, Field
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class SignedDocument(BaseSchema):
+class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[str]
 
 
-class DocumentRenderer(Service):
-    async def render(self, document: Document) -> bytes:
+class DocumentRendererService(Service):
+    async def render(self, document: DocumentSchema) -> bytes:
         return document.content.encode()
 
 
-class DocumentSigner(Service):
-    renderer: DocumentRenderer = Depends()
+class DocumentSignerService(Service):
+    renderer: DocumentRendererService = Depends()
 
-    async def sign(self, document: Document) -> SignedDocument:
+    async def sign(self, document: DocumentSchema) -> SignedDocumentSchema:
         content = await self.renderer.render(document)
 
-        return SignedDocument(
+        return SignedDocumentSchema(
             content=content,
             signature=f"signed:{len(content)}",
         )
 
 
 class DocumentService(Service):
-    renderer: DocumentRenderer = Depends()
-    signer: DocumentSigner = Depends()
+    renderer: DocumentRendererService = Depends()
+    signer: DocumentSignerService = Depends()
 
 
 async def main() -> None:
     documents = DocumentService()
-    document = Document(content="FastSprout")
+    document = DocumentSchema(content="FastSprout")
 
     content = await documents.renderer.render(document)
     assert_type(content, bytes)
 
     signed = await documents.signer.sign(document)
-    assert_type(signed, SignedDocument)
+    assert_type(signed, SignedDocumentSchema)
     print(signed)
 
 

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 from fastsprout.actions import action
-from fastsprout.core import Context, FastSproutError
+from fastsprout.core import Context, FastSproutError, inject_depends
 from fastsprout.modular import Module
 
 from service_a.facade import (
@@ -17,7 +17,7 @@ from service_a.facade import (
 from service_a.module import module
 
 
-@action
+@inject_depends
 async def calculate_price(
     quantity: int,
     invocation_id: InvocationID = Context(lambda: InvocationID("pricing")),

@@ -7,7 +7,7 @@ and the service; engine and session factories retain native configuration.
 Oracle VARCHAR2 columns require an explicit length, set here on the name field.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 import pytest
 from sqlmodel import Field as SQLField

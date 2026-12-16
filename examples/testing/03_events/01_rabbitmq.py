@@ -7,7 +7,7 @@ EventState tracks results from this adapter's subscribers, not remote RPC
 results. A published transport message cannot be retracted.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 import pytest
 

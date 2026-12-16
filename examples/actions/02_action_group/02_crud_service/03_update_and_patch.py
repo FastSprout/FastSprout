@@ -22,14 +22,14 @@ class Hero(sql.SQLEntity[UUID]):
     note: Field[str | None] = Field(default="Ready")
 
 
-class HeroPatch(BaseSchema):
+class HeroPatchSchema(BaseSchema):
     power: Field[int] = Field(default=10)
     note: Field[str | None] = Field(default=None)
 
 
 # A custom patch schema gives the IDE a constructor with optional fields.
 # Create, read, and update use Hero.
-heroes = DataS(Hero, patch=HeroPatch)
+heroes = DataS(Hero, patch=HeroPatchSchema)
 
 
 async def main() -> None:

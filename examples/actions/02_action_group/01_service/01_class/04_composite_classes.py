@@ -1,4 +1,4 @@
-"""Combine a function action, a class action, and a bound service method.
+"""Combine a function action, a class action, and a nested service.
 
 The Service subclass uses those actions in its own methods.
 """
@@ -7,68 +7,67 @@ import asyncio
 from typing import assert_type
 
 from fastsprout.actions import Action, Service, action
-from fastsprout.core import BaseSchema, Field
+from fastsprout.core import BaseSchema, Depends, Field
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: Field[bytes]
 
 
-class SignedDocument(BaseSchema):
+class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[str]
 
 
 @action
-async def render_document(document: Document) -> RenderedDocument:
-    return RenderedDocument(content=document.content.encode())
+async def render_document(document: DocumentSchema) -> RenderedDocumentSchema:
+    return RenderedDocumentSchema(content=document.content.encode())
 
 
-class SignDocument(Action[RenderedDocument, SignedDocument]):
-    async def __call__(self, document: RenderedDocument) -> SignedDocument:
-        return SignedDocument(
+class SignDocument(Action[RenderedDocumentSchema, SignedDocumentSchema]):
+    async def __call__(
+        self, document: RenderedDocumentSchema
+    ) -> SignedDocumentSchema:
+        return SignedDocumentSchema(
             content=document.content,
             signature=f"signed:{len(document.content)}",
         )
 
 
-class DocumentVerifier(Service):
-    async def verify(self, document: SignedDocument) -> bool:
+class DocumentVerifierService(Service):
+    async def verify(self, document: SignedDocumentSchema) -> bool:
         return document.signature == f"signed:{len(document.content)}"
-
-
-verifier = DocumentVerifier()
 
 
 class DocumentService(Service):
     render = render_document
-    sign = SignDocument()
-    verify = verifier.verify
+    sign: SignDocument = Depends()
+    verifier: DocumentVerifierService = Depends()
 
-    async def prepare(self, document: Document) -> SignedDocument:
+    async def prepare(self, document: DocumentSchema) -> SignedDocumentSchema:
         content = await self.render(document)
         return await self.sign(content)
 
 
 async def main() -> None:
     documents = DocumentService()
-    document = Document(content="FastSprout")
+    document = DocumentSchema(content="FastSprout")
 
     content = await documents.render(document)
-    assert_type(content, RenderedDocument)
+    assert_type(content, RenderedDocumentSchema)
 
     signed = await documents.sign(content)
-    assert_type(signed, SignedDocument)
+    assert_type(signed, SignedDocumentSchema)
 
-    verified = await documents.verify(signed)
+    verified = await documents.verifier.verify(signed)
     assert_type(verified, bool)
 
     prepared = await documents.prepare(document)
-    assert_type(prepared, SignedDocument)
+    assert_type(prepared, SignedDocumentSchema)
     print(prepared)
     print("Verified:", verified)
 

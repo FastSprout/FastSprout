@@ -3,23 +3,31 @@
 import asyncio
 
 from fastsprout.actions import action
-from fastsprout.core import Depends
+from fastsprout.core import BaseSchema, Depends
 
 
 def audit() -> None:
     print("Calculating price")
 
 
+class PriceRequestSchema(BaseSchema):
+    quantity: int
+
+
+class PriceSchema(BaseSchema):
+    amount: int
+
+
 @action
-class Prices:
+class PricesService:
     @action(dependencies=[Depends(audit)])
     @staticmethod
-    async def calculate(quantity: int) -> int:
-        return quantity * 12
+    async def calculate(request: PriceRequestSchema) -> PriceSchema:
+        return PriceSchema(amount=request.quantity * 12)
 
 
 async def main() -> None:
-    print(await Prices().calculate(3))
+    print(await PricesService().calculate(PriceRequestSchema(quantity=3)))
 
 
 if __name__ == "__main__":

@@ -19,15 +19,15 @@ class Hero(sql.SQLEntity[UUID]):
     secret: InternalField[str] = InternalField(default="hidden")
 
 
-class HeroSummary(BaseSchema):
+class HeroSummarySchema(BaseSchema):
     label: str
 
 
 heroes = DataS(Hero)
 
 
-async def summarize(hero: Hero) -> HeroSummary:
-    return HeroSummary(label=hero.name.upper())
+async def summarize(hero: Hero) -> HeroSummarySchema:
+    return HeroSummarySchema(label=hero.name.upper())
 
 
 async def main() -> None:

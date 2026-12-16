@@ -7,21 +7,21 @@ from fastsprout.actions import Workflow, action
 from fastsprout.core import BaseSchema
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
 @action
-async def parse(document: Document) -> Document:
-    return Document(content=document.content.strip())
+async def parse(document: DocumentSchema) -> DocumentSchema:
+    return DocumentSchema(content=document.content.strip())
 
 
 @action
-async def validate(document: Document) -> Document:
+async def validate(document: DocumentSchema) -> DocumentSchema:
     if not document.content:
         raise ValueError("Document is empty")
 
@@ -29,15 +29,15 @@ async def validate(document: Document) -> Document:
 
 
 @action
-async def render(document: Document) -> RenderedDocument:
-    return RenderedDocument(content=document.content.encode())
+async def render(document: DocumentSchema) -> RenderedDocumentSchema:
+    return RenderedDocumentSchema(content=document.content.encode())
 
 
 workflow = Workflow(parse).then(validate).then(render)
 
 
 async def main() -> None:
-    async for result in workflow(Document(content="FastSprout")):
+    async for result in workflow(DocumentSchema(content="FastSprout")):
         print(result)
 
 

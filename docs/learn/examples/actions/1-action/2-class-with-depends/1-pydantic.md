@@ -14,5 +14,5 @@ HeroPower is supplied by Depends() without becoming part of the HeroIn payload.
 ## Result
 
 ```text
-HeroOut: name='Batman' power=HeroPower(value='Money')
+HeroOut: name='Batman' power=HeroPowerSchema(value='Money')
 ```

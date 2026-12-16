@@ -1,20 +1,19 @@
 """Run the installed Service A and B packages as a modular monolith."""
 
 import asyncio
-from collections.abc import Sequence
 from decimal import Decimal
+from typing import Sequence
 
 from pydantic_settings import BaseSettings
 from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade
 from service_b.module import module
 
-from fastsprout.actions import action
 from fastsprout.boot import Boot, Hostable
-from fastsprout.core import Context
+from fastsprout.core import Context, inject_depends
 from fastsprout.modular import Facadeable, Moduleable
 
 
-@action
+@inject_depends
 async def show_quote(
     facade: ServiceBFacade,
     invocation_id: InvocationID = Context(lambda: InvocationID("quote-1")),

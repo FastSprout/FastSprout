@@ -27,41 +27,41 @@ class HeroRead(ReadDTO, Hero):
         return f"{self.name}: {self.power}"
 
 
-class HeroCreate(BaseSchema):
+class HeroCreateSchema(BaseSchema):
     name: Field[str]
     power: Field[int] = Field(default=20)
 
 
-class HeroUpdate(BaseSchema):
+class HeroUpdateSchema(BaseSchema):
     name: Field[str]
     power: Field[int]
 
 
-class HeroPatch(BaseSchema):
+class HeroPatchSchema(BaseSchema):
     power: Field[int]
 
 
 heroes = DataS(
     Hero,
     read=HeroRead,
-    create=HeroCreate,
-    update=HeroUpdate,
-    patch=HeroPatch,
+    create=HeroCreateSchema,
+    update=HeroUpdateSchema,
+    patch=HeroPatchSchema,
 )
 
 
 async def main() -> None:
     async with database():
-        created = await heroes.create(HeroCreate(name="Batman"))
+        created = await heroes.create(HeroCreateSchema(name="Batman"))
         assert_type(created, HeroRead)
         print("Create:", created.label())
 
-        patched = await heroes.patch(created.id, HeroPatch(power=101))
+        patched = await heroes.patch(created.id, HeroPatchSchema(power=101))
         assert_type(patched, HeroRead)
         print("Patch:", patched.label())
 
         updated = await heroes.update(
-            created.id, HeroUpdate(name="Robin", power=50)
+            created.id, HeroUpdateSchema(name="Robin", power=50)
         )
         assert_type(updated, HeroRead)
         print("Update:", updated.label())

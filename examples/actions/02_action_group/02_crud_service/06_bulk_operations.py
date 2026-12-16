@@ -4,8 +4,7 @@ uses (identifier, payload) pairs. Results keep the order of their inputs.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Iterable
-from typing import assert_type
+from typing import AsyncIterator, Iterable, assert_type
 from uuid import UUID, uuid4
 
 from common import backend, database
@@ -25,11 +24,11 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int] = Field(default=100)
 
 
-class HeroPatch(BaseSchema):
+class HeroPatchSchema(BaseSchema):
     power: Field[int]
 
 
-heroes = DataS(Hero, patch=HeroPatch)
+heroes = DataS(Hero, patch=HeroPatchSchema)
 
 
 async def async_items[T](items: Iterable[T]) -> AsyncIterator[T]:
@@ -70,7 +69,7 @@ async def main() -> None:
             )
 
             patched = await heroes.bulk_patch(
-                ((hero.id, HeroPatch(power=200)) for hero in replaced),
+                ((hero.id, HeroPatchSchema(power=200)) for hero in replaced),
                 datar=datar,
             ).to_list()
             print("Patched:", [(hero.name, hero.power) for hero in patched])

@@ -7,7 +7,7 @@ it must be finite, and its values occupy memory until the condition is freed.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import Field as SQLField

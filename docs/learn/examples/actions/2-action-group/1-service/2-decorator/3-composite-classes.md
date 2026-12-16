@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/02_decorator/03_composite_classes.py -->
 
-Combine a function action, a class action, and a bound service method.
+Combine a function action, a class action, and a nested action group.
 
 The @action class uses those actions in its own methods.
 

@@ -1,5 +1,5 @@
 """Share an explicitly configured Service instance across DataS operations.
-Depends(checks.access) and checks.audit.dependency keep the supplied object.
+Depends(checks.access) and Depends(checks.audit) keep the supplied object.
 This instance permits deletion and is reused for create, delete, and exists.
 """
 
@@ -22,27 +22,26 @@ class Hero(sql.SQLEntity[UUID]):
     name: Field[str]
 
 
-class HeroChecks(Service):
+@action
+class HeroChecksService(Service):
     def __init__(self, *, can_delete: bool = False) -> None:
         super().__init__()
         self.can_delete = can_delete
         print("Checks created")
 
-    @action
     async def access(self, operation: DataSOperation) -> None:
         print("Checking:", operation)
         if operation == "delete" and not self.can_delete:
             raise PermissionError("Deleting is forbidden")
 
-    @action
     async def audit(self, operation: DataSOperation) -> None:
         print("Allowed:", operation)
 
 
-checks = HeroChecks(can_delete=True)
+checks = HeroChecksService(can_delete=True)
 heroes = DataS(
     Hero,
-    dependencies=[Depends(checks.access), checks.audit.dependency],
+    dependencies=[Depends(checks.access), Depends(checks.audit)],
 )
 
 

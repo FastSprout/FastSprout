@@ -7,31 +7,31 @@ from fastsprout.actions import action
 from fastsprout.core import BaseSchema, Depends, Field
 
 
-class HeroIn(BaseSchema):
+class HeroInSchema(BaseSchema):
     name: Field[str]
 
 
-class HeroPower(BaseSchema):
+class HeroPowerSchema(BaseSchema):
     value: Field[str] = Field(default="Money")
 
 
-class HeroOut(BaseSchema):
+class HeroOutSchema(BaseSchema):
     name: Field[str]
-    power: HeroPower
+    power: HeroPowerSchema
 
 
 @action
 async def create_hero(
-    payload: HeroIn,
-    hero_power: HeroPower = Depends(),
-) -> HeroOut:
-    return HeroOut(name=payload.name, power=hero_power)
+    payload: HeroInSchema,
+    hero_power: HeroPowerSchema = Depends(),
+) -> HeroOutSchema:
+    return HeroOutSchema(name=payload.name, power=hero_power)
 
 
 async def main() -> None:
-    hero = await create_hero(HeroIn(name="Batman"))
+    hero = await create_hero(HeroInSchema(name="Batman"))
 
-    assert_type(hero, HeroOut)
+    assert_type(hero, HeroOutSchema)
     print("HeroOut:", hero)
 
 

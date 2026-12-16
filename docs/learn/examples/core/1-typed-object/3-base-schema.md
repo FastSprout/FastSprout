@@ -17,6 +17,6 @@ while `Class.field` returns a `FieldRef` (class-bound reference).
 
 ```text
 id=1 name='SuperMan' is_active=True
-<Hero.name>
+<HeroSchema.name>
 {'id': 2, 'name': 'Spider', 'isActive': False}
 ```

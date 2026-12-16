@@ -26,13 +26,13 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int] = Field(default=100)
 
 
-class HeroCreate(BaseSchema):
+class HeroCreateSchema(BaseSchema):
     name: Field[str]
     power: Field[int] = Field(default=20)
 
 
 default = DataS(Hero, create=Undefined)
-custom = DataS(Hero, create=HeroCreate)
+custom = DataS(Hero, create=HeroCreateSchema)
 catalog = DataS(Hero, create=None, update=None, patch=None)
 
 
@@ -41,7 +41,7 @@ async def main() -> None:
         batman = await default.create(default.create_schema(name="Batman"))
         print("Entity schema:", batman.name, batman.power)
 
-        robin = await custom.create(HeroCreate(name="Robin"))
+        robin = await custom.create(HeroCreateSchema(name="Robin"))
         print("Custom schema:", robin.name, robin.power)
 
         print("Create enabled:", "create" in catalog.operations)

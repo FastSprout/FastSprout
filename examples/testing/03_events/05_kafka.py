@@ -7,7 +7,7 @@ Results belong to this adapter's local subscribers; publishing does not wait
 for handlers registered in another process.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 import pytest
 

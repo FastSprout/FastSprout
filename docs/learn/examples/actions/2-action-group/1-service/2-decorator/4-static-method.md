@@ -14,5 +14,5 @@ Run an action dependency before a static service method.
 
 ```text
 Calculating price
-36
+amount=36
 ```

@@ -5,7 +5,7 @@ share SQL table setup, signpost binding, and cleanup. Pass a configured
 MySqlContainer or engine/session factories to change native settings.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 import pytest
 from sqlmodel import Field as SQLField

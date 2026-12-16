@@ -4,7 +4,7 @@ Only two inputs are read at a time, including for an async input generator.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 from uuid import UUID, uuid4
 
 from common import backend, database

@@ -19,7 +19,8 @@ async def main() -> None:
     payload = NewTask(title="Write documentation")
     draft = await tasks.prepare(payload)
     print("Prepared:", draft.title)
-    print("Preview:", await tasks.preview(payload))
+    preview = await tasks.preview(payload)
+    print("Preview:", preview.text)
     try:
         await tasks.preview(NewTask(title=""))
     except ValueError as error:

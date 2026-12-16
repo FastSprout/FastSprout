@@ -4,7 +4,7 @@ dependencies share one DataR; deleting the batch is denied separately.
 """
 
 import asyncio
-from collections.abc import Sequence
+from typing import Sequence
 from uuid import UUID, uuid4
 
 from common import backend, database

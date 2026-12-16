@@ -8,7 +8,7 @@ Pytest runs database, created_hero, and test_get through fixture dependencies.
 The database context stays open until the test finishes.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from sqlmodel import Field as SQLField
 

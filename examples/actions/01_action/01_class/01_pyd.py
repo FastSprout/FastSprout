@@ -8,23 +8,23 @@ from fastsprout.actions import Action
 from fastsprout.core import BaseSchema, Field
 
 
-class HeroIn(BaseSchema):
+class HeroInSchema(BaseSchema):
     name: Field[str]
 
 
-class HeroOut(BaseSchema):
+class HeroOutSchema(BaseSchema):
     name: Field[str]
 
 
-class CreateHero(Action[HeroIn, HeroOut]):
-    async def __call__(self, payload: HeroIn) -> HeroOut:
-        return HeroOut(name=payload.name)
+class CreateHero(Action[HeroInSchema, HeroOutSchema]):
+    async def __call__(self, payload: HeroInSchema) -> HeroOutSchema:
+        return HeroOutSchema(name=payload.name)
 
 
 async def main() -> None:
-    hero = await CreateHero()(HeroIn(name="Batman"))
+    hero = await CreateHero()(HeroInSchema(name="Batman"))
 
-    assert_type(hero, HeroOut)
+    assert_type(hero, HeroOutSchema)
     print("HeroOut:", hero)
 
 

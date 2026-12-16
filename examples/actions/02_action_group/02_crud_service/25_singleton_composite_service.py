@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from common import backend, database
 from sqlmodel import Field as SQLField
 
-from fastsprout.actions import DataS, Service, action
+from fastsprout.actions import DataS, Service
 from fastsprout.core import Depends, Field, ReadField, inject_depends
 from fastsprout.data import DataR, sql
 
@@ -44,7 +44,7 @@ class GameService(Service):
         self.runs = 0
 
 
-@action
+@inject_depends
 async def manage_game(datar: DataR, game: GameService = Depends()) -> None:
     game.runs += 1
     print("Run:", game.runs)

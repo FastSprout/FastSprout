@@ -31,7 +31,6 @@ async def normalize_hero(entity: Hero) -> None:
     entity.name = entity.name.strip()
 
 
-@action
 async def protect_delete(operation: WriteOperation) -> None:
     if operation == "delete":
         raise PermissionError("Deleting heroes is forbidden")

@@ -96,6 +96,7 @@ from installed package metadata before running the adapter.
 from fastsprout.boot import Adapterable, Boot
 from orders.module import module
 
+
 async def run(adapter: Adapterable) -> None:
     adapter.include(module)
     await Boot(adapter).run()
@@ -108,3 +109,7 @@ a host and closes the modules when its adapters finish.
 Installed modules expose lightweight facade entry points in `fastsprout.modules`
 and local declarations in `fastsprout.implementations`. Consumers import the
 public facade and contracts from `orders.facade`.
+
+## Serve a module over HTTP
+
+See the [REST examples](../interfaces/rest/README.md) for running a module with Gunicorn.

@@ -1,7 +1,7 @@
 """SQLite setup shared by the runnable DataS examples."""
 
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 

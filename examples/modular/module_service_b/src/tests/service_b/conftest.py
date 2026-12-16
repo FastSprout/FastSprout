@@ -1,14 +1,21 @@
 """Run Service B while Boot discovers its installed provider."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from typing import Awaitable, Callable, Sequence
 
 import pytest
 from fastsprout.boot import Boot, Hostable
+from fastsprout.core import Schema, dataclass
 from fastsprout.modular import Facadeable, Module, Moduleable
 from pydantic_settings import BaseSettings
 
 from service_b.facade import ServiceBFacade, ServiceBSettings
 from service_b.module import module
+
+
+@dataclass
+class QuoteInvocationSchema(Schema):
+    facade: ServiceBFacade
+    label: str
 
 
 class RunServiceB:

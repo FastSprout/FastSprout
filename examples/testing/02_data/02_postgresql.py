@@ -6,7 +6,7 @@ Pass a configured PostgresContainer and engine/session factories for native
 configuration; the default image is the public postgres image.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 import pytest
 from sqlmodel import Field as SQLField

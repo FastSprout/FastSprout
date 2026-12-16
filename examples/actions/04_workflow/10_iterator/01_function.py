@@ -3,44 +3,44 @@ The stream also works as IteratorActionable and feeds each document to render.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.actions import Workflow
 from fastsprout.core import BaseSchema
 from fastsprout.core.action import IteratorActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     contents: tuple[str, ...]
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-async def load(request: DocumentRequest) -> AsyncIterator[Document]:
+async def load(request: DocumentRequestSchema) -> AsyncIterator[DocumentSchema]:
     for text in request.contents:
         await asyncio.sleep(0)
         print("Reading:", text)
-        yield Document(content=text)
+        yield DocumentSchema(content=text)
 
 
-async def render(document: Document) -> RenderedDocument:
-    return RenderedDocument(content=document.content.encode())
+async def render(document: DocumentSchema) -> RenderedDocumentSchema:
+    return RenderedDocumentSchema(content=document.content.encode())
 
 
 load_documents = Workflow(load)
 nested = Workflow(load_documents)
-stream: IteratorActionable[DocumentRequest, Document] = nested
+stream: IteratorActionable[DocumentRequestSchema, DocumentSchema] = nested
 workflow = Workflow(stream).then(render)
 
 
 async def main() -> None:
-    request = DocumentRequest(contents=("Guide", "Reference"))
+    request = DocumentRequestSchema(contents=("Guide", "Reference"))
     documents = workflow(request)
     print("Stream ready; documents have not been read yet")
     async for document in documents:

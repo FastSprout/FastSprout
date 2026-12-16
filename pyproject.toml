@@ -142,7 +142,7 @@ lint.select = ["B", "C9", "E", "F", "I", "N", "RUF", "UP", "T"]
 line-length = 80
 
 [tool.ruff.lint.per-file-ignores]
-"examples/*.py" = ["T201", 'B008']
+"examples/*.py" = ["T201", 'B008', "UP035"]
 # Numeric prefixes define the chapter order of runnable documentation examples.
 "examples/**/[0-9]*_*.py" = ["N999"]
 "docs_src/*.py" = ["T201", 'B008']

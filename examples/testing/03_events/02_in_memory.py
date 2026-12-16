@@ -5,7 +5,7 @@ subscribers, and then checks their results. Pytest closes the broker after
 the assertion, including when the test fails. No Docker server is required.
 """
 
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.events import Event, EventBus, EventResult, sub
 from fastsprout.events.backend.in_memory import InMemoryBroker

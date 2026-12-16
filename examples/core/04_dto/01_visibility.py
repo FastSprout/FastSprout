@@ -20,7 +20,7 @@ from fastsprout.core import (
 )
 
 
-class User(BaseSchema):
+class UserSchema(BaseSchema):
     email: Field[str]  # read and write
     password: WriteField[str]  # (1)!
     password_hash: InternalField[str]  # (2)!
@@ -29,16 +29,18 @@ class User(BaseSchema):
     )
 
 
-class UserRead(ReadDTO, User): ...  # (3)!
+class UserRead(ReadDTO, UserSchema): ...  # (3)!
 
 
-class UserCreate(WriteDTO, User): ...
+class UserCreate(WriteDTO, UserSchema): ...
 
 
-class UserUpdate(ReadWriteDTO, User): ...
+class UserUpdate(ReadWriteDTO, UserSchema): ...
 
 
-def show_forbidden_access(value: User | type[User], name: str) -> None:
+def show_forbidden_access(
+    value: UserSchema | type[UserSchema], name: str
+) -> None:
     # Dynamic access demonstrates the runtime guard. Direct attribute access
     # to these fields also produces a checker error (see the comments below).
     try:

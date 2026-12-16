@@ -1,9 +1,8 @@
 """Join entities from two separate databases through their signposts."""
 
 import asyncio
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import assert_type
+from typing import AsyncIterator, assert_type
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
