@@ -4,6 +4,7 @@ from copy import copy
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
+from pydantic_core import ErrorDetails
 
 from fastsprout.actions import Join
 from fastsprout.actions.service.datas import Page
@@ -24,7 +25,7 @@ __all__ = [
 class CrudBodyError(FastSproutError):
     def __init__(self, error: ValidationError) -> None:
         super().__init__(str(error))
-        self.details = error.errors()
+        self.details: list[ErrorDetails] = error.errors()
 
 
 def projected_model(

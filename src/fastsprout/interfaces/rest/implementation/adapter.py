@@ -17,6 +17,7 @@ from fastsprout.interfaces.common import (
     BoundAction,
     ModuleSelection,
 )
+from fastsprout.interfaces.common.protocols.moduleable import SelectedModule
 
 from .lifespan import bind_lifespan
 from .mount import mount_actions
@@ -76,7 +77,7 @@ class Rest(ModuleSelection):
 
     def asgi(
         self,
-        boot: ActionScopeable,
+        boot: ActionScopeable[SelectedModule],
         *,
         factory: Callable[[type[RootFastAPI]], RootFastAPI] | None = None,
     ) -> FastAPI:
