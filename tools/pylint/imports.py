@@ -9,6 +9,7 @@ from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 
 ALLOWED_MODULES = frozenset({"asyncio", "fastsprout", "typing"})
+TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 
 
 def imported_modules(node: nodes.Import | nodes.ImportFrom) -> list[str]:
@@ -38,6 +39,11 @@ class ImportsChecker(BaseChecker):
             "lazy-import",
             "Use explicit imports.",
         ),
+        "E9526": (
+            "Use a concrete type instead of Any",
+            "explicit-any",
+            "Disallow Any from typing and typing_extensions.",
+        ),
     }
 
     def visit_import(self, node: nodes.Import | nodes.ImportFrom) -> None:
@@ -48,7 +54,21 @@ class ImportsChecker(BaseChecker):
             if module.partition(".")[0] not in ALLOWED_MODULES:
                 self.add_message("disallowed-import", node=node, args=(module,))
 
-    visit_importfrom = visit_import
+    def visit_importfrom(self, node: nodes.ImportFrom) -> None:
+        self.visit_import(node)
+        if (
+            not node.level
+            and node.modname in TYPING_MODULES
+            and any(name == "Any" for name, _ in node.names)
+        ):
+            self.add_message("explicit-any", node=node)
+
+    def visit_attribute(self, node: nodes.Attribute) -> None:
+        if node.attrname != "Any":
+            return
+        module = safe_infer(node.expr)
+        if isinstance(module, nodes.Module) and module.name in TYPING_MODULES:
+            self.add_message("explicit-any", node=node)
 
     def visit_call(self, node: nodes.Call) -> None:
         target = safe_infer(node.func)

@@ -50,6 +50,30 @@ def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from typing import Any\n", [("explicit-any", 1)]),
+        (
+            "from typing_extensions import Any as Unknown\n",
+            [("explicit-any", 1)],
+        ),
+        ("import typing as t\nx: list[t.Any]\n", [("explicit-any", 2)]),
+        (
+            "import typing_extensions\nx: typing_extensions.Any\n",
+            [("explicit-any", 2)],
+        ),
+        ("class Example:\n    Any = object\nx: Example.Any\n", []),
+    ],
+)
+def test_any_is_rejected(
+    tmp_path: Path, source: str, expected: list[tuple[str, int]]
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert lint(path, "--disable=all", "--enable=explicit-any") == expected
+
+
+@pytest.mark.parametrize(
     ("source", "message"),
     [
         ("if True:\n    import os\n", "local-import"),
