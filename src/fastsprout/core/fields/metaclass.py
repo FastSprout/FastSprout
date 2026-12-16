@@ -1,9 +1,21 @@
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Protocol, Self, dataclass_transform
+from numbers import Number
+from types import UnionType
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    Protocol,
+    Self,
+    dataclass_transform,
+    get_args,
+    get_origin,
+)
 
 from pydantic import Field as PydField
 from pydantic._internal._model_construction import ModelMetaclass
 
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.types.undefined import Undefined
 
 from .field import Field, check_field_visibility, model_building_context_var
@@ -89,27 +101,42 @@ def collect_field_descriptors(
     return out
 
 
+def validate_numeric_type(name: str, annotation: Any) -> None:  # noqa: C901
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        validate_numeric_type(name, get_args(annotation)[0])
+    elif origin is UnionType:
+        for item in get_args(annotation):
+            if item is not type(None):
+                validate_numeric_type(name, item)
+    elif isinstance(annotation, type) and not issubclass(annotation, Number):
+        raise FastSproutTypeError(
+            f"Numeric constraints are invalid for {name}: {annotation.__name__}"
+        )
+
+
+def pydantic_field(name: str, annotation: Any, value: Field) -> Any:
+    if value.constraints.keys() & {"gt", "ge", "lt", "le"}:
+        validate_numeric_type(name, annotation)
+    if value.default_factory is not None:
+        return PydField(
+            default_factory=value.default_factory, **value.constraints
+        )
+    if value.default is not Undefined:
+        return PydField(default=value.default, **value.constraints)
+    return PydField(**value.constraints)
+
+
 def convert_field_specifiers(
     namespace: dict[str, Any], field_names: list[str]
 ) -> None:
-    """Turn `Field(...)` specifiers in the class body into defaults.
-
-    `age: Field[int] = Field(default=0)` is valid for the type checker
-    (Field[int] on both sides); the metaclass unwraps the annotation to
-    `int`, and this step hands the declared default to the model
-    builder - raw value for `default=`, a pydantic FieldInfo for
-    `default_factory=`.
-    """
-    for name in field_names:
+    """Convert FastSprout field specifiers to Pydantic field metadata."""
+    annotations = namespace.get("__annotations__", {})
+    for name in annotations:
         value = namespace.get(name)
         if not isinstance(value, Field):
             continue
-        if value.default_factory is not None:
-            namespace[name] = PydField(default_factory=value.default_factory)
-        elif value.default is not Undefined:
-            namespace[name] = value.default
-        else:
-            namespace[name] = PydField()
+        namespace[name] = pydantic_field(name, annotations[name], value)
 
 
 def unwrap_field_annotations(
@@ -183,6 +210,13 @@ class TypedModelMeta(ModelMetaclass):
                 mcs, name, bases, namespace, init=kwargs.get("init", False)
             )
         annotations = read_annotations(namespace)
+        numeric_fields = [
+            field_name
+            for field_name in annotations
+            if isinstance(namespace.get(field_name), Field)
+            and namespace[field_name].constraints.keys()
+            & {"gt", "ge", "lt", "le"}
+        ]
         field_descriptors = collect_field_descriptors(annotations)
         field_names = unwrap_field_annotations(annotations, namespace)
         convert_field_specifiers(namespace, field_names)
@@ -191,5 +225,9 @@ class TypedModelMeta(ModelMetaclass):
             cls = super().__new__(mcs, name, bases, namespace, **kwargs)
         finally:
             model_building_context_var.reset(token)
+        for field_name in numeric_fields:
+            validate_numeric_type(
+                field_name, cls.model_fields[field_name].annotation
+            )
         install_descriptors(cls, field_descriptors)
         return cls

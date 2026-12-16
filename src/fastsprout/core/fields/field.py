@@ -71,7 +71,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         Hero.is_active.set(True)        # FieldAssignment[bool]
     """
 
-    __slots__ = ("default", "default_factory", "name", "orm")
+    __slots__ = ("constraints", "default", "default_factory", "name", "orm")
     __fastsprout_ops__: ClassVar[frozenset[str]] = frozenset({"read", "write"})
 
     def __init__(
@@ -79,11 +79,31 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         *,
         default: T | UndefinedType = Undefined,
         default_factory: Callable[[], T] | None = None,
+        gt: int | float | None = None,
+        ge: int | float | None = None,
+        lt: int | float | None = None,
+        le: int | float | None = None,
+        min_length: int | None = None,
+        max_length: int | None = None,
+        alias: str | None = None,
     ) -> None:
         self.name: str = ""
         self.orm: FieldOrm | None = None
         self.default: T | UndefinedType = default
         self.default_factory: Callable[[], T] | None = default_factory
+        self.constraints = {
+            key: value
+            for key, value in {
+                "gt": gt,
+                "ge": ge,
+                "lt": lt,
+                "le": le,
+                "min_length": min_length,
+                "max_length": max_length,
+                "alias": alias,
+            }.items()
+            if value is not None
+        }
 
     @classmethod
     def descriptor(cls, name: str, orm: FieldOrm | None = None) -> Self:
@@ -96,6 +116,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self.orm = orm
         self.default = Undefined
         self.default_factory = None
+        self.constraints = {}
         return self
 
     def __set_name__(self, owner: type, name: str) -> None:
