@@ -25,8 +25,7 @@ include:
   - component: $CI_SERVER_FQDN/opensource/templates/python-quality@0.1.10
     inputs:
       internal_ca: false
-      index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
+      index_url: https://pypi.org/simple
       checks:
         - uv run --frozen --all-extras --all-groups --all-packages ruff check
         - uv run --frozen --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
@@ -35,8 +34,8 @@ include:
   - component: $CI_SERVER_FQDN/opensource/templates/pytest@0.1.10
     inputs:
       internal_ca: false
-      index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
+      index_url: https://pypi.org/simple
+      uv_args: --frozen --all-extras --all-groups --all-packages
 
   # -> Nexus pypi-hosted-public
   - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.10
