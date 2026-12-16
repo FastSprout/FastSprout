@@ -124,7 +124,7 @@ def test_custom_schemas_preserve_read_type_for_every_result(
     assert isinstance(items[0], RecordRead)
 
 
-class SelectedRecords(DataS[Record]): ...
+class SelectedRecordsService(DataS[Record]): ...
 
 
 class TestQueryExistence:
@@ -183,15 +183,15 @@ class TestConfiguredPage:
 @when("matching and non-matching records are created")
 async def selected_records(
     records: DataS[Record], active_datar: DataR
-) -> SelectedRecords:
+) -> SelectedRecordsService:
     await records.create(Record(name="Batman", score=50), datar=active_datar)
     await records.create(Record(name="Robin", score=5), datar=active_datar)
-    return SelectedRecords()
+    return SelectedRecordsService()
 
 
 @then("query applies to list and count")
 async def test_query_applies_to_list_and_count(
-    selected_records: SelectedRecords,
+    selected_records: SelectedRecordsService,
     active_datar: DataR,
 ) -> None:
     query = sql.SQLQuery(Record).where(where(Record.score, Gte(20)))

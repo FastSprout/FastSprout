@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Annotated, overload
+from typing import Annotated, Any, overload
 
 from annotated_types import Ge
 from typing_extensions import TypeVar
@@ -18,6 +18,7 @@ from fastsprout.data.router import DataR
 from fastsprout.data.types import Valuable
 
 from ...simple_service import Service
+from ..join import Join
 from ..protocols import DataSable
 from ..types import DataSOperation, Page, SchemaSetting
 from . import commands, configuration
@@ -63,6 +64,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
+    joins: tuple[Join[E, Any], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
     page_schema: type[Page[R]] = Page

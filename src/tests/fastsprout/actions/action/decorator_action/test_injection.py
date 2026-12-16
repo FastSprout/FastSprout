@@ -21,19 +21,19 @@ async def test_group_dependencies_follow_the_receiver_name() -> None:
         calls.append("check")
 
     @action(dependencies=[Depends(check)])
-    class Group:
+    class GroupService:
         async def execute(this: Self) -> int:  # noqa: N805  # Python allows other receiver names.
             return 7
 
     @action
-    async def independent(group: Group) -> int:
+    async def independent(group: GroupService) -> int:
         return 8
 
-    group = Group()
+    group = GroupService()
 
     # when
     positional = await group.execute()
-    keyword = await Group.execute(this=group)
+    keyword = await GroupService.execute(this=group)
     standalone = await independent(group)
 
     # then
@@ -85,10 +85,10 @@ class TestActionGroup:
     @when("a dependency attribute is read on the action group class")
     def class_access(self, provider: Callable[[], int]) -> bool:
         @action
-        class Group:
+        class GroupService:
             value: int = Depends(provider)
 
-        return Group.value is Group.value
+        return GroupService.value is GroupService.value
 
     @then("class access preserves the descriptor without resolving a value")
     def test_class_access(self, class_access: bool, calls: list[str]) -> None:
@@ -98,11 +98,11 @@ class TestActionGroup:
     @when("a method of a class decorated with dependencies is called")
     async def executed(self, check: Callable[[], None]) -> Value:
         @action(dependencies=[Depends(check)])
-        class Group:
+        class GroupService:
             async def execute(self, payload: Value) -> Value:
                 return payload
 
-        return await Group().execute(Value(7))
+        return await GroupService().execute(Value(7))
 
     @then("the class dependency runs before its method")
     def test_class_dependency(self, executed: Value, calls: list[str]) -> None:
@@ -161,16 +161,16 @@ async def test_nested_service_resolves_attributes_and_method_dependencies() -> (
     def provide() -> int:
         return 7
 
-    class Child(Service):
+    class ChildService(Service):
         value: int = Depends(provide)
 
         async def read(self, increment: int = Depends(provide)) -> int:
             return self.value + increment
 
-    class Parent(Service):
-        child: Child = Depends()
+    class ParentService(Service):
+        child: ChildService = Depends()
 
-    bound_read = Parent().child.read
+    bound_read = ParentService().child.read
     assert await bound_read() == 14
     assert await bound_read(increment=1) == 8
 
@@ -199,16 +199,16 @@ async def test_class_method_action_infers_the_owner_from_an_instance() -> None:
 async def test_group_method_can_be_called_through_its_class() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         async def greet(self, value: str) -> str:
             return value
 
-    group = Group()
+    group = GroupService()
 
     # when
     instance_result = await group.greet("hello")
-    class_result = await Group.greet(group, "hello")
-    keyword_result = await Group.greet(self=group, value="hello")
+    class_result = await GroupService.greet(group, "hello")
+    keyword_result = await GroupService.greet(self=group, value="hello")
 
     # then
     assert instance_result == class_result == keyword_result == "hello"
@@ -220,13 +220,13 @@ async def test_static_group_stream_resolves_dependencies() -> None:
         return 7
 
     @action
-    class Group:
+    class GroupService:
         @staticmethod
         async def values(value: int = Depends(provide)) -> AsyncIterator[int]:
             yield value
 
     # when
-    values = [value async for value in Group().values()]
+    values = [value async for value in GroupService().values()]
 
     # then
     assert values == [7]

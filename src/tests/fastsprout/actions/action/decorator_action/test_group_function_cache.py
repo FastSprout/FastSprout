@@ -35,14 +35,14 @@ async def test_static_action_resolves_its_dependencies_in_a_group() -> None:
         return 7
 
     @action
-    class Catalog:
+    class CatalogService:
         @staticmethod
         @action
         async def lookup(value: int = Depends(provide)) -> int:
             return value
 
     # when
-    result = await Catalog().lookup()
+    result = await CatalogService().lookup()
 
     # then
     assert result == 7
@@ -59,11 +59,11 @@ async def test_group_function_dependency_is_cached_per_instance() -> None:
         calls.append("lookup")
         return 42
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
 
-    first = Catalog(dependencies=[Depends(check)])
-    second = Catalog(dependencies=[Depends(check)])
+    first = CatalogService(dependencies=[Depends(check)])
+    second = CatalogService(dependencies=[Depends(check)])
 
     @action
     async def use(
@@ -89,10 +89,10 @@ async def test_group_function_dependency_is_isolated_per_invocation() -> None:
         await asyncio.sleep(0)
         return result
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
 
-    catalog = Catalog(dependencies=[Depends(lambda: None)])
+    catalog = CatalogService(dependencies=[Depends(lambda: None)])
 
     @action
     async def use(
@@ -118,10 +118,10 @@ async def test_group_function_respects_disabled_dependency_cache() -> None:
         calls += 1
         return calls
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
 
-    catalog = Catalog(dependencies=[Depends(lambda: None)])
+    catalog = CatalogService(dependencies=[Depends(lambda: None)])
 
     @action
     async def use(
@@ -147,10 +147,10 @@ async def test_group_function_tracks_changed_dependencies() -> None:
     async def lookup() -> None:
         pass
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
 
-    catalog = Catalog(dependencies=[Depends(before)])
+    catalog = CatalogService(dependencies=[Depends(before)])
     previous = catalog.read
     catalog.dependencies = [Depends(after)]
     current = catalog.read
@@ -165,11 +165,11 @@ def test_group_function_does_not_keep_unreachable_group_alive() -> None:
     async def lookup() -> None:
         pass
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
         saved: object
 
-    catalog = Catalog(dependencies=[Depends(lambda: None)])
+    catalog = CatalogService(dependencies=[Depends(lambda: None)])
     first = catalog.read
     catalog.dependencies = [Depends(lambda: None)]
     second = catalog.read
@@ -190,7 +190,7 @@ def test_group_function_supports_slotted_groups_without_weakrefs() -> None:
         pass
 
     @action
-    class Catalog:
+    class CatalogService:
         __slots__ = ("dependencies", "saved")
         read = lookup
 
@@ -201,7 +201,7 @@ def test_group_function_supports_slotted_groups_without_weakrefs() -> None:
         def __eq__(self, other: object) -> bool:
             return self is other
 
-    catalog = Catalog()
+    catalog = CatalogService()
     bound = catalog.read
     assert catalog.read is bound
     catalog.saved = bound
@@ -256,11 +256,11 @@ async def test_group_function_reuses_restored_dependencies() -> None:
         calls += 1
         return calls
 
-    class Catalog(Service):
+    class CatalogService(Service):
         read = lookup
 
     first, second = Depends(lambda: None), Depends(lambda: None)
-    catalog = Catalog(dependencies=[first])
+    catalog = CatalogService(dependencies=[first])
     previous = catalog.read
     catalog.dependencies = [second]
     current = catalog.read

@@ -15,17 +15,17 @@ from ...common import (
     MemoryQuery,
     MemoryRecord,
 )
-from .common import SelectedMemory, SelectedMemoryActions
+from .common import SelectedMemoryActionsService, SelectedMemoryService
 
 
 class TestSelectedActions:
     @given("selected CRUD actions composed into a Service")
-    def service(self) -> SelectedMemoryActions:
-        return SelectedMemoryActions()
+    def service(self) -> SelectedMemoryActionsService:
+        return SelectedMemoryActionsService()
 
     @when("the selected create action persists a record")
     async def created(
-        self, service: SelectedMemoryActions, memory_context: DataR
+        self, service: SelectedMemoryActionsService, memory_context: DataR
     ) -> MemoryRecord:
         return await service.create(
             MemoryCreate("Batman"), datar=memory_context
@@ -34,7 +34,7 @@ class TestSelectedActions:
     @then("the selected get action reads the created record")
     async def test_created(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
         created: MemoryRecord,
     ) -> None:
@@ -43,7 +43,7 @@ class TestSelectedActions:
     @when("the selected bulk create action persists two more records")
     async def added(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
         created: MemoryRecord,
     ) -> list[MemoryRecord]:
@@ -59,7 +59,7 @@ class TestSelectedActions:
     @when("the selected delete action removes the original record")
     async def deleted(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
         created: MemoryRecord,
         added: list[MemoryRecord],
@@ -69,7 +69,7 @@ class TestSelectedActions:
     @then("selected CRUD actions share one backend context")
     async def test_deleted(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
         memory_backend: MemoryAbility,
         created: MemoryRecord,
@@ -86,7 +86,7 @@ class TestSelectedActions:
 class TestMemoryCRUD:
     @given("a default or subclassed non-SQL data service")
     def service(self, subclass: bool) -> DataS[MemoryRecord]:
-        return SelectedMemory() if subclass else DataS(MemoryRecord)
+        return SelectedMemoryService() if subclass else DataS(MemoryRecord)
 
     @when("a record is created through the default schema")
     async def created(
@@ -188,8 +188,10 @@ class TestMemoryCRUD:
 
 
 @when("a subclassed data service creates matching and non-matching entities")
-async def selected_memory(memory_backend: MemoryAbility) -> SelectedMemory:
-    service = SelectedMemory()
+async def selected_memory(
+    memory_backend: MemoryAbility,
+) -> SelectedMemoryService:
+    service = SelectedMemoryService()
     await service.create(service.create_schema(name="Batman", score=50))
     await service.create(service.create_schema(name="Robin", score=5))
     return service
@@ -197,7 +199,7 @@ async def selected_memory(memory_backend: MemoryAbility) -> SelectedMemory:
 
 @then("non sql service subclass with query")
 async def test_non_sql_service_subclass_with_query(
-    selected_memory: SelectedMemory,
+    selected_memory: SelectedMemoryService,
 ) -> None:
     query = MemoryQuery(MemoryRecord).where(where(MemoryRecord.score, Gte(20)))
     assert await selected_memory.count(query) == 1

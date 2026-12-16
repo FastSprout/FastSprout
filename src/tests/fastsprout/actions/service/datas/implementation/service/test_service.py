@@ -13,18 +13,18 @@ from .common import (
     OptionalTeamHero,
     OptionalTeamHeroCreate,
     SecretHero,
-    SelectedHeroActions,
+    SelectedHeroActionsService,
 )
 
 type ServiceCycle = tuple[
-    HeroesService | SelectedHeroActions, bool, int, int, bool
+    HeroesService | SelectedHeroActionsService, bool, int, int, bool
 ]
 
 
 @when("an inherited data service executes CRUD and custom actions")
 async def custom_actions(
     prepared_tables: AsyncEngine,
-    factory: type[HeroesService | SelectedHeroActions],
+    factory: type[HeroesService | SelectedHeroActionsService],
 ) -> ServiceCycle:
     heroes = factory()
     async with DataR() as datar:
@@ -39,7 +39,7 @@ async def custom_actions(
 
 
 @then("crud inherits operations alongside custom actions")
-@pytest.mark.parametrize("factory", [HeroesService, SelectedHeroActions])
+@pytest.mark.parametrize("factory", [HeroesService, SelectedHeroActionsService])
 def test_crud_inherits_operations_alongside_custom_actions(
     custom_actions: ServiceCycle,
 ) -> None:

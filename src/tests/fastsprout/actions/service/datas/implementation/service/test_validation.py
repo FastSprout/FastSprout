@@ -127,7 +127,7 @@ def test_validation_receives_action_inputs_and_the_same_context(
     ]
 
 
-class ValidatedRecords(DataS[Record]):
+class ValidatedRecordsService(DataS[Record]):
     dependencies = (Depends(RecordValidation()),)
 
 
@@ -135,9 +135,12 @@ class ValidatedRecords(DataS[Record]):
 async def replaced_validation(
     active_datar: DataR,
 ) -> tuple[
-    RecordValidation, RecordValidation, ValidatedRecords, ValueError | None
+    RecordValidation,
+    RecordValidation,
+    ValidatedRecordsService,
+    ValueError | None,
 ]:
-    service = ValidatedRecords()
+    service = ValidatedRecordsService()
     original = service.dependencies[0].dependency
     assert isinstance(original, RecordValidation)
     failure = None
@@ -148,7 +151,7 @@ async def replaced_validation(
     except ValueError as error:
         failure = error
     replacement = RecordValidation()
-    service = ValidatedRecords(dependencies=[Depends(replacement)])
+    service = ValidatedRecordsService(dependencies=[Depends(replacement)])
     await service.create(Record(name="Batman", score=10), datar=active_datar)
     return original, replacement, service, failure
 
@@ -156,7 +159,10 @@ async def replaced_validation(
 @then("replacing dependencies preserves the inherited validator")
 def test_validation_can_be_inherited_and_replaced(
     replaced_validation: tuple[
-        RecordValidation, RecordValidation, ValidatedRecords, ValueError | None
+        RecordValidation,
+        RecordValidation,
+        ValidatedRecordsService,
+        ValueError | None,
     ],
 ) -> None:
     original, replacement, service, failure = replaced_validation

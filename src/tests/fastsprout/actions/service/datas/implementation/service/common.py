@@ -63,7 +63,7 @@ class HeroesService(DataS[SecretHero]):
         return payload + 1
 
 
-class SelectedHeroActions(Service):
+class SelectedHeroActionsService(Service):
     entity = SecretHero
     read_schema = SecretHeroRead
     create_schema = SecretHeroCreate
@@ -78,7 +78,7 @@ class SelectedHeroActions(Service):
 class OptionalTeamHeroCreate(WriteDTO, OptionalTeamHero): ...
 
 
-class SelectedMemoryActions(Service):
+class SelectedMemoryActionsService(Service):
     entity = MemoryRecord
     read_schema = MemoryRecord
     create_schema = MemoryCreate
@@ -90,4 +90,4 @@ class SelectedMemoryActions(Service):
     delete = commands.delete
 
 
-class SelectedMemory(DataS[MemoryRecord]): ...
+class SelectedMemoryService(DataS[MemoryRecord]): ...

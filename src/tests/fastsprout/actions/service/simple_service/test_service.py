@@ -209,7 +209,7 @@ class TestServiceDependencies:
         instances: list[Service] = []
         calls: list[tuple[Service, str, int]] = []
 
-        class Checks(Service):
+        class ChecksService(Service):
             def __init__(self, power: int = EXTRA_POWER) -> None:
                 super().__init__()
                 self.power = power
@@ -223,9 +223,9 @@ class TestServiceDependencies:
             async def audit(self, operation: str) -> None:
                 calls.append((self, operation, self.power))
 
-        checks = Checks(power=10) if shared_instance else None
-        access = checks.access if checks is not None else Checks.access
-        audit = checks.audit if checks is not None else Checks.audit
+        checks = ChecksService(power=10) if shared_instance else None
+        access = checks.access if checks is not None else ChecksService.access
+        audit = checks.audit if checks is not None else ChecksService.audit
 
         @action(
             dependencies=[Depends(access), audit.dependency, access.dependency]
@@ -252,18 +252,18 @@ class TestServiceDependencies:
 
     async def test_bound_method_keeps_call_signature(self) -> None:
         # given
-        class Checks(Service):
+        class ChecksService(Service):
             @action
             async def access(self, payload: StrengthenHero) -> StrengthenHero:
                 return payload
 
-        checks = Checks()
+        checks = ChecksService()
         reference = ref(checks)
         payload = StrengthenHero(10)
 
         # when
         result = await checks.access(payload)
-        injected = await Checks.access(payload)
+        injected = await ChecksService.access(payload)
 
         # then
         assert_type(result, StrengthenHero)
@@ -278,16 +278,16 @@ class TestServiceDependencies:
         # given
         calls: list[Service] = []
 
-        class Checks(Service):
+        class ChecksService(Service):
             async def access(self) -> None:
                 calls.append(self)
 
-        checks = Checks()
+        checks = ChecksService()
         monkeypatch.setitem(
-            inject_depends.dependency_providers, Checks, lambda: checks
+            inject_depends.dependency_providers, ChecksService, lambda: checks
         )
 
-        @action(dependencies=[Depends(Checks.access)])
+        @action(dependencies=[Depends(ChecksService.access)])
         async def submit() -> None:
             pass
 

@@ -96,10 +96,10 @@ class TestContextualDependencies:
             seen.append(actor)
             assert actor is actors[-1]
 
-        class AccountChecks(Service):
+        class AccountChecksService(Service):
             account = check_account
 
-        checks = AccountChecks()
+        checks = AccountChecksService()
         service = DataS(
             Record,
             dependencies=[

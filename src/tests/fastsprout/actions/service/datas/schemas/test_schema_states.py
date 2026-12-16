@@ -46,7 +46,7 @@ class TestReadSchema:
         assert "read DTO derived from it" in str(rejected)
 
 
-class ConfiguredRecords(
+class ConfiguredRecordsService(
     DataS[Record, RecordRead, RecordCreate, RecordUpdate, RecordPatch]
 ):
     read_schema = RecordRead
@@ -58,16 +58,18 @@ class ConfiguredRecords(
 @when("Undefined is applied to default and inherited schema configurations")
 async def configured_defaults(
     records: DataS[Record],
-) -> tuple[DataS[Record], ConfiguredRecords, RecordRead]:
+) -> tuple[DataS[Record], ConfiguredRecordsService, RecordRead]:
     service = DataS(Record, create=Undefined)
-    configured = ConfiguredRecords(create=Undefined)
+    configured = ConfiguredRecordsService(create=Undefined)
     created = await configured.create(RecordCreate(name="Batman"))
     return service, configured, created
 
 
 @then("undefined uses defaults or inherited schemas")
 def test_undefined_uses_defaults_or_inherited_schemas(
-    configured_defaults: tuple[DataS[Record], ConfiguredRecords, RecordRead],
+    configured_defaults: tuple[
+        DataS[Record], ConfiguredRecordsService, RecordRead
+    ],
 ) -> None:
     service, configured, created = configured_defaults
     assert service.read_schema is Record

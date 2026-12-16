@@ -9,6 +9,7 @@ __all__ = [
     "resolve_alias",
     "resolve_type_parameter",
     "resolve_type_parameters",
+    "specialize_alias",
 ]
 
 
@@ -36,6 +37,18 @@ def resolve_alias(
         if alias.__type_params__:
             generics.append((alias, get_args(annotation)))
         annotation = alias.__value__
+
+
+def specialize_alias(model: object, generics: list[AliasBinding]) -> object:
+    for alias, arguments in reversed(generics):
+        generic = TypeAliasType.__new__(
+            TypeAliasType,
+            alias.__name__,
+            model,
+            type_params=alias.__type_params__,
+        )
+        model = generic[arguments] if arguments else generic
+    return model
 
 
 def alias_metadata(annotation: object) -> tuple[object, tuple[object, ...]]:

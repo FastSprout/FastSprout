@@ -23,14 +23,14 @@ class Value:
 
 async def test_unrelated_typing_only_field_does_not_block_group() -> None:
     @action
-    class Group:
+    class GroupService:
         unrelated: TypeOnly
         value: Value = Depends()
 
         async def read(self) -> int:
             return self.value.amount
 
-    assert await Group().read() == 7
+    assert await GroupService().read() == 7
 
 
 async def test_explicit_provider_ignores_typing_only_field() -> None:
@@ -38,14 +38,14 @@ async def test_explicit_provider_ignores_typing_only_field() -> None:
         return 7
 
     @action
-    class Group:
+    class GroupService:
         unrelated: TypeOnly
         value: int = Depends(provider)
 
         async def read(self) -> int:
             return self.value
 
-    assert await Group().read() == 7
+    assert await GroupService().read() == 7
 
 
 async def test_implicit_provider_can_use_inherited_annotation() -> None:
@@ -53,14 +53,14 @@ async def test_implicit_provider_can_use_inherited_annotation() -> None:
         value: Value
 
     @action
-    class Group(Contract):
+    class GroupService(Contract):
         unrelated: TypeOnly
         value = Depends()
 
         async def read(self) -> int:
             return self.value.amount
 
-    assert await Group().read() == 7
+    assert await GroupService().read() == 7
 
 
 async def test_inherited_dependency_uses_its_declaring_module(
@@ -91,21 +91,24 @@ async def test_inherited_dependency_uses_its_declaring_module(
 
 async def test_implicit_provider_unwraps_annotated() -> None:
     @action
-    class Group:
+    class GroupService:
         value: Annotated[Value, "metadata"] = Depends()
 
         async def read(self) -> int:
             return self.value.amount
 
-    assert await Group().read() == 7
+    assert await GroupService().read() == 7
 
 
 def test_generic_dependency_keeps_its_declared_type_parameter() -> None:
     @action
-    class Group[T]:
+    class GroupService[T]:
         value: T = Depends()
 
-    assert Group.__dict__["value"].annotation is Group.__type_params__[0]
+    assert (
+        GroupService.__dict__["value"].annotation
+        is GroupService.__type_params__[0]
+    )
 
 
 def test_inherited_dependency_keeps_its_declaring_type_parameter() -> None:
@@ -113,27 +116,29 @@ def test_inherited_dependency_keeps_its_declaring_type_parameter() -> None:
         value: T
 
     @action
-    class Group(Contract[int]):
+    class GroupService(Contract[int]):
         value = Depends()
 
-    assert Group.__dict__["value"].annotation is Contract.__type_params__[0]
+    assert (
+        GroupService.__dict__["value"].annotation is Contract.__type_params__[0]
+    )
 
 
 def test_dependency_preserves_class_only_annotations() -> None:
     @action
-    class Group:
+    class GroupService:
         shared: ClassVar[Value] = Depends()
         fixed: Final[Value] = Depends()
 
-    assert Group.__dict__["shared"].annotation == ClassVar[Value]
-    assert Group.__dict__["fixed"].annotation == Final[Value]
+    assert GroupService.__dict__["shared"].annotation == ClassVar[Value]
+    assert GroupService.__dict__["fixed"].annotation == Final[Value]
 
 
 def test_implicit_provider_requires_annotation() -> None:
     with pytest.raises(FastSproutError, match="Missing dependency annotations"):
 
         @action
-        class Group:
+        class GroupService:
             value = Depends()
 
 
@@ -141,7 +146,7 @@ def test_unresolved_implicit_dependency_reports_framework_error() -> None:
     with pytest.raises(FastSproutError, match="TypeOnly") as error:
 
         @action
-        class Group:
+        class GroupService:
             value: TypeOnly = Depends()
 
     assert isinstance(error.value.__cause__, NameError)
@@ -172,14 +177,14 @@ async def test_explicit_provider_does_not_require_field_annotation() -> None:
         return 7
 
     @action
-    class Group:
+    class GroupService:
         value = Depends(provider)
 
         async def read(self) -> int:
             return self.value
 
     # when
-    result = await Group().read()
+    result = await GroupService().read()
 
     # then
     assert result == 7
@@ -195,14 +200,14 @@ async def test_falsy_explicit_provider_does_not_require_annotation() -> None:
             return 7
 
     @action
-    class Group:
+    class GroupService:
         value = Depends(Provider())
 
         async def read(self) -> int:
             return self.value
 
     # when
-    result = await Group().read()
+    result = await GroupService().read()
 
     # then
     assert result == 7

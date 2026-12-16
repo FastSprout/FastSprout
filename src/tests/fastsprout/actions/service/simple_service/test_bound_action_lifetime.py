@@ -5,13 +5,13 @@ from fastsprout.actions import Service, action
 
 
 def test_self_referencing_bound_action_does_not_keep_service_alive() -> None:
-    class Checks(Service):
+    class ChecksService(Service):
         saved: object
 
         async def access(self) -> None:
             pass
 
-    checks = Checks()
+    checks = ChecksService()
     checks.saved = checks.access
     reference = ref(checks)
 
@@ -23,11 +23,11 @@ def test_self_referencing_bound_action_does_not_keep_service_alive() -> None:
 
 async def test_saved_bound_action_keeps_service_alive_until_released() -> None:
     # given
-    class Checks(Service):
+    class ChecksService(Service):
         async def access(self) -> int:
             return 42
 
-    checks = Checks()
+    checks = ChecksService()
     saved = checks.access
     reference = ref(checks)
     del checks
@@ -45,7 +45,7 @@ async def test_saved_bound_action_keeps_service_alive_until_released() -> None:
 
 async def test_bound_actions_are_stable_for_slotted_groups() -> None:
     @action
-    class Checks:
+    class ChecksService:
         __slots__ = ("value",)
 
         def __init__(self, value: int) -> None:
@@ -57,7 +57,7 @@ async def test_bound_actions_are_stable_for_slotted_groups() -> None:
         async def access(self) -> int:
             return self.value
 
-    first, second = Checks(1), Checks(2)
+    first, second = ChecksService(1), ChecksService(2)
     first_action, second_action = first.access, second.access
 
     assert first.access is first_action

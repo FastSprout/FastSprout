@@ -2,11 +2,19 @@
 
 import inspect
 import sys
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Coroutine,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from functools import partial
 from types import MethodType
-from typing import Self, TypeGuard, get_type_hints, overload
+from typing import Self, get_type_hints, overload
 
+from fastsprout.core.action import FunctionActionable, MethodActionable
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
@@ -15,7 +23,6 @@ from fastsprout.core.depends.invocation import (
 from fastsprout.core.depends.providers import use_group_provider
 from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.core.types import AsyncFunctionable, AsyncMethodable
 from fastsprout.core.types.schema import Schema
 
 from .class_action import Action
@@ -27,7 +34,7 @@ if sys.version_info >= (3, 14):  # pragma: no cover
 
     read_annotations = partial(get_annotations, format=Format.FORWARDREF)
 
-__all__ = ["action", "decorate_action_group"]
+__all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 
 
 class ActionTypeError(FastSproutError, TypeError):
@@ -204,28 +211,65 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
 
 
 class ActionDecorator:
-    def __init__(self, dependencies: Sequence[DependsClass]) -> None:
+    """Add dependency injection to an action or action group."""
+
+    def __init__(self, dependencies: Sequence[DependsClass] = ()) -> None:
         self.dependencies = dependencies
 
     @overload
-    def __call__[T](self, target: type[T]) -> type[T]: ...
+    def __call__(
+        self, *, dependencies: Sequence[DependsClass] = ()
+    ) -> "ActionDecorator": ...
 
     @overload
-    def __call__[Owner, **P, R](
-        self, target: AsyncMethodable[Owner, P, R]
-    ) -> MethodAction[Owner, P, R]: ...
+    def __call__[T](
+        self, target: type[T], *, dependencies: Sequence[DependsClass] = ()
+    ) -> type[T]: ...
 
     @overload
-    def __call__[**P, R](
-        self, target: AsyncFunctionable[P, R]
-    ) -> FunctionAction[P, R]: ...
-
-    def __call__[T, Owner, **P, R](
+    def __call__[R: Schema | Iterable[Schema] | None](
         self,
-        target: type[T]
-        | AsyncMethodable[Owner, P, R]
-        | Callable[P, Awaitable[R]],
-    ) -> type[T] | Callable[P, Awaitable[R]] | MethodAction[Owner, P, R]:
+        target: FunctionActionable[[], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> FunctionAction[[], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: Schema | Iterable[Schema] | None](
+        self,
+        target: FunctionActionable[[I], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> FunctionAction[[I], R]: ...
+
+    @overload
+    def __call__[Owner, R: Schema | Iterable[Schema] | None](
+        self,
+        target: MethodActionable[Owner, [], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> MethodAction[Owner, [], R]: ...
+
+    @overload
+    def __call__[Owner, I: Schema, R: Schema | Iterable[Schema] | None](
+        self,
+        target: MethodActionable[Owner, [I], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> MethodAction[Owner, [I], R]: ...
+
+    def __call__(
+        self,
+        target: object = None,
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> object:
+        if target is None:
+            return ActionDecorator(dependencies)
+        decorator = ActionDecorator(dependencies) if dependencies else self
+        return decorator.decorate(target)
+
+    def decorate(self, target: object) -> object:
         if isinstance(target, staticmethod):
             result = staticmethod(self.function(target.__func__))
             vars(result).update(vars(target))
@@ -236,65 +280,12 @@ class ActionDecorator:
             return decorate_action_group(target)
         return self.function(target)
 
-    def function[Owner, **P, R](
-        self,
-        target: AsyncMethodable[Owner, P, R] | Callable[P, Awaitable[R]],
-    ) -> MethodAction[Owner, P, R] | FunctionAction[P, R]:
-        def is_method(
-            candidate: AsyncMethodable[Owner, P, R] | Callable[P, Awaitable[R]],
-        ) -> TypeGuard[AsyncMethodable[Owner, P, R]]:
-            return (
-                inspect.iscoroutinefunction(candidate)
-                and next(iter(inspect.signature(candidate).parameters), None)
-                == "self"
-            )
-
-        if is_method(target):
-            return MethodAction(target, dependencies=self.dependencies)
+    def function(self, target: object) -> Callable[..., Awaitable[object]]:
         if not inspect.iscoroutinefunction(target):
             raise ActionTypeError("@action requires an async function or class")
+        if next(iter(inspect.signature(target).parameters), None) == "self":
+            return MethodAction(target, dependencies=self.dependencies)
         return FunctionAction(target, dependencies=self.dependencies)
 
 
-@overload
-def action(*, dependencies: Sequence[DependsClass] = ()) -> ActionDecorator: ...
-
-
-@overload
-def action[T](
-    target: type[T], *, dependencies: Sequence[DependsClass] = ()
-) -> type[T]: ...
-
-
-@overload
-def action[Owner, **P, R](
-    target: AsyncMethodable[Owner, P, R],
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> MethodAction[Owner, P, R]: ...
-
-
-@overload
-def action[**P, R](
-    target: AsyncFunctionable[P, R],
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> FunctionAction[P, R]: ...
-
-
-def action[T, Owner, **P, R](
-    target: type[T]
-    | AsyncMethodable[Owner, P, R]
-    | Callable[P, Awaitable[R]]
-    | None = None,
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> (
-    type[T]
-    | Callable[P, Awaitable[R]]
-    | MethodAction[Owner, P, R]
-    | ActionDecorator
-):
-    """Make a function or action_group participate in direct-call dependency injection."""
-    decorator = ActionDecorator(dependencies)
-    return decorator if target is None else decorator(target)
+action = ActionDecorator()

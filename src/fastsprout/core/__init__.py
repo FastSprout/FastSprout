@@ -1,4 +1,7 @@
 from typing import TYPE_CHECKING
+from uuid import UUID
+
+from pydantic import PositiveInt
 
 from .action import Actionable, ActionGroupable, TriggerActionable
 from .context import Context
@@ -42,6 +45,7 @@ from .types.iterable import Chunk
 from .types.undefined import Undefined, UndefinedType
 
 __all__ = [
+    "UUID",
     "ActionGroupable",
     "Actionable",
     "BaseFastSproutError",
@@ -61,6 +65,7 @@ __all__ = [
     "IDType",
     "IdentificatorType",
     "InternalField",
+    "PositiveInt",
     "PublicIDType",
     "ReadDTO",
     "ReadField",

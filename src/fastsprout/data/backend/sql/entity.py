@@ -36,6 +36,7 @@ from fastsprout.core.fields.metaclass import (
     unwrap_field_annotations,
 )
 from fastsprout.core.types import IdentificatorType
+from fastsprout.core.types.undefined import Undefined
 from fastsprout.data.backend.implementation import Signpost
 from fastsprout.data.entity import Entitieable, Signpostable
 
@@ -99,17 +100,28 @@ def inject_relationship_keys(
                 f"Relationship {name}.{fname} requires a mapped entity"
             )
         fk_name = f"{fname}_id"
-        if fk_name in annotations or fk_name in namespace:
+        key_type = model_fields["id"].annotation | None
+        key = namespace.get(fk_name)
+        if annotations.get(fk_name, key_type) != key_type or (
+            key is not None and not isinstance(key, Field)
+        ):
             raise FastSproutTypeError(
-                f"Relationship {name}.{fname} already has {fk_name}"
+                f"Relationship {name}.{fname} already has {fk_name}; "
+                f"declare it as a field of type {key_type}"
             )
-        id_type = model_fields["id"].annotation
-        annotations[fk_name] = id_type | None
+        annotations[fk_name] = key_type
         keys.append(fk_name)
+        default = key.default if isinstance(key, Field) else None
+        factory = key.default_factory if isinstance(key, Field) else None
         namespace[fk_name] = SQLPydField(
-            default=None,
+            **(
+                {"default_factory": factory}
+                if factory is not None
+                else {"default": None if default is Undefined else default}
+            ),
             foreign_key=f"{table.name}.id",
             nullable=optional,
+            **(key.constraints if isinstance(key, Field) else {}),
         )
     return keys
 
@@ -152,19 +164,21 @@ class TypedSQLMeta(SQLModelMetaclass):
         field_descriptors = collect_field_descriptors(annotations)
         field_names = list(field_descriptors)
         unwrap_field_annotations(annotations, namespace)
-        convert_field_specifiers(namespace, field_names)
         relationship_keys = inject_relationship_keys(
             name, annotations, namespace
         )
-        field_names.extend(relationship_keys)
+        convert_field_specifiers(namespace, field_names)
+        field_names.extend(
+            key for key in relationship_keys if key not in field_descriptors
+        )
 
         for fname in field_names:
             if isinstance(annotations.get(fname), TypeVar):
                 annotations[fname] = Any
         namespace["__fastsprout_fields__"] = field_names
         namespace["__fastsprout_descriptors__"] = {
-            **field_descriptors,
             **dict.fromkeys(relationship_keys, InternalField),
+            **field_descriptors,
         }
         token = model_building_context_var.set(True)
         try:

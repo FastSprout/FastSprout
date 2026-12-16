@@ -13,6 +13,7 @@ __all__ = [
     "DataSable",
     "ForkResult",
     "FunctionAction",
+    "Join",
     "Page",
     "Service",
     "Workflow",
@@ -32,6 +33,7 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:
     from .service import DataS, DataSable, Service
     from .service.datas import Page, WriteOperation
+    from .service.datas.join import Join
     from .workflows import ForkResult, Workflow
 else:
 
@@ -40,6 +42,8 @@ else:
             module = ".service"
         elif name in ("Page", "WriteOperation"):
             module = ".service.datas"
+        elif name == "Join":
+            module = ".service.datas.join"
         elif name in ("ForkResult", "Workflow"):
             module = ".workflows"
         else:
