@@ -1,0 +1,117 @@
+"""Build validated CRUD request and response models."""
+
+from copy import copy
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError, create_model
+
+from fastsprout.actions import Join
+from fastsprout.actions.service.datas import Page
+from fastsprout.core.dto.base import DTO
+from fastsprout.core.dto.conversion import field_names
+from fastsprout.core.exceptions import FastSproutError
+from fastsprout.data import DataR
+
+__all__ = [
+    "CrudBodyError",
+    "CrudRead",
+    "convert_body",
+    "projected_model",
+    "read_model",
+]
+
+
+class CrudBodyError(FastSproutError):
+    def __init__(self, error: ValidationError) -> None:
+        super().__init__(str(error))
+        self.details = error.errors()
+
+
+def projected_model(
+    entity: type[BaseModel], names: frozenset[str], suffix: str
+) -> type[BaseModel]:
+    fields: dict[str, Any] = {
+        name: (field.annotation, copy(field))
+        for name, field in entity.model_fields.items()
+        if name in names
+    }
+    return create_model(
+        f"{entity.__name__}{suffix}",
+        __module__=entity.__module__,
+        __config__=ConfigDict(extra="forbid", from_attributes=True),
+        **fields,
+    )
+
+
+def convert_body(payload: BaseModel, configured: type) -> object:
+    if isinstance(payload, configured):
+        return payload
+    if issubclass(configured, BaseModel) and not issubclass(configured, DTO):
+        try:
+            return configured.model_validate(
+                payload.model_dump(exclude_unset=True, by_alias=True)
+            )
+        except ValidationError as error:
+            raise CrudBodyError(error) from error
+    return configured(
+        **{name: getattr(payload, name) for name in payload.model_fields_set}
+    )
+
+
+def read_model(
+    entity: type[BaseModel], readable: frozenset[str], joins: tuple[Join, ...]
+) -> type[BaseModel]:
+    fields: dict[str, Any] = {}
+    for join in joins:
+        name = join.name
+        target = join.target
+        if (name in readable and name in entity.model_fields) or not issubclass(
+            target, BaseModel
+        ):
+            raise FastSproutError(f"Invalid REST CRUD join {name!r}")
+        model = projected_model(
+            target, field_names(join.target, "read"), "Read"
+        )
+        fields[name] = (model | None, ...)
+    keys = {join.field.name for join in joins}
+    base = projected_model(entity, readable - keys, "Read")
+    return create_model(f"{base.__name__}WithJoins", __base__=base, **fields)
+
+
+class CrudRead:
+    def __init__(self, model: type[BaseModel], joins: tuple[Join, ...]) -> None:
+        self.model = model
+        self.joins = joins
+
+    async def serialize(
+        self,
+        result: object,
+        response: type[BaseModel],
+        datar: object,
+    ) -> BaseModel:
+        if not self.joins:
+            return response.model_validate(result, from_attributes=True)
+        if not isinstance(datar, DataR):
+            raise FastSproutError("REST CRUD join requires DataR")
+        if isinstance(result, Page):
+            rows = await self.rows(list(result.items), datar)
+            return response.model_validate({**vars(result), "items": rows})
+        return response.model_validate((await self.rows([result], datar))[0])
+
+    async def rows(
+        self, rows: list[object], datar: DataR
+    ) -> list[dict[str, object]]:
+        related = [(join, await join.load(rows, datar)) for join in self.joins]
+        fields = self.model.model_fields.keys() - {
+            join.name for join in self.joins
+        }
+        return [
+            {
+                **{name: getattr(row, name) for name in fields},
+                **{
+                    join.name: matches.get(join.field(row))
+                    for join, matches in related
+                },
+            }
+            for row in rows
+        ]

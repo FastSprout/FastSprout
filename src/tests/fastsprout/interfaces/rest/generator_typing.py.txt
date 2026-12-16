@@ -1,0 +1,73 @@
+from collections.abc import AsyncIterator, Iterator
+from typing import assert_type
+
+from fastsprout.core.action import IteratorActionable
+from fastsprout.core.types.schema import Schema
+from fastsprout.interfaces.rest import rest
+from fastsprout.modular import Facade
+
+
+@rest.query
+async def values(count: int) -> AsyncIterator[int]:
+    yield count
+
+
+@rest.query
+async def item(item_id: int, *, prefix: str = "Item") -> str:
+    return f"{prefix} {item_id}"
+
+
+@rest
+class Values:
+    @rest.query
+    async def items(this, count: int) -> AsyncIterator[int]:
+        yield count
+
+
+@rest
+class Streams:
+    @rest.query
+    @classmethod
+    async def class_stream(cls, count: int) -> AsyncIterator[int]:
+        yield count
+
+    @classmethod
+    @rest.query
+    def count_stream(cls, count: int) -> Iterator[int]:
+        yield count
+
+
+    @rest.query
+    async def items(self, count: int) -> AsyncIterator[int]:
+        yield count
+
+
+class Public(Facade):
+    items = item
+    values: Values
+    streams: Streams
+
+
+def use(public: Public) -> None:
+    assert_type(values(2), AsyncIterator[int])
+    assert_type(public.streams.items(2), AsyncIterator[int])
+    assert_type(public.values.items(2), AsyncIterator[int])
+    assert_type(Streams.class_stream(2), AsyncIterator[int])
+    assert_type(public.streams.class_stream(2), AsyncIterator[int])
+    assert_type(Streams.count_stream(2), Iterator[int])
+    assert_type(public.streams.count_stream(2), Iterator[int])
+    public.streams.items("wrong")  # error: reportArgumentType; mypy: arg-type
+    Streams.class_stream("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.streams.count_stream("wrong")  # error: reportArgumentType; mypy: arg-type
+
+
+def publish(stream: IteratorActionable[Schema, Schema]) -> None:
+    assert_type(rest.get("/items")(stream), IteratorActionable[Schema, Schema])
+    rest.get("/items")(1)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+
+
+async def use_function(public: Public) -> None:
+    assert_type(await public.items(7), str)
+    assert_type(await public.items(item_id=7, prefix="Book"), str)
+    assert_type(await Public.items(item_id=7), str)
+    await public.items(item_id="wrong")  # error: reportArgumentType; mypy: arg-type

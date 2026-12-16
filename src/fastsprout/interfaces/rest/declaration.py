@@ -2,22 +2,60 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from enum import Enum
+from functools import partial
 from http import HTTPMethod
-from typing import TYPE_CHECKING, TypedDict, Unpack, overload
+from inspect import getattr_static
+from types import new_class
+from typing import (
+    TYPE_CHECKING,
+    Generic,
+    Literal,
+    Never,
+    Unpack,
+    cast,
+    overload,
+)
 
+from typing_extensions import TypeVar
+
+from fastsprout.actions.action.decorator_action import (
+    ActionGroupDependency,
+    decorate_action_group,
+)
+from fastsprout.actions.service import DataS
+from fastsprout.core.action import (
+    ActionReturn,
+    CallableActionable,
+    DeclaredActionable,
+    FunctionActionable,
+    MethodActionable,
+)
 from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.types.schema import Schema
+from fastsprout.data.entity import Entitieable
 
-from ..common import Binding, Operation, declare_action, operation
+from ..common import Binding, Operation
+from ..common.declaration import (
+    GroupActionBinding,
+    OperationBinding,
+    attach_binding,
+    bindings,
+    prepare_action,
+)
+from ..common.implementation.validation import validate_group
+from .crud import crud_actions
+from .options import DataSOptions, RouteOptions, WebSocketOptions
 from .status import HttpStatus
 
 if TYPE_CHECKING:
-    from fastapi.params import Depends
-    from fastapi.routing import APIRoute
-    from fastapi.types import IncEx
+    from fastapi import BackgroundTasks
+    from fastapi.params import Depends as DependsClass
     from starlette.responses import Response
-    from starlette.routing import BaseRoute
+    from starlette.websockets import WebSocket
+else:
+    from fastsprout.core.depends import DependsClass
 
 __all__ = ["UNSET", "RouteBinding", "RouteOptions", "Unset", "rest"]
 
@@ -29,44 +67,28 @@ class Unset(Enum):
 UNSET = Unset.TOKEN
 
 
-class WebSocketOptions(TypedDict, total=False):
-    name: str | None
-    dependencies: Sequence[Depends] | None
+def service_dependencies(target: type) -> list[DependsClass]:
+    fields = {
+        name: annotation
+        for base in reversed(target.__mro__)
+        for name, annotation in vars(base).get("__annotations__", {}).items()
+    }
+    dependencies: list[DependsClass] = []
+    for name, annotation in fields.items():
+        if annotation not in (None, type(None), "None"):
+            continue
+        marker = getattr_static(target, name, None)
+        if isinstance(marker, ActionGroupDependency):
+            marker = marker.marker
+        if isinstance(marker, DependsClass):
+            dependencies.append(marker)
+    return dependencies
 
 
-class FormLimits(TypedDict, total=False):
-    max_fields: int
-    max_files: int
-    max_part_size: int
+WebSocketT = TypeVar("WebSocketT", bound=bool, default=bool, covariant=True)
 
 
-class RouteOptions(TypedDict, total=False):
-    tags: list[str | Enum] | None
-    dependencies: Sequence[Depends] | None
-    summary: str | None
-    description: str | None
-    response_description: str
-    responses: dict[int | str, dict[str, object]] | None
-    deprecated: bool | None
-    operation_id: str | None
-    response_model_include: IncEx | None
-    response_model_exclude: IncEx | None
-    response_model_by_alias: bool
-    response_model_exclude_unset: bool
-    response_model_exclude_defaults: bool
-    response_model_exclude_none: bool
-    name: str | None
-    route_class_override: type[APIRoute] | None
-    include_in_schema: bool
-    callbacks: list[BaseRoute] | None
-    openapi_extra: dict[str, object] | None
-    generate_unique_id_function: Callable[[APIRoute], str]
-    strict_content_type: bool
-    max_body_size: int | None
-    form_limits: FormLimits | None
-
-
-class RouteBinding(Binding):
+class RouteBinding(Binding, Generic[WebSocketT]):
     def __init__(
         self,
         method: HTTPMethod | None = None,
@@ -97,7 +119,64 @@ class RouteBinding(Binding):
         self.route_options: RouteOptions = options
 
     @overload
-    def __call__[TargetT](self, target: TargetT, /) -> TargetT: ...
+    def __call__[R: ActionReturn](
+        self: RouteBinding[Literal[True]],
+        target: FunctionActionable[[WebSocket], R],
+        /,
+    ) -> DeclaredActionable[[WebSocket], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: ActionReturn](
+        self, target: FunctionActionable[[I, BackgroundTasks], R], /
+    ) -> DeclaredActionable[[I, BackgroundTasks], R]: ...
+
+    @overload
+    def __call__[R: ActionReturn](
+        self, target: FunctionActionable[[BackgroundTasks], R], /
+    ) -> DeclaredActionable[[BackgroundTasks], R]: ...
+
+    @overload
+    def __call__[T](self, target: type[T], /) -> type[T]: ...
+
+    @overload
+    def __call__[Owner, I: Schema, R: ActionReturn](
+        self, target: MethodActionable[Owner, [I], R], /
+    ) -> Callable[[Owner, I], R]: ...
+
+    @overload
+    def __call__[Owner, R: ActionReturn](
+        self, target: MethodActionable[Owner, [], R], /
+    ) -> Callable[[Owner], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: ActionReturn](
+        self, target: FunctionActionable[[I], R], /
+    ) -> DeclaredActionable[[I], R]: ...
+
+    @overload
+    def __call__[R: ActionReturn](
+        self, target: FunctionActionable[[], R], /
+    ) -> DeclaredActionable[[], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: ActionReturn](
+        self, target: CallableActionable[[I], R], /
+    ) -> CallableActionable[[I], R]: ...
+
+    @overload
+    def __call__[R: ActionReturn](
+        self, target: CallableActionable[[], R], /
+    ) -> CallableActionable[[], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: ActionReturn](
+        self, target: classmethod[Never, [I], R] | staticmethod[[I], R], /
+    ) -> classmethod[Never, [I], R] | staticmethod[[I], R]: ...
+
+    @overload
+    def __call__[R: ActionReturn](
+        self, target: classmethod[Never, [], R] | staticmethod[[], R], /
+    ) -> classmethod[Never, [], R] | staticmethod[[], R]: ...
 
     @overload
     def __call__(
@@ -107,17 +186,17 @@ class RouteBinding(Binding):
         status_code: HttpStatus | None = None,
         response_class: type[Response] | None = None,
         **options: Unpack[RouteOptions],
-    ) -> RouteBinding: ...
+    ) -> RouteBinding[WebSocketT]: ...
 
-    def __call__[TargetT](
+    def __call__(
         self,
-        target: TargetT | None = None,
+        target: object = None,
         /,
         *,
         status_code: HttpStatus | Unset | None = UNSET,
         response_class: type[Response] | Unset | None = UNSET,
         **options: Unpack[RouteOptions],
-    ) -> TargetT | RouteBinding:
+    ) -> object:
         if target is None:
             return RouteBinding(
                 self.method,
@@ -132,9 +211,17 @@ class RouteBinding(Binding):
                 websocket=self.is_websocket,
                 **(self.route_options | options),
             )
+        if isinstance(target, type):
+            validate_group(target)
+            dependencies = service_dependencies(target)
+            if dependencies:
+                options["dependencies"] = (
+                    *(self.route_options.get("dependencies") or ()),
+                    *dependencies,
+                )
         if self.kind is not None:
-            operation(self.kind)(target)
-        return declare_action(
+            attach_binding(target, OperationBinding(self.kind))
+        return prepare_action(
             target,
             RouteBinding(
                 self.method,
@@ -143,7 +230,7 @@ class RouteBinding(Binding):
                 status_code=self.status_code,
                 response_class=self.response_class,
                 websocket=self.is_websocket,
-                **self.route_options,
+                **(self.route_options | options),
             ),
         )
 
@@ -185,10 +272,73 @@ class RestDeclaration(RouteBinding):
     delete: RouteMethod = RouteMethod(HTTPMethod.DELETE)
 
     @staticmethod
+    def datas[T](
+        entity: type[Entitieable], /, **options: Unpack[DataSOptions]
+    ) -> Callable[[type[T]], type[T]]:
+        """Expose the enabled standard operations of a DataS service."""
+        if not isinstance(entity, type) or not issubclass(entity, Entitieable):
+            raise FastSproutError(
+                "@rest.datas entity must be a FastSprout entity"
+            )
+        unknown = options.keys() - DataSOptions.__annotations__.keys()
+        if unknown:
+            raise FastSproutError(
+                f"Unknown DataS options: {', '.join(sorted(unknown))}"
+            )
+
+        return partial(expose_datas, entity=entity, options=options)
+
+    @staticmethod
     def websocket(
         path: str | None = None, **options: Unpack[WebSocketOptions]
-    ) -> RouteBinding:
-        return RouteBinding(path=path, websocket=True, **options)
+    ) -> RouteBinding[Literal[True]]:
+        return RouteBinding[Literal[True]](path=path, websocket=True, **options)
 
+
+def datas_service[T](service: type[T], entity: type[Entitieable]) -> type[T]:
+    if not isinstance(service, type) or service is DataS:
+        raise FastSproutError("@rest.datas must decorate a service class")
+    if not issubclass(service, DataS):
+        decorate_action_group(service)
+        service = cast(
+            type[T],
+            new_class(
+                service.__name__,
+                (service, DataS),
+                exec_body=lambda namespace: namespace.update(
+                    __module__=service.__module__,
+                    __qualname__=service.__qualname__,
+                    __doc__=service.__doc__,
+                ),
+            ),
+        )
+    type.__setattr__(service, "entity_type", entity)
+    return service
+
+
+def expose_datas[T](
+    service: type[T], *, entity: type[Entitieable], options: DataSOptions
+) -> type[T]:
+    service = datas_service(service, entity)
+    for name, value in options.items():
+        if value is not None or name.endswith("_schema"):
+            setattr(service, "page_schema" if name == "page" else name, value)
+    if CRUD_BINDING not in bindings(service):
+        attach_binding(service, CRUD_BINDING)
+    return service
+
+
+def crud_route(
+    method: HTTPMethod, path: str, status: HttpStatus | None
+) -> Binding:
+    responses: dict[int | str, dict[str, object]] | None = (
+        {404: {"description": "Not found"}} if path.endswith("/{id}") else None
+    )
+    return RouteBinding(method, path, status_code=status, responses=responses)
+
+
+CRUD_BINDING = GroupActionBinding(
+    partial(crud_actions, route=crud_route, route_type=RouteBinding)
+)
 
 rest: RestDeclaration = RestDeclaration()

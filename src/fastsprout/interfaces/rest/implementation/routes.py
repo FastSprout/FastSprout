@@ -1,0 +1,287 @@
+"""Translate native actions and their REST metadata into FastAPI routes."""
+
+from collections.abc import Awaitable, Callable, Container
+from functools import partial
+from http import HTTPMethod
+from inspect import Parameter, signature
+from re import findall, sub
+from typing import NamedTuple, get_args
+
+from fastapi import status
+from fastapi._compat import field_annotation_is_scalar
+from fastapi.params import Body, Depends, Param, ParamTypes, Path
+from starlette.convertors import PathConvertor
+from starlette.responses import Response
+from starlette.routing import compile_path
+
+from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
+from fastsprout.core.exceptions import FastSproutError
+from fastsprout.interfaces.common import BoundAction, Operation
+from fastsprout.interfaces.common.implementation.callable import (
+    original_function,
+)
+from fastsprout.interfaces.common.implementation.contract import (
+    ActionContract,
+    action_contract,
+    publish_signature,
+)
+from fastsprout.interfaces.common.implementation.validation import (
+    validate_group,
+)
+
+from ..declaration import RouteBinding, RouteOptions
+from ..rules import valid_rest_stack
+from ..status import HttpStatus
+from .configuration import response_defaults, route_options
+from .execution import invoke_action, prepare_route_parameter
+from .path_validation import (
+    infrastructure_parameter,
+    parameter_parts,
+    query_alias,
+)
+
+__all__ = ["RouteSpec", "endpoint", "path_name", "route_for"]
+
+
+class RouteSpec(NamedTuple):
+    method: HTTPMethod | None
+    path: str
+    contract: ActionContract
+    pattern: str
+    path_priority: tuple[bool, int]
+    status_code: int | None = None
+    response_class: type[Response] | None = None
+    options: RouteOptions | None = None
+
+
+def endpoint(
+    native: Callable[..., object],
+    contract: ActionContract,
+) -> Callable[..., Awaitable[object]]:
+    parameters = contract.signature.parameters.values()
+    for parameter in parameters:
+        if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+            raise FastSproutError(
+                f"REST action {contract.name} cannot take {parameter.kind} input"
+            )
+    positional = [
+        parameter.name
+        for parameter in parameters
+        if parameter.kind == Parameter.POSITIONAL_ONLY
+    ]
+
+    native_positional = [
+        parameter.name
+        for parameter in signature(native).parameters.values()
+        if parameter.kind == Parameter.POSITIONAL_ONLY
+    ]
+    if positional != native_positional[: len(positional)]:
+        raise FastSproutError(
+            f"REST action {contract.name} cannot expose a positional-only input after a dependency"
+        )
+
+    async def dispatch(**values: object) -> object:
+        args = [values.pop(name) for name in positional]
+        return await invoke_action(native, args, values)
+
+    dispatch.__name__ = contract.name
+    dispatch.__doc__ = contract.description
+    source = original_function(native) or dispatch
+    dispatch.__module__ = source.__module__
+    dispatch.__qualname__ = source.__qualname__
+    publish_signature(
+        dispatch,
+        contract.signature.replace(return_annotation=None)
+        if contract.signature.return_annotation is type(None)
+        else contract.signature,
+    )
+    return dispatch
+
+
+METHODS = {
+    Operation.QUERY: HTTPMethod.GET,
+    Operation.CREATE: HTTPMethod.POST,
+    Operation.REPLACE: HTTPMethod.PUT,
+    Operation.PATCH: HTTPMethod.PATCH,
+    Operation.DELETE: HTTPMethod.DELETE,
+    Operation.COMMAND: HTTPMethod.POST,
+}
+
+
+def request_marker(parameter: Parameter) -> object:
+    _, metadata = parameter_parts(parameter)
+    return next(
+        (
+            item
+            for item in reversed(metadata)
+            if isinstance(item, Param | Body | Depends)
+        ),
+        parameter.default,
+    )
+
+
+def path_name(parameter: Parameter) -> str:
+    path = request_marker(parameter)
+    return (
+        path.alias if isinstance(path, Path) and path.alias else parameter.name
+    )
+
+
+def default_path(
+    action: BoundAction,
+    contract: ActionContract,
+    prefix_parameters: Container[str],
+) -> str:
+    segments = list(contract.hierarchy)
+    key = contract.key
+    if key is not None and infrastructure_parameter(key):
+        key = next(
+            (
+                parameter
+                for parameter in contract.signature.parameters.values()
+                if parameter is not contract.key
+                and not infrastructure_parameter(parameter)
+                and dependency_marker(parameter, parameter.annotation)[0]
+                is None
+            ),
+            None,
+        )
+    if (
+        key is not None
+        and (key.default is key.empty or isinstance(key.default, Path))
+        and key.annotation is not key.empty
+        and field_annotation_is_scalar(parameter_parts(key)[0])
+        and not explicit_non_path(key)
+        and path_name(key) not in prefix_parameters
+    ):
+        segments.insert(
+            min(len(action.groups) or 1, len(segments)),
+            "{" + path_name(key) + "}",
+        )
+    return "/" + "/".join(segments)
+
+
+def explicit_non_path(parameter: Parameter) -> bool:
+    marker = request_marker(parameter)
+    return isinstance(marker, Body | Depends) or (
+        isinstance(marker, Param) and marker.in_ != ParamTypes.path
+    )
+
+
+def route_binding(action: BoundAction) -> RouteBinding | None:
+    own = [item for item in action.bindings if isinstance(item, RouteBinding)]
+    modes = [
+        "websocket"
+        if item.is_websocket
+        else item.method.value.lower()
+        if item.method is not None
+        else "query"
+        for item in own
+        if item.is_websocket
+        or item.method is not None
+        or item.kind is Operation.QUERY
+    ]
+    if not valid_rest_stack(modes):
+        raise FastSproutError(
+            f"Incompatible REST decorators for {action.name}: {', '.join(modes)}"
+        )
+    explicit = {item.method: item for item in own if item.method is not None}
+    if explicit:
+        return next(iter(explicit.values()))
+    if own:
+        return own[0]
+    return next(
+        (b for b in action.group_bindings if isinstance(b, RouteBinding)),
+        None,
+    )
+
+
+def status_number(name: HttpStatus | None) -> int | None:
+    if name is None:
+        return None
+    code = (
+        getattr(status, name, None)
+        if name in get_args(HttpStatus.__value__)
+        else None
+    )
+    if isinstance(code, int):
+        return code
+    raise FastSproutError(f"Unknown REST HTTP status {name!r}")
+
+
+def validate_action_group(action: BoundAction) -> None:
+    owner = getattr(action.action, "binding_owner", None)
+    if owner is None:
+        owner = getattr(action.action, "__self__", None)
+    if owner is not None and any(
+        group.identity == id(owner) for group in action.groups
+    ):
+        validate_group(type(owner), strict=True)
+
+
+def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
+    binding = route_binding(action)
+    if binding is None:
+        return None
+    validate_action_group(action)
+    contract = action_contract(
+        action,
+        prepare=partial(
+            prepare_route_parameter,
+            path_names=findall(
+                r"\{(\w+)(?=[:}])", prefix + (binding.path or "")
+            ),
+        ),
+        metadata_kind="rest",
+        expose=lambda marker: (
+            isinstance(marker, Depends)
+            and not isinstance(marker, FastSproutDepends)
+        ),
+    )
+    path = binding.path
+    if path is not None and not path.startswith("/"):
+        raise FastSproutError(f"REST route must start with '/': {path!r}")
+    try:
+        path = prefix + (
+            path
+            if path is not None
+            else default_path(
+                action, contract, compile_path(prefix)[2] if prefix else ()
+            )
+        )
+        regex, _, params = compile_path(path)
+    except (AssertionError, ValueError) as error:
+        raise FastSproutError(
+            f"Invalid REST route {path if path is not None else prefix!r}: {error}"
+        ) from error
+    request_signature = contract.signature.replace(
+        parameters=[
+            query_alias(param, request_marker(param))
+            if param.name not in params
+            else param
+            for param in contract.signature.parameters.values()
+        ]
+    )
+    contract = contract._replace(
+        signature=request_signature,
+        key=request_signature.parameters[contract.key.name]
+        if contract.key is not None
+        else None,
+    )
+    options = route_options(action)
+    code, response_class = response_defaults(action, binding)
+    return RouteSpec(
+        None
+        if binding.is_websocket
+        else binding.method or METHODS[contract.operation],
+        path,
+        contract,
+        sub(r"\(\?P<[^>]+>", "(?:", regex.pattern),
+        (
+            any(isinstance(item, PathConvertor) for item in params.values()),
+            len(params),
+        ),
+        status_code=status_number(code),
+        response_class=response_class,
+        options=options,
+    )

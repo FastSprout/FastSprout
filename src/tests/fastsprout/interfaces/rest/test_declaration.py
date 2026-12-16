@@ -3,14 +3,16 @@
 import subprocess
 import sys
 from http import HTTPMethod
+from pathlib import Path
 
 import pytest
 
-from fastsprout.core import FastSproutError
+from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.interfaces.common import BoundAction, Operation, bindings
 from fastsprout.interfaces.common.implementation.contract import action_contract
 from fastsprout.interfaces.rest import rest
 from fastsprout.interfaces.rest.declaration import RouteBinding
+from tests.type_checking import TypeChecker
 
 
 def test_rest_declarations_work_without_fastapi() -> None:
@@ -46,21 +48,30 @@ async def test_rest_query_keeps_native_action_and_http_metadata() -> None:
 
 
 async def test_rest_group_declaration_and_action_override() -> None:
-    @rest
-    class Prices:
-        @rest.query
-        async def calculate(self, quantity: int) -> int:
-            return quantity * 12
+    class PriceRequestSchema(BaseSchema):
+        quantity: int
 
-    assert await Prices().calculate(3) == 36
-    assert any(isinstance(item, RouteBinding) for item in bindings(Prices))
+    class PriceSchema(BaseSchema):
+        amount: int
+
+    @rest
+    class PricesService:
+        @rest.query
+        async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
+            return PriceSchema(amount=request.quantity * 12)
+
+    result = await PricesService().calculate(PriceRequestSchema(quantity=3))
+    assert result.amount == 36
+    assert any(
+        isinstance(item, RouteBinding) for item in bindings(PricesService)
+    )
     assert (
         action_contract(
             BoundAction(
-                Prices().calculate,
+                PricesService().calculate,
                 "calculate",
                 (),
-                tuple(bindings(Prices.calculate)),
+                tuple(bindings(PricesService.calculate)),
             )
         ).operation
         is Operation.QUERY
@@ -89,3 +100,9 @@ def test_websocket_rejects_http_only_options() -> None:
             response_class=None,
             summary="Chat",
         )
+
+
+def test_action_contract_typing(type_checker: TypeChecker) -> None:
+    type_checker.check(
+        Path(__file__).with_name("action_contract_typing.py.txt")
+    )

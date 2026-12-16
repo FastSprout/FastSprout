@@ -1,0 +1,56 @@
+from typing import assert_type
+
+from fastsprout.interfaces.rest import rest
+from fastsprout.modular import Facade
+
+
+@rest.query
+def double(count: int) -> int:
+    return count * 2
+
+
+@rest
+class Values:
+    @rest.query
+    def square(self, count: int) -> int:
+        return count * count
+
+
+@rest
+class Numbers:
+    @rest.query
+    @classmethod
+    def decrement(cls, count: int) -> int:
+        return count - 1
+
+    @classmethod
+    @rest.query
+    def triple(cls, count: int) -> int:
+        return count * 3
+
+
+    @rest.query
+    def increment(self, count: int) -> int:
+        return count + 1
+
+
+class Public(Facade):
+    double = double
+    values: Values
+    numbers: Numbers
+
+
+def use(public: Public) -> None:
+    assert_type(double(2), int)
+    assert_type(public.double(count=2), int)
+    assert_type(public.numbers.increment(2), int)
+    assert_type(public.values.square(2), int)
+    assert_type(Numbers.decrement(2), int)
+    assert_type(public.numbers.decrement(2), int)
+    assert_type(Numbers.triple(2), int)
+    assert_type(public.numbers.triple(2), int)
+    public.double("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.numbers.increment("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.values.square("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.numbers.decrement("wrong")  # error: reportArgumentType; mypy: arg-type
+    Numbers.triple("wrong")  # error: reportArgumentType; mypy: arg-type
