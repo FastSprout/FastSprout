@@ -32,14 +32,14 @@ def major_version(distribution: Distribution | None = None) -> int | None:
 def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
     # given
     @action
-    class Prices:
+    class PricesService:
         @operation(Operation.QUERY)
         @operation(Operation.QUERY)
         async def read(self) -> int:
             return 12
 
     class Public(Facade):
-        prices: Prices = Prices()
+        prices: PricesService = PricesService()
 
     # when
     (item,) = exposure.public_actions(Public(), Public, None)

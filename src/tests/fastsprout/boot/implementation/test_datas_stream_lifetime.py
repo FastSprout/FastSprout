@@ -66,7 +66,7 @@ async def test_datas_stream_outlives_the_action_that_opens_it(
 
 
 @action
-class CatalogActions:
+class CatalogActionsService:
     def __init__(self, records: DataS[Record]) -> None:
         self.records = records
 
@@ -80,11 +80,11 @@ class CatalogActions:
 
 class Catalog(Facade):
     records: DataS[Record]
-    actions: CatalogActions
+    actions: CatalogActionsService
 
     def __init__(self) -> None:
         self.records = DataS(Record)
-        self.actions = CatalogActions(self.records)
+        self.actions = CatalogActionsService(self.records)
 
 
 class Reader(Adapter):

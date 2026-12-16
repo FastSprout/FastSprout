@@ -3,7 +3,6 @@
 from typing import get_type_hints
 
 import pytest
-from pydantic_settings import BaseSettings
 
 import fastsprout.interfaces.common as common
 from fastsprout.boot.implementation import ModuleSelection
@@ -15,6 +14,7 @@ from fastsprout.interfaces.common.protocols.facadeable import (
 from fastsprout.interfaces.common.protocols.moduleable import (
     Moduleable as CommonModuleable,
 )
+from fastsprout.interfaces.common.protocols.moduleable import SelectedModule
 from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 
@@ -40,7 +40,7 @@ class TestModuleSelection:
 
     def test_annotations_are_concrete_at_runtime(self) -> None:
         # given
-        expected = Moduleable[Facadeable, BaseSettings]
+        expected = SelectedModule
 
         # when
         annotations = get_type_hints(ModuleSelection.include)

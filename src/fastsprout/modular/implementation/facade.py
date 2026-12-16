@@ -10,7 +10,7 @@ from inspect import (
     isfunction,
     unwrap,
 )
-from typing import ClassVar, get_origin, get_type_hints
+from typing import TYPE_CHECKING, ClassVar, get_origin, get_type_hints
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
@@ -161,6 +161,9 @@ def prepare_facade_members(facade: type[object]) -> None:
 
 class Facade:
     """Expose a module's public namespace through standard Python help."""
+
+    if TYPE_CHECKING:
+        __fastsprout_static_actions__: ClassVar[bool]
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

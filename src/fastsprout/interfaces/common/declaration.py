@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterable
 from enum import StrEnum, auto
 from importlib import import_module
 from inspect import isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
 from typing import NamedTuple, overload
 
+from fastsprout.core.action import ActionTarget, CallableActionable
 from fastsprout.core.depends.method import async_generator_method, sync_method
+from fastsprout.core.types.schema import Schema
 
+from .binding import (
+    BINDINGS,
+    Binding,
+    attach_binding,
+    bindings,
+    discard_copied_bindings,
+    local_declarations,
+)
 from .implementation.method_annotations import (
     group_members,
     is_function_action,
@@ -21,32 +31,21 @@ __all__ = [
     "ActionGroup",
     "Binding",
     "BoundAction",
+    "GroupActionBinding",
     "Operation",
     "OperationBinding",
+    "OperationDeclaration",
+    "attach_binding",
     "bindings",
     "declare",
     "declare_action",
     "discard_copied_bindings",
     "operation",
+    "prepare_action",
     "prepare_class_method",
     "prepare_static_method",
     "prepare_static_stream",
 ]
-
-BINDINGS = "__interface_bindings__"
-
-
-class Binding:
-    """Base for passive transport metadata."""
-
-    __slots__ = ()
-
-
-class Declaration:
-    __slots__ = ("binding",)
-
-    def __init__(self, binding: Binding) -> None:
-        self.binding = binding
 
 
 class Operation(StrEnum):
@@ -73,51 +72,39 @@ class ActionGroup(NamedTuple):
 class BoundAction(NamedTuple):
     """The native callable and metadata visible to a transport."""
 
-    action: Callable[..., object]
+    action: CallableActionable[..., object]
     name: str
     groups: tuple[ActionGroup, ...]
     bindings: tuple[Binding, ...]
     group_bindings: tuple[Binding, ...] = ()
     read_module_major: Callable[[], int | None] | None = None
+    module_name: str = ""
 
 
-def local_declarations(
-    source: object, wrapped: object
-) -> Iterator[Declaration]:
-    if isinstance(source, type):
-        for base in source.__mro__:
-            yield from vars(base).get(BINDINGS, ())
-        return
-    current: tuple[Declaration, ...] = getattr(source, BINDINGS, ())
-    inherited: tuple[Declaration, ...] = getattr(wrapped, BINDINGS, ())
-    yield from (value for value in current if value not in inherited)
+class GroupActionBinding(Binding):
+    """Build actions from an activated group and its declared hierarchy."""
+
+    def __init__(
+        self,
+        bind: Callable[
+            [object, tuple[ActionGroup, ...]], Iterable[BoundAction]
+        ],
+    ) -> None:
+        self.bind = bind
 
 
-def bindings(*sources: object) -> Iterator[Binding]:
-    seen: dict[int, object] = {}
-    declared: set[Declaration] = set()
-    for source in sources:
-        while source is not None and id(source) not in seen:
-            seen[id(source)] = source
-            wrapped = getattr(source, "__wrapped__", None)
-            for declaration in local_declarations(source, wrapped):
-                if declaration not in declared:
-                    declared.add(declaration)
-                    yield declaration.binding
-            source = wrapped
+@overload
+def declare[T](target: type[T], binding: Binding) -> type[T]: ...
 
 
-def declare[T](target: T, binding: Binding) -> T:
-    current = vars(target).get(BINDINGS, ())
-    setattr(target, BINDINGS, (Declaration(binding), *current))
-    return target
+@overload
+def declare[I: Schema](
+    target: ActionTarget[I], binding: Binding
+) -> ActionTarget[I]: ...
 
 
-def discard_copied_bindings(source: object, prepared: object) -> None:
-    copied = vars(source).get(BINDINGS)
-    if prepared is not source and copied is not None:
-        if vars(prepared).get(BINDINGS) is copied:
-            vars(prepared).pop(BINDINGS)
+def declare(target: object, binding: Binding) -> object:
+    return attach_binding(target, binding)
 
 
 def prepare_generator(
@@ -258,16 +245,16 @@ def declare_action[T](target: type[T], binding: Binding) -> type[T]: ...
 
 
 @overload
-def declare_action[**P, R](
-    target: Callable[P, Awaitable[R]], binding: Binding
-) -> Callable[P, Awaitable[R]]: ...
-
-
-@overload
-def declare_action[TargetT](target: TargetT, binding: Binding) -> TargetT: ...
+def declare_action[I: Schema](
+    target: ActionTarget[I], binding: Binding
+) -> ActionTarget[I]: ...
 
 
 def declare_action(target: object, binding: Binding) -> object:
+    return prepare_action(target, binding)
+
+
+def prepare_action(target: object, binding: Binding) -> object:
     """Attach an interface binding to an existing or newly wrapped action."""
     if isinstance(target, type):
         target = prepare_group(target)
@@ -281,13 +268,25 @@ def declare_action(target: object, binding: Binding) -> object:
         ).sync_dependencies(target)
         discard_copied_bindings(target, prepared)
         target = prepared
-    return declare(target, binding)
+    return attach_binding(target, binding)
 
 
-def operation[T](value: Operation) -> Callable[[T], T]:
-    """Describe the action independently of any interface."""
+class OperationDeclaration:
+    def __init__(self, value: Operation) -> None:
+        self.binding = OperationBinding(value)
 
-    def mark(target: T) -> T:
-        return declare(target, OperationBinding(value))
+    @overload
+    def __call__[T](self, target: type[T], /) -> type[T]: ...
 
-    return mark
+    @overload
+    def __call__[I: Schema](
+        self, target: ActionTarget[I], /
+    ) -> ActionTarget[I]: ...
+
+    def __call__(self, target: object, /) -> object:
+        return attach_binding(target, self.binding)
+
+
+def operation(value: Operation) -> OperationDeclaration:
+    """Describe an action independently of any interface."""
+    return OperationDeclaration(value)

@@ -57,7 +57,7 @@ async def test_shared_action_uses_settings_of_each_facade() -> None:
 
 
 @action
-class Labels:
+class LabelsService:
     async def read(self, settings: Settings = Depends()) -> str:
         return settings.label
 
@@ -66,7 +66,7 @@ class GroupCatalog(Facade):
     label: Callable[[], Awaitable[str]]
 
     def __init__(self) -> None:
-        self.label = Labels().read
+        self.label = LabelsService().read
 
 
 @pytest.mark.parametrize("facade_type", [Catalog, GroupCatalog])

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
 
 @action
-class Prices:
+class PricesService:
     async def calculate(self, settings: Settings = Depends()) -> str:
         return settings.label
 
@@ -32,7 +32,7 @@ async def catalog_name(settings: Settings = Depends()) -> str:
 
 
 class Catalog(Facade):
-    prices: Prices
+    prices: PricesService
     name = catalog_name
 
 
@@ -61,7 +61,7 @@ async def test_boot_exposes_module_group_with_its_settings() -> None:
     assert adapter.values == ["catalog", "catalog"]
     assert {item.name for item in adapter.actions} == {"calculate", "name"}
     prices = next(item for item in adapter.actions if item.name == "calculate")
-    assert prices.groups[0].name == "Prices"
+    assert prices.groups[0].name == "PricesService"
 
 
 async def test_two_interfaces_share_one_module_activation() -> None:
@@ -138,10 +138,10 @@ async def test_public_typed_property_is_exposed() -> None:
     # given
     class Public(Facade):
         def __init__(self) -> None:
-            self.storage = Prices()
+            self.storage = PricesService()
 
         @property
-        def prices(self) -> Prices:
+        def prices(self) -> PricesService:
             return self.storage
 
     adapter = Capture()
@@ -157,14 +157,14 @@ async def test_public_typed_property_is_exposed() -> None:
 async def test_cyclic_group_is_rejected() -> None:
     # given
     @action
-    class Loop:
-        child: "Loop"
+    class LoopService:
+        child: "LoopService"
 
         def __init__(self) -> None:
             self.child = self
 
     class Public(Facade):
-        loop: Loop
+        loop: LoopService
 
     adapter = Capture()
     adapter.include(Module(Public))
@@ -183,14 +183,14 @@ async def test_common_contract_describes_delivered_actions() -> None:
     # given
     @operation(Operation.QUERY)
     @action
-    class Pricing:
+    class PricingService:
         async def calculate(
             self, quantity: int, settings: Settings = Depends()
         ) -> str:
             return f"{settings.label}:{quantity}"
 
     class Public(Facade):
-        pricing: Pricing
+        pricing: PricingService
 
     class Inspecting(Capture):
         async def run_actions(self, actions: Iterable[BoundAction], /) -> None:

@@ -34,16 +34,22 @@ async def lookup(
     return resource_id + limit + internal
 
 
-def test_common_contract_does_not_depend_on_an_adapter() -> None:
+@pytest.mark.parametrize(
+    "group_name", ["ResourceCatalog", "ResourceCatalogService"]
+)
+def test_common_contract_does_not_depend_on_an_adapter(group_name: str) -> None:
     # given
-    groups = (ActionGroup("ResourceCatalog", 2, 1),)
-    bound = BoundAction(lookup, "lookup", groups, tuple(bindings(lookup)))
+    groups = (ActionGroup(group_name, 2, 1),)
+    bound = BoundAction(
+        lookup, "lookup_record", groups, tuple(bindings(lookup))
+    )
 
     # when
     contract = action_contract(bound)
 
     # then
-    assert contract.hierarchy == ("resource_catalog", "lookup")
+    assert contract.hierarchy == ("resource-catalog", "lookup-record")
+    assert contract.name == "lookup_record"
     assert contract.operation is Operation.QUERY
     assert contract.key is contract.signature.parameters["resource_id"]
     assert tuple(contract.signature.parameters) == ("resource_id", "limit")
@@ -101,7 +107,6 @@ def test_partial_signature_resolves_original_globals(
 
 def test_partial_of_builtin_does_not_inherit_partial_wrapper_docs() -> None:
     bound = BoundAction(partial(pow, 2), "power_of_two", (), ())
-
     assert action_contract(bound).description is None
 
 
@@ -251,7 +256,10 @@ def test_contract_exposes_only_selected_dependencies() -> None:
 
 def test_nested_groups_keep_operation_name_without_a_key() -> None:
     # given
-    groups = (ActionGroup("Catalog", 1, 1), ActionGroup("Prices", 1, 2))
+    groups = (
+        ActionGroup("CatalogService", 1, 1),
+        ActionGroup("PricesService", 1, 2),
+    )
     bound = BoundAction(lookup, "lookup", groups, tuple(bindings(lookup)))
 
     # when

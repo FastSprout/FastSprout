@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
 
 @action
-class Prices:
+class PricesService:
     def __init__(self, settings: Settings = Depends()) -> None:
         self.settings = settings
 
@@ -26,7 +26,7 @@ class Prices:
 
 
 class Catalog(Facade):
-    prices: Prices
+    prices: PricesService
 
 
 async def test_settings_class_is_loaded_at_each_activation(

@@ -46,7 +46,7 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
     dependency: tuple[int, str] = Depends(provide, use_cache=use_cache)
 
     @action
-    class CatalogActions:
+    class CatalogActionsService:
         async def read(
             self,
             first: tuple[int, str] = dependency,
@@ -62,7 +62,7 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
             return list(results)
 
     class Catalog(Facade):
-        actions: CatalogActions
+        actions: CatalogActionsService
 
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         async with asyncio.timeout(2):

@@ -14,7 +14,7 @@ from .test_group_method_dependency import Settings
 
 
 @action
-class Reader:
+class ReaderService:
     async def identify(self, settings: Settings = Depends()) -> tuple[int, str]:
         return id(self), settings.value
 
@@ -25,15 +25,17 @@ class Reader:
 
 
 @action
-async def read_both(first: Reader, second: Reader) -> list[tuple[int, str]]:
+async def read_both(
+    first: ReaderService, second: ReaderService
+) -> list[tuple[int, str]]:
     return [await first.read(), await second.read()]
 
 
 async def test_local_method_dependency_uses_each_receiver() -> None:
     # given
     class Public(Facade):
-        first: Reader = Reader()
-        second: Reader = Reader()
+        first: ReaderService = ReaderService()
+        second: ReaderService = ReaderService()
 
     # when
     async with Module(Public, Settings(value="owned")) as public:
@@ -51,7 +53,7 @@ async def test_local_method_dependency_preserves_resource_cleanup() -> None:
     events: list[str] = []
 
     @action
-    class Resources:
+    class ResourcesService:
         async def resource(self) -> AsyncIterator[int]:
             events.append("open")
             try:
@@ -63,7 +65,7 @@ async def test_local_method_dependency_preserves_resource_cleanup() -> None:
             return value
 
     class Public(Facade):
-        resources: Resources
+        resources: ResourcesService
 
     # when
     async with Module(Public) as public:
@@ -76,7 +78,7 @@ async def test_local_method_dependency_preserves_resource_cleanup() -> None:
 
 async def test_local_method_dependency_uses_unowned_receiver() -> None:
     # given
-    reader = Reader()
+    reader = ReaderService()
 
     # when
     result = await reader.read()
@@ -87,10 +89,10 @@ async def test_local_method_dependency_uses_unowned_receiver() -> None:
 
 async def test_local_method_dependency_preserves_inherited_receiver() -> None:
     # given
-    class Derived(Reader):
+    class DerivedService(ReaderService):
         pass
 
-    reader = Derived()
+    reader = DerivedService()
 
     # when
     result = await reader.read()
@@ -101,13 +103,13 @@ async def test_local_method_dependency_preserves_inherited_receiver() -> None:
 
 async def test_local_method_dependency_honors_explicit_override() -> None:
     # given
-    original = vars(Reader)["identify"].__wrapped__
+    original = vars(ReaderService)["identify"].__wrapped__
 
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_overrides[original] = lambda: (42, "override")
 
     class Public(Facade):
-        reader: Reader
+        reader: ReaderService
 
     # when
     async with Module(Public, configure=configure) as public:
@@ -121,15 +123,15 @@ async def test_local_method_invocation_does_not_keep_its_class_alive() -> None:
     # given
     async def create() -> ReferenceType[type[object]]:
         @action
-        class Temporary:
+        class TemporaryService:
             async def value(self) -> int:
                 return 1
 
             async def read(self, value: int = Depends(value)) -> int:
                 return value
 
-        assert await Temporary().read() == 1
-        return ref(Temporary)
+        assert await TemporaryService().read() == 1
+        return ref(TemporaryService)
 
     owner = await create()
 
@@ -142,10 +144,10 @@ async def test_local_method_invocation_does_not_keep_its_class_alive() -> None:
 
 async def test_local_method_dependency_on_explicit_receiver() -> None:
     # given
-    reader = Reader()
+    reader = ReaderService()
 
     # when
-    result = await Reader.read(reader)
+    result = await ReaderService.read(reader)
 
     # then
     assert result == (id(reader), "default")
@@ -154,7 +156,7 @@ async def test_local_method_dependency_on_explicit_receiver() -> None:
 async def test_local_decorated_method_as_dependency() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         @action
         async def identify(self) -> int:
             return id(self)
@@ -162,7 +164,7 @@ async def test_local_decorated_method_as_dependency() -> None:
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
-    group = Group()
+    group = GroupService()
 
     # when
     result = await group.read()
@@ -174,7 +176,7 @@ async def test_local_decorated_method_as_dependency() -> None:
 async def test_local_dependency_skips_other_group_methods() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         async def unrelated(self) -> int:
             raise AssertionError("Unexpected dependency")
 
@@ -184,7 +186,7 @@ async def test_local_dependency_skips_other_group_methods() -> None:
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
-    group = Group()
+    group = GroupService()
 
     # when
     result = await group.read()
@@ -199,11 +201,11 @@ async def test_original_method_remains_usable_as_independent_provider() -> None:
         pass
 
     @action
-    class Group(Other):
+    class GroupService(Other):
         async def identify(self: Other = Depends(Other)) -> type:
             return type(self)
 
-    original = vars(Group)["identify"].__wrapped__
+    original = vars(GroupService)["identify"].__wrapped__
 
     @action
     async def consume(value: type = Depends(original)) -> type:
@@ -225,7 +227,7 @@ async def test_decorated_local_method_resolves_arguments_and_caches() -> None:
         return 7
 
     @action
-    class Group:
+    class GroupService:
         @action
         async def identify(
             self, value: int = Depends(number)
@@ -241,10 +243,10 @@ async def test_decorated_local_method_resolves_arguments_and_caches() -> None:
             return first, second
 
     @action
-    async def both(first: Group, second: Group):
+    async def both(first: GroupService, second: GroupService):
         return await first.read(), await second.read()
 
-    first, second = Group(), Group()
+    first, second = GroupService(), GroupService()
 
     # when
     values = await both(first, second)
@@ -262,7 +264,7 @@ async def test_local_generator_dependency_closes_after_failure() -> None:
     events: list[str] = []
 
     @action
-    class Resources:
+    class ResourcesService:
         async def resource(self) -> AsyncIterator[int]:
             try:
                 yield 7
@@ -274,7 +276,7 @@ async def test_local_generator_dependency_closes_after_failure() -> None:
 
     # when
     with pytest.raises(ValueError, match="7"):
-        await Resources().fail()
+        await ResourcesService().fail()
 
     # then
     assert events == ["closed"]

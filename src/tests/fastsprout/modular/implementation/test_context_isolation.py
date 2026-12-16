@@ -46,7 +46,7 @@ class TestModuleContextIsolation:
             name: str
 
         @action
-        class Group:
+        class GroupService:
             def __init__(self, initial_name: str) -> None:
                 self.initial_name = initial_name
 
@@ -55,12 +55,12 @@ class TestModuleContextIsolation:
             ) -> tuple[str, str]:
                 return self.initial_name, settings.name
 
-        def create_group(facade: Facade) -> Group:
+        def create_group(facade: Facade) -> GroupService:
             settings: Settings = inject_depends.resolve(Depends(), Settings)
-            return Group(settings.name)
+            return GroupService(settings.name)
 
         class Configured(Facade):
-            group: cached_property[Group] = cached_property(create_group)
+            group: cached_property[GroupService] = cached_property(create_group)
 
         @action
         async def activate_module() -> tuple[str, str]:

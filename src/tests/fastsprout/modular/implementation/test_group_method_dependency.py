@@ -40,19 +40,19 @@ async def spawn_for_receiver(
 
 
 @action
-class Reader:
+class ReaderService:
     read = read_for_receiver
     indirect = indirect_for_receiver
     spawn = spawn_for_receiver
 
 
 class Public(Facade):
-    reader: Reader
+    reader: ReaderService
 
 
 @action
 async def call(
-    result: tuple[int, str] = Depends(Reader.read),
+    result: tuple[int, str] = Depends(ReaderService.read),
 ) -> tuple[int, str]:
     return result
 
@@ -63,15 +63,17 @@ async def test_method_dependency_uses_exposed_group() -> None:
 
 
 @action
-async def read_both(first: Reader, second: Reader) -> list[tuple[int, str]]:
+async def read_both(
+    first: ReaderService, second: ReaderService
+) -> list[tuple[int, str]]:
     return [await first.indirect(), await second.indirect()]
 
 
 async def test_method_dependency_uses_each_receiver_in_one_invocation() -> None:
     # given
     class Readers(Facade):
-        first: Reader = Reader()
-        second: Reader = Reader()
+        first: ReaderService = ReaderService()
+        second: ReaderService = ReaderService()
 
     async with Module(Readers, Settings(value="owned")) as readers:
         # when
@@ -96,7 +98,7 @@ async def resource() -> AsyncIterator[int]:
 
 
 @action
-class Items:
+class ItemsService:
     calls = 0
 
     async def read(self, token: int = Depends(resource)) -> tuple[int, int]:
@@ -109,15 +111,15 @@ class Items:
 
 @action
 async def call_twice(
-    first: tuple[int, int] = Depends(Items.read),
-    second: tuple[int, int] = Depends(Items.read),
+    first: tuple[int, int] = Depends(ItemsService.read),
+    second: tuple[int, int] = Depends(ItemsService.read),
 ) -> tuple[tuple[int, int], tuple[int, int]]:
     return first, second
 
 
 @action
 async def both(
-    first: Items, second: Items
+    first: ItemsService, second: ItemsService
 ) -> list[tuple[tuple[int, int], tuple[int, int]]]:
     return [await first.indirect(), await second.indirect()]
 
@@ -127,8 +129,8 @@ async def test_receivers_keep_shared_independent_resources() -> None:
     events.clear()
 
     class Inventory(Facade):
-        first: Items = Items()
-        second: Items = Items()
+        first: ItemsService = ItemsService()
+        second: ItemsService = ItemsService()
 
     # when
     async with Module(Inventory) as inventory:
@@ -146,10 +148,10 @@ async def test_receivers_keep_shared_independent_resources() -> None:
 async def test_concurrent_modules_keep_their_own_receiver() -> None:
     # given
     class Left(Facade):
-        reader: Reader = Reader()
+        reader: ReaderService = ReaderService()
 
     class Right(Facade):
-        reader: Reader = Reader()
+        reader: ReaderService = ReaderService()
 
     async with (
         Module(Left, Settings(value="left")) as left,

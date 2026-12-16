@@ -24,18 +24,18 @@ def module_label(settings: Settings = Depends()) -> str:
 
 
 @action
-class Pricing:
+class PricingService:
     async def price(self, label: str = Depends(module_label)) -> str:
         await asyncio.sleep(0)
         return label
 
 
 class Catalog(Facade):
-    pricing: Pricing
+    pricing: PricingService
 
 
 @action
-class Quoting:
+class QuotingService:
     async def quote(
         self, catalog: Catalog, settings: Settings = Depends()
     ) -> tuple[str, str]:
@@ -43,14 +43,14 @@ class Quoting:
 
 
 class Orders(Facade):
-    quoting: Quoting
+    quoting: QuotingService
 
 
 class StructuralBase:
-    pricing: Pricing
+    pricing: PricingService
 
     def __init__(self) -> None:
-        self.pricing = Pricing()
+        self.pricing = PricingService()
 
 
 class StructuralCatalog(StructuralBase):
@@ -62,11 +62,11 @@ class StructuralCatalog(StructuralBase):
 
 
 @action
-class StructuralGroupCatalog:
-    pricing: Pricing
+class StructuralGroupCatalogService:
+    pricing: PricingService
 
     def __init__(self) -> None:
-        self.pricing = Pricing()
+        self.pricing = PricingService()
 
     @classmethod
     def __help__(cls) -> str:
@@ -92,12 +92,12 @@ async def test_nested_and_concurrent_facade_methods_use_owned_settings() -> (
 
 
 @pytest.mark.parametrize(
-    "facade_type", [Catalog, StructuralCatalog, StructuralGroupCatalog]
+    "facade_type", [Catalog, StructuralCatalog, StructuralGroupCatalogService]
 )
 async def test_two_boot_hosts_keep_distinct_facade_method_settings(
     facade_type: type[Catalog]
     | type[StructuralCatalog]
-    | type[StructuralGroupCatalog],
+    | type[StructuralGroupCatalogService],
 ) -> None:
     both_ready = asyncio.Event()
     results: list[str] = []
@@ -151,10 +151,10 @@ async def test_bound_facade_method_can_be_injected_in_another_module(
 
 
 @pytest.mark.parametrize(
-    "facade_type", [StructuralCatalog, StructuralGroupCatalog]
+    "facade_type", [StructuralCatalog, StructuralGroupCatalogService]
 )
 async def test_structural_facade_uses_activation_without_inheriting_facade(
-    facade_type: type[StructuralCatalog] | type[StructuralGroupCatalog],
+    facade_type: type[StructuralCatalog] | type[StructuralGroupCatalogService],
 ) -> None:
     async with Module(facade_type, Settings(label="structural")) as facade:
         saved = facade.pricing.price
@@ -182,13 +182,13 @@ async def test_slotted_structural_facade_exposes_an_action_group() -> None:
         label: str = "default"
 
     @action
-    class SlottedPricing:
+    class SlottedPricingService:
         async def price(self, settings: SlottedSettings = Depends()) -> str:
             return settings.label
 
     class SlottedFacade:
         __slots__ = ()
-        pricing: SlottedPricing = SlottedPricing()
+        pricing: SlottedPricingService = SlottedPricingService()
 
         @classmethod
         def __help__(cls) -> str:
@@ -213,14 +213,14 @@ async def test_plain_structural_facade_does_not_need_action_ownership() -> None:
 async def test_static_action_uses_its_module_settings() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         @action
         @staticmethod
         async def label(settings: Settings = Depends()) -> str:
             return settings.label
 
     class Catalog(Facade):
-        group: Group
+        group: GroupService
 
     class Archive(Catalog):
         pass

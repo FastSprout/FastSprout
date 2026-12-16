@@ -34,17 +34,17 @@ async def test_resource_field_uses_its_module_scope(  # noqa: C901
             current = inject_depends.resolve(Depends(), Settings)
             seen.append((current.increment, sys.exception()))
 
-    class Pricing(Service):
+    class PricingService(Service):
         value: int = Depends(provide)
 
         async def price(self) -> int:
             return self.value
 
     class Catalog(Facade):
-        pricing: Pricing
+        pricing: PricingService
 
         def __init__(self) -> None:
-            self.pricing = Pricing()
+            self.pricing = PricingService()
 
     async with Module(Catalog, Settings(increment=7)) as catalog:
 

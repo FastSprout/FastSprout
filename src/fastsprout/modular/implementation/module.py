@@ -26,6 +26,18 @@ class InactiveModuleError(FastSproutError, RuntimeError):
     """The module is not active in this context."""
 
 
+class NamespaceModule[SettingsT: BaseSettings | type[BaseSettings]]:
+    def __init__(
+        self,
+        namespace: str,
+        settings: SettingsT | None,
+        configure: Callable[[DependencyInjector], None] | None,
+    ) -> None:
+        self.namespace = namespace
+        self.settings = settings
+        self.configure = configure
+
+
 class Module(Generic[FacadeT, SettingsT]):
     """Declare and open a module's local facade."""
 
@@ -42,6 +54,16 @@ class Module(Generic[FacadeT, SettingsT]):
         self.activations: ContextVar[list[AsyncExitStack] | None] = ContextVar(
             "fastsprout_module_activations", default=None
         )
+
+    @staticmethod
+    def from_namespace[S: BaseSettings | type[BaseSettings]](
+        namespace: str,
+        settings: S | None = None,
+        *,
+        configure: Callable[[DependencyInjector], None] | None = None,
+    ) -> NamespaceModule[S]:
+        """Run interface declarations owned by a Python module."""
+        return NamespaceModule(namespace, settings, configure)
 
     async def __aenter__(self) -> FacadeT:
         injector = DependencyInjector()

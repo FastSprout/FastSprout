@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
 
 @action
-class StartupGroup:
+class StartupGroupService:
     __slots__ = ()
 
     async def read(self, settings: Settings = Depends()) -> str:
@@ -52,13 +52,13 @@ class Adapter:
         self.modules += modules
 
     async def __call__(self, host: Hostable) -> None:
-        self.value = await StartupGroup().read()
+        self.value = await StartupGroupService().read()
 
 
 async def create_public() -> Public:
     adapter = Adapter()
     await Boot(adapter).run()
-    value = await StartupGroup().read()
+    value = await StartupGroupService().read()
     independent = DependencyInjector()
     independent.dependency_providers[Settings] = lambda: Settings(value="own")
     settings = independent.resolve(DependsClass(Settings), Settings)
@@ -93,7 +93,7 @@ class TestStartupActions:
                 failures.append(str(error))
                 raise
             finally:
-                values.append(await StartupGroup().read())
+                values.append(await StartupGroupService().read())
 
         class ResourcePublic(Facade):
             def __init__(self, value: str = Depends(resource)) -> None:
@@ -123,7 +123,7 @@ class TestStartupActions:
             try:
                 yield "resource"
             finally:
-                values.append(await StartupGroup().read())
+                values.append(await StartupGroupService().read())
 
         class Inner(Facade):
             def __init__(self, value: str = Depends(resource)) -> None:
@@ -135,7 +135,7 @@ class TestStartupActions:
         async def create() -> Outer:
             async with Module(Inner, Settings(value="inner")):
                 pass
-            values.append(await StartupGroup().read())
+            values.append(await StartupGroupService().read())
             return Outer()
 
         def bind(injector: DependencyInjector) -> None:
@@ -156,7 +156,7 @@ class TestStartupActions:
             try:
                 yield "resource"
             except FastSproutError:
-                values.append(await StartupGroup().read())
+                values.append(await StartupGroupService().read())
 
         class ResourcePublic(Facade):
             def __init__(self, value: str = Depends(resource)) -> None:
@@ -178,7 +178,7 @@ class TestStartupActions:
             try:
                 yield "resource"
             except asyncio.CancelledError:
-                values.append(await StartupGroup().read())
+                values.append(await StartupGroupService().read())
                 raise
 
         class ResourcePublic(Facade):
@@ -221,7 +221,7 @@ class TestStartupActions:
         assert (first.value, second.value) == values
         assert first.independent == second.independent == "own"
         assert first.adapter == second.adapter == "global"
-        assert await StartupGroup().read() == "global"
+        assert await StartupGroupService().read() == "global"
 
     async def test_started_tasks_use_providers_only_while_module_is_open(
         self,
@@ -231,7 +231,7 @@ class TestStartupActions:
 
         async def read_after(event: asyncio.Event) -> str:
             await event.wait()
-            return await StartupGroup().read()
+            return await StartupGroupService().read()
 
         async def create() -> DeferredPublic:
             return DeferredPublic(
@@ -263,7 +263,7 @@ class TestStartupActions:
 
         async def read_after() -> str:
             await release.wait()
-            return await StartupGroup().read()
+            return await StartupGroupService().read()
 
         async def create() -> DeferredPublic:
             nonlocal task

@@ -16,10 +16,12 @@ from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
 from ..declaration import BoundAction, Operation, OperationBinding
 from .callable import original_function
+from .metadata import packaged_documentation
 
 __all__ = [
     "ActionContract",
     "action_contract",
+    "group_name",
     "publish_signature",
     "stream_item_type",
 ]
@@ -75,12 +77,23 @@ def stream_item_type(source: object, result: object) -> object:
     return type(None) if item is None else item
 
 
-def action_description(original: object) -> str | None:
+def action_description(
+    original: object, metadata_kind: str | None
+) -> str | None:
     if type(original) is partial and "__doc__" not in vars(original):
         original = original_function(original)
         if original is None:
             return None
-    return original.__doc__
+    description = original.__doc__
+    if description is not None or metadata_kind is None:
+        return description
+    function = original_function(original)
+    if function is None:
+        return None
+    packaged = packaged_documentation(
+        function, metadata_kind, section="descriptions"
+    )
+    return packaged if isinstance(packaged, str) else None
 
 
 def inspect_action(
@@ -113,11 +126,17 @@ def inspect_action(
         ) from error
 
 
+def group_name(name: str) -> str:
+    name = to_snake(name)
+    return name.removesuffix("_service") or name
+
+
 def action_contract(
     action: BoundAction,
     *,
     expose: abc.Callable[[object], bool] | None = None,
     prepare: abc.Callable[[inspect.Parameter], inspect.Parameter] = lambda p: p,
+    metadata_kind: str | None = None,
 ) -> ActionContract:
     native_action = action.action
     source = (
@@ -137,7 +156,7 @@ def action_contract(
             parameters.append(parameter)
         if marker is None:
             inputs.append(parameter)
-    groups = tuple(to_snake(group.name) for group in action.groups)
+    groups = tuple(group_name(group.name) for group in action.groups)
     name = to_snake(action.name)
     keep_name = len(groups) != 1 or action.groups[-1].members > 1
     hierarchy = (*groups, name) if keep_name else groups
@@ -151,9 +170,9 @@ def action_contract(
     )
     return ActionContract(
         name,
-        action_description(original),
+        action_description(original, metadata_kind),
         native.replace(parameters=parameters, return_annotation=result),
-        hierarchy,
+        tuple(segment.replace("_", "-") for segment in hierarchy),
         operation,
         inputs[0] if inputs and len(groups) < 2 else None,
         stream_item_type(original, result),

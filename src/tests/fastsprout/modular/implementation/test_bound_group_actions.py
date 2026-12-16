@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
 
 @action
-class Labels:
+class LabelsService:
     async def read(self, settings: Settings = Depends()) -> str:
         return settings.label
 
@@ -39,7 +39,7 @@ class Labels:
 async def test_bound_group_actions_use_and_keep_module_ownership(
     wrapped: bool,
 ) -> None:
-    group = Labels()
+    group = LabelsService()
 
     class Catalog(Facade):
         read: Callable[[], Awaitable[str]] = group.read
@@ -64,7 +64,7 @@ async def test_bound_group_actions_use_and_keep_module_ownership(
 
 
 async def test_failed_activation_releases_bound_group_action() -> None:
-    first_group, second_group = Labels(), Labels()
+    first_group, second_group = LabelsService(), LabelsService()
 
     class Owner(Facade):
         read: Callable[[], Awaitable[str]] = second_group.read
@@ -86,7 +86,7 @@ async def test_failed_activation_releases_bound_group_action() -> None:
 
 @pytest.mark.parametrize("wrapped", [False, True])
 async def test_bound_stream_owns_its_group(wrapped: bool) -> None:
-    group = Labels()
+    group = LabelsService()
 
     class Catalog(Facade):
         stream: Callable[[], AsyncGenerator[str, None]] = group.stream
@@ -108,7 +108,7 @@ async def test_bound_stream_owns_its_group(wrapped: bool) -> None:
 
 @pytest.mark.parametrize("wrapped", [False, True])
 async def test_bound_sync_action_owns_its_group(wrapped: bool) -> None:
-    group = Labels()
+    group = LabelsService()
 
     class Catalog(Facade):
         read: Callable[[], str] = group.read_sync
@@ -129,7 +129,7 @@ async def test_bound_sync_action_owns_its_group(wrapped: bool) -> None:
 
 
 async def test_wrapped_group_action_keeps_ownership() -> None:
-    group = Labels()
+    group = LabelsService()
     original = group.read
 
     @action
@@ -162,14 +162,14 @@ async def test_group_data_is_not_inspected_as_an_action() -> None:
             pytest.fail("Ordinary data was inspected as a wrapper")
 
     @action
-    class Group:
+    class GroupService:
         def __init__(self) -> None:
             self.data = Data()
 
         async def read(self) -> str:
             return "ok"
 
-    group = Group()
+    group = GroupService()
 
     class Catalog(Facade):
         read: Callable[[], Awaitable[str]] = group.read

@@ -25,7 +25,7 @@ declare_action(SyncReader, Binding())
 
 
 @action
-class SyncConsumer:
+class SyncConsumerService:
     async def read(
         self, result: tuple[int, str] = Depends(SyncReader.read)
     ) -> tuple[int, str]:
@@ -36,7 +36,7 @@ async def test_sync_method_dependency_from_another_group() -> None:
     # given
     class PublicConsumer(Facade):
         reader: SyncReader
-        consumer: SyncConsumer
+        consumer: SyncConsumerService
 
     # when
     async with Module(PublicConsumer, Settings(value="owned")) as public:
@@ -73,7 +73,7 @@ async def test_sync_method_dependency_from_sync_group() -> None:
 async def test_sync_method_dependency_reuses_invocation_cache() -> None:
     # given
     @action
-    class DoubleConsumer:
+    class DoubleConsumerService:
         async def read(
             self,
             first: tuple[int, str] = Depends(SyncReader.read),
@@ -83,7 +83,7 @@ async def test_sync_method_dependency_reuses_invocation_cache() -> None:
 
     class PublicConsumer(Facade):
         reader: SyncReader
-        consumer: DoubleConsumer
+        consumer: DoubleConsumerService
 
     # when
     async with Module(PublicConsumer) as public:
@@ -104,7 +104,7 @@ async def test_sync_method_dependency_preserves_declaring_group_on_inheritance()
 
     class PublicConsumer(Facade):
         reader: SyncReader
-        consumer: SyncConsumer
+        consumer: SyncConsumerService
 
     # when
     async with Module(PublicConsumer, Settings(value="owned")) as public:
@@ -119,7 +119,7 @@ async def test_sync_method_dependency_rejects_multiple_groups() -> None:
     class PublicConsumer(Facade):
         first: SyncReader = SyncReader()
         second: SyncReader = SyncReader()
-        consumer: SyncConsumer
+        consumer: SyncConsumerService
 
     # when
     async with Module(PublicConsumer) as public:
@@ -138,7 +138,7 @@ async def test_sync_method_dependency_honors_a_provider(registry: str) -> None:
     class PublicConsumer(Facade):
         first: SyncReader = SyncReader()
         second: SyncReader = SyncReader()
-        consumer: SyncConsumer
+        consumer: SyncConsumerService
 
     def configure(injector: DependencyInjector) -> None:
         getattr(injector, registry)[SyncReader] = lambda: replacement
@@ -160,7 +160,7 @@ async def test_sync_method_metadata_does_not_replace_another_function() -> None:
     vars(alternate)["__signature__"] = Signature()
 
     @action
-    class ConsumerWithAlternate:
+    class ConsumerWithAlternateService:
         async def read(
             self, result: tuple[int, str] = Depends(alternate)
         ) -> tuple[int, str]:
@@ -168,7 +168,7 @@ async def test_sync_method_metadata_does_not_replace_another_function() -> None:
 
     class PublicConsumer(Facade):
         reader: SyncReader
-        consumer: ConsumerWithAlternate
+        consumer: ConsumerWithAlternateService
 
     # when
     async with Module(PublicConsumer) as public:

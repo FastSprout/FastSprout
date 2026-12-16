@@ -1,12 +1,10 @@
 """Construct a facade using its module settings and native injector."""
 
-from asyncio import CancelledError
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import (
-    AbstractAsyncContextManager,
-    AbstractContextManager,
     AsyncExitStack,
     ExitStack,
+    asynccontextmanager,
 )
 from contextvars import ContextVar
 from inspect import isawaitable, iscoroutine
@@ -26,7 +24,6 @@ from fastsprout.core.depends.providers import (
     unbind_group_provider,
 )
 from fastsprout.core.depends.scope import (
-    InvocationResources,
     dependency_resources,
     invocation_scope,
     separate_invocations,
@@ -45,8 +42,14 @@ from .ownership import (
     declared_fields,
     has_native_receiver,
 )
+from .resources import ModuleResources
 
-__all__ = ["ensure_module_inactive", "open_facade", "validate_configuration"]
+__all__ = [
+    "ensure_module_inactive",
+    "module_scope",
+    "open_facade",
+    "validate_configuration",
+]
 
 
 active_modules: ContextVar[tuple[list[type[Facadeable]], ...]] = ContextVar(
@@ -69,71 +72,6 @@ def register_activation(
     entry: list[type[Facadeable]] = [facade]
     active_modules.set((*active, entry))
     resources.callback(entry.clear)
-
-
-class ModuleResources(InvocationResources):
-    ready = False
-    closed = False
-
-    def __init__(self, *, suppress_errors: bool) -> None:
-        super().__init__()
-        self.suppress_errors = suppress_errors
-
-    def can_suppress(self, error: BaseException | None) -> bool:
-        return (
-            self.ready
-            and self.suppress_errors
-            and not isinstance(error, CancelledError)
-            and not (
-                isinstance(error, BaseExceptionGroup)
-                and error.subgroup(CancelledError) is not None
-            )
-        )
-
-    def check_open(self) -> None:
-        if self.closed:
-            raise FastSproutError(
-                "Cannot acquire a resource after its module has closed"
-            )
-
-    async def enter_async_context[T](
-        self, cm: AbstractAsyncContextManager[T]
-    ) -> T:
-        self.check_open()
-        stack = AsyncExitStack()
-        value = await stack.enter_async_context(cm)
-        try:
-            self.check_open()
-        except FastSproutError as error:
-            await stack.__aexit__(type(error), error, error.__traceback__)
-            raise
-
-        async def close(
-            exc_type: type[BaseException] | None,
-            exc: BaseException | None,
-            traceback: TracebackType | None,
-        ) -> bool | None:
-            suppressed = await stack.__aexit__(exc_type, exc, traceback)
-            return suppressed and self.can_suppress(exc)
-
-        self.push_async_exit(close)
-        return value
-
-    def enter_context[T](self, cm: AbstractContextManager[T]) -> T:
-        self.check_open()
-        stack = ExitStack()
-        value = stack.enter_context(cm)
-
-        def close(
-            exc_type: type[BaseException] | None,
-            exc: BaseException | None,
-            traceback: TracebackType | None,
-        ) -> bool | None:
-            suppressed = stack.__exit__(exc_type, exc, traceback)
-            return suppressed and self.can_suppress(exc)
-
-        self.push(close)
-        return value
 
 
 def validate_configuration(settings: object, configure: object) -> None:
@@ -217,20 +155,18 @@ def configure_module(
         )
 
 
-async def open_facade[F: Facadeable, S: BaseSettings](
-    module: Moduleable[F, S],
+@asynccontextmanager
+async def module_scope(
+    settings: BaseSettings | type[BaseSettings] | None,
+    configure: Callable[[DependencyInjector], None] | None,
     injector: DependencyInjector,
     resources: AsyncExitStack,
     *,
-    suppress_errors: bool = True,
-) -> F:
-    settings, configure = module.settings, module.configure
+    suppress_errors: bool,
+) -> AsyncIterator[ModuleProvider]:
     validate_configuration(settings, configure)
-    register_activation(module.facade, resources)
     settings = load_settings(settings)
     module_resources = ModuleResources(suppress_errors=suppress_errors)
-    binding = ExitStack()
-    resources.callback(binding.close)
     with (
         provider_scope(injector, module_resources) as provider,
         invocation_scope(isolate=True),
@@ -260,20 +196,42 @@ async def open_facade[F: Facadeable, S: BaseSettings](
             register_settings(settings, injector)
             if configure is not None:
                 configure_module(configure, injector)
-            facade = await injector.aresolve(
-                DependsClass(module.facade), module.facade
-            )
-            if not isinstance(facade, module.facade):
-                raise FastSproutError(
-                    f"Module provider for {module.facade.__qualname__} "
-                    f"returned {type(facade).__qualname__}"
-                )
-            prepare_facade_members(type(facade))
-            validate_facade_actions(type(facade))
-            await resolve_facade_fields(facade, injector)
-            bind_facade_providers(facade, provider)
+            yield provider
         finally:
             dependency_resources.reset(token)
+    module_resources.ready = True
+
+
+async def open_facade[F: Facadeable, S: BaseSettings](
+    module: Moduleable[F, S],
+    injector: DependencyInjector,
+    resources: AsyncExitStack,
+    *,
+    suppress_errors: bool = True,
+) -> F:
+    settings, configure = module.settings, module.configure
+    register_activation(module.facade, resources)
+    binding = ExitStack()
+    resources.callback(binding.close)
+    async with module_scope(
+        settings,
+        configure,
+        injector,
+        resources,
+        suppress_errors=suppress_errors,
+    ) as provider:
+        facade = await injector.aresolve(
+            DependsClass(module.facade), module.facade
+        )
+        if not isinstance(facade, module.facade):
+            raise FastSproutError(
+                f"Module provider for {module.facade.__qualname__} "
+                f"returned {type(facade).__qualname__}"
+            )
+        prepare_facade_members(type(facade))
+        validate_facade_actions(type(facade))
+        await resolve_facade_fields(facade, injector)
+        bind_facade_providers(facade, provider)
     overrides = injector.dependency_overrides
     declaration = module.facade
     if (previous := overrides.get(declaration)) is None:
@@ -281,5 +239,4 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     else:
         binding.callback(overrides.__setitem__, declaration, previous)
     overrides[declaration] = lambda: facade
-    module_resources.ready = True
     return facade

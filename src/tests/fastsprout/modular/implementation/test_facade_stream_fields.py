@@ -279,7 +279,7 @@ def test_facade_stream_preparation_ignores_unrelated_members() -> None:
 async def test_late_static_group_stream_keeps_its_interface_binding() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         pass
 
     async def values() -> AsyncIterator[int]:
@@ -287,11 +287,11 @@ async def test_late_static_group_stream_keeps_its_interface_binding() -> None:
 
     binding = Binding()
     stream = declare_action(values, binding)
-    type.__setattr__(Group, "rows", staticmethod(stream))
-    declare_action(Group, Binding())
+    type.__setattr__(GroupService, "rows", staticmethod(stream))
+    declare_action(GroupService, Binding())
 
     # when
-    declared = tuple(bindings(vars(Group)["rows"]))
+    declared = tuple(bindings(vars(GroupService)["rows"]))
 
     # then
     assert declared == (binding,)

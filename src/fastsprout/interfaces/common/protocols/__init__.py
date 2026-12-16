@@ -1,4 +1,4 @@
-"""Structural contracts for interfaces."""
+"""Structural contracts for action-based transports."""
 
 from .adapterable import ActionAdapterable, ActionScopeable
 from .selectionable import ModuleSelectionable

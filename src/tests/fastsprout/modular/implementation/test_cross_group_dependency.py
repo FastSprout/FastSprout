@@ -8,13 +8,18 @@ from fastsprout.actions import action
 from fastsprout.core import DependencyInjector, Depends, FastSproutError
 from fastsprout.modular import Facade, Module
 
-from .test_group_method_dependency import Items, Reader, Settings, events
+from .test_group_method_dependency import (
+    ItemsService,
+    ReaderService,
+    Settings,
+    events,
+)
 
 
 @action
-class Consumer:
+class ConsumerService:
     async def read(
-        self, result: tuple[int, str] = Depends(Reader.read)
+        self, result: tuple[int, str] = Depends(ReaderService.read)
     ) -> tuple[int, str]:
         return result
 
@@ -24,8 +29,8 @@ async def test_method_dependency_from_another_group_uses_exposed_group() -> (
 ):
     # given
     class PublicConsumer(Facade):
-        reader: Reader
-        consumer: Consumer
+        reader: ReaderService
+        consumer: ConsumerService
 
     # when
     async with Module(PublicConsumer, Settings(value="owned")) as public:
@@ -38,9 +43,9 @@ async def test_method_dependency_from_another_group_uses_exposed_group() -> (
 async def test_method_dependency_rejects_multiple_exposed_receivers() -> None:
     # given
     class PublicConsumer(Facade):
-        first: Reader = Reader()
-        second: Reader = Reader()
-        consumer: Consumer
+        first: ReaderService = ReaderService()
+        second: ReaderService = ReaderService()
+        consumer: ConsumerService
 
     # when
     async with Module(PublicConsumer) as public:
@@ -55,15 +60,15 @@ async def test_method_dependency_honors_an_explicit_provider(
     registry: str,
 ) -> None:
     # given
-    replacement = Reader()
+    replacement = ReaderService()
 
     class PublicConsumer(Facade):
-        first: Reader = Reader()
-        second: Reader = Reader()
-        consumer: Consumer
+        first: ReaderService = ReaderService()
+        second: ReaderService = ReaderService()
+        consumer: ConsumerService
 
     def configure(injector: DependencyInjector) -> None:
-        getattr(injector, registry)[Reader] = lambda: replacement
+        getattr(injector, registry)[ReaderService] = lambda: replacement
 
     # when
     async with Module(PublicConsumer, configure=configure) as public:
@@ -75,12 +80,12 @@ async def test_method_dependency_honors_an_explicit_provider(
 
 async def test_method_dependency_treats_group_aliases_as_one_receiver() -> None:
     # given
-    reader = Reader()
+    reader = ReaderService()
 
     class PublicConsumer(Facade):
-        first: Reader = reader
-        second: Reader = reader
-        consumer: Consumer
+        first: ReaderService = reader
+        second: ReaderService = reader
+        consumer: ConsumerService
 
     # when
     async with Module(PublicConsumer) as public:
@@ -93,12 +98,12 @@ async def test_method_dependency_treats_group_aliases_as_one_receiver() -> None:
 async def test_cross_group_dependencies_stay_in_their_module() -> None:
     # given
     class Left(Facade):
-        reader: Reader = Reader()
-        consumer: Consumer = Consumer()
+        reader: ReaderService = ReaderService()
+        consumer: ConsumerService = ConsumerService()
 
     class Right(Facade):
-        reader: Reader = Reader()
-        consumer: Consumer = Consumer()
+        reader: ReaderService = ReaderService()
+        consumer: ConsumerService = ConsumerService()
 
     # when
     async with (
@@ -115,11 +120,11 @@ async def test_cross_group_dependencies_stay_in_their_module() -> None:
 
 
 @action
-class ItemConsumer:
+class ItemConsumerService:
     async def read(
         self,
-        first: tuple[int, int] = Depends(Items.read),
-        second: tuple[int, int] = Depends(Items.read),
+        first: tuple[int, int] = Depends(ItemsService.read),
+        second: tuple[int, int] = Depends(ItemsService.read),
     ) -> tuple[tuple[int, int], tuple[int, int]]:
         return first, second
 
@@ -129,8 +134,8 @@ async def test_cross_group_dependency_preserves_invocation_cache() -> None:
     events.clear()
 
     class Inventory(Facade):
-        items: Items
-        consumer: ItemConsumer
+        items: ItemsService
+        consumer: ItemConsumerService
 
     # when
     async with Module(Inventory) as inventory:

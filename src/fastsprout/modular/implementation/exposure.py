@@ -1,23 +1,30 @@
 """Select the native actions exposed through an active public facade."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from functools import cache
 from importlib.metadata import Distribution
 from inspect import getattr_static, getfile
 from pathlib import Path
 from tomllib import load
+from types import ModuleType
 from typing import TypeGuard
 
 from packaging.version import InvalidVersion, Version
 
 from fastsprout.actions.action import Action, FunctionAction
+from fastsprout.actions.action.decorator_action import ActionGroupDependency
 from fastsprout.actions.service import DataS
+from fastsprout.core.action import CallableActionable
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
 )
-from fastsprout.core.depends.providers import group_provider
-from fastsprout.core.depends.stream.action import StaticStreamAction
+from fastsprout.core.depends.providers import (
+    group_provider,
+)
+from fastsprout.core.depends.stream.action import (
+    StaticStreamAction,
+)
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import (
     ActionGroup,
@@ -25,20 +32,28 @@ from fastsprout.interfaces.common import (
     BoundAction,
     bindings,
 )
+from fastsprout.interfaces.common.declaration import GroupActionBinding
 
 from ..protocols import Facadeable
 from .ownership import (
     bind_public_member,
     class_members,
     declared_fields,
+    facade_annotations,
     is_native_group,
     is_typed_property,
 )
 
-__all__ = ["public_actions"]
+__all__ = [
+    "action_bindings",
+    "actions",
+    "is_declared_action",
+    "module_major",
+    "public_actions",
+]
 
 
-def source_version(facade: type[Facadeable]) -> object:
+def source_version(facade: type[Facadeable] | ModuleType) -> object:
     try:
         source = Path(getfile(facade)).resolve()
     except (OSError, TypeError):
@@ -57,8 +72,13 @@ def source_version(facade: type[Facadeable]) -> object:
 
 
 def module_major(
-    facade: type[Facadeable], distribution: Distribution | None
+    facade: type[Facadeable] | ModuleType, distribution: Distribution | None
 ) -> int | None:
+    name = (
+        facade.__name__
+        if isinstance(facade, ModuleType)
+        else facade.__qualname__
+    )
     try:
         version = (
             source_version(facade)
@@ -70,14 +90,17 @@ def module_major(
         if isinstance(version, str):
             return Version(version).major
     except (InvalidVersion, UnicodeDecodeError) as error:
-        raise FastSproutError(
-            f"Invalid module version for {facade.__qualname__}"
-        ) from error
-    raise FastSproutError(f"Invalid module version for {facade.__qualname__}")
+        raise FastSproutError(f"Invalid module version for {name}") from error
+    raise FastSproutError(f"Invalid module version for {name}")
 
 
 def members(owner: object) -> Iterator[tuple[str, object]]:
     names = declared_fields(owner)
+    annotations = {
+        name: annotation
+        for base in reversed(type(owner).__mro__)
+        for name, annotation in facade_annotations(base).items()
+    }
     names.update(
         dict.fromkeys(
             name
@@ -88,21 +111,50 @@ def members(owner: object) -> Iterator[tuple[str, object]]:
                 or is_dependency_stream(value)
                 or is_sync_action(value)
                 or is_typed_property(value)
+                or is_declared_action(value)
             )
         )
     )
     for name in names:
-        if not name.startswith("_"):
+        if not name.startswith("_") and not (
+            annotations.get(name, object()) in (None, type(None), "None")
+            and isinstance(
+                getattr_static(owner, name, None), ActionGroupDependency
+            )
+        ):
             yield name, getattr(owner, name, None)
+
+
+def action_bindings(
+    action: CallableActionable[..., object], *sources: object
+) -> Iterator[Binding]:
+    return bindings(
+        *sources,
+        action,
+        action.__call__,
+        getattr_static(action, "__call__", None),
+    )
+
+
+def is_declared_action(
+    value: object,
+) -> TypeGuard[CallableActionable[..., object]]:
+    return (
+        callable(value)
+        and not isinstance(value, type)
+        and not is_native_group(value)
+        and next(action_bindings(value), None) is not None
+    )
 
 
 def is_native_action(
     member: object, owner: object, name: str
-) -> TypeGuard[Callable[..., object]]:
+) -> TypeGuard[CallableActionable[..., object]]:
     if (
         isinstance(member, FunctionAction | Action)
         or is_dependency_stream(member)
         or is_sync_action(member)
+        or is_declared_action(member)
     ):
         return True
     # DataS guards configured operations with a callable that wraps the action.
@@ -146,6 +198,22 @@ def group_path(
     )
 
 
+def generated_actions(
+    owner: object,
+    groups: tuple[ActionGroup, ...],
+    declared: tuple[Binding, ...],
+    group_bindings: tuple[Binding, ...],
+) -> Iterator[BoundAction]:
+    factories = dict.fromkeys(
+        binding
+        for binding in declared
+        if isinstance(binding, GroupActionBinding)
+    )
+    for binding in factories:
+        for generated in binding.bind(owner, groups):
+            yield generated._replace(group_bindings=group_bindings)
+
+
 def actions(
     owner: object,
     groups: tuple[ActionGroup, ...] = (),
@@ -158,7 +226,9 @@ def actions(
         )
     children = native_members(owner)
     groups = group_path(owner, children, groups)
-    group_bindings = (*bindings(type(owner)), *group_bindings)
+    declared = tuple(bindings(type(owner)))
+    group_bindings = (*declared, *group_bindings)
+    yield from generated_actions(owner, groups, declared, group_bindings)
     for name, member in children:
         if is_native_action(member, owner, name):
             source = (
@@ -167,9 +237,7 @@ def actions(
                 else owner
             )
             metadata = tuple(
-                bindings(
-                    getattr_static(source, name, None), member, member.__call__
-                )
+                action_bindings(member, getattr_static(source, name, None))
             )
             yield BoundAction(member, name, groups, metadata, group_bindings)
         else:
@@ -189,5 +257,11 @@ def public_actions(
     def major() -> int | None:
         return module_major(declared_facade, distribution)
 
+    facade_name = declared_facade.__name__
+    name = (
+        distribution.name
+        if distribution is not None
+        else facade_name.removesuffix("Facade") or facade_name
+    )
     for action in actions(facade):
-        yield action._replace(read_module_major=major)
+        yield action._replace(read_module_major=major, module_name=name)

@@ -7,7 +7,7 @@ from fastsprout.core import Depends
 async def test_local_method_dependency_supports_an_aliased_method() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         async def original(self) -> int:
             return id(self)
 
@@ -18,7 +18,7 @@ async def test_local_method_dependency_supports_an_aliased_method() -> None:
 
         del original
 
-    group = Group()
+    group = GroupService()
 
     # when
     result = await group.read()
@@ -30,7 +30,7 @@ async def test_local_method_dependency_supports_an_aliased_method() -> None:
 async def test_unrelated_wrapping_cycle_does_not_hide_local_method() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         async def unrelated(self) -> None:
             pass
 
@@ -40,9 +40,9 @@ async def test_unrelated_wrapping_cycle_does_not_hide_local_method() -> None:
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
-    unrelated = vars(Group)["unrelated"].__wrapped__
+    unrelated = vars(GroupService)["unrelated"].__wrapped__
     unrelated.__wrapped__ = unrelated
-    group = Group()
+    group = GroupService()
 
     # when
     result = await group.read()
@@ -58,7 +58,7 @@ async def test_callable_field_without_descriptor_is_ignored() -> None:
             return 0
 
     @action
-    class Group:
+    class GroupService:
         unrelated = Callback()
 
         async def identify(self) -> int:
@@ -67,7 +67,7 @@ async def test_callable_field_without_descriptor_is_ignored() -> None:
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
-    group = Group()
+    group = GroupService()
 
     # when
     result = await group.read()

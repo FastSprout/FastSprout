@@ -2,7 +2,10 @@
 
 from functools import wraps
 
+import pytest
+
 from fastsprout.actions import action
+from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common import Binding, bindings, declare
 
 
@@ -97,3 +100,31 @@ def test_bound_action_counts_copied_declarations_once() -> None:
     # then
     assert metadata == [method, query]
     assert repeated == [query, method, query]
+
+
+def test_declaration_rejects_non_callable_targets() -> None:
+    # given
+    target = object()
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        declare(target, Binding())
+
+    # then
+    assert str(error.value) == "Expected a callable action, got object"
+
+
+def test_declaration_reports_unwritable_metadata() -> None:
+    # given
+    class ReadOnlyAction:
+        __slots__ = ()
+
+        def __call__(self) -> int:
+            return 1
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        declare(ReadOnlyAction(), Binding())
+
+    # then
+    assert str(error.value) == "Cannot declare an interface on ReadOnlyAction"

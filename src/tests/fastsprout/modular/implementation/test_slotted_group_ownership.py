@@ -13,14 +13,14 @@ async def test_slotted_group_uses_module_settings() -> None:
         label: str = "default"
 
     @action
-    class Labels:
+    class LabelsService:
         __slots__ = ()
 
         async def read(self, settings: Settings = Depends()) -> str:
             return settings.label
 
     class Catalog(Facade):
-        labels: Labels = Labels()
+        labels: LabelsService = LabelsService()
 
     try:
         async with Module(Catalog, Settings(label="catalog")) as catalog:

@@ -40,7 +40,7 @@ class Record(BaseEntity[int]):
     pass
 
 
-class Labels(Service):
+class LabelsService(Service):
     def __init__(self, settings: Settings = Depends()) -> None:
         super().__init__()
         self.initial = settings
@@ -50,7 +50,7 @@ class Labels(Service):
         return settings
 
 
-class Records(DataS[Record]):
+class RecordsService(DataS[Record]):
     def __init__(self, settings: Settings = Depends()) -> None:
         super().__init__()
         self.initial = settings
@@ -61,8 +61,8 @@ class Records(DataS[Record]):
 
 
 class Catalog(Facade):
-    labels: Labels
-    records: Records
+    labels: LabelsService
+    records: RecordsService
 
 
 async def test_subclass_settings_resolve_as_the_declared_type() -> None:

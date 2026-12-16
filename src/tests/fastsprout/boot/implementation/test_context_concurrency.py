@@ -50,7 +50,7 @@ existing: Request = Context()
 
 
 @action
-class CatalogActions:
+class CatalogActionsService:
     async def read(
         self, request: Request = existing, name: str = catalog_name
     ) -> Request:
@@ -64,12 +64,12 @@ async def catalog_read(request: Request = existing) -> Request:
 
 
 class CatalogFacade(Facade):
-    actions: CatalogActions
+    actions: CatalogActionsService
     read = catalog_read
 
     def __init__(self, settings: CatalogSettings = catalog_settings) -> None:
         self.settings = settings
-        self.actions = CatalogActions()
+        self.actions = CatalogActionsService()
 
 
 async def resource(
@@ -91,7 +91,7 @@ provided: Request = Context(resource)
 
 
 @action
-class OrderActions:
+class OrderActionsService:
     def __init__(self, catalog: CatalogFacade) -> None:
         self.catalog = catalog
 
@@ -138,7 +138,7 @@ async def orders_execute(
 
 
 class OrdersFacade(Facade):
-    actions: OrderActions
+    actions: OrderActionsService
     execute = orders_execute
 
     def __init__(
@@ -148,7 +148,8 @@ class OrdersFacade(Facade):
     ) -> None:
         self.catalog = catalog
         self.settings = settings
-        self.actions = OrderActions(catalog)
+        self.actions = OrderActionsService(catalog)
+
 
 catalog_module = Module(CatalogFacade, CatalogSettings())
 orders_module = Module(OrdersFacade, OrderSettings(name="default"))
@@ -215,8 +216,14 @@ async def test_context_isolated_across_requests_and_hosts(
 
     async with asyncio.timeout(3):
         await asyncio.gather(*(host.run() for host in hosts))
-        assert {root.label for root, _ in first.results} == {"first-1", "first-2"}
-        assert {root.label for root, _ in second.results} == {"second-1", "second-2"}
+        assert {root.label for root, _ in first.results} == {
+            "first-1",
+            "first-2",
+        }
+        assert {root.label for root, _ in second.results} == {
+            "second-1",
+            "second-2",
+        }
         initial = [
             pair for adapter in (first, second) for pair in adapter.results
         ]
@@ -228,7 +235,10 @@ async def test_context_isolated_across_requests_and_hosts(
     ]
     labels = {"first-1", "first-2", "second-1", "second-2"}
     assert {root.label for root, _ in first.results} == {"first-1", "first-2"}
-    assert {root.label for root, _ in second.results} == {"second-1", "second-2"}
+    assert {root.label for root, _ in second.results} == {
+        "second-1",
+        "second-2",
+    }
     assert all(root is nested for root, nested in results)
     assert len({id(root) for root, nested in results}) == 8
     assert first.facade is not None and second.facade is not None

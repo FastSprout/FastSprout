@@ -63,7 +63,9 @@ async def test_class_action_uses_its_module_settings(
 
         class Consumer(Facade):
             direct: Callable[[], Awaitable[tuple[str, str]]] = read_direct
-            injected: Callable[[Label], Awaitable[tuple[str, str]]] = read_injected
+            injected: Callable[[Label], Awaitable[tuple[str, str]]] = (
+                read_injected
+            )
 
         async with Module(Consumer, Settings(value="consumer")) as consumer:
             if as_dependency:
@@ -88,11 +90,11 @@ async def test_class_action_cannot_be_exposed_by_another_module(
             read: ReadLabel = facade.read
 
         @action
-        class InvalidActions:
+        class InvalidActionsService:
             read = facade.read
 
         class InvalidGroupPublic(Facade):
-            actions: InvalidActions = InvalidActions()
+            actions: InvalidActionsService = InvalidActionsService()
 
         invalid = (
             Module(InvalidGroupPublic) if in_group else Module(InvalidPublic)

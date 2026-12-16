@@ -38,13 +38,13 @@ async def test_operation_describes_a_group() -> None:
     # given
     @operation(Operation.QUERY)
     @action
-    class Group:
+    class GroupService:
         async def find(self) -> int:
             return 7
 
     # when
-    result = await Group().find()
-    metadata = list(bindings(Group))
+    result = await GroupService().find()
+    metadata = list(bindings(GroupService))
 
     # then
     assert result == 7
@@ -112,18 +112,18 @@ async def test_declaring_a_group_wraps_its_async_methods() -> None:
 def test_declaring_an_existing_group_preserves_its_actions() -> None:
     # given
     @action
-    class Group:
+    class GroupService:
         async def find(self) -> int:
             return 7
 
-    original = vars(Group)["find"]
+    original = vars(GroupService)["find"]
     binding = Binding()
 
     # when
-    declared = declare_action(Group, binding)
+    declared = declare_action(GroupService, binding)
 
     # then
-    assert declared is Group
+    assert declared is GroupService
     assert vars(declared)["find"] is original
     assert list(bindings(declared)) == [binding]
 

@@ -16,18 +16,27 @@ from fastsprout.core.depends.bindings import dependency_bindings
 from fastsprout.core.depends.providers import separate_providers
 from fastsprout.core.depends.scope import separate_invocations
 from fastsprout.interfaces.common import ActionAdapterable, BoundAction
+from fastsprout.interfaces.common.protocols.moduleable import (
+    NamespaceModuleable,
+    SelectedModule,
+)
 from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import (
     ensure_module_inactive,
+    module_scope,
     open_facade,
 )
 from fastsprout.modular.implementation.exposure import public_actions
+from fastsprout.modular.implementation.namespace import namespace_actions
 
 from .discovery import ModuleGraph
 
 __all__ = ["Boot"]
 
-type ActionAdapter = ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
+type ActionAdapter = (
+    ActionAdapterable[SelectedModule]
+    | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
+)
 
 
 class HostAccessError(FastSproutError, RuntimeError):
@@ -37,6 +46,7 @@ class HostAccessError(FastSproutError, RuntimeError):
 class Host:
     def __init__(self) -> None:
         self.facades: dict[type[Facadeable], Facadeable] = {}
+        self.namespaces: dict[str, tuple[BoundAction, ...]] = {}
         self.active = False
 
     def resolve[F: Facadeable](self, facade: type[F]) -> F:
@@ -100,7 +110,7 @@ async def activate(
 
 async def run_adapter(
     adapter: Adapterable | ActionAdapter,
-    host: CompositionHostable,
+    host: Host,
     graph: ModuleGraphable,
 ) -> None:
     if isinstance(adapter, ActionAdapterable):
@@ -111,23 +121,27 @@ async def run_adapter(
 
 def bound_actions(
     adapter: ActionAdapter,
-    host: CompositionHostable,
+    host: Host,
     graph: ModuleGraphable,
 ) -> tuple[BoundAction, ...]:
     return tuple(
         action
         for module in adapter.modules
-        for action in public_actions(
-            host.get(module.facade),
-            module.facade,
-            graph.distribution(module.facade),
+        for action in (
+            host.namespaces[module.namespace]
+            if isinstance(module, NamespaceModuleable)
+            else public_actions(
+                host.get(module.facade),
+                module.facade,
+                graph.distribution(module.facade),
+            )
         )
     )
 
 
 async def run_adapters(
     adapters: Sequence[Adapterable | ActionAdapter],
-    host: CompositionHostable,
+    host: Host,
     graph: ModuleGraphable,
 ) -> None:
     async with asyncio.TaskGroup() as group:
@@ -145,13 +159,45 @@ async def run_adapters(
                     await task
 
 
+async def activate_namespaces(
+    selected: Sequence[SelectedModule], host: Host, resources: AsyncExitStack
+) -> None:
+    namespaces: dict[str, NamespaceModuleable] = {}
+    for module in selected:
+        if isinstance(module, NamespaceModuleable):
+            previous = namespaces.setdefault(module.namespace, module)
+            if previous is not module:
+                raise FastSproutError(
+                    f"Conflicting declarations for {module.namespace}"
+                )
+    for name, module in namespaces.items():
+        injector = DependencyInjector()
+        async with module_scope(
+            module.settings,
+            module.configure,
+            injector,
+            resources,
+            suppress_errors=False,
+        ) as provider:
+            host.namespaces[name] = await namespace_actions(
+                name, injector, provider
+            )
+
+
 @asynccontextmanager
 async def activate_modules(
     adapters: Sequence[Adapterable | ActionAdapter],
 ) -> AsyncIterator[tuple[Host, ModuleGraphable]]:
     host = Host()
+    selected = tuple(
+        module for adapter in adapters for module in adapter.modules
+    )
     graph: ModuleGraphable = ModuleGraph(
-        tuple(module for adapter in adapters for module in adapter.modules)
+        tuple(
+            module
+            for module in selected
+            if not isinstance(module, NamespaceModuleable)
+        )
     )
     modules = graph.order()
     for module in modules:
@@ -167,6 +213,7 @@ async def activate_modules(
                     graph.dependencies(module.facade),
                     graph.undeclared(module.facade),
                 )
+            await activate_namespaces(selected, host, resources)
             host.active = True
             with (
                 separate_invocations(),

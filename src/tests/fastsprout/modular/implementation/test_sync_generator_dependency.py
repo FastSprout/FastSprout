@@ -33,7 +33,7 @@ declare_action(ResourceGroup, Binding())
 
 
 @action
-class Consumer:
+class ConsumerService:
     async def read(
         self, value: tuple[int, str] = Depends(ResourceGroup.resource)
     ) -> tuple[int, str]:
@@ -55,7 +55,7 @@ async def test_sync_generator_dependency_uses_exposed_group_and_closes() -> (
 
     class Public(Facade):
         resources: ResourceGroup
-        consumer: Consumer
+        consumer: ConsumerService
 
     # when
     async with Module(Public, Settings(value="owned")) as public:
@@ -74,7 +74,7 @@ async def test_sync_generator_dependency_closes_after_consumer_failure() -> (
 
     class Public(Facade):
         resources: ResourceGroup
-        consumer: Consumer
+        consumer: ConsumerService
 
     # when
     async with Module(Public) as public:
@@ -91,7 +91,7 @@ async def test_sync_generator_dependency_closes_after_cancellation() -> None:
     started = Event()
 
     @action
-    class WaitingConsumer:
+    class WaitingConsumerService:
         async def wait(
             self, value: tuple[int, str] = Depends(ResourceGroup.resource)
         ) -> None:
@@ -100,7 +100,7 @@ async def test_sync_generator_dependency_closes_after_cancellation() -> None:
 
     class Public(Facade):
         resources: ResourceGroup
-        consumer: WaitingConsumer
+        consumer: WaitingConsumerService
 
     # when
     async with Module(Public) as public:
@@ -120,7 +120,7 @@ async def test_sync_generator_dependency_cache(use_cache: bool) -> None:
     events.clear()
 
     @action
-    class DoubleConsumer:
+    class DoubleConsumerService:
         async def read(
             self,
             first: tuple[int, str] = Depends(
@@ -134,7 +134,7 @@ async def test_sync_generator_dependency_cache(use_cache: bool) -> None:
 
     class Public(Facade):
         resources: ResourceGroup
-        consumer: DoubleConsumer
+        consumer: DoubleConsumerService
 
     # when
     async with Module(Public) as public:
@@ -154,7 +154,7 @@ async def test_sync_generator_dependency_rejects_ambiguous_groups() -> None:
     class Public(Facade):
         first: ResourceGroup = ResourceGroup()
         second: ResourceGroup = ResourceGroup()
-        consumer: Consumer
+        consumer: ConsumerService
 
     # when
     async with Module(Public) as public:
@@ -170,7 +170,7 @@ async def test_sync_generator_dependency_honors_explicit_provider() -> None:
     class Public(Facade):
         first: ResourceGroup = ResourceGroup()
         second: ResourceGroup = ResourceGroup()
-        consumer: Consumer
+        consumer: ConsumerService
 
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_providers[ResourceGroup] = lambda: replacement

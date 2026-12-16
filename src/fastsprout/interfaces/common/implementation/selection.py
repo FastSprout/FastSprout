@@ -2,10 +2,7 @@
 
 from collections.abc import Sequence
 
-from pydantic_settings import BaseSettings
-
-from ..protocols.facadeable import Facadeable
-from ..protocols.moduleable import Moduleable
+from ..protocols.moduleable import SelectedModule
 
 __all__ = ["ModuleSelection"]
 
@@ -14,11 +11,11 @@ class ModuleSelection:
     """Optional module-selection implementation for structural adapters."""
 
     def __init__(self) -> None:
-        self.selected: tuple[Moduleable[Facadeable, BaseSettings], ...] = ()
+        self.selected: tuple[SelectedModule, ...] = ()
 
     @property
-    def modules(self) -> Sequence[Moduleable[Facadeable, BaseSettings]]:
+    def modules(self) -> Sequence[SelectedModule]:
         return self.selected
 
-    def include(self, *modules: Moduleable[Facadeable, BaseSettings]) -> None:
+    def include(self, *modules: SelectedModule) -> None:
         self.selected += modules
