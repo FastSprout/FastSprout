@@ -22,7 +22,9 @@ from fastsprout.core.depends.providers import (
 )
 from fastsprout.core.depends.stream.action import StaticStreamAction
 
-read_annotations = get_annotations
+read_annotations: Callable[
+    [type[object] | Callable[..., object]], Mapping[str, object]
+] = get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
     import annotationlib
 
