@@ -1,4 +1,5 @@
 import ast
+import os
 import re
 from itertools import groupby
 from pathlib import Path
@@ -91,6 +92,22 @@ Run from the repository root with the events extra:
 uv run --extra events python {example}
 ```
 """,
+    "interfaces/rest": """Run the examples from the repository root. The HTTP examples use
+FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+The WebSocket example uses FastAPI's WebSocket test client.
+
+```bash
+uv run --extra rest --extra testing python {example}
+```
+
+To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP, start Gunicorn.
+
+```bash
+uv run --extra rest gunicorn -k asgi --asgi-lifespan on examples.interfaces.rest.03_requests.01_validate_request:app
+```
+
+Open `http://127.0.0.1:8000/api/v0/docs` for Swagger UI.
+""",
     "testing": """Pytest fixtures and tests declare typed BDD phases. Share cases
 through fixtures and base classes; property tests use Hypothesis. Database
 contexts prepare isolated tables and restore entity bindings. Run container
@@ -99,6 +116,12 @@ Run from the repository root:
 
 ```bash
 uv run --extra testing-data --extra testing-events pytest -p fastsprout.testing.core.plugin -o addopts= {example}
+```
+
+Run the REST example without a server or a container:
+
+```bash
+uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
 ```
 """,
 }
@@ -129,6 +152,10 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
     fence = source_fence(example)
+    setup = []
+    if layer == "interfaces/rest":
+        guide = Path(os.path.relpath(ROOT / "docs/guide/rest.md", page.parent))
+        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
     content = [
         f"# {number}. {title}",
         "",
@@ -136,6 +163,7 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
         description(example),
         "",
+        *setup,
         "## Source",
         "",
         f"{fence}{{.python}}",
@@ -193,7 +221,7 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
     if layer != "actions":
         first_example = examples[0].relative_to(ROOT).as_posix()
         layer_readme = [
-            f"# {layer.upper()} Examples",
+            f"# {layer.rsplit('/', 1)[-1].upper()} Examples",
             "",
             layer_description.format(example=first_example).rstrip(),
             "",
