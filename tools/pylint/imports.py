@@ -10,6 +10,17 @@ from pylint.lint import PyLinter
 
 ALLOWED_MODULES = frozenset({"asyncio", "fastsprout", "typing"})
 TYPING_MODULES = frozenset({"typing", "typing_extensions"})
+IMPLEMENTATION_IMPORTS = {
+    "fastsprout.core": frozenset({"pydantic", "pydantic_core"}),
+    "fastsprout.core.fields": frozenset({"sqlalchemy"}),
+    "fastsprout.data.backend.sql": frozenset(
+        {"pydantic_core", "sqlalchemy", "sqlmodel"}
+    ),
+    "fastsprout.interfaces.rest": frozenset(
+        {"anyio", "fastapi", "pydantic", "pydantic_core", "starlette"}
+    ),
+    "fastsprout.testing.interfaces": frozenset({"fastapi", "httpx"}),
+}
 
 
 def imported_modules(node: nodes.Import | nodes.ImportFrom) -> list[str]:
@@ -21,11 +32,19 @@ def imported_modules(node: nodes.Import | nodes.ImportFrom) -> list[str]:
         return ["." * (node.level or 0) + node.modname]
 
 
+def allowed_import(module: str, dependency: str) -> bool:
+    return dependency in ALLOWED_MODULES or any(
+        dependency in allowed
+        and (module == owner or module.startswith(f"{owner}."))
+        for owner, allowed in IMPLEMENTATION_IMPORTS.items()
+    )
+
+
 class ImportsChecker(BaseChecker):
     name = "fastsprout-imports"
     msgs: ClassVar[dict[str, tuple[str, str, str]]] = {
         "E9520": (
-            "Import %r is disallowed; use asyncio, typing, or fastsprout",
+            "Import %r is disallowed in this module",
             "disallowed-import",
             "Use asyncio, typing, fastsprout, or their submodules.",
         ),
@@ -51,7 +70,7 @@ class ImportsChecker(BaseChecker):
             self.add_message("local-import", node=node)
 
         for module in imported_modules(node):
-            if module.partition(".")[0] not in ALLOWED_MODULES:
+            if not allowed_import(node.root().name, module.partition(".")[0]):
                 self.add_message("disallowed-import", node=node, args=(module,))
 
     def visit_importfrom(self, node: nodes.ImportFrom) -> None:

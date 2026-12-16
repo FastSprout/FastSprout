@@ -49,6 +49,21 @@ def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
     assert lint(path, "--disable=all", "--enable=disallowed-import") == []
 
 
+def test_native_rest_dependency_is_allowed_only_in_its_layer(
+    tmp_path: Path,
+) -> None:
+    package = tmp_path
+    for part in ("fastsprout", "interfaces", "rest"):
+        package = package / part
+        package.mkdir()
+        (package / "__init__.py").touch()
+    path = package / "route.py"
+    path.write_text("from fastapi import APIRouter\nimport requests\n")
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 2)
+    ]
+
+
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
