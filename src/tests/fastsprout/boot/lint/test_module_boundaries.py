@@ -66,7 +66,7 @@ def test_qualified_facade_access_respects_all(
         source_file.write("value = 1\nvalue.real\n")
 
     # when
-    messages = lint(target)
+    messages = lint(target, "--disable=all", "--enable=import-outside-all")
 
     # then
     assert messages == [("import-outside-all", line)]
@@ -86,7 +86,7 @@ def test_standard_library_qualified_access_remains_allowed(
     )
 
     # when
-    messages = lint(target)
+    messages = lint(target, "--disable=all", "--enable=import-outside-all")
 
     # then
     assert messages == []

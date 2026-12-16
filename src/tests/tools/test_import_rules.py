@@ -1,0 +1,76 @@
+from pathlib import Path
+
+import pytest
+
+from .test_pylint import lint
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "import asyncio\nfrom typing import Annotated\nimport fastsprout.core\n",
+            [],
+        ),
+        ("import asyncio, pathlib as p\n", [("disallowed-import", 1)]),
+        (
+            "from fastapi import UploadFile\n",
+            [("disallowed-import", 1)],
+        ),
+        ("import pydantic as validation\n", [("disallowed-import", 1)]),
+        ("from uuid import UUID\n", [("disallowed-import", 1)]),
+        (
+            "from service_a.facade import ServiceAFacade\n",
+            [("disallowed-import", 1)],
+        ),
+        (
+            "from fastsprout.core import PositiveInt\n"
+            "from fastsprout.interfaces.rest import UploadFile\n",
+            [],
+        ),
+        ("import fastsprout_other\n", [("disallowed-import", 1)]),
+        ("from . import common\n", [("disallowed-import", 1)]),
+    ],
+)
+def test_only_supported_modules_are_allowed(
+    tmp_path: Path, source: str, expected: list[tuple[str, int]]
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == expected
+
+
+def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
+    package = tmp_path / "fastsprout"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    path = package / "sample.py"
+    path.write_text("from . import core\n")
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == []
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("if True:\n    import os\n", "local-import"),
+        ("def load():\n    from os import path\n", "local-import"),
+        (
+            "import importlib\nimportlib.import_module('os')\n",
+            "lazy-import",
+        ),
+        ("__import__('os')\n", "lazy-import"),
+        (
+            "from importlib import import_module as load\nload('fastapi')\n",
+            "lazy-import",
+        ),
+    ],
+)
+def test_local_and_lazy_imports_are_rejected(
+    tmp_path: Path, source: str, message: str
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert [
+        symbol
+        for symbol, _ in lint(path, "--disable=all", f"--enable={message}")
+    ] == [message]

@@ -1,17 +1,51 @@
-"""Keep FastSprout interface decorator stacks in one source order."""
+"""Check FastSprout interface declarations and service names."""
 
 import astroid.nodes as nodes
-from astroid.exceptions import TooManyLevelsError
+from astroid.bases import Instance
+from astroid.exceptions import AstroidError, TooManyLevelsError
+from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
+from pylint.checkers.utils import (
+    decorated_with_property,
+    only_required_for_messages,
+)
 from pylint.lint import PyLinter
 
+from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
+
+from .names import inferred_bases
 
 __all__ = ["InterfaceOrderChecker", "register"]
 
 ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")
 RANK = {name: index for index, name in enumerate(ORDER)}
 NAMESPACE = ("fastsprout", "interfaces")
+SERVICE_BASE = "fastsprout.actions.service.simple_service.Service"
+CRUD_BASE = "fastsprout.actions.service.datas.implementation.service.DataS"
+ACTION_BASE = "fastsprout.actions.action.class_action.Action"
+FACADE_BASE = "fastsprout.modular.implementation.facade.Facade"
+DATAS_ATTRIBUTES = {
+    *DataSOptions.__annotations__,
+    "entity",
+    "entity_type",
+    "page_schema",
+}
+ROUTER_PATHS = {
+    ("fastsprout", "interfaces", "rest", "APIRouter"),
+    ("fastapi", "APIRouter"),
+    ("fastapi", "routing", "APIRouter"),
+}
+ROUTER_METHODS = REST_MODES | {
+    "add_api_route",
+    "add_api_websocket_route",
+    "add_route",
+    "add_websocket_route",
+    "api_route",
+    "include_router",
+    "route",
+    "websocket_route",
+}
 
 
 def import_from_path(
@@ -58,7 +92,14 @@ def assigned_path(
             and isinstance(value.args[0], nodes.Const)
             and isinstance(value.args[0].value, str | type(None))
         )
-        if mode is not None and (not value.args or path_argument):
+        if (
+            path in ROUTER_PATHS
+            or (mode is not None and path_argument)
+            or (
+                not value.args
+                and (mode is not None or service_decorator(path, reexport))
+            )
+        ):
             return path, reexport
     return (), False
 
@@ -116,12 +157,69 @@ def rest_mode(path: tuple[str, ...]) -> str | None:
     return None
 
 
+def service_decorator(path: tuple[str, ...], reexport: bool) -> bool:
+    return interface_name(path, reexport) is not None or (
+        path[:2] == ("fastsprout", "actions") and path[-1] == "action"
+    )
+
+
+def service_decorated(node: nodes.ClassDef | nodes.FunctionDef) -> bool:
+    return node.decorators is not None and any(
+        service_decorator(*decorator_path(decorator))
+        for decorator in node.decorators.nodes
+    )
+
+
+def inherits_datas(node: nodes.ClassDef) -> bool:
+    pending = inferred_bases(node)
+    seen: set[nodes.ClassDef] = set()
+    while pending:
+        base = pending.pop()
+        if base.qname() == CRUD_BASE:
+            return True
+        seen.add(base)
+        pending.update(inferred_bases(base) - seen)
+    return False
+
+
+def is_native_router(node: nodes.NodeNG) -> bool:
+    path, _ = decorator_path(node)
+    if path in ROUTER_PATHS:
+        return True
+    inferred = safe_infer(node)
+    return (
+        isinstance(inferred, nodes.ClassDef | Instance)
+        and inferred.qname() == "fastapi.routing.APIRouter"
+    )
+
+
 class InterfaceOrderChecker(BaseChecker):
     name = "fastsprout-interface-order"
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
+        self.services: set[nodes.ClassDef] = set()
         self.msgs = {
+            "E9527": (
+                "APIRouter belongs on the application; use @rest on methods in %r",
+                "api-router-in-service",
+                "Do not construct or register native routers inside a FastSprout service. Custom APIRouter instances belong at the application level.",
+            ),
+            "C9526": (
+                "Declare the entity and DataS settings for %r in the REST decorator",
+                "rest-datas-declaration",
+                "Use @rest.datas(Entity, ...) on a class without a DataS base or class-level DataS settings.",
+            ),
+            "E9515": (
+                "Decorate public method %r with @action or an interface decorator",
+                "missing-action-decorator",
+                "Type checkers need the decorator on the method to check its signature.",
+            ),
+            "C9514": (
+                "Service class %r must have a name ending in Service",
+                "service-class-name",
+                "Use the Service suffix on action groups and service subclasses.",
+            ),
             "C9513": (
                 "Incompatible REST decorators on one action: %s",
                 "incompatible-rest-decorators",
@@ -133,6 +231,9 @@ class InterfaceOrderChecker(BaseChecker):
                 "Keep FastSprout interface decorators in canonical order from top to bottom.",
             ),
         }
+
+    def open(self) -> None:
+        self.services.clear()
 
     def check_order(self, node: nodes.ClassDef | nodes.FunctionDef) -> None:
         if node.decorators is None:
@@ -173,7 +274,109 @@ class InterfaceOrderChecker(BaseChecker):
                 args=(", ".join(f"@{name}" for name in expected),),
             )
 
-    visit_classdef = check_order
+    def visit_classdef(self, node: nodes.ClassDef) -> None:
+        self.check_order(node)
+        self.check_datas_declaration(node)
+        if node.qname() not in {SERVICE_BASE, CRUD_BASE} and self.is_service(
+            node
+        ):
+            self.services.add(node)
+            if not node.name.endswith("Service"):
+                self.add_message(
+                    "service-class-name", node=node, args=(node.name,)
+                )
+            self.check_methods(node)
+
+    def check_datas_declaration(self, node: nodes.ClassDef) -> None:
+        if node.decorators is None:
+            return
+        for decorator in node.decorators.nodes:
+            path, reexport = decorator_path(decorator)
+            if interface_name(path, reexport) != "rest" or path[-1] != "datas":
+                continue
+            if (
+                not isinstance(decorator, nodes.Call)
+                or len(decorator.args) != 1
+                or isinstance(decorator.args[0], nodes.Starred)
+                or any(option.arg == "entity" for option in decorator.keywords)
+                or DATAS_ATTRIBUTES.intersection(node.locals)
+                or inherits_datas(node)
+            ):
+                self.add_message(
+                    "rest-datas-declaration", node=node, args=(node.name,)
+                )
+
+    def check_methods(self, node: nodes.ClassDef) -> None:
+        for method in node.mymethods():
+            if (
+                not method.name.startswith("_")
+                and not decorated_with_property(method)
+                and not service_decorated(method)
+            ):
+                self.add_message(
+                    "missing-action-decorator",
+                    node=method,
+                    line=method.fromlineno,
+                    args=(method.name,),
+                )
+
+    def check_native_router(
+        self, node: nodes.NodeNG, router: nodes.NodeNG
+    ) -> None:
+        owner = next(
+            (
+                parent
+                for parent in node.node_ancestors()
+                if isinstance(parent, nodes.ClassDef)
+            ),
+            None,
+        )
+        if owner in self.services and is_native_router(router):
+            self.add_message(
+                "api-router-in-service", node=node, args=(owner.name,)
+            )
+
+    @only_required_for_messages("api-router-in-service")
+    def visit_call(self, node: nodes.Call) -> None:
+        if isinstance(node.func, nodes.Name | nodes.Attribute):
+            self.check_native_router(node, node.func)
+
+    @only_required_for_messages("api-router-in-service")
+    def visit_attribute(self, node: nodes.Attribute) -> None:
+        if node.attrname in ROUTER_METHODS:
+            self.check_native_router(node, node.expr)
+
+    @only_required_for_messages("api-router-in-service")
+    def visit_assign(self, node: nodes.Assign | nodes.AnnAssign) -> None:
+        if isinstance(node.value, nodes.Name | nodes.Attribute):
+            self.check_native_router(node, node.value)
+
+    @only_required_for_messages("api-router-in-service")
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        router = node.annotation if node.value is None else node.value
+        if isinstance(router, nodes.Name | nodes.Attribute):
+            self.check_native_router(node, router)
+
+    @staticmethod
+    def is_service(node: nodes.ClassDef) -> bool:
+        try:
+            ancestors = tuple(node.ancestors())
+        except AstroidError:
+            ancestors = ()
+        bases = {ancestor.qname() for ancestor in ancestors}
+        bases.update(
+            inferred.qname()
+            for cls in (node, *ancestors)
+            for base in cls.bases
+            if isinstance(base, nodes.Subscript)
+            and isinstance(inferred := safe_infer(base.value), nodes.ClassDef)
+        )
+        return not bases.intersection({ACTION_BASE, FACADE_BASE}) and (
+            SERVICE_BASE in bases
+            or CRUD_BASE in bases
+            or any(service_decorated(cls) for cls in (node, *ancestors))
+        )
+
     visit_functiondef = check_order
     visit_asyncfunctiondef = check_order
 

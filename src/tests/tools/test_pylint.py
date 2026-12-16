@@ -49,7 +49,47 @@ def lint(path: Path, *options: str) -> list[tuple[str, int]]:
 def test_private_names_are_rejected(package: Path, code: str) -> None:
     path = package / "names_case.py"
     path.write_text(code + "\n")
-    assert [symbol for symbol, _ in lint(path)] == ["private-name"]
+    diagnostics = lint(path, "--disable=all", "--enable=private-name")
+    assert [symbol for symbol, _ in diagnostics] == ["private-name"]
+
+
+def test_base_schema_requires_schema_suffix(package: Path) -> None:
+    # given
+    path = package / "schema_names.py"
+    path.write_text(
+        "from fastsprout.core import BaseSchema as Model\n"
+        "class DocumentUpload(Model): pass\n"
+        "class DocumentUploadSchema(Model): pass\n"
+        "class BaseSchema: pass\n"
+        "class Unrelated(BaseSchema): pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=schema-class-name")
+
+    # then
+    assert diagnostics == [("schema-class-name", 2)]
+
+
+def test_entities_require_entity_suffix_through_generic_bases(
+    package: Path,
+) -> None:
+    path = package / "entity_names.py"
+    path.write_text(
+        "from fastsprout.data.backend.sql import SQLEntity as Stored\n"
+        "from fastsprout.data.entity import BaseEntity\n"
+        "from fastsprout.core.dto import ReadDTO\n"
+        "class Book(Stored[int]): pass\n"
+        "class AuthorEntity(BaseEntity[int]): pass\n"
+        "class Author(AuthorEntity): pass\n"
+        "class SQLEntity: pass\n"
+        "class Unrelated(SQLEntity): pass\n"
+        "class AuthorRead(ReadDTO, AuthorEntity): pass\n"
+    )
+
+    diagnostics = lint(path, "--disable=all", "--enable=entity-class-name")
+
+    assert diagnostics == [("entity-class-name", 4), ("entity-class-name", 6)]
 
 
 def test_public_names_discard_and_magic_methods_are_allowed(
@@ -129,7 +169,9 @@ def test_imports_respect_all(
     expected = [("import-outside-all", 2)]
     if exports == "[]":
         expected.insert(0, ("import-outside-all", 1))
-    assert lint(path) == expected
+    assert (
+        lint(path, "--disable=all", "--enable=import-outside-all") == expected
+    )
 
 
 def test_imports_without_all_or_unavailable_source_do_not_crash(
@@ -140,7 +182,7 @@ def test_imports_without_all_or_unavailable_source_do_not_crash(
         "from math import sqrt\n"
         "from unavailable_fastsprout_test_module import Missing\n"
     )
-    assert lint(path) == []
+    assert lint(path, "--disable=all", "--enable=import-outside-all") == []
 
 
 def test_public_alias_cannot_hide_import_outside_all(package: Path) -> None:
@@ -160,7 +202,12 @@ class TestTestingPhases:
             + declaration
             + "\n"
         )
-        return lint(path)
+        return lint(
+            path,
+            "--disable=all",
+            "--enable=conflicting-test-phases,untyped-test-phase,"
+            "redundant-test-phase-comment,combined-test-phase-comment",
+        )
 
     @then("BDD declarations follow their phase and typing contracts")
     @pytest.mark.parametrize(
@@ -252,7 +299,7 @@ def test_framework_exceptions(
     )
 
     # when
-    messages = lint(path)
+    messages = lint(path, "--disable=all", "--enable=non-fastsprout-exception")
 
     # then
     assert messages == [
