@@ -954,7 +954,7 @@ requires-dist = [
     { name = "pytest-asyncio", marker = "extra == 'testing'", specifier = ">=1.4.0" },
     { name = "ruff", marker = "extra == 'boot'", specifier = ">=0.12.1,<1" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'data-sql'" },
-    { name = "sqlmodel", marker = "extra == 'data-sql'", specifier = "==0.0.50" },
+    { name = "sqlmodel", marker = "extra == 'data-sql'", specifier = "==0.0.44" },
     { name = "testcontainers", extras = ["kafka", "nats", "rabbitmq"], marker = "extra == 'testing-events'", specifier = ">=4.15,<5" },
     { name = "testcontainers", extras = ["mysql", "oracle", "postgres"], marker = "extra == 'testing-data'", specifier = ">=4.15,<5" },
     { name = "typeguard", marker = "extra == 'testing'", specifier = ">=4.4,<5" },
@@ -2812,16 +2812,16 @@ asyncio = [
 
 [[package]]
 name = "sqlmodel"
-version = "0.0.50"
+version = "0.0.44"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "sqlalchemy" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/04/6b/56dac6d06bd15f046f76edfa14eca057dc20c8781cde3df7864f744295d8/sqlmodel-0.0.50.tar.gz", hash = "sha256:8828720c5b6c397df72cdd055286846a352b614da80c1ba05ab7a57b2bb90821", size = 99272, upload-time = "2026-11-13T17:00:38.387Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/13/39/24b128de75c4cfdb8bec6626a036b320ebdb89549f00a71c8e787fcac1ad/sqlmodel-0.0.44.tar.gz", hash = "sha256:1c9d9f5dc1076fb433c944acaa4dc3208daa75220617710245eef909beb245b9", size = 92331, upload-time = "2026-09-21T16:02:16.913Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5c/ad/f3f627bd500cd88f20db43693a20f7316490bfa193e1c05761a32344737f/sqlmodel-0.0.50-py3-none-any.whl", hash = "sha256:df518bc74287e1da0b0d7833cd00f55e77cb1cdc8c27bc29f77eea27acb51c1a", size = 31430, upload-time = "2026-11-13T17:00:37.146Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/52/9e63eeaa4eedee5d59012e989a120d05f3adfbc9cdf2eb3ceb9151090aa2/sqlmodel-0.0.44-py3-none-any.whl", hash = "sha256:bae005203686681c612e4a6cd7ac568b020cc62780251cde0df955227e3f8efe", size = 29982, upload-time = "2026-09-21T16:02:15.651Z" },
 ]
 
 [[package]]
