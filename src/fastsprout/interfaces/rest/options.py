@@ -15,17 +15,17 @@ if TYPE_CHECKING:
     from fastsprout.actions import Join
     from fastsprout.actions.service.datas.types import DataSOperation, Page
     from fastsprout.core.depends import DependsClass
+    from fastsprout.core.fields.visibility import EntityVisibility
     from fastsprout.core.types.schema import Schema
-    from fastsprout.data.entity import Entitieable
 
 __all__ = ["DataSOptions", "FormLimits", "RouteOptions", "WebSocketOptions"]
 
 
 class DataSOptions(TypedDict, total=False):
-    read_schema: type[Schema | Entitieable] | None
-    create_schema: type[Schema | Entitieable] | None
-    update_schema: type[Schema | Entitieable] | None
-    patch_schema: type[Schema | Entitieable] | None
+    read_schema: type[Schema | EntityVisibility] | None
+    create_schema: type[Schema | EntityVisibility] | None
+    update_schema: type[Schema | EntityVisibility] | None
+    patch_schema: type[Schema | EntityVisibility] | None
     page: type[Page[Any]] | None
     dependencies: Sequence[DependsClass] | None
     operations: frozenset[DataSOperation] | None

@@ -7,7 +7,6 @@ from inspect import Parameter, signature
 from types import UnionType
 from typing import (
     Annotated,
-    Any,
     TypeAliasType,
     Union,
     cast,
@@ -79,7 +78,9 @@ def query_alias(parameter: Parameter, marker: object) -> Parameter:
     ):
         return parameter
     annotation = (
-        Any if parameter.annotation is Parameter.empty else parameter.annotation
+        object
+        if parameter.annotation is Parameter.empty
+        else parameter.annotation
     )
     return parameter.replace(
         annotation=Annotated[annotation, Query(alias=alias)]

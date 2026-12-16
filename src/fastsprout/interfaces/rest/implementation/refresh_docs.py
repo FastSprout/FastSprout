@@ -1,8 +1,8 @@
 """Refresh inferred response documentation after native startup hooks."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from itertools import chain
-from typing import Any, NamedTuple
+from typing import NamedTuple, TypeGuard
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
@@ -12,17 +12,30 @@ from .configuration import document_native_errors, documented_responses
 __all__ = ["document_after_startup", "refresh_documentation"]
 
 
+type Container = dict[object, object] | list[object] | tuple[object, ...]
+
+
+def is_container(value: object) -> TypeGuard[Container]:
+    return type(value) in (dict, list, tuple)
+
+
+def container_items(value: Container) -> Iterable[object]:
+    return (
+        chain.from_iterable(value.items()) if isinstance(value, dict) else value
+    )
+
+
 class ContainerSnapshot(NamedTuple):
     kind: type
-    items: list[Any]
+    items: list[object]
 
 
 def copy_item(
-    item: Any,
+    item: object,
     seen: dict[int, ContainerSnapshot],
-    pending: list[tuple[Any, ContainerSnapshot]],
-) -> Any:
-    if type(item) not in (dict, list, tuple):
+    pending: list[tuple[Container, ContainerSnapshot]],
+) -> object:
+    if not is_container(item):
         return item
     if id(item) not in seen:
         clone = ContainerSnapshot(type(item), [])
@@ -31,30 +44,24 @@ def copy_item(
     return seen[id(item)]
 
 
-def snapshot(value: Any) -> Any:
+def snapshot(value: object) -> object:
     seen: dict[int, ContainerSnapshot] = {}
-    pending: list[tuple[Any, ContainerSnapshot]] = []
+    pending: list[tuple[Container, ContainerSnapshot]] = []
     result = copy_item(value, seen, pending)
     while pending:
         original, clone = pending.pop()
-        entries = (
-            chain.from_iterable(original.items())
-            if type(original) is dict
-            else original
-        )
+        entries = container_items(original)
         clone.items.extend(copy_item(item, seen, pending) for item in entries)
     return result
 
 
-def comparable_pairs(left: Any, right: Any) -> list[tuple[Any, Any]] | None:
+def comparable_pairs(
+    left: object, right: object
+) -> list[tuple[object, object]] | None:
     if isinstance(right, ContainerSnapshot):
-        if type(left) is not right.kind:
+        if type(left) is not right.kind or not is_container(left):
             return None
-        values = (
-            list(chain.from_iterable(left.items()))
-            if type(left) is dict
-            else list(left)
-        )
+        values = list(container_items(left))
         if len(values) != len(right.items):
             return None
         return list(zip(values, right.items, strict=True))
@@ -68,7 +75,7 @@ def comparable_pairs(left: Any, right: Any) -> list[tuple[Any, Any]] | None:
 
 
 def unchanged(value: object, original: object) -> bool:
-    pending: list[tuple[Any, Any]] = [(value, original)]
+    pending: list[tuple[object, object]] = [(value, original)]
     seen: set[tuple[int, int]] = set()
     while pending:
         left, right = pending.pop()

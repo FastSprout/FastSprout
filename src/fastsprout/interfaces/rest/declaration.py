@@ -33,6 +33,7 @@ from fastsprout.core.action import (
     MethodActionable,
 )
 from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.types.identificable import IdentificatableType
 from fastsprout.core.types.schema import Schema
 from fastsprout.data.entity import Entitieable
 
@@ -272,8 +273,10 @@ class RestDeclaration(RouteBinding):
     delete: RouteMethod = RouteMethod(HTTPMethod.DELETE)
 
     @staticmethod
-    def datas[T](
-        entity: type[Entitieable], /, **options: Unpack[DataSOptions]
+    def datas[T, ID: IdentificatableType, Resource](
+        entity: type[Entitieable[ID, Resource]],
+        /,
+        **options: Unpack[DataSOptions],
     ) -> Callable[[type[T]], type[T]]:
         """Expose the enabled standard operations of a DataS service."""
         if not isinstance(entity, type) or not issubclass(entity, Entitieable):
@@ -295,7 +298,9 @@ class RestDeclaration(RouteBinding):
         return RouteBinding[Literal[True]](path=path, websocket=True, **options)
 
 
-def datas_service[T](service: type[T], entity: type[Entitieable]) -> type[T]:
+def datas_service[T, ID: IdentificatableType, Resource](
+    service: type[T], entity: type[Entitieable[ID, Resource]]
+) -> type[T]:
     if not isinstance(service, type) or service is DataS:
         raise FastSproutError("@rest.datas must decorate a service class")
     if not issubclass(service, DataS):
@@ -316,8 +321,11 @@ def datas_service[T](service: type[T], entity: type[Entitieable]) -> type[T]:
     return service
 
 
-def expose_datas[T](
-    service: type[T], *, entity: type[Entitieable], options: DataSOptions
+def expose_datas[T, ID: IdentificatableType, Resource](
+    service: type[T],
+    *,
+    entity: type[Entitieable[ID, Resource]],
+    options: DataSOptions,
 ) -> type[T]:
     service = datas_service(service, entity)
     for name, value in options.items():

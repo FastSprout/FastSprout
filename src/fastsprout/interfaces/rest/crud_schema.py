@@ -1,7 +1,9 @@
 """Build validated CRUD request and response models."""
 
+from collections.abc import Callable
 from copy import copy
-from typing import Any
+from functools import partial
+from typing import cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 from pydantic_core import ErrorDetails
@@ -11,7 +13,9 @@ from fastsprout.actions.service.datas import Page
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
+from fastsprout.data.entity import Entitieable
 
 __all__ = [
     "CrudBodyError",
@@ -31,17 +35,18 @@ class CrudBodyError(FastSproutError):
 def projected_model(
     entity: type[BaseModel], names: frozenset[str], suffix: str
 ) -> type[BaseModel]:
-    fields: dict[str, Any] = {
+    fields: dict[str, tuple[object, object]] = {
         name: (field.annotation, copy(field))
         for name, field in entity.model_fields.items()
         if name in names
     }
-    return create_model(
+    build_model = partial(
+        create_model,
         f"{entity.__name__}{suffix}",
         __module__=entity.__module__,
         __config__=ConfigDict(extra="forbid", from_attributes=True),
-        **fields,
     )
+    return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
 def convert_body(payload: BaseModel, configured: type) -> object:
@@ -59,10 +64,12 @@ def convert_body(payload: BaseModel, configured: type) -> object:
     )
 
 
-def read_model(
-    entity: type[BaseModel], readable: frozenset[str], joins: tuple[Join, ...]
+def read_model[E: Entitieable, Key: IdentificatorType](
+    entity: type[BaseModel],
+    readable: frozenset[str],
+    joins: tuple[Join[E, Key], ...],
 ) -> type[BaseModel]:
-    fields: dict[str, Any] = {}
+    fields: dict[str, tuple[object, object]] = {}
     for join in joins:
         name = join.name
         target = join.target
@@ -76,11 +83,16 @@ def read_model(
         fields[name] = (model | None, ...)
     keys = {join.field.name for join in joins}
     base = projected_model(entity, readable - keys, "Read")
-    return create_model(f"{base.__name__}WithJoins", __base__=base, **fields)
+    build_model = partial(
+        create_model, f"{base.__name__}WithJoins", __base__=base
+    )
+    return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-class CrudRead:
-    def __init__(self, model: type[BaseModel], joins: tuple[Join, ...]) -> None:
+class CrudRead[E: Entitieable, Key: IdentificatorType]:
+    def __init__(
+        self, model: type[BaseModel], joins: tuple[Join[E, Key], ...]
+    ) -> None:
         self.model = model
         self.joins = joins
 
@@ -95,12 +107,14 @@ class CrudRead:
         if not isinstance(datar, DataR):
             raise FastSproutError("REST CRUD join requires DataR")
         if isinstance(result, Page):
-            rows = await self.rows(list(result.items), datar)
+            rows = await self.rows(cast(list[E], list(result.items)), datar)
             return response.model_validate({**vars(result), "items": rows})
-        return response.model_validate((await self.rows([result], datar))[0])
+        return response.model_validate(
+            (await self.rows([cast(E, result)], datar))[0]
+        )
 
     async def rows(
-        self, rows: list[object], datar: DataR
+        self, rows: list[E], datar: DataR
     ) -> list[dict[str, object]]:
         related = [(join, await join.load(rows, datar)) for join in self.joins]
         fields = self.model.model_fields.keys() - {
@@ -110,7 +124,9 @@ class CrudRead:
             {
                 **{name: getattr(row, name) for name in fields},
                 **{
-                    join.name: matches.get(join.field(row))
+                    join.name: matches.get(key)
+                    if (key := join.field(row)) is not None
+                    else None
                     for join, matches in related
                 },
             }

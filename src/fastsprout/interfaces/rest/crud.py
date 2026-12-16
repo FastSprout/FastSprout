@@ -10,13 +10,24 @@ from pydantic import BaseModel, create_model
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service import DataS
 from fastsprout.actions.service.datas import Page
+from fastsprout.actions.service.datas.implementation.service import (
+    C,
+    CreateSetting,
+    E,
+    P,
+    R,
+    U,
+)
 from fastsprout.actions.service.datas.join import declared_joins
 from fastsprout.actions.service.datas.types import DataSOperation
-from fastsprout.core import Depends
+from fastsprout.core import Depends, Schema, UndefinedType
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
+from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
+from fastsprout.data.entity import Entitieable
+from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
@@ -55,7 +66,9 @@ def resource_path(groups: tuple[ActionGroup, ...]) -> str:
 
 
 def body_schema(
-    service: DataS, entity: type[BaseModel], operation: CrudRoute
+    service: DataS[E, R, C, U, P, CreateSetting],
+    entity: type[BaseModel],
+    operation: CrudRoute,
 ) -> type[BaseModel] | None:
     if operation.schema is None:
         return None
@@ -102,7 +115,9 @@ def route_signature(
     return Signature(parameters, return_annotation=result)
 
 
-def page_schema(page: type[Page], read: type[BaseModel]) -> type[BaseModel]:
+def page_schema[Item](
+    page: type[Page[Item]], read: type[BaseModel]
+) -> type[BaseModel]:
     if page is not Page:
         return create_model(
             f"{page.__name__}Read",
@@ -115,11 +130,19 @@ def page_schema(page: type[Page], read: type[BaseModel]) -> type[BaseModel]:
     return model
 
 
-def route_action(
-    service: DataS,
+def route_action[
+    Entity: Entitieable,
+    Read: Valuable | Entitieable,
+    Create: Schema | Entitieable,
+    Update: Schema | Entitieable,
+    Patch: Schema | Entitieable,
+    CreateMode: UndefinedType | None,
+    Key: IdentificatorType,
+](
+    service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     operation: CrudRoute,
     body: type[BaseModel] | None,
-    read: CrudRead,
+    read: CrudRead[Entity, Key],
     key: object,
 ) -> FunctionAction[..., object]:
     call: Callable[..., Awaitable[object]] = getattr(
@@ -162,7 +185,7 @@ def route_action(
 
 
 def enabled_routes(
-    service: DataS, route_type: type[Binding]
+    service: DataS[E, R, C, U, P, CreateSetting], route_type: type[Binding]
 ) -> Iterator[CrudRoute]:
     for entry in ROUTES:
         native = getattr_static(type(service), entry.operation)
