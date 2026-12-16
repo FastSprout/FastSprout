@@ -7,7 +7,7 @@ Define installable module boundaries and typed public APIs that remain usable in
 ## ADDED Requirements
 
 ### Requirement: Declarative module identity
-A shared module declaration SHALL identify its facade and own an optional settings instance while retaining their concrete types. Construction and imports SHALL remain free of implicit settings construction and service startup. Facade identity SHALL use its class; package name and version SHALL come from distribution metadata.
+A shared module declaration SHALL own its optional settings and MAY expose a facade for use by other modules. Construction and imports SHALL remain free of implicit settings construction and service startup. A facade's identity SHALL use its class; package name and version SHALL come from distribution metadata. A module without a facade SHALL still support its own interface-declared actions.
 
 #### Scenario: Inspect a declaration without activation
 - **WHEN** a consumer reads a module declaration's facade, optional settings, or help

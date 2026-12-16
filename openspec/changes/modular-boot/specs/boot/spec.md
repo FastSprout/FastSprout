@@ -13,7 +13,7 @@ Each adapter SHALL accept `include(*modules)` to select the modules it exposes. 
 - **WHEN** an interface implements the common selection protocol
 - **THEN** it can declare the type it selects without importing Modular into Common
 - **AND** Boot's adapter contract retains its typed module selection
-- **AND** the reusable selection implementation exposes concrete module types at runtime
+- **AND** runtime inspection resolves the concrete module type for Common, Boot, and REST selections
 
 #### Scenario: REST exposes two modules while MCP exposes one
 - **WHEN** REST includes an unpacked collection of catalog and orders modules and MCP includes only catalog
@@ -21,18 +21,23 @@ Each adapter SHALL accept `include(*modules)` to select the modules it exposes. 
 - **AND** registration creates no settings, services, connections, or servers
 
 ### Requirement: Explicit Boot adapter composition
-Boot SHALL accept its application adapters through `Boot(*adapters)` and expose `await boot.run()` as its sole lifecycle entry point. Adapter execution SHALL be asynchronous and support structurally compatible implementations without a mandatory framework base class or closed transport list.
+Boot SHALL accept its application adapters through `Boot(*adapters)` and expose `await boot.run()` for adapter-owned run loops. Adapter execution SHALL be asynchronous and support structurally compatible implementations without a mandatory framework base class or closed transport list.
 
 #### Scenario: Compose application interfaces before running
-- **WHEN** a consumer constructs Boot with web, MCP, and events adapters and then awaits run without arguments
+- **WHEN** a consumer constructs Boot with adapters that own their run loops and awaits run without arguments
 - **THEN** Boot runs the selected interfaces on one module runtime
 - **AND** the consumer needs no coordinating coroutine or hand-written action forwarding handlers
+
+#### Scenario: An external ASGI server owns the REST run loop
+- **WHEN** a Gunicorn ASGI worker starts the app returned by `api.asgi(Boot(api))`
+- **THEN** the FastAPI lifespan uses Boot to activate that worker's selected modules and register their bound REST actions
+- **AND** lifespan shutdown closes those modules without starting another HTTP server
 
 ### Requirement: Shared activation across adapters
 Boot SHALL collect the modules selected by its adapters and activate each shared module once per Boot run. Adapter selection SHALL NOT create separate module settings, DI ownership, or resource lifetimes. Dependency and invocation scopes SHALL retain their existing isolation rules.
 
 #### Scenario: Three adapters select the same module
-- **WHEN** web, MCP, and events include the same catalog module
+- **WHEN** REST, MCP, and events adapters include the same catalog module and run in the same Boot composition
 - **THEN** catalog starts once and all three interfaces use that activation
 - **AND** independent incoming calls retain isolated invocation context and scoped dependencies
 - **AND** catalog resources close once after the adapters stop
@@ -49,10 +54,10 @@ Module inclusion SHALL occur through adapters. Boot SHALL collect their selectio
 Modules required only by a selected module's configured dependencies SHALL participate in dependency resolution and activation without a separate Boot inclusion API. Resolving a dependency SHALL NOT automatically expose its capabilities through the calling module's adapters.
 
 #### Scenario: An included module requires an internal local module
-- **WHEN** web includes orders and the configured local orders provider requires catalog, which web has not selected
+- **WHEN** REST includes orders and the configured local orders provider requires catalog, which REST has not selected
 - **THEN** Boot resolves and activates the required local catalog provider as a dependency
 - **AND** catalog is available through the active host while the adapter's selection still contains only orders
-- **AND** web does not publish catalog capabilities merely because orders depends on them
+- **AND** REST does not publish catalog capabilities merely because orders depends on them
 
 #### Scenario: A dependency marker is inactive for the current host
 - **WHEN** installed metadata lists a known module behind a marker that did not contribute a dependency to the active graph
@@ -99,7 +104,7 @@ Module construction and adapter inclusion SHALL NOT instantiate settings, servic
 - **AND** selection does not create resources or start services
 
 ### Requirement: Minimal host access
-The adapter-facing `Hostable` SHALL expose read-only activity and `get[F: Facadeable](type[F]) -> F`, without startup or shutdown methods. Retrieving an unavailable facade or accessing a closed host SHALL raise RuntimeError.
+For custom local composition callbacks, `Hostable` SHALL expose read-only activity and `get[F: Facadeable](type[F]) -> F`, without startup or shutdown methods. Retrieving an unavailable facade or accessing a closed host SHALL raise RuntimeError.
 
 #### Scenario: Adapter retrieves its concrete facade type
 - **WHEN** an adapter requests a registered facade from its active host
