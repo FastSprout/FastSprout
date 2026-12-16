@@ -28,9 +28,9 @@ include:
       index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
       extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
       checks:
-        - uv run --all-extras --all-groups --all-packages ruff check
-        - uv run --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
-        - uv run --all-extras --all-groups --all-packages pylint ./src ./examples
+        - uv run --frozen --all-extras --all-groups --all-packages ruff check
+        - uv run --frozen --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
+        - uv run --frozen --all-extras --all-groups --all-packages pylint ./src ./examples
 
   - component: $CI_SERVER_FQDN/opensource/templates/pytest@0.1.10
     inputs:
