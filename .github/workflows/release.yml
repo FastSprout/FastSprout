@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-bookworm-slim
     defaults:
