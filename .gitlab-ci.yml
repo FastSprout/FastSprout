@@ -132,7 +132,7 @@ postgresql-tests:
   variables:
     TEST_SERVICE_URL: postgresql+asyncpg://tester:testing@backend:5432/heroes
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/postgres:18-alpine
+    - name: harbor.3dcra.net/dockerhub-proxy/library/postgres:19-alpine
       alias: backend
       variables:
         POSTGRES_USER: tester
