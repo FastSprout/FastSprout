@@ -26,7 +26,9 @@ async def broker() -> AsyncIterator[InMemoryBroker]:
 
 
 @when("two subscribers handle an order event")
-async def handled_orders(broker: InMemoryBroker) -> EventResult[OrderCreated]:
+async def handled_orders(
+    broker: InMemoryBroker,
+) -> EventResult[OrderCreated, OrderCreated]:
     bus = EventBus(broker)
 
     @sub(OrderCreated, bus=bus)
@@ -38,11 +40,13 @@ async def handled_orders(broker: InMemoryBroker) -> EventResult[OrderCreated]:
         return OrderCreated(order_id=event.order_id + 1)
 
     state = await bus.publish(OrderCreated(order_id=42))
-    return await state.wait()
+    return await state.wait(OrderCreated)
 
 
 @then("both subscriber results are available")
-def test_subscriber_results(handled_orders: EventResult[OrderCreated]) -> None:
+def test_subscriber_results(
+    handled_orders: EventResult[OrderCreated, OrderCreated],
+) -> None:
     done, pending = handled_orders
     assert sorted(event.order_id for event in done) == [42, 43]
     assert pending == []

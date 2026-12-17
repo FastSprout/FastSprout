@@ -54,7 +54,9 @@ class BaseTestBroker:
         self, bus: EventBus, delivered: EventState[Message]
     ) -> None:
         done, pending = delivered.result
-        assert [reply.value for reply in done] == [2]
+        assert len(done) == 1
+        assert isinstance(done[0], ReplySchema)
+        assert done[0].value == 2
         assert pending == []
         assert await bus.get(delivered.event) is delivered
         assert not await bus.retract(delivered)
@@ -91,7 +93,9 @@ class BaseTestBroker:
 
         async with timeout(15):
             state = await bus.publish(Message(value=1))
-            done, pending = await state.wait(return_when=FIRST_COMPLETED)
+            done, pending = await state.wait(
+                ReplySchema, return_when=FIRST_COMPLETED
+            )
         try:
             yield Completion(
                 state,
@@ -115,7 +119,7 @@ class BaseTestBroker:
     ) -> EventResult[Message, ReplySchema]:
         first_completion.release.set()
         async with timeout(15):
-            return await first_completion.state.wait()
+            return await first_completion.state.wait(ReplySchema)
 
     @then("all subscriber results remain available after completion")
     def test_all_completed(
@@ -135,7 +139,7 @@ class BaseTestBroker:
 
         async with timeout(15):
             state = await bus.publish(Message(value=3))
-            return await state.wait()
+            return await state.wait(ReplySchema)
 
     @then("subscriber failures remain available on the event result")
     def test_handler_failure(
@@ -159,7 +163,7 @@ class BaseTestBroker:
                 return ReplySchema(value=event.value)
 
             second = await bus.publish(Message(value=2))
-            return await second.wait()
+            return await second.wait(ReplySchema)
 
     @then("late subscriptions start on the next dispatch")
     def test_late_subscription(

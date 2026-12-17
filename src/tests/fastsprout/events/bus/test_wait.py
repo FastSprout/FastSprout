@@ -36,7 +36,7 @@ class TestWait:
         self, responding_bus: EventBus
     ) -> EventResult[Message, Message]:
         state = await responding_bus.publish(Message(value=1))
-        return await state.wait()
+        return await state.wait(Message)
 
     @then("wait collects both subscriber results without errors")
     def test_multiple_subscribers(
@@ -54,7 +54,7 @@ class TestWait:
 
         bus.subscribe(Message, handler)
         state = await bus.publish(Message(value=1))
-        return await state.wait(return_when="FIRST_EXCEPTION")
+        return await state.wait(Message, return_when="FIRST_EXCEPTION")
 
     @then("FIRST_EXCEPTION retains the handler error")
     def test_handler_errors(
@@ -82,7 +82,9 @@ class TestWait:
         bus.subscribe(Message, slow)
         bus.subscribe(Message, fast)
         state = await bus.publish(Message(value=1))
-        successful, pending = await state.wait(return_when="FIRST_COMPLETED")
+        successful, pending = await state.wait(
+            Message, return_when="FIRST_COMPLETED"
+        )
         try:
             yield Completion(
                 state,
@@ -104,7 +106,7 @@ class TestWait:
         self, first_completion: Completion
     ) -> EventResult[Message, Message]:
         first_completion.release.set()
-        return await first_completion.state.wait()
+        return await first_completion.state.wait(Message)
 
     @then("a subsequent wait retains all results")
     def test_remaining_completion(
@@ -137,7 +139,7 @@ class TestMultipleBrokers:
         self, multi_bus: EventBus
     ) -> EventResult[Message, Message]:
         state = await multi_bus.publish(Message(value=1))
-        return await state.wait()
+        return await state.wait(Message)
 
     @then("wait includes results registered by either broker")
     def test_other_broker_results(

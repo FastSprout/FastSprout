@@ -3,12 +3,12 @@ from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 from datetime import timedelta
 from typing import (
-    Any,
     ClassVar,
     Generic,
     Protocol,
     Self,
     Unpack,
+    cast,
     overload,
     runtime_checkable,
 )
@@ -127,33 +127,34 @@ class EventState[E: Eventable]:
         timeout: float | None = None,
     ) -> "EventResult[E]": ...
 
-    async def wait(
+    async def wait[R: Schema](
         self,
-        schema: type[Schema] | None = None,
+        schema: type[R] | None = None,
         *,
         return_when: ReturnWhenLiteral = ALL_COMPLETED,
         timeout: float | None = None,
-    ) -> "EventResult[E]":
-        result = (
-            self.event_result
-            if schema is None
-            else self.event_result.route(schema)
+    ) -> "EventResult[E] | EventResult[E, R]":
+        if schema is None:
+            return await self.event_result.wait(
+                return_when=return_when, timeout=timeout
+            )
+        return await self.event_result.route(schema).wait(
+            return_when=return_when, timeout=timeout
         )
-        return await result.wait(return_when=return_when, timeout=timeout)
 
 
 E = TypeVar("E", bound=Eventable)
-R = TypeVar("R", bound=Schema, default=Any)
+R = TypeVar("R", default=object)
 
 
-class EventResult(tuple[list[R], list[asyncio.Future[Any]]], Generic[E, R]):
+class EventResult(tuple[list[R], list[asyncio.Future[object]]], Generic[E, R]):
     state: EventState[E]
 
     def __new__(
         cls, event_state: EventState[E], schema: type[R] | None = None
     ) -> Self:
         successful: list[R] = []
-        pending: list[asyncio.Future[Any]] = []
+        pending: list[asyncio.Future[object]] = []
         return tuple.__new__(cls, (successful, pending))
 
     def __init__(
@@ -162,12 +163,12 @@ class EventResult(tuple[list[R], list[asyncio.Future[Any]]], Generic[E, R]):
         self.state = event_state
         self.schema: type[R] | None = schema
         self.success_events: list[R] = self[0]
-        self.pending_events: list[asyncio.Future[Any]] = self[1]
+        self.pending_events: list[asyncio.Future[object]] = self[1]
         self.error_events: list[BaseException] = []
         self.completion_count: int = 0
         self.seen_completions: int = 0
         self.seen_errors: int = 0
-        self.views: dict[type[Schema], EventResult[E, Any]] = {}
+        self.views: dict[type[Schema], object] = {}
 
     def __eq__(self, other: object) -> bool:
         return self is other
@@ -190,11 +191,11 @@ class EventResult(tuple[list[R], list[asyncio.Future[Any]]], Generic[E, R]):
     def errors(self) -> tuple[BaseException, ...]:
         return tuple(self.error_events)
 
-    def add_pending(self, future: asyncio.Future[Any]) -> None:
+    def add_pending(self, future: asyncio.Future[object]) -> None:
         self.pending_events.append(future)
         future.add_done_callback(self.complete)
         for view in self.views.values():
-            view.add_pending(future)
+            cast(EventResult[E, Schema], view).add_pending(future)
 
     def route[S: Schema](self, schema: type[S]) -> "EventResult[E, S]":
         if self.schema is not None:
@@ -210,18 +211,18 @@ class EventResult(tuple[list[R], list[asyncio.Future[Any]]], Generic[E, R]):
             for future in self.pending_events:
                 view.add_pending(future)
             self.views[schema] = view
-        return self.views[schema]
+        return cast(EventResult[E, S], self.views[schema])
 
-    def select(self, value: Any) -> list[R]:
+    def select(self, value: object) -> list[R]:
         if self.schema is None:
-            return [] if value is None else [value]
+            return [] if value is None else [cast(R, value)]
         if isinstance(value, self.schema):
             return [value]
         if isinstance(value, Sequence):
             return [item for item in value if isinstance(item, self.schema)]
         return []
 
-    def complete(self, future: asyncio.Future[Any]) -> None:
+    def complete(self, future: asyncio.Future[object]) -> None:
         if future not in self.pending_events:
             return
         self.pending_events.remove(future)
@@ -283,5 +284,5 @@ class EventResult(tuple[list[R], list[asyncio.Future[Any]]], Generic[E, R]):
             and len(self.error_events) > seen_errors
         )
 
-    def __iter__(self) -> Iterator[list[Any]]:
+    def __iter__(self) -> Iterator[list[R] | list[asyncio.Future[object]]]:
         return iter((self.success_events[:], self.pending_events[:]))

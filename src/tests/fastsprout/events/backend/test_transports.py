@@ -83,7 +83,7 @@ class BaseTestTransport:
             await broker.dispatch(state)
         except ValueError as rejected:
             error = rejected
-        return await state.wait(), error
+        return await state.wait(ReplySchema), error
 
     @pytest.mark.parametrize("fail", [False, True])
     @then(

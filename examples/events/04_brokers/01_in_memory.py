@@ -25,7 +25,7 @@ async def main() -> None:
             return event
 
         state = await bus.publish(OrderCreated(order_id=42))
-        done, pending = await state.wait()
+        done, pending = await state.wait(OrderCreated)
         print("Handled orders:", [event.order_id for event in done])
         print("Pending handlers:", len(pending))
     finally:
