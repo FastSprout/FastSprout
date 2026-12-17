@@ -106,6 +106,9 @@ python-quality:
   parallel: *python_matrix
   resource_group: integration-services
   interruptible: true
+  variables:
+    KUBERNETES_CPU_REQUEST: "500m"
+    KUBERNETES_MEMORY_REQUEST: "768Mi"
   dependencies: []
   image: harbor.3dcra.net/github-proxy/astral-sh/uv:python$UV_PYTHON-bookworm-slim
   script:
