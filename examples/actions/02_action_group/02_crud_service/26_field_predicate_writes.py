@@ -5,17 +5,16 @@ DataS preserves Query entity and visibility checks and returns affected counts.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -23,42 +22,47 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:
     async with database():
         async with DataR() as datar:
             for name, power in (("Batman", 80), ("Robin", 50), ("Batgirl", 50)):
-                await heroes.create(Hero(name=name, power=power), datar=datar)
-            selection = Hero.name.eq("Robin")
+                await heroes.create(
+                    HeroEntity(name=name, power=power), datar=datar
+                )
+            selection = HeroEntity.name.eq("Robin")
             updated = await heroes.update_by_query(
-                Hero.power.eq(50), selection, Hero.power.set(60), datar=datar
+                HeroEntity.power.eq(50),
+                selection,
+                HeroEntity.power.set(60),
+                datar=datar,
             )
             print("Updated:", updated)
             async for hero in heroes.stream(
-                Hero.power.gte(50), selection, datar=datar
+                HeroEntity.power.gte(50), selection, datar=datar
             ):
                 print("Matched:", hero.name, hero.power)
             async for hero in heroes.stream(
-                sql.SQLQuery(Hero).order_by(Hero.power), datar=datar
+                sql.SQLQuery(HeroEntity).order_by(HeroEntity.power), datar=datar
             ):
                 print(hero.name, hero.power)
             deleted = await heroes.delete_by_query(
-                Hero.power.lt(70), selection, datar=datar
+                HeroEntity.power.lt(70), selection, datar=datar
             )
             print("Deleted:", deleted)
             print("Remaining:", await heroes.count(datar=datar))
-            query = sql.SQLQuery(Hero).where(
-                Hero.power.eq(50), Hero.name.eq("Batgirl")
+            query = sql.SQLQuery(HeroEntity).where(
+                HeroEntity.power.eq(50), HeroEntity.name.eq("Batgirl")
             )
             updated = await heroes.update_by_query(
-                query, Hero.power.set(70), datar=datar
+                query, HeroEntity.power.set(70), datar=datar
             )
             print("SQLQuery updated:", updated)
             deleted = await heroes.delete_by_query(
-                sql.SQLQuery(Hero).where(
-                    Hero.power.eq(70), Hero.name.eq("Batgirl")
+                sql.SQLQuery(HeroEntity).where(
+                    HeroEntity.power.eq(70), HeroEntity.name.eq("Batgirl")
                 ),
                 datar=datar,
             )

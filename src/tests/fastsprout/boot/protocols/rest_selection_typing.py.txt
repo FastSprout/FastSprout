@@ -1,0 +1,13 @@
+from collections.abc import Sequence
+from typing import assert_type
+
+from fastsprout.boot import Boot
+from fastsprout.interfaces.rest import Rest
+from fastsprout.modular import Facade, Module
+from fastsprout.interfaces.common.protocols.moduleable import SelectedModule
+
+api = Rest()
+api.include(Module(Facade), Module.from_namespace(__name__))
+api.include("invalid")  # error: reportArgumentType; mypy: arg-type
+assert_type(api.modules, Sequence[SelectedModule])
+Boot(api)

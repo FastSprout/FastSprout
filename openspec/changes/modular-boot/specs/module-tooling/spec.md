@@ -25,6 +25,14 @@ Generation SHALL accept distribution/import names, destination, a compatible Pyt
 - **WHEN** a local dependency does not declare project metadata or its Python requirement excludes part of the selected project range
 - **THEN** generation reports the incompatible source without creating the destination, including when lockfile generation is disabled
 
+#### Scenario: Honor a patch-level Python requirement
+- **WHEN** the selected Python range restricts the allowed patch versions
+- **THEN** the generated local Python request and each CI matrix request satisfy that range as well as the selected minor version
+
+#### Scenario: Select a Python version with a release suffix
+- **WHEN** a Python version includes a prerelease, postrelease, development, or local suffix
+- **THEN** generation preserves that exact version rather than forming an invalid wildcard requirement
+
 ### Requirement: Generated modules demonstrate the accepted API
 The default output SHALL contain useful settings, a typed facade, a real capability implementation, tests, and import boundaries. It SHALL use the shared module declaration and ordinary Python files, with no deployment-mode branches, mandatory ModuleInfo/describe operation, empty layers, or parallel runtime.
 

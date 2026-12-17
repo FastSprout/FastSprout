@@ -29,9 +29,11 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4a Isolate adapter tasks from an enclosing invocation's dependency cache, resources, and argument bindings; verified by the boot-adapter-invocation-isolation change.
 - [x] 3.4b Resolve native action dependencies during facade construction using module providers and settings; verified by the module-startup-action-providers change.
 - [x] 3.4c Verify shared and independent module activations across concurrent hosts and restarts; verified by the boot-independent-activations change.
+- [x] 3.4c1 Verify explicitly supplied settings reach both constructors and actions in Service and DataS, including concurrent activations with distinct settings.
 - [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
+- [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [ ] 3.4f Allow independent hosts to configure an internal dependency without global mutation, an extra adapter, or exposing the dependency through the consumer's adapter; verify concurrent hosts use different settings.
 - [x] 3.5 Validate missing dependencies and cycles before side effects, start dependencies first, and unwind in reverse order; tests cover absent distributions, missing local providers, cycles, and partial startup failure. Malformed entry-point handling is tracked separately in 3.5d.
 - [x] 3.5a Report malformed dependency metadata as a FastSprout error before activation; verified by the boot-invalid-dependency-metadata change.
@@ -39,18 +41,85 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5c Verify dependency-first startup and reverse resource cleanup, including partial consumer startup failure. The separate module-composition increment covers normal shutdown, startup failure, and cancellation with its original error.
 - [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
   Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved.
+- [x] 3.5e Reject an unclosed required FastSprout entry-point header with trailing text when no contract is readable, without blocking unrelated modules or confusing similarly named entry-point groups.
+- [x] 3.5f Report an unclosed contract or implementation header in a required package even when another contract entry is readable.
+- [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.
 - [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
   Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
 - [ ] 3.6a Optionally report statically detectable calls through groups or methods after their module context has closed; runtime checks remain required without a linter.
 - [ ] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
   Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
+  Async stream exhaustion now catches bare `StopAsyncIteration` without rebuilding an unrelated exception group. Both SQLite DataS transformation paths preserve the original mixed cancellation/failure group for cleanup and the caller.
+- [x] 3.7a Verify a synchronous iterator propagates the original consumer error during streaming.
+- [x] 3.7b Keep dependency-injector imports within the repository's module-size limit without changing resolution behavior.
+- [x] 3.7c Verify a real DataS query releases its SQLite session after adapter failure or cancellation, and rejects consumption after shutdown.
+- [x] 3.7d Reject an unbound DataR stream signpost with a FastSprout error while preserving TypeError compatibility.
+- [x] 3.7e Report invalid Data query parameters as FastSprout errors while preserving TypeError and ValueError compatibility.
+- [x] 3.7f Report invalid SQL query and join declarations as FastSprout errors while retaining TypeError compatibility.
+- [x] 3.7g Report invalid CRUD query and join fields as FastSprout errors while retaining TypeError and AttributeError compatibility.
+- [x] 3.7h Report invalid CRUD configuration and disabled operations as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7i Report invalid CRUD writes, cyclic payloads and missing related entities as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7j Report invalid SQL entity, source and primary-key declarations as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7k Report missing or ambiguous SQL results and invalid ability configuration as FastSprout errors while retaining SQLAlchemy and built-in exception compatibility.
+- [x] 3.7l Report invalid DTO projections, derivations and writes as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7m Report field visibility and missing-value errors as FastSprout errors while retaining AttributeError compatibility.
+- [x] 3.7n Report invalid DTO declarations, construction and field access as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7o Report invalid workflow inputs and missing branches as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7p Report invalid test phase annotations as FastSprout errors while retaining TypeError compatibility.
+- [x] 3.7q Use a FastSprout value error inside identifier validation while preserving Pydantic validation errors.
+- [x] 3.7r Report unavailable LazyAwait special attributes as FastSprout errors while retaining AttributeError behavior.
+- [x] 3.7s Report event bus and in-memory broker configuration and lifecycle errors as FastSprout errors while retaining built-in exception compatibility.
+- [x] 3.7t Report repeated test database context entry as a FastSprout error while retaining RuntimeError compatibility.
+- [x] 3.7u Run async callables on an inactive loop without using an exception for control flow.
+- [x] 3.7u1 Run async callables from a worker thread without an event loop.
+- [ ] 3.7v Fix synchronous invocation of async callables with an active event loop: execute the coroutine, propagate its result and errors, and avoid unawaited coroutine warnings.
+- [x] 3.7w Preserve ValueError compatibility for invalid step declarations and cases while reporting FastSprout errors before the pytest boundary.
+- [x] 3.7x Preserve the first validation error when a later part of a step format is malformed.
 
 ## 4. Facades, imports, and local B -> A
 
+- [ ] 4.0 Reject business actions declared as facade methods at runtime and in the module boundary linter. Keep separately implemented actions and services exposed as facade fields; migrate existing examples and tests to this contract.
+  REST typing fixtures expose synchronous and streaming actions through groups rather than facade methods.
+- [x] 4.0a Migrate Boot action delivery, context and suspended-stream tests, and modular group-settings and resource-cleanup tests to separate facade action fields. Verify settings, concurrent contexts, stream lifetime and cleanup remain covered.
+- [x] 4.0b Migrate concurrent resource, shared-context, group-resource and DataS stream-lifetime tests to separate facade actions or groups; preserve their resource ownership and cleanup checks.
+- [x] 4.0c Migrate action provider override and class-action ownership tests to separate facade actions, preserving module settings and dependency isolation checks.
+- [ ] 4.0d Check class-method dependencies on an exposed action group: `Depends(Group.method)` currently resolves a different group instance from the one exposed by the facade. Preserve intended dependency and cleanup behavior when migrating the facade dependency tests.
+- [x] 4.0d1 Preserve each receiver when two instances of the same group resolve a method dependency within one invocation; do not reuse the first instance's cached result for the second.
+- [x] 4.0d2 Resolve an unbound group-method dependency called from a different group to the appropriate exposed instance without guessing when several instances match.
+- [x] 4.0d2a Resolve an unbound async group-method dependency against the unique exposed group, honoring explicit providers and rejecting ambiguity.
+- [x] 4.0d2b Resolve an unbound synchronous group-method dependency against the unique exposed group while preserving Python method and decorator behavior.
+- [x] 4.0d2c Resolve an unbound synchronous generator dependency against the exposed group and preserve yield-resource cleanup and caching.
+- [x] 4.0d2d Resolve an unbound async generator dependency against the exposed group, including async construction and yield-resource cleanup.
+- [x] 4.0d3 Resolve dependencies captured from methods in the same class body against the actual receiver, including unowned groups, separate instances, and generator cleanup.
+- [x] 4.0d3a Resolve async methods and async generators captured in the same class body against the current receiver, preserving individual action declarations, resource cleanup, overrides, and independently used functions.
+- [x] 4.0d3b Resolve synchronous methods and generators captured in the same class body against the current receiver while preserving enclosing arguments, caching, and generator lifetimes.
+- [x] 4.0d3c Distinguish an explicitly supplied `None` receiver from an inherited invocation receiver when resolving a same-group dependency.
+- [x] 4.0d3d Resolve a same-group dependency past unrelated methods without invoking them.
+- [x] 4.0e Preserve decorator order when a separately declared async generator is exposed through a facade. Verify nested-stream dependency and background-cleanup ordering.
+- [x] 4.0f Verify imported exception constructors against their loaded source. If verified source is unavailable, do not infer a status; a changed `__wrapped__` or unavailable `inspect.getsource` alone does not invalidate verified source.
+- [x] 4.0g Preserve outer generator decorators without resolving an already-injected stream twice, while still resolving dependencies explicitly declared by a decorator.
+- [ ] 4.0h Bind exposed group actions to their module, reject forwarding them to another module, and release their ownership when activation fails. Support groups with `__slots__` without requiring `__weakref__`.
+- [x] 4.0h1 Bind exposed methods of weak-referenceable groups, including decorated and partial actions, and roll back ownership after a failed activation. Slotted groups remain in 4.0h.
+- [x] 4.0i Migrate the nested module context isolation example to a separately declared action.
+- [x] 4.0j Migrate the undeclared-module dependency check to a separately declared action.
+- [x] 4.0k Keep concurrent resource and stream cleanup tests independent of facade action methods.
+- [x] 4.0l Migrate facade settings, concurrent host, and cross-module injection tests to separate action groups while preserving structural facade coverage.
+- [x] 4.0m Verify a slotted structural facade can expose an action group without weak-reference bookkeeping.
+- [x] 4.0n Test public-action version metadata using a separately declared action.
+- [x] 4.0o Use separate action groups in the direct-module and adapter examples.
+- [x] 4.0o1 Declare Service B's action as a facade field without a forwarding constructor; verify the installed-module flow still resolves its implementation.
+- [x] 4.0p Keep negative facade-action regression cases testable while enforcing the facade-action lint rule on project code and tests.
+- [x] 4.0q Reject public and private facade action methods at activation and report statically detectable declarations in the module boundary linter; keep separately implemented facade fields valid. Cross-group method dependencies are covered by 4.0d2.
+- [x] 4.0r Move standalone REST examples' actions out of facade methods. Keep their HTTP paths and runnable behavior, including streams and WebSockets.
+- [x] 4.0r1 Keep the REST testing example's action outside its facade and let the nested-routing and CRUD examples and REST integration tests construct facade fields automatically. Verify the examples execute with their existing HTTP behavior.
+- [x] 4.0s Reject a foreign standalone async generator re-exported as an unannotated facade field, including non-callable stream descriptors.
+- [x] 4.0t Expose a separately declared async generator through a facade field without implicit method binding. Preserve module settings, ownership, stream cleanup and repeated interface declarations for inherited and structural facades.
+- [x] 4.0u Expose standalone synchronous actions and generators as facade fields without implicit method binding. Preserve module settings, ownership, direct calls and repeated declarations for structural facades.
 - [x] 4.1 The installed A/B examples expose a native pricing group, an individual quote action, their contracts and schemas, the minimum quantity, typed rejection reasons, a native quote event, public errors, and the pricing utility. Public imports, help, and valid and invalid calls were checked on Python 3.12–3.14.
 - [x] 4.2 Execute a real B -> A business flow through the provider's facade with native DI. Installed wheels verify price calculation, customer budget and module limit validation, and shared invocation identity.
 - [x] 4.3 Enforce actual public exports for flat and nested module packages, including TYPE_CHECKING; verified source locations for private imports in a generated project using the installed plugin and import-linter.
 - [x] 4.3a Report statically detectable cases where module B exposes module A's action group as B's own; verified that the installed plugin flags the assignment without rejecting legitimate calls through A's facade.
+- [x] 4.3b Recognize assigned aliases of the action decorator when checking module capability ownership.
 - [x] 4.4 Keep business code independent of transport and deployment mode; Service B calls Service A through its facade and verifies an ordinary public utility without activating it. The example's import contracts enforce the public path.
 
 ## 5. Context and middleware — deferred
@@ -62,16 +131,279 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 6. Packaging, discovery, and standalone examples
 
 - [x] 6.1 Update standalone A/B distributions, py.typed, dependencies, and extras; install real wheels and verify base A imports without local runtime dependencies and B[runtime] does not implicitly force A[runtime].
+  Updated both example lockfiles for the REST and shared testing extras; verify locked sync and import boundaries for each module.
 - [x] 6.2 Validate Python ranges, dependency versions, explicit local-source names/versions, and extra selection using standard package metadata/resolution; verify successful and conflicting installations with actionable diagnostics.
 - [x] 6.2a Update the example lockfiles for the current local Modular dependency metadata and verify their import checks.
+- [x] 6.2b Point package and site documentation links to fastsprout.dev and the primary source repository to GitLab; keep examples runnable from the published documentation.
+- [x] 6.2c Keep README-based documentation generation aligned with the published logo and examples links.
+- [x] 6.2d Regenerate the documentation home page after the source links move to GitLab.
+- [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
+  GitLab documentation checks and Pages install the REST extra for the API reference and REST examples.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
+- [ ] 6.3a Reconcile runtime-extra activation with standard installed metadata, which does not record which root extras were selected. Keep the requirement that a consumer declares its provider's base package, and resolve or revise the existing expected-failure case without assuming an extra was installed.
 - [x] 6.4 Migrate module_service_a/module_service_b to the accepted API. On Python 3.12–3.14, fresh environments installed FastSprout and B from local wheels, resolved A as B's dependency, and passed all 26 example tests per version with no source checkout on the import path. The tests cover the B -> A quote, concurrent invocation cleanup, and closed facade rejection.
 - [x] 6.5 Review examples for readable default structure and real implementations; verify there are no mandatory ModuleInfo/describe operations, empty layers, .py.example files, shared external startup scripts, or deployment-mode branches.
 
 ## 7. Application adapters and process separation before 1.0.0 — deferred
 
+- [ ] Group related implementation and test files by responsibility. Move Core dependency-stream helpers, Common source-analysis helpers and REST exception-documentation helpers into cohesive packages; update imports and preserve behavior. Review other repeated filename prefixes before moving them, and verify import boundaries, runtime tests, typing, and coverage.
+  Common action classification now resides with method inspection, keeping the declaration module within the 300-line limit without a new package or changed public bindings.
+- [x] 7.0a Group existing Common action-type inspection with method inspection while preserving declaration behavior.
+- [x] 7.0b Export shared binding and class-method helpers from their owning Common module.
+- [x] 7.0c Group Common binding tests by behavior within the module-size limit.
+- [x] 7.0d Keep Boot selection and Modular receiver tests compatible with import and test-phase lint rules.
+- [x] 7.0e Separate REST exception-handler examples from their documentation tests within the module-size limit.
+  The moved packages pass Ruff, Pylint, BasedPyright and all 14 import-linter contracts. The full Python 3.13 run passed 4,264 tests but reached 99.70% coverage. A Python 3.14/FastAPI 0.166 run passed 1,294 tests and exposed the two standalone SSE failures recorded below. Combined coverage reached 99.94%, still below the required 100%.
+
 - [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
-- [ ] 7.2 Implement the ready web adapter's automatic REST registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
+- [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
+- [x] 7.1b Read shared wrapped action metadata once while preserving repeated explicit declarations, including repeated use of the same binding object.
+- [x] 7.1b1 Count each explicit Common declaration once across the source and bound callable, even when the callable was captured before a later declaration. Preserve two declarations of the same binding object.
+- [x] 7.1b2 Reject the same REST binding explicitly declared twice and accept GET/Query when a bound action retains an older copy of the metadata.
+- [x] 7.1c Prepare inherited async methods and generators in interface groups with module settings and Python receiver binding, without wrapping existing action-group streams twice.
+- [x] 7.1c1 Preserve module settings for synchronous group methods and generators called with their receiver as a keyword argument.
+- [x] 7.1c1a Run declared group and class-action dependencies for methods whose receiver has any valid Python name, without applying those dependencies to standalone functions.
+- [x] 7.1c1a1 Preserve resolved annotations on already supplied arguments in dependency binding results.
+- [x] 7.1c1a2 Propagate errors raised by annotation metadata on supplied arguments.
+- [x] 7.1c1b Preserve Python receiver binding for a synchronous generator assigned from another class.
+- [x] 7.1c1c Preserve cached synchronous methods and their module dependencies when declaring the whole group or decorating the method explicitly.
+- [x] 7.1c1d Preserve module settings for individually declared synchronous methods and generators with any receiver name, including cached methods and keyword receivers.
+- [ ] 7.1c2 Support Python 3.14 action-group annotations that reference a type declared later in the module. Avoid evaluating annotation expressions more than once, and reconcile error timing with the existing declaration contract.
+  Also preserve methods with a quoted local receiver type: an already supplied receiver currently fails injection when its local class name is unavailable to `get_type_hints`.
+  Resolvable annotations on supplied arguments remain visible in the binding result; skip unresolved supplied types without evaluating other annotations twice or removing their resolved types.
+  Distinguish an unavailable type from an exception raised by annotation code; do not suppress user-code errors.
+- [ ] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
+- [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
+- [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.
+- [x] 7.1c3c Preserve receiver binding for an explicit FunctionAction assigned after class creation.
+- [x] 7.1c4 Preserve the receiver of assigned synchronous group methods and generators when Python 3.14 prepares deferred annotations, including receivers not named `self`. Verify direct invocation and REST with module settings.
+- [ ] 7.1c5 Handle async group methods whose deferred annotations resolve a name to the method itself, including methods assigned from another class. Reconcile this with Python's class-scope name resolution without repeating annotation side effects.
+  Python 3.14 class-scope name resolution remains authoritative: an invalid annotation raises the same error as ordinary Python instead of changing its scope.
+- [x] 7.1d Resolve explicitly provided dependencies added by decorators around async stream actions, including inherited group methods, while retaining forwarding order, the public signature and distinct interface bindings.
+- [x] 7.1e Preserve explicit repeated interface bindings when a wrapped action gains declarations after its wrapper is created.
+- [x] 7.1f Preserve an action's existing interface bindings when a `__wrapped__` link is assigned after the action was declared, without duplicating metadata on prepared class methods.
+- [x] 7.1g Accept `@action` around a static method, preserving action dependencies, module settings, type checking and interface bindings in either decorator order.
+- [x] 7.1g1 Keep the static-method example title and navigation in sync with generated documentation.
+- [x] 7.1g2 Share the section layout between the example index and sidebar, so generated REST examples appear under Interfaces / REST in both.
+- [x] 7.1h Describe bound actions in Common without a transport dependency, including typed inputs, group operation defaults and action overrides, hierarchy, stream items and framework errors for invalid signatures.
+- [x] 7.1i Inspect actions wrapping callable instances and partial callable streams, preserving their typed signatures through Boot.
+- [x] 7.1i1 Preserve dependencies and interface bindings on standalone sync and async generators.
+  Group preparation handles static generators separately from member generators.
+- [x] 7.1i2 Prepare generator actions and static and class methods in Common, preserving their Python receiver behavior and existing declarations.
+- [x] 7.1j Declare REST methods, query and WebSocket metadata on native actions and groups without importing an HTTP server; retain typed status names.
+- [x] 7.1j1 Verify REST declarations remain usable when the optional FastAPI dependency is unavailable.
+- [x] 7.1k Lint interface decorator order and incompatible REST method stacks while allowing the GET/query pair.
+- [x] 7.1k1 Follow unambiguous assigned decorator aliases in the interface-order and REST-stack linter without treating shadowed names as framework decorators.
+- [x] 7.1l Expose an existing action through a static facade field and REST without a forwarding function.
+- [x] 7.1l1 Bind externally defined class methods and static streams exposed through facade fields without allowing business methods in the facade.
+- [ ] 7.2 Implement the FastAPI REST adapter's automatic registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
+  - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
+  - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.
+  - Broader FastAPI parity and remote GitLab artifact verification remain follow-ups. Keep verification runs off `development`, `main` and release tags.
+
+  - [x] First FastAPI increment. Modular selects public actions, Boot passes the bound actions to REST, and `interfaces.common` provides declarations and signatures. Verify typed HTTP input and startup with the runnable modular example.
+    A runnable REST example includes two modules in one interface and shows each action using its own module settings.
+  - [x] Mount REST routes and FastAPI-generated documentation at `/api/{module}/v{major}` using the owning module name and package version. Document the behavior and verify multiple majors in one Boot run.
+  - [x] Install Boot and Modular through the REST extra. Use Gunicorn's ASGI worker and FastAPI lifespan to activate and close modules in the worker.
+  - [x] Use the shared testing extra with REST instead of a separate testing-rest extra. The installed `[rest,testing]` wheel runs the REST testing example on Python 3.12 and 3.14; `testing` includes HTTPX.
+  - [x] Preserve configured OpenAPI servers and root-path insertion for versioned APIs without modifying the parent application's server list.
+  - [x] Preserve the parent router's default response class, additional response metadata, and operation ID generation in versioned APIs.
+  - [x] Preserve router redirect and content-type behavior, OpenAPI visibility, tags, deprecation, callbacks, and webhooks in versioned APIs.
+  - [x] Apply a custom FastAPI route class to versioned HTTP actions.
+  - [x] Preserve FastAPI debug mode for unhandled errors in versioned actions.
+  - [x] Share FastAPI application state with versioned HTTP and WebSocket actions.
+  - [x] Preserve the FastAPI router's current default handler for unmatched HTTP and WebSocket requests under versioned prefixes, including replacement during startup or later.
+  - [x] Recheck the installed-wheel matrix on Python 3.12–3.14 after removing automatic PATCH, including the minimum and current supported FastAPI versions.
+    After removal, a freshly built wheel was installed outside the checkout with `[rest,testing,data-sql]`. Common, REST and Testing Interfaces tests passed with FastAPI 0.141.0: 926 on Python 3.12 and 3.13, 930 on 3.14; 30, 30 and 26 skipped respectively. With FastAPI 0.168.0, 951 passed on 3.12 and 3.13 and 955 on 3.14; five, five and one skipped respectively. Eight typing tests were deselected in each run.
+    Before automatic PATCH was removed, fresh Python 3.12–3.14 installations of the wheel with `[rest,testing,data-sql]` resolved FastAPI 0.168.0 and Starlette 1.10.0. Outside the checkout, the REST and Testing Interfaces suites passed 1,177 tests with five skips on 3.12 and 3.13, and 1,181 with one skip on 3.14, including their typing checks. All 19 REST examples ran against the installed wheel on each version. Starlette warns that its `httpx` test client fallback is deprecated; it still works with the installed testing extra.
+    The ten configurations reused preinstalled dependencies. Separate clean installations verified pip resolution for the REST and testing extras and served an independent REST module under Gunicorn's ASGI worker. A separate two-module wheel check verified version isolation and custom OpenAPI.
+    Against the rebuilt wheel with FastAPI 0.141.1, mypy and BasedPyright passed the generator, status, and synchronous-action typing fixtures for each Python target (3.12–3.14). BasedPyright reported 100% type completeness for the REST public API on each target.
+  - [x] Verify FastAPI function- and request-scoped dependencies, middleware, background tasks, and request-scoped stream cleanup.
+  - [x] Verify multipart requests with multiple uploaded files and form values, including file cleanup after the response.
+    Generated routes also infer multipart from aliased `UploadFile | None` and `list[UploadFile]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
+  - [x] Preserve application and router body limits and verify them and multipart form limits against native FastAPI when those settings are supported.
+    FastAPI 0.166 comparisons also cover changing application and router limits during startup, after route registration.
+  - [x] Type and forward FastAPI per-route `max_body_size` and `form_limits` when supported; reject unsupported options with a framework error on older versions. Verify route and application limit precedence against native FastAPI.
+  - [x] Verify native OAuth2 security scopes reach dependencies, enforce authorization, and appear in versioned OpenAPI.
+    Explicit callable signatures are respected by Common and Core, including wrapped functions and partials, so replacing an annotation with a FastAPI security dependency cannot be bypassed by the wrapped annotation.
+    On Python 3.14.10 and FastAPI 0.166.0, 21 focused signature tests passed outside the checkout against a freshly built and installed FastSprout wheel.
+    Request fields must also match their FastAPI validation rules. The same callable and header name do not make a weaker constraint, a different type, or a new default equivalent.
+  - [x] Verify native dependency caching, `use_cache=False`, and isolation between requests.
+  - [x] Keep action dependencies open through FastAPI background tasks and response completion, including generator actions.
+    Concurrent direct generators keep their resources separate. A decorated generator driven by the response worker also keeps its dependencies open when its invocation adds work to the injected FastAPI `BackgroundTasks`. Its worker owns cleanup and receives background failures and cancellation, including suppression. Nested calls that add background work keep their resources through the response and close before their parent. A nested call without work closes during iteration, even if its parent later adds a task. Verified ASGI 2.3 and 2.4, independent sequential invocations, and disconnect cleanup.
+    A streaming action also retains its dependencies when it schedules work through a FastAPI dependency rather than declaring `BackgroundTasks` itself. The scheduled job sees the resource open and failures reach its cleanup.
+    Plain responses match native FastAPI for directly attached and injected background work. An explicitly attached task takes precedence over injected tasks, the action dependency stays open until it finishes, and the same background failure reaches dependency cleanup without changing the already-sent response.
+    A dependency declared on a REST route can also invoke an action and schedule work using that action's resource. The HTTP request scope starts before application and route dependencies so neither closes its action resource before the response's background work.
+  - [x] Verify and preserve the same action-resource lifetime when background work is scheduled by an application-level dependency, including streaming responses.
+    Both successful and failing background jobs see the resource open through ordinary and generator responses. Failures reach cleanup after the already-sent response, and WebSocket actions do not enter the HTTP resource scope.
+  - [x] Preserve FastAPI dependency overrides when the application replaces its override mapping, for HTTP and WebSocket actions.
+  - [x] Recheck changed dependency signatures when any FastAPI override triggers dependency graph rebuilding.
+    Explicit interface decorators on enabled `DataS` operations survive the CRUD invocation guard. Disabled operations are not registered. Verified REST dispatch and static response documentation for an overridden create operation.
+    A decorated subclass overrides its supplied options in Python MRO order and retains the parent options it omits. Verified inherited access dependency, status, and tags with a subclass summary override.
+  - [x] Use FastAPI `Path` aliases in generated and explicit paths, for normal REST actions.
+    Generic aliases of models and collections, including nullable aliases, are request bodies; scalar aliases remain path candidates. Explicit FastAPI markers retain precedence.
+    Explicit query sequences preserve repeated values and validation when their type is a generic alias, including nullable aliases.
+    Generic aliases for uploads retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files.
+  - [x] Apply a custom FastAPI OpenAPI URL to versioned schemas and documentation pages.
+  - [x] Keep PATCH explicit; do not generate PATCH from GET or PUT.
+  - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
+  - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
+  - [ ] Apply `.datas` to the remaining interfaces as they are implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
+  - [ ] Cover valid and invalid `.datas` declarations in Pyright, mypy, and Pylint for each interface. Check argument types with public signatures and declaration structure with Pylint.
+  - [x] Add typed declarative joins to generated DataS CRUD reads with a single field-to-entity declaration and batched related loading.
+  - [ ] Deferred: paired GET/PUT automatic PATCH. Unresolved validation cases are in [future-auto-patch.md](future-auto-patch.md).
+  - [x] Compose FastAPI startup and shutdown handlers and router lifespans with Boot activation, including startup failure cleanup.
+    FastAPI composes the lifespan contexts. Verified startup and shutdown without ASGI state, restart cleanup, and included router state on FastAPI 0.141.1 and 0.168.0.
+  - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
+    PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
+    Nested and specialized generic aliases of FastAPI parameter declarations retain their locations, aliases, and constraints in generated routes and OpenAPI.
+    A nested `Request` alias is injected, and FastAPI owns a dependency declared through a specialized generic alias. Its override still applies, and the next public argument becomes the path key.
+    PEP 695 aliases of a Pydantic model or list remain request bodies on generated routes, including after an injected request parameter. Valid requests, 422 responses, and the request-body OpenAPI entry are verified.
+    PEP 695 aliases preserve whether a dependency belongs to FastSprout or FastAPI. A native FastAPI override affects only the native dependency, even if both use the same provider callable.
+    A specialized generic FastSprout dependency is resolved by Core in direct module calls and generated routes, never exposed as client input. Implicit Core dependencies use the alias's concrete type.
+    Dependency overrides mutated or replaced through the HTTP request or WebSocket application affect subsequent requests as in FastAPI.
+    A native and a versioned HTTP route using the same request-scoped dependency share FastAPI's native concurrency limit. Cancelling a waiting native request does not consume a slot or prevent the next request from acquiring it.
+    Uploaded files remain open during streamed responses and their background tasks, and close after both successful and failing background tasks, matching native FastAPI. On an ASGI client disconnect, files close and native yield dependencies receive the disconnect before cleanup.
+  - [ ] Follow-up outside the review goal: compare remaining native FastAPI app and router configuration for versioned APIs, including lifespan, middleware, exception handlers, dependencies, and OpenAPI customizations.
+    An APIRouter with FastAPI's native frontend registration can be included in an API version. Comparisons verify that a generated action wins over a static file at the same path, and that frontend dependencies, HEAD, HTML navigation fallback, and missing asset responses follow the installed FastAPI version.
+    A router included directly in a version during parent startup now runs its own lifespan. Its state is visible in that version and does not replace state on the parent. Version cleanup runs before parent cleanup, and a failed version startup removes the mounted routes. A root router added after `Rest.asgi()` also starts before the versions and closes after them, whether added to the app or its router.
+    A configured FastAPI router prefix is included in generated HTTP and WebSocket paths within the version mount. If that prefix already declares the inferred action key, it appears only once. Compared both forms with native FastAPI, including OpenAPI path parameters.
+    An ASGI factory receives the REST-compatible FastAPI constructor without a duplicate option list. Constructor lifespan state reaches versioned actions, native and versioned OpenAPI caches remain independent, and FastAPI 0.166 telemetry runs under the root configuration without reappearing in a version when disabled.
+    Versioned apps use FastAPI's native lifespan dependency solver when present. Its request state stays local to the mounted version, and its resources close before the module shuts down. Versioned SSE tests verify startup, reuse across requests, and cleanup, including under a custom server that runs the supplied ASGI lifespan.
+    The version's dependency cache is installed only for the mounted request. Ordinary `request.state` remains shared with parent HTTP middleware in both directions, as for a native route. Keys supplied by a version's lifespan can shadow root keys without changing what parent middleware sees before or after `call_next`. Writes and deletions of those keys stay inside the version request.
+    The same provider registered on the native app and two versions opens three independent resources. Repeated requests reuse only their own resource, shutdown closes them in reverse startup order, and a second lifespan on the same ASGI app starts with fresh resources.
+    A version's WebSocket and HTTP endpoints share their own lifespan dependency across connections. Normal WebSocket closure does not release it before application shutdown, and a restart opens a new resource.
+    Form limits changed by startup handlers produce the same 400 response as native FastAPI for versioned routes.
+    Constructor body limits and per-action overrides match native FastAPI for streamed request bodies without a Content-Length, including an override of zero. Multipart route overrides can raise the inherited field limit without removing an independent file limit.
+    Replacing the FastAPI application's state remains visible to HTTP and WebSocket actions, unless the version explicitly overrides it.
+    The same applies to replacement or removal of legacy application `extra` when that attribute is present.
+    OpenAPI metadata and the OpenAPI specification version set during startup are inherited by versioned schemas, while explicit version metadata remains independent.
+    Regenerating a versioned OpenAPI schema after serving requests reads current parent metadata for both default and custom OpenAPI callbacks. As with native FastAPI, existing cached schemas stay unchanged until invalidated, and explicit version metadata remains independent.
+    Versioned Swagger UI reads the current application title, UI parameters and OAuth initialization even after serving a request. Explicit version settings, including disabled UI parameters, override the parent. The rendered page matches native FastAPI apart from the version prefix.
+    Swagger UI and ReDoc also read the current OpenAPI URL, and Swagger UI reads the current OAuth redirect URL. Explicit version overrides are retained and registered routes are unchanged, as in native FastAPI.
+    Custom OpenAPI callbacks read version-local Swagger UI parameters and OAuth initialization. Assigning either setting during the callback affects only the selected version.
+    Changes to FastAPI's `root_path_in_servers` during startup and after the first schema request match native FastAPI. An explicit setting on a versioned app leaves the parent unchanged.
+    A custom OpenAPI callback also sees the selected version's `root_path_in_servers`, including a version-specific override. The parent still sees its own setting outside the callback.
+    The versioned schema reads the parent server list configured during startup, unless the version assigned or changed its own list. Later parent changes appear when the FastAPI OpenAPI cache is regenerated.
+    In-place edits to a server entry in a version no longer leak to the parent or disappear when the parent replaces its server list. Verified version-local edits against native FastAPI during startup.
+    Contact, license, tag and external-documentation metadata use the same isolation as servers. A custom OpenAPI callback can edit a version's contact in place without changing the parent.
+    Replacing the webhook router during startup is reflected in default and custom OpenAPI schemas, while explicit version webhook routers remain independent.
+    Adding a webhook to a version's router, including in its OpenAPI callback, leaves the parent and sibling version route lists unchanged. Versions without local webhook changes inherit later parent registrations when their schema is regenerated.
+    Replacing an empty parent webhook router with another empty router also updates the registration options inherited by untouched versions. Tests verify a new prefix at startup and after startup.
+    Removing default HTTP or request-validation handlers before serving preserves the same fallback response as FastAPI, including removal during startup. A missing HTTP or WebSocket route delegated to the root router's fallback exposes the root application, root lifespan state, and the original ASGI root path, including proxy prefixes and nested mounts. A fallback registered directly on a version keeps the version's scope.
+    Exceptions raised by a delegated root fallback reach the root HTTP, WebSocket, or server-error handler even if the version has its own handlers and HTTP middleware. A version-local fallback keeps its own error policy.
+    The delegated fallback and root error handler share the same ASGI request scope. Request metadata and endpoint changes made by the fallback reach the root handler just as they do on a native route miss.
+    Version middleware that catches exceptions cannot replace an unsent root fallback response. A version-local fallback can still use that middleware, and a response the root fallback already started survives a later background error.
+    When the mounted version inherits the same server-error policy, parent user middleware intercepts exceptions before the server handler, and an unhandled exception invokes that handler only once. An independently configured version retains its own server-error middleware. After an exception exits the version, parent middleware and the server-error handler see the root in `request.app`, as for native routes. A version-local handler sees its own FastAPI application. The root middleware also retains its app while a mounted stream is still running. Once response headers are sent, the middleware sees the selected route, endpoint, path parameters and updates to shared request state. The stream retains its versioned application.
+    Root CORS and GZip middleware match native FastAPI for preflight, compressed success, handled HTTP errors, and responses from the root server-error handler.
+    Behind a proxy, parent middleware and server-error handlers retain the parent application's ASGI root path. The versioned action still sees its full mount path.
+    Parent `app.openapi` overrides can use the current application's router, routes, version, servers, metadata, OpenAPI version, and schema cache for each version independently. References captured before the callback retain their original objects; verify remaining custom OpenAPI patterns and application configuration.
+    Custom OpenAPI callbacks also see version-local documentation URLs. A schema URL write inside the callback no longer changes the parent, and versions without an override still see the current parent URL. The version's `app.state` and `app.extra` are also visible through the callback. Applications inherit those objects until replaced, and assignments or deletion inside a version callback affect only that version.
+    Removing a Swagger UI or OAuth override from a version-specific OpenAPI callback restores inheritance without deleting the parent application's configuration.
+    Editing inherited Swagger or nested OAuth settings in place inside a version-specific OpenAPI callback keeps the edits in that version. A read-only callback still observes later parent settings on the version's docs page.
+    Explicit `tags=None` and `responses=None` match FastAPI defaults, including generated OpenAPI.
+    Explicit response classes are selected by identity even when their metaclass makes them falsey; runtime content and default-status documentation retain the selected class.
+    Default response status inspection bypasses custom metaclass attribute lookup while retaining static and class method initializers.
+    Explicit tags, summary, description, response descriptions, additional responses, deprecation, operation ID and OpenAPI extensions also match a native FastAPI route; route naming and reverse URL lookup work during the application lifespan.
+    A positional-only HTTP input works with a keyword-only FastSprout dependency. A positional-only dependency before an exposed positional-only input fails at startup instead of shifting arguments at request time.
+    Native FastAPI route-configuration errors carry the HTTP method or WebSocket path in a FastSprout startup error. Exceptions raised by custom route classes and operation ID callbacks retain their original type and identity, even when they use a class also raised by FastAPI. Pydantic validation of native route options still produces a FastSprout startup error; validation initiated by a custom route reports its original error.
+    Explicit CONNECT actions dispatch like FastAPI's native CONNECT routes, including status codes and OpenAPI visibility. They obey the same decorator-stack rules as other methods and do not implement a proxy tunnel.
+    A generated `:path` catch-all is registered after ordinary paths regardless of parameter count, matching native FastAPI when the catch-all is added last.
+    HTTP and WebSocket routes can read raw path parameters from a native connection injected into the action or its dependencies. REST still rejects undeclared placeholders if the route has no connection input.
+    Reverse links between root routes and versioned actions match native FastAPI under a named, parameterized mount. Verified both direct requests and a proxy root path without rewriting host, scheme, or mount parameters.
+    Inferred response statuses reuse the descriptions of mixed-case wildcard and default responses accepted by FastAPI (for example `4xx` and `DEFAULT`), at the route and router levels. Invalid response models for these keys still fail native registration.
+  - [x] Preserve native response serialization controls for action return annotations, including aliases and include/exclude behavior, without requiring a separately declared response model. Verified all six controls against native FastAPI responses.
+  - [x] Support and test per-action WebSocket names and dependencies alongside HTTP route configuration, including inherited and overridden service dependencies.
+  - [ ] Follow-up outside the review goal: track additional version-specific FastAPI differences as individual tasks with executable comparisons.
+    An earlier local experiment combined coverage artifacts across Python versions and tested FastAPI 0.166.0 on Python 3.14. The combined GitLab gate was removed; it is not the current CI configuration.
+    The same wheel started two Gunicorn ASGI workers over a Unix socket, served versioned HTTP and OpenAPI with a root router added after `Rest.asgi()`, and shut both workers down cleanly. The locked local repository run had 4,086 passed, 41 skipped, 59 deselected and four expected failures. The 100% repository coverage gate failed at 99.72%; the combined evidence across both FastAPI versions reached 99.98% and does not replace the per-run gate. Two subsequent focused regressions verify that a closed stream does not close its resource again or suppress a response error, and that binding a class-method action directly to a subclass instance retains the subclass. Both passed on the locked and upper-end configurations, bringing combined repository statement coverage to 11,705/11,705.
+    Constructor signature checks now cover FastAPI and APIRouter as well as native HTTP and WebSocket registration. The checks detect newly exposed options that still need a decision on root ownership or inheritance by a version. Behavioral tests are still required for parity.
+    Full-repository BasedPyright passes. The runtime fixtures still test typed Pydantic extras, recursive and forward references, and cyclic aliases. No diagnostics were suppressed.
+    A stable single-process Python 3.13 local suite passed 3,777 tests with 30 skipped, 59 deselected and eight expected failures. Docker, external integrations and slow tests were excluded. Repository coverage was 99.71%, below the 100% checker threshold.
+    A separately built and installed module wheel (version 2.3.0) exposed `/api/v2/ping` through an installed FastSprout wheel on Python 3.14.10/FastAPI 0.166.0; successful and failing HTTP calls and the generated 418 OpenAPI response passed outside both source trees.
+    Slash redirects configured on the parent propagate to versioned routes during startup and after the first request; a native FastAPI comparison covers live changes. Debug mode configured during startup or before the first custom-server request also propagates. Distinct settings on a versioned app are retained.
+    Explicit version debug and slash redirect settings are retained even when equal to the initially inherited value. Versions without a slash redirect override follow the parent at request time.
+    A later Python 3.13 regression run covered the local non-integration, non-Docker, non-slow tests by layer and file. Two mypy 2.3.1 internal errors in Core and Actions passed when rerun separately; it was not a single-process or overall coverage run.
+    On Python 3.13/FastAPI 0.141.1, the repository's non-integration, non-Docker, non-slow tests were run in separate batches: 3,466 passed, 17 skipped, and 10 expected failures. Collection selected 3,493 tests and deselected 59; the batches overlap on two Testing Interfaces tests. This is not a single-process run, an overall coverage measurement, or an external-service check.
+  - [x] Stream iterator results as native FastAPI JSON Lines. Verify OpenAPI item schemas and cleanup on exhaustion and disconnect.
+    An annotated generic stream alias preserves item constraints in OpenAPI and returns the same native response-validation error for an invalid item.
+  - [x] Verify native SSE events retain their data, type, ID, and retry interval.
+    The native SSE comparison verifies typed `Last-Event-ID`, event ordering, response headers, and request-dependency cleanup after background work.
+  - [x] Preserve the arguments of a standalone async generator exposed as a facade field. On Python 3.14 and FastAPI 0.166.0, SSE responses use the integer lifespan dependency through Boot and an external ASGI lifespan, including an inherited facade field.
+  - [x] Close synchronous iterators exposing `close()` after streaming, disconnect, or AnyIO cancellation, including non-generator iterators.
+  - [x] Keep dependencies and async body generators open for directly returned streaming responses, including disconnect and AnyIO cancellation cleanup.
+    Returning the same streaming response with a reiterable async body keeps it usable for later and concurrent requests, including when the body defines `aclose()`. Each request owns its cleanup even if iteration never starts, and direct iteration outside FastSprout still uses the original body.
+    Returned async iterable bodies close their iterators on disconnect, including task-bound resources and a separately closeable iterable. Closeable iterators remain available through background tasks, including failures. Direct async generators with active AnyIO cancel scopes close in their iteration task on disconnect and cancellation under ASGI 2.3 and 2.4; native context propagation remains intact.
+    A generator's own deadline also releases its scope under ASGI 2.3 and 2.4; on 2.4 Starlette reports its `TimeoutError` as `ClientDisconnect` because `TimeoutError` is an `OSError`.
+    A custom streaming response can leave its generator partially consumed for background work, as in native FastAPI. The ASGI 2.4 test also keeps a task-bound cancellation scope open until that work completes.
+    The fresh FastSprout wheel passed 36 copied streaming tests outside the checkout on Python 3.14.10/FastAPI 0.166.0, including the custom response and deadline cases.
+    A fresh FastSprout wheel passed 22 selected streaming tests outside the checkout on Python 3.14.10/FastAPI 0.166.0, with one expected failure for custom-iterator context propagation.
+    A standalone FastAPI 0.166.0 probe also leaves the generator open on both ASGI versions and reports task-bound cleanup errors, so native behavior is not a sufficient cleanup oracle for this case.
+  - [x] Preserve native FastAPI context propagation from a returned async iterable to its background task. ASGI 2.4 iterates in the request task; older ASGI versions retain the isolated worker. Tests cover closeable iterators, concurrent requests, disconnect, cancellation and failing background tasks.
+    A fresh FastSprout wheel passed all 32 copied streaming response, context and cancellation tests outside the checkout on Python 3.14.10/FastAPI 0.166.0.
+  - [x] Preserve byte-range requests and action dependency lifetime for directly returned FastAPI file responses.
+  - [x] Support async generator methods on facades and action groups, preserving direct-call typing, module ownership, dependencies, and stream cleanup.
+  - [x] Expose inherited sync, async, and async-generator methods on REST services without modifying their parent classes.
+  - [x] Expose static sync and async service and facade methods, including inherited methods and either REST decorator order.
+  - [x] Support REST-declared class methods on facades and services, preserving class binding, module ownership, inherited methods, both decorator orders, and sync, async, and generator lifetimes.
+    Async, synchronous, async-generator, and synchronous-generator class methods preserve subclass binding, module settings, and lifecycle in both decorator orders. Async class methods also retain action dependencies. Class streams preserve FastAPI dependencies, request validation, OpenAPI, background task lifetime, and disconnect cleanup. Two concurrently active module versions using the same inherited group resolve their own settings even while their JSON Lines streams overlap. Re-exporting another module's bound class action is rejected.
+    Inherited synchronous methods and synchronous and asynchronous generator methods retain their direct-call types through both decorator orders. mypy and BasedPyright verified positive and negative typing cases against an installed wheel for Python 3.12–3.14. BasedPyright reported 100% type completeness for the REST package, independent of runtime parity.
+  - [x] Support static async-generator methods and synchronous generator methods with module ownership and cleanup.
+    Synchronous and async static generators work on facades and services, including both decorator orders, module settings, disconnect and shutdown. Separate modules using the same group class retain their own settings during concurrent HTTP requests and direct calls. Re-exporting a bound static generator from another module is rejected. A suspended static sync generator receives direct `send` calls and runs its finalizer at module shutdown. HTTP disconnect tests for both static generator types show the generator closes before its dependency.
+  - [x] Resolve dependencies for directly called standalone async generator functions while preserving their types.
+  - [x] Support synchronous standalone, facade, and group actions without blocking the event loop, preserving native FastAPI and FastSprout dependencies and direct-call behavior.
+    Synchronous methods wrapped with `functools.lru_cache` stay cached and run in the worker thread, whether exposed explicitly or by a REST service declaration.
+    Synchronous facade and group methods, including inherited methods, and standalone facade actions preserve request-bound and asynchronous dependencies, background cleanup, module ownership, and typed facade protocols. A separate HTTP request completes while a standalone action waits in a worker; that action receives both a native dependency override and a FastSprout async dependency. Direct sync calls reject async dependencies with a framework error, as specified.
+  - [x] Support standalone and group generator functions, including synchronous generators, with their direct-call types and invocation lifetimes preserved.
+    Synchronous facade generators with asynchronous yield dependencies are exposed and tested for disconnect and module shutdown.
+    A group can expose a standalone synchronous generator without an additional decorator or a synthetic receiver argument. The same callable works through the facade and as a native JSON Lines route.
+    Concurrent HTTP calls to two modules using the same group read their own settings. Module shutdown closes suspended standalone group generators. Assigning an already-bound async generator to another facade or group preserves its original ownership, so activation rejects the re-export even if the destination action is inferred without a field annotation.
+  - [x] Expose explicitly written native WebSocket actions with their dependencies and cleanup; do not generate WebSockets from HTTP generators.
+    Custom WebSocket exception handlers registered before startup and yield-dependency cleanup match native FastAPI before and after acceptance. HTTP denial responses from both WebSocket actions and dependencies retain their status, body, and headers. HTTP and WebSocket exception handlers registered during startup now follow the native middleware's build timing, including when TestClient builds middleware before startup.
+    A fresh FastSprout wheel passed 79 copied collision, validation, handler, and startup tests outside the checkout on Python 3.14.10/FastAPI 0.166.0; the test module supplied its own project version.
+  - [x] Verify native WebSocket subprotocol negotiation, binary messages, and close codes through a versioned action.
+  - [x] Apply native FastAPI exception handlers at runtime and include statically resolvable statuses in OpenAPI. Document unhandled 500 responses without exposing internal errors.
+    A fixed-status HTTP exception keeps its documented status when a subclass inherits the constructor unchanged, for both `raise Error` and `raise Error()`. Inference is skipped if the subclass changes where the constructor's `super()` resolves.
+    For a simple forwarding constructor, static analysis binds explicit positional and keyword arguments and reads omitted values from the loaded defaults. It does not evaluate default expressions, expanded arguments, or conditional status transformations in the constructor.
+    A native exception handler can translate a status with a literal mapping's `get` and preserve the original status as its fallback. OpenAPI reflects the actual response without running the handler or assuming the outcome of an arbitrary call in the fallback.
+    OpenAPI includes statically known statuses from a custom `RequestValidationError` handler on routes with validated request inputs, including inputs declared only by dependencies. Routes without inputs do not advertise that status, and FastAPI's standard 422 documentation is preserved. When the default validation handler is removed, an invalid request uses the configured server-error handler and its statically known status also appears in OpenAPI. Native runtime comparison covers removal before and during startup.
+    For a route with native response validation, OpenAPI includes statically known statuses from a custom `ResponseValidationError` handler, including handlers registered at startup. The generated endpoint returns the same handler payload and status as native FastAPI.
+    Server error handlers registered for `500` or `Exception` use FastAPI's registration order; detected statuses follow debug mode and more specific exception handlers.
+    OpenAPI also documents the status when a handler assigns a built-in response to a local variable and immediately returns it. A response mutated between assignment and return is not assumed to keep the original status. The same applies to a statically mapped status and to the result of awaiting FastAPI’s native HTTP exception handler.
+    Positional status inference stops at unknown argument expansions, including nested expansions; a status established before the expansion remains documented.
+    A built-in response's default status is inferred through literal positional and keyword expansions when neither can override it. Unknown nested keyword spreads still suppress default-status inference.
+    A handler that directly awaits and returns FastAPI's native HTTP exception handler with its original arguments preserves the inferred status, whether it forwards them positionally or by keyword. A handler that mutates or replaces the exception is not treated as transparent.
+    Conditional direct forwarding retains both the original FastAPI status on the delegated branch and the explicit status of a fallback response.
+    A sync or async handler that directly copies the exception status into a built-in response also preserves that status in OpenAPI. The inference does not apply when the handler changes the exception, or when a nested call or assignment could change it before the response is constructed.
+    A direct response with a conditional status can document both a forwarded exception status and a fixed fallback when either branch can be taken. If an equality check compares the incoming HTTP status to a statically resolved HTTP status, OpenAPI only includes the reachable result for that exception. A 503 translated to 429 does not advertise an unreachable 410 or 502.
+    A conditional choice between two response objects also documents the copied exception status and the fixed fallback. A function call inside the condition still suppresses the copied status when it could mutate the exception.
+    A handler that translates the incoming status using a literal mapping with integer keys or named FastAPI and standard-library HTTP status keys documents only the selected mapped status. The final duplicate key wins as in Python, and unknown keys suppress inference. Verified the HTTP response and versioned OpenAPI without calling the handler during inference.
+  - [x] Skip unreachable errors in statically empty collections, including nested unpacking; leave dynamic and invalid unpacking unresolved.
+    Common control-flow analysis also excludes responses and errors after a terminating `try/finally`, while retaining paths reachable through conditional returns or exception handlers.
+    Conditional `finally` branches that all replace the original exception exclude its status; a possible bare re-raise preserves it.
+    Literal `if` branches and falsy literal loop bodies, including negated constants, do not add unreachable responses; reachable loop `else` branches remain visible.
+    Empty literal `for` loops also exclude their unreachable bodies while retaining their `else` branches; dynamic and nonempty iterables remain conservative.
+    Empty literal collections used as conditions, including nested `not` expressions and `while` loops, also exclude unreachable exceptions without evaluating application code.
+    Callable discovery, safe static name resolution, exception-type matching, and reachable return-call analysis are shared in Common, while REST interprets HTTP-specific errors; action and handler analysis uses the original definition even when the callable is renamed.
+    The Common source analyzer has 100% statement coverage in the targeted exception-documentation tests (87 passed on Python 3.13); this is not a full-suite coverage result.
+    An earlier Interfaces and Testing Interfaces run on Python 3.13 covered all 2,144 statements then present: 811 passed, 24 skipped, 13 expected failures, 6 typing cases deselected. This is historical evidence, not the current coverage result or full integration.
+    Those three typing cases subsequently passed with BasedPyright and separately with mypy using its cache disabled; the mypy checks used the same fixtures' diagnostic verification outside pytest.
+  - [x] Preserve Python's handler ordering when documenting an HTTP error that is re-raised by one handler and could match a later handler; remain conservative for unresolved handlers.
+  - [x] Ship statically derived public action and exception documentation in the module wheel. Verify Docs and OpenAPI can consume it without a checkout or executing actions, and cache source analysis for local development.
+    Descriptions and exception lookups for the same installed module share one cached document and one code fingerprint. A change to either the metadata or the module invalidates the cached result. All 13 bytecode-documentation tests passed outside the checkout against an installed framework wheel.
+    Installed a framework wheel and a separate bytecode-only module wheel under Python 3.14/FastAPI 0.166.0 with `-OO`. OpenAPI recovered the stripped action description and HTTP 418 metadata outside both checkouts. An explicit route description still wins. Both packaged fallbacks reject stale fingerprints.
+    Verified the fingerprint against two separately installed wheels on Python 3.14/FastAPI 0.166.0. The installed framework loaded the bytecode-only module through its entry points and served the HTTP and OpenAPI 418 without the module source.
+    REST rejects exception metadata when the packaged bytecode does not match the code used to generate it. Recompiling an action with a different status no longer documents the old one.
+    If the bytecode and metadata are replaced while a process still serves the old loaded action, OpenAPI does not attach the new build's metadata until the matching action is loaded.
+    Metadata generated before optimization works with bytecode built at any of Python's three optimization levels. The regressions compile with `-O` and `-OO` after generating metadata, restore the stripped description and inferred response, and reject rewritten bytecode. All 16 packaged-documentation tests passed from an installed framework wheel outside the checkout.
+    A `functools.partial` action documents its underlying function, including after optimization strips its docstring, unless the partial supplies its own description. Bound arguments remain bound and do not become HTTP inputs.
+    A separate MkDocs build rendered a public action description and its declared HTTP 404 from an installed bytecode-only inventory wheel. The extraction ran in a clean environment without FastAPI or any application import, using the installed distribution metadata. It describes the action's static exceptions; the application's OpenAPI remains the source for statuses after custom handlers run.
+    Regenerating metadata from a bytecode-only module fails explicitly before writing. Installed metadata is left intact and remains readable.
+    For bytecode-only imports, exception analysis uses verified packaged metadata even when the compiler's recorded source path still points to a different source revision. Shared source discovery does not analyze that file for the installed callable.
+    For standard source imports, exception analysis also declines to infer statuses from an edited source file until that code is loaded. It checks and analyzes the same cached source snapshot without executing the source, including edits that preserve the file size and modification time.
+    An action may assign an exception to a local immediately before raising it. Source analysis and the packaged document preserve the inferred status without evaluating the action or assuming a status after possible mutation. The same holds for `raise error from None`; a dynamic cause that could change the error remains unresolved.
+    Oversized nesting in optional JSON metadata no longer blocks application startup. Invalid exception entries are ignored without discarding valid entries or affecting request handling. In-memory modules and source files that become invalid after loading are also treated as lacking packaged documentation.
+    A normal installed module wheel with Python source documents action exceptions without a checkout. The optional REST metadata writer packages statically analyzed exception cases next to the corresponding module. Bytecode-only modules consume the cases without source and use the application's native exception handlers to map statuses. The HTTP regression checks both the generated status and a handler override. A separate installed bytecode-only wheel registered through module entry points served both the HTTP 404 and the documented 404 at its installed major version. Verify broader public action documentation before closing this task.
 - [ ] 7.3 Define serializable context fields and reconstruction for request/response and events; verify runtime resources/caches stay local and no unsupported context values cross the boundary.
 - [ ] 7.4 Define public schema/event/enum/error/service compatibility and deployed-provider checks; verify incompatible contracts fail explicitly and local pip versions are not treated as proof of remote compatibility.
 - [ ] 7.5 Run the same complete installed module artifact in a monolith and two real processes before 1.0.0; verify B -> A business results, public errors, cancellation, context propagation, and compatibility using configuration changes only.
@@ -89,7 +421,11 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 9. Module generator, CLI, Git, and hooks — deferred
 
 - [x] 9.1 Migrate the Boot Typer CLI and generator to the accepted module/facade API with the boot object and layer command groups; verify runtime imports do not load generation or CLI dependencies.
+- [x] 9.1a Generate an annotation-only facade for the sample action without a forwarding constructor, and verify the generated module runs.
+- [x] 9.1b Declare the generated settings class on the module and verify its action reads environment values on activation.
 - [x] 9.2 Generate valid distribution/import names, destination, Python ranges, selected layers/structure, module dependencies, and ordinary/runtime-only requirements from metadata; test invalid names, incompatible versions, local-source validation, and existing-destination protection.
+- [x] 9.2a Honor patch-level Python constraints in generated local and CI interpreter requests.
+- [x] 9.2b Preserve exact prerelease, development, postrelease, and local Python version requests.
 - [x] 9.3 Generate useful settings, facade exports, business capabilities, tests, import configuration, lockfile, and optional docs/assets; verify the output contains real implementations and the documented commands work.
 - [x] 9.4 Initialize Git and install standard prek hooks by default, reusing an existing repository root with per-project configuration; verify a real invalid commit is rejected without manual prek install, with no nested .git or custom dispatcher, and explicit opt-out works.
 - [x] 9.5 Generate from an installed wheel for multiple valid project names and selected layers; verify clean dependency resolution, lock, installation, execution, package builds, and project checks without parent environments or inaccessible paths.
@@ -119,3 +455,25 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 12.2 Generate the module and public-facade views using existing metadata and inspection facilities without activating modules, reading secrets or requiring documentation tools. Verify deterministic output and source navigation.
 - [ ] 12.3 Investigate statically observed imports and calls, distinguish them from declared dependencies, and document unresolved dynamic calls and analysis limits. Decide the supported call-analysis scope before implementation.
 - [ ] 12.4 Verify representative A/B modules, typed contracts and dependency-only packages, and document how an LLM and a developer use the output.
+
+## 13. Unified startup, project settings and documentation — planned
+
+- [ ] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
+- [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
+- [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
+- [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
+- [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.
+- [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
+- [ ] 13.2 Add a Typer Boot command that selects the execution mode for modules declared in Python code, without listing modules on the command line. Define startup parameters with pydantic-settings. Verify dependency ordering, selecting B without exposing its dependency A, shared activation for multiple interfaces, diagnostics and coordinated shutdown. Application declaration and mode syntax are open.
+- [ ] 13.3 Connect REST to Boot startup with a usable server configuration and no handwritten application entrypoint. Verify native FastAPI routes and lifespan remain available, server settings stay separate from module settings, and each worker opens and closes its own activation. Define a separate point for once-before-all-workers work.
+- [ ] 13.4 Implement optional combined project `.env.example` and settings-reference generation using pydantic-settings-export, covering selected modules and their activated dependencies. Verify isolated defaults, required fields, package ownership, collision diagnostics and absence of runtime environment values or secrets.
+- [ ] 13.5 Generate optional project documentation from installed module public facades, services, actions, contracts, settings, dependencies and selected interface documentation. Generate service references by default with an opt-out, preserving typed signatures without inventing undocumented business rules.
+- [ ] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
+- [ ] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
+- [ ] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
+- [ ] 13.9 Design and verify a separately deployed module provider behind the same public facade contract. Keep the local monolith as the first milestone and do not claim remote transport works until a cross-process example passes.
+
+## 14. Development rules — proposed for 0.4.0
+
+- [ ] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
+- [ ] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.

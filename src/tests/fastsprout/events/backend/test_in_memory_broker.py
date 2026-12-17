@@ -45,7 +45,10 @@ class TestInMemoryBroker(BaseTestBroker):
         native_delivery: EventState[Message],
     ) -> None:
         successful, pending = native_delivery.result
-        assert {result.value for result in successful} == {2, 3}
+        assert len(successful) == 2
+        first, second = successful
+        assert isinstance(first, Message) and isinstance(second, Message)
+        assert {first.value, second.value} == {2, 3}
         assert pending == []
         assert await bus.get(native_delivery.event) is native_delivery
         assert broker.bus is not None
@@ -95,7 +98,9 @@ class TestInMemoryBroker(BaseTestBroker):
             return Message(value=event.value + 2)
 
         state = await bus.publish(Message(value=1))
-        successful, pending = await state.wait(return_when="FIRST_COMPLETED")
+        successful, pending = await state.wait(
+            Message, return_when="FIRST_COMPLETED"
+        )
         first = Completion(
             state,
             release,
@@ -103,7 +108,7 @@ class TestInMemoryBroker(BaseTestBroker):
             len(pending),
         )
         release.set()
-        return first, await state.wait()
+        return first, await state.wait(Message)
 
     @then("FIRST_COMPLETED preserves pending work and both eventual results")
     def test_first_completed_keeps_other_result_pending(
@@ -186,7 +191,7 @@ class TestAsyncQueueBroker(BaseTestBroker):
         async with asyncio.timeout(5):
             state = await bus.publish(Message(value=1))
             await broker.queue.join()
-            return await state.wait()
+            return await state.wait(Message)
 
     @then("nested publication completes without blocking the queue")
     def test_nested_publication(
@@ -214,7 +219,7 @@ class TestAsyncQueueBroker(BaseTestBroker):
             await entered.wait()
             await broker.stop()
             await broker.queue.join()
-            return await state.wait()
+            return await state.wait(Message)
 
     @then("shutdown releases queue joins and cancels unfinished handlers")
     def test_shutdown(

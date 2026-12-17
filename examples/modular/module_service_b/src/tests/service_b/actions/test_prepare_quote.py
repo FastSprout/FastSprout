@@ -2,15 +2,13 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator
-from decimal import Decimal
 from pathlib import Path
+from typing import AsyncGenerator
 
-import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.core import Context, FastSproutError
-from pydantic import ValidationError
+from fastsprout.core import Context, Decimal, FastSproutError, inject_depends
+from fastsprout.testing.core import pytest
 from service_a.facade import PriceRequest, ServiceAFacade
 
 from service_b.facade import (
@@ -22,7 +20,7 @@ from service_b.facade import (
     ServiceBFacade,
     ServiceBSettings,
 )
-from tests.service_b.conftest import RunServiceB
+from tests.service_b.conftest import QuoteInvocationSchema, RunServiceB
 
 
 async def test_quote_has_own_settings_and_context(
@@ -36,8 +34,10 @@ async def test_quote_has_own_settings_and_context(
     request_open = asyncio.Event()
     rejecting_host_closed = asyncio.Event()
 
-    async def request_scope(label: str) -> AsyncGenerator[InvocationID]:
-        invocation_id = InvocationID(label)
+    async def request_scope(
+        call: QuoteInvocationSchema,
+    ) -> AsyncGenerator[InvocationID]:
+        invocation_id = InvocationID(call.label)
         try:
             yield invocation_id
         except QuoteRejected as error:
@@ -48,15 +48,14 @@ async def test_quote_has_own_settings_and_context(
 
     @action
     async def quote(
-        facade: ServiceBFacade,
-        label: str,
+        call: QuoteInvocationSchema,
         invocation_id: InvocationID = Context(request_scope),
     ) -> None:
-        if label == "first":
+        if call.label == "first":
             request_open.set()
             await rejecting_host_closed.wait()
             assert "first" not in closed
-        result = await facade.prepare_quote(
+        result = await call.facade.prepare_quote(
             request=QuoteRequest(quantity=3, budget=Decimal("40"))
         )
         assert result.price.total == Decimal("21.75")
@@ -64,7 +63,7 @@ async def test_quote_has_own_settings_and_context(
         assert (
             result.price.invocation_id is result.invocation_id is invocation_id
         )
-        assert invocation_id == label
+        assert invocation_id == call.label
         event = QuotePrepared.from_quote(result)
         restored = QuotePrepared.from_transport(
             event.model_dump_json(), event.__event_id__
@@ -75,11 +74,14 @@ async def test_quote_has_own_settings_and_context(
         assert restored.__event_id__ == event.__event_id__
 
     async def check(facade: ServiceBFacade) -> None:
-        await asyncio.gather(quote(facade, "first"), quote(facade, "second"))
+        await asyncio.gather(
+            quote(QuoteInvocationSchema(facade, "first")),
+            quote(QuoteInvocationSchema(facade, "second")),
+        )
 
     async def reject(facade: ServiceBFacade) -> None:
         with pytest.raises(QuoteRejected) as caught:
-            await quote(facade, "rejected")
+            await quote(QuoteInvocationSchema(facade, "rejected"))
         assert failures == [caught.value]
         assert caught.value.reason is QuoteRejectionReason.MODULE_LIMIT_EXCEEDED
 
@@ -128,7 +130,7 @@ async def test_restart_reloads_installed_provider_without_reviving_old_quote(
     prior: ServiceBFacade | None = None
     prior_provider: ServiceAFacade | None = None
 
-    @action
+    @inject_depends
     async def check(
         facade: ServiceBFacade,
         invocation_id: InvocationID = Context(lambda: InvocationID("restart")),
@@ -184,8 +186,10 @@ async def test_cancelled_quote_clears_request_context(
     closed: list[tuple[InvocationID, BaseException | None]] = []
     request = QuoteRequest(quantity=3, budget=Decimal("40"))
 
-    async def request_scope(label: str) -> AsyncGenerator[InvocationID]:
-        invocation_id = InvocationID(label)
+    async def request_scope(
+        call: QuoteInvocationSchema,
+    ) -> AsyncGenerator[InvocationID]:
+        invocation_id = InvocationID(call.label)
         try:
             yield invocation_id
         finally:
@@ -193,29 +197,30 @@ async def test_cancelled_quote_clears_request_context(
 
     @action
     async def quote(
-        facade: ServiceBFacade,
-        label: str,
+        call: QuoteInvocationSchema,
         invocation_id: InvocationID = Context(request_scope),
     ) -> None:
-        result = await facade.prepare_quote(request)
+        result = await call.facade.prepare_quote(request)
         assert result.price.total == Decimal("21.75")
         assert (
             result.price.invocation_id is result.invocation_id is invocation_id
         )
-        assert invocation_id == label
-        if label == "cancelled":
+        assert invocation_id == call.label
+        if call.label == "cancelled":
             ready.set()
             await asyncio.Future[None]()
 
     async def check(facade: ServiceBFacade) -> None:
         async with asyncio.timeout(5), asyncio.TaskGroup() as requests:
-            cancelled = requests.create_task(quote(facade, "cancelled"))
+            cancelled = requests.create_task(
+                quote(QuoteInvocationSchema(facade, "cancelled"))
+            )
             await ready.wait()
             cancelled.cancel("client disconnected")
             with pytest.raises(asyncio.CancelledError) as error:
                 await cancelled
             assert closed == [(InvocationID("cancelled"), error.value)]
-            await quote(facade, "next")
+            await quote(QuoteInvocationSchema(facade, "next"))
 
     # when
     await local_provider(check, ServiceBSettings(max_total=Decimal("30"))).run()
@@ -253,7 +258,7 @@ async def test_invalid_module_environment_fails_before_adapter_startup(
     async def check(facade: ServiceBFacade) -> None:
         pytest.fail("adapter started with invalid module settings")
 
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(FastSproutError, match=field):
         await local_provider(check, None).run()
 
 
@@ -261,7 +266,7 @@ async def test_invalid_module_environment_fails_before_adapter_startup(
 async def test_quote_rejected(
     local_provider: type[RunServiceB], budget: str, maximum: str
 ) -> None:
-    @action
+    @inject_depends
     async def check(
         facade: ServiceBFacade,
         invocation_id: InvocationID = Context(lambda: InvocationID("rejected")),

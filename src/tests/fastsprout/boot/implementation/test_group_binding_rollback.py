@@ -15,16 +15,17 @@ class Settings(BaseSettings):
 
 
 @action
-class Group:
+class GroupService:
+    @action
     async def read(self, settings: Settings = Depends()) -> int:
         return settings.value
 
 
 class Source(Facade):
-    group: Group
+    group: GroupService
 
     def __init__(self) -> None:
-        self.group = Group()
+        self.group = GroupService()
 
 
 class Adapter(ModuleSelection):
@@ -37,17 +38,17 @@ class Adapter(ModuleSelection):
 async def test_failed_startup_releases_only_new_group_ownership() -> None:
     # given
     source = Source()
-    fresh = Group()
+    fresh = GroupService()
 
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_providers[Source] = lambda: source
 
     class Broken(Facade):
-        first: Group = fresh
-        second: Group = source.group
+        first: GroupService = fresh
+        second: GroupService = source.group
 
     class Valid(Facade):
-        group: Group = fresh
+        group: GroupService = fresh
 
     adapter = Adapter()
     adapter.include(Module(Source, Settings(value=7), configure=configure))

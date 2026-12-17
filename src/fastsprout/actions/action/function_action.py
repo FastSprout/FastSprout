@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from copy import copy
-from inspect import Signature, signature
+from inspect import Signature, isfunction, signature
 from types import MethodType
 from typing import Concatenate
 from weakref import WeakValueDictionary
@@ -14,6 +14,7 @@ from fastsprout.core.depends.invocation import (
     DependencyOwnable,
     with_dependencies,
 )
+from fastsprout.core.depends.method import method_receiver
 from fastsprout.core.depends.providers import (
     check_group_owner,
     group_provider,
@@ -21,11 +22,18 @@ from fastsprout.core.depends.providers import (
     use_group_provider,
 )
 
-__all__ = ["FunctionAction", "GroupFunctionAction", "MethodAction"]
+__all__ = [
+    "ClassMethodAction",
+    "FunctionAction",
+    "GroupFunctionAction",
+    "MethodAction",
+]
 
 
 class FunctionAction[**P, R]:
-    """Callable object so assignment to an action never binds ``self``."""
+    """Callable action that leaves separately assigned functions unbound."""
+
+    __fastsprout_has_receiver__ = False
 
     def __init__(
         self,
@@ -41,15 +49,35 @@ class FunctionAction[**P, R]:
             WeakValueDictionary[int, FunctionAction[P, R]] | None
         ) = None
         self.function: Callable[P, Awaitable[R]] = with_dependencies(
-            function, dependencies
+            function, dependencies, method=self.__fastsprout_has_receiver__
         )
         self.__wrapped__: Callable[P, Awaitable[R]] = (
             function if source is None else source
         )
 
+    def __depends_receiver__(self) -> bool:
+        return (
+            isinstance(self.target, MethodProvider)
+            and self.target.receiver() is not None
+        )
+
+    def __set_name__(self, owner: type[object], name: str) -> None:
+        function = self.target
+        if (
+            type(self) is FunctionAction
+            and isfunction(function)
+            and function.__qualname__.rpartition(".")[0] == owner.__qualname__
+            and function.__module__ == owner.__module__
+        ):
+            method = MethodAction(function, dependencies=self.dependencies)
+            vars(method)["__wrapped__"] = self
+            type.__setattr__(owner, name, method)
+
     @property
     def binding_owner(self) -> object | None:
         source = self.__wrapped__
+        if isinstance(source, staticmethod):
+            source = source.__func__
         receiver = self.bound_owner
         if isinstance(source, FunctionAction) and has_group_provider(
             owner := source.binding_owner
@@ -62,7 +90,21 @@ class FunctionAction[**P, R]:
             return owner
         return receiver
 
-    async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+    async def __call__(self, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        if (
+            isinstance(self.target, MethodProvider)
+            and args
+            and isinstance(args[0], self.target.owner)
+        ):
+            with use_group_provider(args[0]):
+                return await self.target.function(args[0], *args[1:], **kwargs)
+        if isinstance(self.target, MethodProvider):
+            owner = kwargs.get(self.target.receiver_name)
+            if isinstance(owner, self.target.owner):
+                remaining = dict(kwargs)
+                del remaining[self.target.receiver_name]
+                with use_group_provider(owner):
+                    return await self.target.function(owner, **remaining)
         with use_group_provider(self.binding_owner):
             return await self.function(*args, **kwargs)
 
@@ -122,6 +164,30 @@ class GroupFunctionAction[**P, R](FunctionAction[P, R]):
         return self
 
 
+class ClassMethodAction(GroupFunctionAction[..., object]):
+    """Bind the class argument while retaining the module-owning instance."""
+
+    def __init__(
+        self,
+        function: Callable[..., Awaitable[object]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> None:
+        super().__init__(function, dependencies=dependencies)
+        self.classes: dict[type[object], GroupFunctionAction[..., object]] = {}
+
+    def __get__(
+        self, instance: object | None, owner: type[object] | None = None
+    ) -> FunctionAction[..., object]:
+        if owner is None:
+            owner = type(instance)
+        if owner not in self.classes:
+            self.classes[owner] = GroupFunctionAction(
+                MethodType(self.target, owner), dependencies=self.dependencies
+            )
+        return self.classes[owner].__get__(instance, owner)
+
+
 class MethodProvider[Owner, **P, R]:
     def __init__(
         self,
@@ -135,18 +201,26 @@ class MethodProvider[Owner, **P, R]:
             function
         )
         parameters = signature(function)
+        self.receiver_name: str = next(iter(parameters.parameters))
         self.__signature__: Signature = parameters.replace(
             parameters=tuple(parameters.parameters.values())[1:]
         )
 
+    def receiver(self) -> Owner | None:
+        return method_receiver(self.owner)
+
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        instance: Owner = await inject_depends.aresolve(
-            DependsClass(self.owner), self.owner
-        )
+        instance = self.receiver()
+        if instance is None:
+            instance = await inject_depends.aresolve(
+                DependsClass(self.owner), self.owner
+            )
         return await self.function(instance, *args, **kwargs)
 
 
 class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
+    __fastsprout_has_receiver__ = True
+
     def __init__(
         self,
         function: Callable[Concatenate[Owner, P], Awaitable[R]],

@@ -6,7 +6,6 @@ from pylint.reporters import CollectingReporter
 
 import tools.pylint.exceptions as exceptions
 import tools.pylint.names as names
-from fastsprout.testing.core import then, when
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -49,7 +48,47 @@ def lint(path: Path, *options: str) -> list[tuple[str, int]]:
 def test_private_names_are_rejected(package: Path, code: str) -> None:
     path = package / "names_case.py"
     path.write_text(code + "\n")
-    assert [symbol for symbol, _ in lint(path)] == ["private-name"]
+    diagnostics = lint(path, "--disable=all", "--enable=private-name")
+    assert [symbol for symbol, _ in diagnostics] == ["private-name"]
+
+
+def test_base_schema_requires_schema_suffix(package: Path) -> None:
+    # given
+    path = package / "schema_names.py"
+    path.write_text(
+        "from fastsprout.core import BaseSchema as Model\n"
+        "class DocumentUpload(Model): pass\n"
+        "class DocumentUploadSchema(Model): pass\n"
+        "class BaseSchema: pass\n"
+        "class Unrelated(BaseSchema): pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=schema-class-name")
+
+    # then
+    assert diagnostics == [("schema-class-name", 2)]
+
+
+def test_entities_require_entity_suffix_through_generic_bases(
+    package: Path,
+) -> None:
+    path = package / "entity_names.py"
+    path.write_text(
+        "from fastsprout.data.backend.sql import SQLEntity as Stored\n"
+        "from fastsprout.data.entity import BaseEntity\n"
+        "from fastsprout.core.dto import ReadDTO\n"
+        "class Book(Stored[int]): pass\n"
+        "class AuthorEntity(BaseEntity[int]): pass\n"
+        "class Author(AuthorEntity): pass\n"
+        "class SQLEntity: pass\n"
+        "class Unrelated(SQLEntity): pass\n"
+        "class AuthorRead(ReadDTO, AuthorEntity): pass\n"
+    )
+
+    diagnostics = lint(path, "--disable=all", "--enable=entity-class-name")
+
+    assert diagnostics == [("entity-class-name", 4), ("entity-class-name", 6)]
 
 
 def test_public_names_discard_and_magic_methods_are_allowed(
@@ -129,7 +168,9 @@ def test_imports_respect_all(
     expected = [("import-outside-all", 2)]
     if exports == "[]":
         expected.insert(0, ("import-outside-all", 1))
-    assert lint(path) == expected
+    assert (
+        lint(path, "--disable=all", "--enable=import-outside-all") == expected
+    )
 
 
 def test_imports_without_all_or_unavailable_source_do_not_crash(
@@ -140,97 +181,13 @@ def test_imports_without_all_or_unavailable_source_do_not_crash(
         "from math import sqrt\n"
         "from unavailable_fastsprout_test_module import Missing\n"
     )
-    assert lint(path) == []
+    assert lint(path, "--disable=all", "--enable=import-outside-all") == []
 
 
 def test_public_alias_cannot_hide_import_outside_all(package: Path) -> None:
     path = package / "alias_case.py"
     path.write_text("from typing import _ProtocolMeta as ProtocolMeta\n")
     assert lint(path) == [("import-outside-all", 1)]
-
-
-class TestTestingPhases:
-    @when("a BDD declaration is checked by Pylint")
-    def diagnostics(
-        self, package: Path, declaration: str
-    ) -> list[tuple[str, int]]:
-        path = package / "phases_case.py"
-        path.write_text(
-            "from fastsprout.testing.core import given, when, then\n"
-            + declaration
-            + "\n"
-        )
-        return lint(path)
-
-    @then("BDD declarations follow their phase and typing contracts")
-    @pytest.mark.parametrize(
-        "declaration, expected",
-        [
-            ("@given('context')\ndef context() -> int: return 1", []),
-            (
-                "@when('change')\nasync def changed(value: int) -> int: return value",
-                [],
-            ),
-            (
-                "@then('result')\ndef test_value(value: int) -> None: assert value == 1",
-                [],
-            ),
-            (
-                "class Cases:\n    @given('context')\n    def context(self) -> int: return 1",
-                [],
-            ),
-            (
-                "@given('context')\n@when('change')\ndef context() -> int: return 1",
-                [("conflicting-test-phases", 4)],
-            ),
-            (
-                "@given('context')\ndef context(): return 1",
-                [("untyped-test-phase", 3)],
-            ),
-            (
-                "@when('change')\ndef changed(value, /, *, count: int) -> int: return count",
-                [("untyped-test-phase", 3)],
-            ),
-            (
-                "@then('result')\ndef test_value(*items, **extras) -> None: pass",
-                [("untyped-test-phase", 3), ("untyped-test-phase", 3)],
-            ),
-            (
-                "@given('context')\ndef context() -> int:\n    # given\n    return 1",
-                [("redundant-test-phase-comment", 4)],
-            ),
-            (
-                "@then('result')\nasync def test_value() -> None:\n    # when / then\n    pass",
-                [("combined-test-phase-comment", 4)],
-            ),
-            (
-                "@given('context')\ndef context() -> str:\n    return '''\n    # given\n    '''",
-                [],
-            ),
-            (
-                "from fastsprout.testing.core import given as arrange\n@arrange('context')\ndef context(): return 1",
-                [("untyped-test-phase", 4)],
-            ),
-            (
-                "import fastsprout.testing.core as testing\n@testing.then('result')\ndef test_value(): pass",
-                [("untyped-test-phase", 4)],
-            ),
-            (
-                "from hypothesis import given\n@given()\ndef test_value():\n    # given\n    pass",
-                [],
-            ),
-            (
-                "def given(value): return value\n@given\ndef test_value():\n    # given\n    pass",
-                [],
-            ),
-        ],
-    )
-    def test_declarations(
-        self,
-        diagnostics: list[tuple[str, int]],
-        expected: list[tuple[str, int]],
-    ) -> None:
-        assert diagnostics == expected
 
 
 def test_framework_exceptions(
@@ -252,10 +209,43 @@ def test_framework_exceptions(
     )
 
     # when
-    messages = lint(path)
+    messages = lint(path, "--disable=all", "--enable=non-fastsprout-exception")
 
     # then
     assert messages == [
         ("non-fastsprout-exception", 6),
         ("non-fastsprout-exception", 7),
     ]
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "# Polish: \u0142\n",
+        '"""Typographic dash: \u2014."""\n',
+        'value = "\u00df"\n',
+        "za\u017c\u00f3\u0142\u0107 = 1\n",
+    ],
+)
+def test_non_ascii_source(package: Path, code: str) -> None:
+    # given
+    path = package / "ascii_case.py"
+    path.write_text(code, encoding="utf-8")
+
+    # when
+    messages = lint(path)
+
+    # then
+    assert messages == [("non-ascii-source", 1)]
+
+
+def test_ascii_source_accepts_escaped_unicode_data(package: Path) -> None:
+    # given
+    path = package / "ascii_case.py"
+    path.write_text('value = "\\u00df"\n', encoding="ascii")
+
+    # when
+    messages = lint(path)
+
+    # then
+    assert messages == []

@@ -227,17 +227,23 @@ class ModuleGraph:
             )
         return next(iter(owners), None)
 
+    def distribution(
+        self, facade: type[Facadeable]
+    ) -> metadata.Distribution | None:
+        owner = self.owner(facade)
+        return (
+            None if owner is None else self.selected_package(owner).distribution
+        )
+
     def visit(self, facade: type[Facadeable], extra: str = "") -> None:
         if (facade, extra) in self.visited:
             return
         self.visited.add((facade, extra))
         self.edges.setdefault(facade, set())
-        owner = self.owner(facade)
-        if owner is None:
+        distribution = self.distribution(facade)
+        if distribution is None:
             return
-        for requirement in requirements(
-            self.selected_package(owner).distribution, extra
-        ):
+        for requirement in requirements(distribution, extra):
             name = canonicalize_name(requirement.name)
             discovered = name in self.packages or name in self.unreadable
             if known_module(name, discovered):

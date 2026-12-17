@@ -1,8 +1,6 @@
 """Pricing inputs and results shared through the public facade."""
 
-from decimal import Decimal
-
-from fastsprout.core import Schema, dataclass
+from fastsprout.core import Decimal, Schema, dataclass
 
 from .invocation import InvocationID
 

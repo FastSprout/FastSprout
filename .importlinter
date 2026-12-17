@@ -17,20 +17,38 @@ layers =
     testing
     boot
     modular
+    interfaces
     actions
     data
     events
     core
+
+; === FastSprout-interfaces-level layers ===
+[importlinter:contract:FastSprout-interfaces-layers-architecture]
+name = FastSprout Interfaces Layers Architecture
+type = layers
+containers =
+    fastsprout
+    tests.fastsprout
+layers =
+    interfaces.rest
+    interfaces.common
 
 [importlinter:contract:FastSprout-testing-core-architecture]
 name = FastSprout Testing Core Architecture
 type = forbidden
 source_modules =
     fastsprout.testing.core
+    tests.fastsprout.testing.core
 forbidden_modules =
+    fastsprout.interfaces
     fastsprout.actions
     fastsprout.data
     fastsprout.events
+    tests.fastsprout.interfaces
+    tests.fastsprout.actions
+    tests.fastsprout.data
+    tests.fastsprout.events
 
 
 [importlinter:contract:FastSprout-testing-layers-architecture]
@@ -38,7 +56,9 @@ name = FastSprout Testing Layers Architecture
 type = layers
 containers =
     fastsprout.testing
+    tests.fastsprout.testing
 layers =
+    interfaces
     data | events
     container
     core
@@ -177,6 +197,6 @@ containers =
     fastsprout.boot
     tests.fastsprout.boot
 layers =
-    (lint)
-    (implementation)
+    lint
+    implementation
     protocols

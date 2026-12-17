@@ -10,7 +10,7 @@ Service A declares its pricing group on the facade. `Pricingable` describes
 the operations callers can use without naming the implementation.
 
 ```python
---8<-- "examples/modular/module_service_a/src/service_a/facade/__init__.py"
+--8 < --"examples/modular/module_service_a/src/service_a/facade/__init__.py"
 ```
 
 Import the facade and its public types from `service_a.facade`, including in
@@ -23,12 +23,12 @@ The module's `configure` callback binds `Pricingable` to the `Pricing`
 action group. Importing the declaration does not start the module.
 
 ```python
---8<-- "examples/modular/module_service_a/src/service_a/module.py"
+--8 < --"examples/modular/module_service_a/src/service_a/module.py"
 ```
 
 `Pricing.calculate` receives `ServiceASettings` through `Depends()`. The
-callback creates default settings during activation if none were supplied.
-To set them explicitly, pass an instance to
+module declares the settings class and loads it from the environment at each
+activation. To set values explicitly in a test, pass an instance to
 `Module(ServiceAFacade, settings, configure=configure)`.
 
 ## Package metadata
@@ -89,7 +89,7 @@ B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequest`
 to A and checks the returned price using B's own settings.
 
 ```python
---8<-- "examples/modular/module_service_b/src/service_b/actions/prepare_quote.py"
+--8 < --"examples/modular/module_service_b/src/service_b/actions/prepare_quote.py"
 ```
 
 ```mermaid

@@ -1,6 +1,5 @@
 """A required facade must come from its module or an explicit provider."""
 
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -10,6 +9,7 @@ from fastsprout.boot import Boot, Hostable
 from fastsprout.core import DependencyInjector, Depends, FastSproutError
 from fastsprout.modular import Facade, Module
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter
 
 
@@ -38,8 +38,8 @@ def undeclared_consumer(
 async def test_boot_does_not_construct_an_undeclared_facade(
     select_provider: bool,
 ) -> None:
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     modules = (
         (first.module, second.module) if select_provider else (second.module,)
     )
@@ -61,8 +61,8 @@ async def test_boot_does_not_construct_an_undeclared_facade(
 async def test_explicit_module_provider_can_supply_undeclared_facade(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = import_module("example_a")
-    selected = import_module("example_b").module
+    first = load_installed_module("example_a")
+    selected = load_installed_module("example_b").module
     alternative = object.__new__(first.Public)
     alternative.text = "stub"
     original = selected.configure
@@ -84,12 +84,14 @@ async def test_explicit_module_provider_can_supply_undeclared_facade(
 async def test_undeclared_facade_is_not_constructed_by_a_native_action() -> (
     None
 ):
-    first = import_module("example_a")
+    first = load_installed_module("example_a")
+
+    @action
+    async def read_action(other: object = Depends(first.Public)) -> object:
+        return other
 
     class Consumer(Facade):
-        @action
-        async def read(self, other: object = Depends(first.Public)) -> object:
-            return other
+        read = read_action
 
     class ActionAdapter(Adapter):
         async def __call__(self, host: Hostable) -> None:

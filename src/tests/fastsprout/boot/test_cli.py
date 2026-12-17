@@ -6,6 +6,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from packaging.specifiers import SpecifierSet
 from typer.testing import CliRunner
 
 from fastsprout.boot.cli import boot
@@ -192,7 +193,12 @@ class TestModuleCommand:
         assert "httpx>=0.28" in runtime
         assert (destination / "src/billing/data/entities.py").exists()
         assert (destination / "src/billing/events/quoted.py").exists()
-        assert (destination / ".python-version").read_text().strip() == "3.13"
+        python = SpecifierSet(
+            (destination / ".python-version").read_text().strip()
+        )
+        assert "3.13" in python
+        assert "3.12" not in python
+        assert "3.14" not in python
         assert (
             'PYTHON_VERSION: ["3.13"]'
             in (destination / ".gitlab-ci.yml").read_text()
@@ -281,5 +287,5 @@ class TestModuleCommand:
 
         # then
         assert result.exit_code == 2, result.output
-        assert error in " ".join(result.output.replace("│", "").split())
+        assert error in " ".join(result.output.replace("\u2502", "").split())
         assert not destination.exists()

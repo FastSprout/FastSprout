@@ -45,7 +45,8 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
 
     dependency: tuple[int, str] = Depends(provide, use_cache=use_cache)
 
-    class Catalog(Facade):
+    @action
+    class CatalogActionsService:
         @action
         async def read(
             self,
@@ -62,9 +63,12 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
             assert sorted(closed) == opened
             return list(results)
 
+    class Catalog(Facade):
+        actions: CatalogActionsService
+
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         async with asyncio.timeout(2):
-            values = await catalog.both()
+            values = await catalog.actions.both()
 
     assert {first for first, _ in values} == {(0, "catalog"), (1, "catalog")}
     assert len(opened) == expected_count

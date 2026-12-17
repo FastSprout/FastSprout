@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator
 
 import pytest
@@ -15,10 +16,22 @@ from ...actions.service.datas.common import Record
 from .test_runtime import Adapter
 
 
-@pytest.mark.parametrize("finish", ["exhaust", "close", "shutdown"])
+@pytest.mark.parametrize(
+    ("finish", "closed_error", "message"),
+    [
+        ("exhaust", StopAsyncIteration, None),
+        ("close", StopAsyncIteration, None),
+        ("shutdown", FastSproutError, "activation is closed"),
+        ("failure", FastSproutError, "activation is closed"),
+        ("cancel", FastSproutError, "activation is closed"),
+    ],
+)
 async def test_datas_stream_outlives_the_action_that_opens_it(
     finish: str,
+    closed_error: type[BaseException],
+    message: str | None,
 ) -> None:
+    # given
     sessions: list[DataR] = []
 
     async def provide_router() -> AsyncIterator[DataR]:
@@ -33,16 +46,29 @@ async def test_datas_stream_outlives_the_action_that_opens_it(
         reader = Reader(Module(Catalog, configure=configure))
         reader.sessions = sessions
         reader.finish = finish
-        await Boot(reader).run()
+        # when
+        boot = Boot(reader)
+        if finish == "failure":
+            with pytest.RaisesGroup(
+                pytest.RaisesExc(RuntimeError, match="adapter failed")
+            ):
+                await boot.run()
+        elif finish == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                await boot.run()
+        else:
+            await boot.run()
+
+        # then
         assert sessions[0].bindings is None
-        if finish == "shutdown":
-            with pytest.raises(FastSproutError, match="activation is closed"):
-                await anext(reader.stream)
+        with pytest.raises(closed_error, match=message):
+            await anext(reader.stream)
 
 
-class Catalog(Facade):
-    def __init__(self) -> None:
-        self.records = DataS(Record)
+@action
+class CatalogActionsService:
+    def __init__(self, records: DataS[Record]) -> None:
+        self.records = records
 
     @action
     async def open(self) -> AsyncGenerator[Record, None]:
@@ -51,6 +77,15 @@ class Catalog(Facade):
         )
         assert (await anext(stream)).name == "Ada"
         return stream
+
+
+class Catalog(Facade):
+    records: DataS[Record]
+    actions: CatalogActionsService
+
+    def __init__(self) -> None:
+        self.records = DataS(Record)
+        self.actions = CatalogActionsService(self.records)
 
 
 class Reader(Adapter):
@@ -64,12 +99,17 @@ class Reader(Adapter):
             for name in ("Ada", "Grace"):
                 await catalog.records.create(Record(name=name), datar=seed)
 
-        self.stream = await catalog.open()
+        self.stream = await catalog.actions.open()
         assert len(self.sessions) == 1
         assert self.sessions[0].bindings is not None
         if self.finish == "exhaust":
             assert [row.name async for row in self.stream] == ["Grace"]
+            assert self.sessions[0].bindings is None
         elif self.finish == "close":
             await self.stream.aclose()
-        if self.finish != "shutdown":
             assert self.sessions[0].bindings is None
+        elif self.finish in {"failure", "cancel"}:
+            raise {
+                "failure": RuntimeError("adapter failed"),
+                "cancel": asyncio.CancelledError(),
+            }[self.finish]

@@ -1,9 +1,7 @@
 """Write pytest cases once and inherit them for different providers."""
 
-import pytest
-
 from fastsprout.core import Field, dataclass
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 
 
 @dataclass

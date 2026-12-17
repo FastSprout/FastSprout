@@ -1,7 +1,7 @@
 """Environment input is validated by the public settings model."""
 
-import pytest
-from pydantic import ValidationError
+from fastsprout.core import ValidationError
+from fastsprout.testing.core import pytest
 
 from service_a.facade import ServiceASettings
 

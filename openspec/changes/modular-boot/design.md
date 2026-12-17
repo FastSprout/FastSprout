@@ -1,5 +1,9 @@
 # Design
 
+Implementation files with a shared responsibility belong in a named package:
+Core dependency streams, Common source analysis, and REST exception analysis. Their tests follow the same grouping. This is an
+internal layout change; public imports and runtime behavior stay unchanged.
+
 ## Context
 
 See [proposal.md](proposal.md) for the migration scope and motivation. The five capability deltas retain the existing epic's requirements; they are not a claim that its runtime is implemented.
@@ -46,19 +50,39 @@ The accepted public composition is `adapter.include(*modules)`, `Boot(*adapters)
 ```python
 modules = (catalog_module, orders_module)
 
-web = Web(host="127.0.0.1", port=8000)
-web.include(*modules)
-
-mcp = MCP(host="127.0.0.1", port=8001)
-mcp.include(catalog_module)
-
-boot = Boot(web, mcp)
-await boot.run()
+api = Rest()
+api.include(*modules)
+app = api.asgi(Boot(api))
 ```
 
-This is target usage, not an implemented public Boot/Web/MCP API. Here MCP represents an HTTP server. No user-written coordinator or per-action forwarding handler is needed. Ready CLI, TUI, and events adapters follow the same inclusion/composition model, without a closed transport list or mandatory adapter base hierarchy.
+Run the ASGI app with a Gunicorn ASGI worker. Each worker activates its own
+modules through `Boot.action_scope` during FastAPI's lifespan. For adapters
+that own their run loop, use `await Boot(*adapters).run()`.
 
-Adapterable exposes variadic include, a read-only modules sequence of Moduleable[Facadeable, BaseSettings], and async __call__(host: Hostable) -> None. Bootable declares construction with *adapters and async run() -> None. Existing read-only Moduleable properties allow heterogeneous module declarations without casts or a second module contract. `Hostable` retains read-only `active` and typed `get()`; an adapter already knows which module facades it needs from its own selection. Adapter-facing host startup/shutdown methods are unnecessary because Boot owns activation.
+An interface adapter exposes variadic `include`, a read-only selection of module declarations, and `async run_actions(actions)`. Boot starts the selected modules, asks Modular for their public bound actions, and passes those actions and their declarations to the adapter. `interfaces.common` reads signatures and declarations from native FastSprout actions, so individual transports do not inspect facades or resolve DI. Existing custom local callbacks can still use `__call__(host)` and the read-only `Hostable` contract. The host is not passed to interface adapters.
+
+Modular supplies the owning package's major version on demand.
+Installed metadata takes precedence over the nearest source `pyproject.toml`.
+REST mounts one FastAPI sub-application per module and major under
+`/api/{module}/v{major}`.
+FastAPI generates Swagger, ReDoc, and OpenAPI for each mount.
+A `@rest.datas` declaration builds actions from the active DataS service's
+enabled operations, entity identifier, and configured schemas. REST serves
+these actions through the same module mount as explicit actions.
+All interfaces use `.datas` to expose DataS operations. A service shared across
+interfaces has one DataS configuration, and each interface declares the
+operations it exposes. An event binding explicitly identifies the event, the
+DataS operation, and how the event payload supplies its arguments.
+Public `.datas` signatures carry the argument types for Pyright and mypy.
+Pylint checks declaration structure, including configuration placement and
+conflicts between interface declarations.
+The `/api` prefix can be overridden. REST should retain native FastAPI request,
+response, dependency, application, and OpenAPI behavior without duplicating
+business actions. HTTP generator actions stream their results; WebSockets use
+an explicitly written WebSocket action rather than converting a generator.
+Public action and exception documentation is generated without executing actions
+and travels with the module distribution. Source analysis can be cached, with
+invalidation when its inputs change.
 
 Boot starts the validated module dependency graph before adapters run concurrently. Normal completion of one adapter leaves the others running. Failure or cancellation stops the adapters before closing shared module resources; partial startup unwinds acquired resources. Readiness requires successful startup of the composition. Web and mounted MCP can also share a concrete ASGI application and the same activation.
 
@@ -68,22 +92,39 @@ Constructor composition and parameterless run replace the earlier generic `run(a
 
 Interface decorators such as `@rest`, `@mcp`, `@cli`, `@tui`, and `@event` describe possible bindings on the existing action. They retain native signatures, schemas, help, direct calls, DI, and middleware. They do not select the deployment mode or start an interface. Concrete SDK imports belong to the selected adapter implementation, not to passive declaration inspection.
 
-Class-level configuration applies to action groups, including classes decorated with `@action`, Service, and DataS. Member declarations refine the applicable group defaults. For example, this illustrates group exposure and method-specific bindings; the full decorator option contracts belong to their adapter increments:
+Interface decorators are ordered in source from top to bottom: `all_in`, `rest`, `web`, `grpc`, `cli`, `mcp`, `tui`, `events`. The Pylint rule checks the relative order of interface declarations on classes and functions, including aliases and method forms such as `@rest.query`. Other decorators do not participate.
+
+A group can opt into REST once with `@rest`. It reuses native action wrapping without requiring a second decorator. `@rest.query` also declares the common read operation. Common derives names and
+nesting from native groups, and reads the input signature without dependency
+parameters. A transport-specific declaration can replace a generated binding
+on one member.
 
 ```python
-@rest(prefix="/products")
-@mcp(name="products")
-@cli(name="products")
-@tui(title="Products")
-@action
-class Products:
+@rest
+class ProductsService:
     repository: ProductRepository = Depends()
 
-    @rest(method="GET", path="/{product_id}")
-    @event(topic="products.lookup")
-    async def get(self, product_id: int) -> Product:
+    @rest.query
+    async def get(self, product_id: UUID) -> Product:
         return await self.repository.get(product_id)
 ```
+
+REST uses the action name for standalone actions. Common derives kebab-case
+segments from action names and service class names. It omits the required
+`Service` suffix, so `ItemModelService` contributes `item-model`. Several
+direct actions add their names as suffixes. The first required scalar business
+parameter of a flat action is the URL key. Other scalars are query parameters.
+Nested groups contribute name segments and keep scalar inputs in the query.
+FastSprout uses kebab-case for action query arguments and respects aliases
+declared with FastAPI's `Query`.
+Common's operation semantics are transport-neutral. REST maps queries to GET
+and unclassified commands to POST. An explicit
+`@rest.get("/catalog/{product_id}")` on a member specifies its route.
+
+A REST action may combine GET with Query. A PATCH route is declared on its
+own action and executes that action directly. Automatic PATCH generation is
+not part of this change.
+
 
 An included module's public facade exposes its selected native capabilities and domain types. Ready adapters register only matching declarations reachable through that public surface. They derive endpoint/tool/command inputs, results, and descriptions from those action contracts. The TUI default is a basic type-driven input form and result view; richer custom screens need not be inferred automatically. Methods are not redeclared as facade operations, and public utilities remain ordinary local imports.
 
@@ -165,3 +206,15 @@ All entries remain under [epic #65](https://openproject.3dcra.eu/work_packages/6
 Extend the optional inspection work with a machine-readable view for navigating distributions, modules, facade exports, action/group contracts and their types. Preserve source locations and the provenance of each relationship. Declared package dependencies, public API/type relationships and observed source usage are separate edge kinds; installing a package does not prove a call occurs. Type annotations improve contract discovery but do not make dynamic Python calls statically complete.
 
 Start with distribution and public-facade views. JSON is a candidate, not an accepted format; compare it with standard graph formats and reuse import-linter/Grimp and existing metadata. Investigate call-resolution coverage separately before choosing its scope. Graph inspection remains optional, reproducible, independent of docs, and does not activate modules or read secrets.
+
+## Unified startup and project documentation
+
+The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application declaration and mode syntax remain to be designed.
+
+Modules already accept a settings class or an explicit instance. Activation constructs the class and validates required values. Tests can pass an explicit instance. Actions, Service and DataS receive those settings through module-scoped dependency injection.
+
+The same module and public facade are intended for a local monolith and a separately deployed service. A remote facade provider and transport are still future work; selecting a module on another process does not establish communication automatically. Complete the local monolith path first.
+
+Optional project documentation combines generated API and configuration references with authored Markdown from the project and installed module packages. Generated files belong under `docs/generated/`; authored module content remains separate and survives regeneration. Public services and actions are documented by default when generating docs, with an opt-out. Reuse pydantic-settings-export for a combined environment example and settings reference, including selected modules' activated dependencies, without copying runtime environment or secrets. Dependency graphs remain independently optional.
+
+The skill directs LLMs to the current project's generated references, module-authored guides, public facades, settings and dependencies. Project inventories come from generated documentation. The command syntax, service documentation opt-out, Markdown discovery and packaging mechanism remain open.

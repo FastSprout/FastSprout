@@ -2,7 +2,6 @@
 
 import sys
 from collections.abc import Sequence
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ from fastsprout.boot.protocols import Hostable
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.modular import Facadeable, Moduleable
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter as QuoteAdapter
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
@@ -59,8 +59,10 @@ async def test_dependency_explicitly_requests_an_extra(
         "module = Module(Public)\n"
     )
     monkeypatch.delitem(sys.modules, "optional_module", raising=False)
-    first = import_module("example_a")
-    adapter = QuoteAdapter(first.module, import_module("example_b").module)
+    first = load_installed_module("example_a")
+    adapter = QuoteAdapter(
+        first.module, load_installed_module("example_b").module
+    )
     selected = adapter.modules
 
     # when
@@ -92,8 +94,8 @@ async def test_runtime_extra_activates_dependency_configuration(
             'Provides-Extra: runtime\nRequires-Dist: example-a>=1; extra == "runtime"\n',
         )
     )
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
 
     def configure(injector: DependencyInjector) -> None:
         first.events.append("configured")

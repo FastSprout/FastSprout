@@ -1,7 +1,7 @@
 """Publish several events returned by one action."""
 
 import asyncio
-from collections.abc import Sequence
+from typing import Sequence
 
 from fastsprout.events import Event, EventBus, pub
 from fastsprout.events.event import EventStatesGroup

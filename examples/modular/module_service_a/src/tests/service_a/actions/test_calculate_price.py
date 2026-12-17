@@ -1,11 +1,9 @@
 """Pricing uses the module's settings and preserves the invocation identity."""
 
-from decimal import Decimal
-
-import pytest
 from fastsprout.actions import action
-from fastsprout.core import Context, FastSproutError
+from fastsprout.core import Context, Decimal, FastSproutError, inject_depends
 from fastsprout.modular import Module
+from fastsprout.testing.core import pytest
 
 from service_a.facade import (
     InvalidQuantity,
@@ -17,7 +15,7 @@ from service_a.facade import (
 from service_a.module import module
 
 
-@action
+@inject_depends
 async def calculate_price(
     quantity: int,
     invocation_id: InvocationID = Context(lambda: InvocationID("pricing")),
@@ -41,6 +39,28 @@ async def test_price() -> None:
 
     assert price.total == Decimal("21.75")
     assert price.quantity == 3
+
+
+async def test_declared_module_loads_settings_at_startup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.setenv("SERVICE_A_UNIT_PRICE", "6.50")
+
+    @action
+    async def run(
+        invocation_id: InvocationID = Context(lambda: InvocationID("env")),
+    ) -> Price:
+        async with module as facade:
+            price = await facade.pricing.calculate(PriceRequest(quantity=3))
+        assert price.invocation_id is invocation_id
+        return price
+
+    # when
+    price = await run()
+
+    # then
+    assert price.total == Decimal("19.50")
 
 
 @pytest.mark.parametrize("quantity", [0, -1, 6])

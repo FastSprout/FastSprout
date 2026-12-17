@@ -25,4 +25,6 @@ class Action[I: Schema, O: Schema](Actionable[I, O]):
         super().__init_subclass__()
         method = cls.__dict__.get("__call__")
         if method is not None:
-            type.__setattr__(cls, "__call__", with_dependencies(method))
+            type.__setattr__(
+                cls, "__call__", with_dependencies(method, method=True)
+            )

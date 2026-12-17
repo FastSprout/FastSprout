@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 import pytest
 from pydantic_settings import BaseSettings
@@ -74,12 +74,14 @@ async def test_boot_closes_suspended_module_stream(
     seen: list[tuple[str, BaseException | None]] = []
     failure = failure_type("adapter interrupted") if failure_type else None
 
+    @action
+    async def open_stream() -> AsyncGenerator[str, None]:
+        stream = observed_stream(seen, recover=recover)
+        assert await anext(stream) == "catalog"
+        return stream
+
     class Catalog(Facade):
-        @action
-        async def open(self) -> AsyncGenerator[str, None]:
-            stream = observed_stream(seen, recover=recover)
-            assert await anext(stream) == "catalog"
-            return stream
+        open: Callable[[], Awaitable[AsyncGenerator[str, None]]] = open_stream
 
     class Adapter:
         modules: tuple[Declaration, ...] = (

@@ -1,16 +1,30 @@
 """Decorate ordinary async functions and callable action groups."""
 
+from __future__ import annotations
+
 import inspect
 import sys
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Coroutine,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from functools import partial
 from types import MethodType
-from typing import Self, TypeGuard, get_type_hints, overload
+from typing import Self, cast, get_type_hints, overload
 
+from fastsprout.core.action import FunctionActionable, MethodActionable
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.depends.invocation import (
+    is_dependency_stream,
+    stream_dependencies,
+)
 from fastsprout.core.depends.providers import use_group_provider
+from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.core.types import AsyncFunctionable, AsyncMethodable
 from fastsprout.core.types.schema import Schema
 
 from .class_action import Action
@@ -20,11 +34,13 @@ read_annotations: Callable[[type], Mapping[str, object]] = (
     inspect.get_annotations
 )
 if sys.version_info >= (3, 14):  # pragma: no cover
+    # annotationlib is available starting with Python 3.14.
+    # pylint: disable-next=local-import
     from annotationlib import Format, get_annotations
 
     read_annotations = partial(get_annotations, format=Format.FORWARDREF)
 
-__all__ = ["action", "decorate_action_group"]
+__all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 
 
 class ActionTypeError(FastSproutError, TypeError):
@@ -56,7 +72,7 @@ class ActionGroupDependency[T]:
         if instance is None:
             return self
         with use_group_provider(instance):
-            return inject_depends.resolve(self.marker, self.annotation)
+            return cast(T, inject_depends.resolve(self.marker, self.annotation))
 
 
 def group_action[I: Schema, O: Schema, **P, R](
@@ -126,6 +142,54 @@ def dependency_annotations(
     return result
 
 
+def decorate_group_stream(
+    group: type[object], name: str, member: object
+) -> None:
+    if name.startswith("_") or not inspect.isasyncgenfunction(member):
+        return
+    if not is_dependency_stream(member):
+        setattr(group, name, stream_dependencies(member, receiver=True))
+
+
+def prepare_static_action(member: staticmethod[..., object]) -> object:
+    function = member.__func__
+    result: object
+    if isinstance(function, Action | FunctionAction):
+        result = group_action(function)
+    elif inspect.isasyncgenfunction(function):
+        result = StaticStreamAction(function)
+    elif inspect.iscoroutinefunction(function):
+        result = GroupFunctionAction(function)
+    else:
+        return member
+    vars(result)["__wrapped__"] = member
+    return result
+
+
+def prepare_group_action(
+    member: Action[Schema, Schema]
+    | FunctionAction[..., object]
+    | staticmethod[..., object],
+    owner: type[object],
+) -> object:
+    if isinstance(member, staticmethod):
+        return prepare_static_action(member)
+    if (
+        isinstance(member, FunctionAction)
+        and not isinstance(member, MethodAction)
+        and inspect.isfunction(member.target)
+    ):
+        function = member.target
+        if (
+            function.__qualname__.rpartition(".")[0] == owner.__qualname__
+            and function.__module__ == owner.__module__
+        ):
+            method = MethodAction(function, dependencies=member.dependencies)
+            vars(method)["__wrapped__"] = member
+            return method
+    return group_action(member)
+
+
 def decorate_action_group[T](action_group: type[T]) -> type[T]:
     type.__setattr__(action_group, "__action_group__", True)
     names = {
@@ -135,8 +199,10 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
     }
     annotations = dependency_annotations(action_group, names)
     for name, member in vars(action_group).items():
-        if isinstance(member, Action | FunctionAction):
-            setattr(action_group, name, group_action(member))
+        if isinstance(member, Action | FunctionAction | staticmethod):
+            setattr(
+                action_group, name, prepare_group_action(member, action_group)
+            )
             continue
         if isinstance(member, DependsClass):
             setattr(
@@ -146,102 +212,88 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             )
             continue
         if name.startswith("_") or not inspect.iscoroutinefunction(member):
+            decorate_group_stream(action_group, name, member)
             continue
-        first = next(iter(inspect.signature(member).parameters), None)
-        wrapped = (
-            MethodAction(member)
-            if first == "self" and not inspect.ismethod(member)
-            else GroupFunctionAction(member)
-        )
-        setattr(action_group, name, wrapped)
+        setattr(action_group, name, MethodAction(member))
     return action_group
 
 
 class ActionDecorator:
-    def __init__(self, dependencies: Sequence[DependsClass]) -> None:
+    """Add dependency injection to an action or action group."""
+
+    def __init__(self, dependencies: Sequence[DependsClass] = ()) -> None:
         self.dependencies = dependencies
 
     @overload
-    def __call__[T](self, target: type[T]) -> type[T]: ...
+    def __call__(
+        self, *, dependencies: Sequence[DependsClass] = ()
+    ) -> ActionDecorator: ...
 
     @overload
-    def __call__[Owner, **P, R](
-        self, target: AsyncMethodable[Owner, P, R]
-    ) -> MethodAction[Owner, P, R]: ...
+    def __call__[T](
+        self, target: type[T], *, dependencies: Sequence[DependsClass] = ()
+    ) -> type[T]: ...
 
     @overload
-    def __call__[**P, R](
-        self, target: AsyncFunctionable[P, R]
-    ) -> FunctionAction[P, R]: ...
-
-    def __call__[T, Owner, **P, R](
+    def __call__[R: Schema | Iterable[Schema] | None](
         self,
-        target: type[T]
-        | AsyncMethodable[Owner, P, R]
-        | Callable[P, Awaitable[R]],
-    ) -> type[T] | MethodAction[Owner, P, R] | FunctionAction[P, R]:
+        target: FunctionActionable[[], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> FunctionAction[[], R]: ...
+
+    @overload
+    def __call__[I: Schema, R: Schema | Iterable[Schema] | None](
+        self,
+        target: FunctionActionable[[I], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> FunctionAction[[I], R]: ...
+
+    @overload
+    def __call__[Owner, R: Schema | Iterable[Schema] | None](
+        self,
+        target: MethodActionable[Owner, [], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> MethodAction[Owner, [], R]: ...
+
+    @overload
+    def __call__[Owner, I: Schema, R: Schema | Iterable[Schema] | None](
+        self,
+        target: MethodActionable[Owner, [I], Coroutine[object, object, R]],
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> MethodAction[Owner, [I], R]: ...
+
+    def __call__(
+        self,
+        target: object = None,
+        *,
+        dependencies: Sequence[DependsClass] = (),
+    ) -> object:
+        if target is None:
+            return ActionDecorator(dependencies)
+        decorator = ActionDecorator(dependencies) if dependencies else self
+        return decorator.decorate(target)
+
+    def decorate(self, target: object) -> object:
+        if isinstance(target, staticmethod):
+            result = staticmethod(self.function(target.__func__))
+            vars(result).update(vars(target))
+            return result
         if isinstance(target, type):
             if self.dependencies:
                 type.__setattr__(target, "dependencies", self.dependencies)
             return decorate_action_group(target)
         return self.function(target)
 
-    def function[Owner, **P, R](
-        self,
-        target: AsyncMethodable[Owner, P, R] | Callable[P, Awaitable[R]],
-    ) -> MethodAction[Owner, P, R] | FunctionAction[P, R]:
-        def is_method(
-            candidate: AsyncMethodable[Owner, P, R] | Callable[P, Awaitable[R]],
-        ) -> TypeGuard[AsyncMethodable[Owner, P, R]]:
-            return (
-                inspect.iscoroutinefunction(candidate)
-                and next(iter(inspect.signature(candidate).parameters), None)
-                == "self"
-            )
-
-        if is_method(target):
-            return MethodAction(target, dependencies=self.dependencies)
+    def function(self, target: object) -> Callable[..., Awaitable[object]]:
         if not inspect.iscoroutinefunction(target):
             raise ActionTypeError("@action requires an async function or class")
+        if next(iter(inspect.signature(target).parameters), None) == "self":
+            return MethodAction(target, dependencies=self.dependencies)
         return FunctionAction(target, dependencies=self.dependencies)
 
 
-@overload
-def action(*, dependencies: Sequence[DependsClass] = ()) -> ActionDecorator: ...
-
-
-@overload
-def action[T](
-    target: type[T], *, dependencies: Sequence[DependsClass] = ()
-) -> type[T]: ...
-
-
-@overload
-def action[Owner, **P, R](
-    target: AsyncMethodable[Owner, P, R],
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> MethodAction[Owner, P, R]: ...
-
-
-@overload
-def action[**P, R](
-    target: AsyncFunctionable[P, R],
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> FunctionAction[P, R]: ...
-
-
-def action[T, Owner, **P, R](
-    target: type[T]
-    | AsyncMethodable[Owner, P, R]
-    | Callable[P, Awaitable[R]]
-    | None = None,
-    *,
-    dependencies: Sequence[DependsClass] = (),
-) -> (
-    type[T] | MethodAction[Owner, P, R] | FunctionAction[P, R] | ActionDecorator
-):
-    """Make a function or action_group participate in direct-call dependency injection."""
-    decorator = ActionDecorator(dependencies)
-    return decorator if target is None else decorator(target)
+action: ActionDecorator = ActionDecorator()

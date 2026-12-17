@@ -1,0 +1,79 @@
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+
+
+async def exposed_item() -> str:
+    try:
+        raise HTTPException(404)
+    finally:
+        calls.append("cleanup")
+        return "available"
+
+
+async def break_after_error() -> None:
+    for _ in range(1):
+        try:
+            raise HTTPException(404)
+        finally:
+            break
+
+
+async def continue_after_error() -> None:
+    for _ in range(1):
+        try:
+            raise HTTPException(404)
+        finally:
+            continue
+
+
+async def conditional_error(fail: bool) -> None:
+    try:
+        raise HTTPException(404)
+    finally:
+        if fail:
+            raise HTTPException(403)
+        return
+
+
+async def replace_on_all_branches(fail: bool) -> None:
+    try:
+        raise HTTPException(404)
+    finally:
+        if fail:
+            raise HTTPException(403)
+        else:
+            return
+
+
+async def reraise_on_one_branch(fail: bool) -> None:
+    try:
+        raise HTTPException(404)
+    finally:
+        if fail:
+            raise
+        else:
+            return
+
+
+async def conditional_reraise(fail: bool) -> None:
+    try:
+        raise HTTPException(410)
+    finally:
+        if fail:
+            raise
+        return
+
+
+async def final_return() -> None:
+    try:
+        pass
+    finally:
+        return
+    raise HTTPException(418)
+
+
+async def handler(request: Request, error: Exception) -> JSONResponse:
+    try:
+        return JSONResponse({}, status_code=404)
+    finally:
+        return JSONResponse({}, status_code=410)

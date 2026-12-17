@@ -266,10 +266,10 @@ docs-check:
     GIT_DEPTH: "0"
   script:
     - git fetch origin --tags
-    - uv run --locked --no-default-groups --group docs --extra testing-data --extra testing-events python scripts/generate_readme_docs.py
+    - uv run --locked --no-default-groups --group docs --extra rest --extra testing-data --extra testing-events python scripts/generate_readme_docs.py
     - git diff --exit-code -- docs examples
     - test -z "$(git ls-files --others --exclude-standard docs/learn)"
-    - uv run --locked --no-default-groups --group docs --extra testing-data --extra testing-events python scripts/build_docs.py --dev-ref HEAD --output public
+    - uv run --locked --no-default-groups --group docs --extra rest --extra testing-data --extra testing-events python scripts/build_docs.py --dev-ref HEAD --output public
   artifacts:
     paths:
       - public
@@ -289,7 +289,7 @@ docs-check:
         - scripts/build_docs.py
         - scripts/docs_nav.py
         - scripts/generate_readme_docs.py
-        - .github/workflows/docs.yml
+        - .gitlab-ci.yml
         - pyproject.toml
         - uv.lock
 
@@ -303,7 +303,7 @@ pages:
   dependencies: []
   script:
     - git fetch origin +refs/heads/development:refs/remotes/origin/development --tags
-    - uv run --locked --no-default-groups --group docs --extra testing-data --extra testing-events python scripts/build_docs.py --dev-ref origin/development --output public
+    - uv run --locked --no-default-groups --group docs --extra rest --extra testing-data --extra testing-events python scripts/build_docs.py --dev-ref origin/development --output public
   artifacts:
     paths:
       - public

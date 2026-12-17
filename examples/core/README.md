@@ -21,7 +21,7 @@ The SQL entity examples need `--extra data-sql`.
 
 | File | Shows |
 | --- | --- |
-| [02_fields/01_field_ref_orm.py](02_fields/01_field_ref_orm.py) | HasOrm + FieldRef.orm with SQLModel. |
+| [02_fields/01_field_ref_orm.py](02_fields/01_field_ref_orm.py) | Read a typed SQLAlchemy column through FieldRef.orm. |
 | [02_fields/02_field_assignment.py](02_fields/02_field_assignment.py) | Field.set(value) -> FieldAssignment[T]. |
 
 ## 3. Action

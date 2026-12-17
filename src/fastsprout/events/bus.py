@@ -3,20 +3,17 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache, partial
-from typing import Any, Final, Self, Unpack, cast, overload
+from typing import Final, Self, Unpack, cast, overload
 
 from typing_extensions import TypeVarTuple
 
 try:
+    # Only scheduled events require croniter.
+    # pylint: disable-next=local-import
     from croniter import croniter  # type: ignore[import-untyped]
 except ImportError:
     croniter = None
 
-from fastsprout.core.action import (
-    Actionable,
-    NullableActionable,
-    SequenceActionable,
-)
 from fastsprout.core.depends import inject_depends
 from fastsprout.core.exceptions import (
     FastSproutModuleNotFoundError,
@@ -25,6 +22,7 @@ from fastsprout.core.exceptions import (
 )
 from fastsprout.events.backend.implementation import InMemoryBroker
 from fastsprout.events.backend.protocols import Brokerable
+from fastsprout.events.backend.protocols.brokerable import EventHandler
 from fastsprout.events.event import (
     Event,
     Eventable,
@@ -68,14 +66,15 @@ class EventGroupInBus[*ETs]:
     @overload
     async def get(self, /, *events: *ETs) -> EventStatesGroup[*ETs]: ...
 
-    async def get(self, *items: Any) -> Any:
+    async def get(self, *items: object) -> object:
         return await self.bus.get(*items)
 
-    async def as_completed(self) -> AsyncIterator[EventState[Any]]:
+    async def as_completed[E: Eventable](
+        self: "EventGroupInBus[*tuple[E, ...]]",
+    ) -> AsyncIterator[EventState[E]]:
         if self.states is None:
             raise FastSproutRuntimeError("Event group is not entered")
-        group = cast(EventStatesGroup[*tuple[Eventable, ...]], self.states)
-        async for state in self.bus.as_completed(group):
+        async for state in self.bus.as_completed(self.states):
             yield state
 
 
@@ -106,15 +105,13 @@ class EventBus:
     @overload
     async def get(self, /, *events: *ETs) -> EventStatesGroup[*ETs]: ...
 
-    async def get(self, *items: Any) -> Any:
+    async def get(self, *items: object) -> object:
         return await self.brokers[0].get(*items)
 
     def subscribe[E: Event](
         self,
         event_type: type[E],
-        handler: NullableActionable[E, Any]
-        | Actionable[E, Any]
-        | SequenceActionable[E, Any],
+        handler: EventHandler[E],
     ) -> None:
         for broker in self.brokers:
             broker.subscribe(event_type, handler)

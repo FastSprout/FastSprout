@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterable
 from html import escape
 from io import BytesIO
 from itertools import groupby, takewhile
@@ -22,6 +23,7 @@ TITLE_WORDS = {
     "dto": "DTO",
     "orm": "ORM",
     "pyd": "Pydantic",
+    "rest": "REST",
     "sql": "SQL",
     "sqlite": "SQLite",
     "postgresql": "PostgreSQL",
@@ -114,6 +116,23 @@ def example_pages(docs_dir: Path, layer: str) -> Navigation:
     return example_nav(pages, layer_dir, layer)
 
 
+def example_sections(
+    docs_dir: Path, layers: Iterable[str]
+) -> dict[str, Navigation]:
+    sections: dict[str, Navigation] = {}
+    for layer in layers:
+        pages = example_pages(docs_dir, layer)
+        if not pages:
+            continue
+        group, _, name = layer.partition("/")
+        section = sections.setdefault(title_words([group]), [])
+        if name:
+            section.append({title_words([name]): pages})
+        else:
+            section.extend(pages)
+    return sections
+
+
 def example_nav(
     pages: list[Path], layer_dir: Path, layer: str, depth: int = 0
 ) -> Navigation:
@@ -143,10 +162,11 @@ def example_nav(
 def on_config(config):
     examples: Navigation = [{"Overview": "learn/examples/index.md"}]
     docs_dir = Path(config["docs_dir"])
-    for layer in ("core", "actions", "data", "events", "testing"):
-        pages = example_pages(docs_dir, layer)
-        if pages:
-            examples.append({layer.title(): pages})
+    layers = ("core", "actions", "data", "events", "interfaces/rest", "testing")
+    examples.extend(
+        {label: pages}
+        for label, pages in example_sections(docs_dir, layers).items()
+    )
     examples.append({"Modular and Boot": "learn/examples/modular/index.md"})
     for item in config["nav"]:
         if "Examples" in item:
@@ -224,6 +244,7 @@ def example_command(source: Path, root: Path) -> list[str]:
             "not integration",
             "-qq",
             "--no-header",
+            "--disable-warnings",
             "-o",
             "addopts=",
             "-o",
@@ -286,15 +307,20 @@ def replace_result_block(markdown: str, output: str) -> str:
     )
 
 
+def source_fence(source: Path) -> str:
+    runs = re.findall(r"`+", source.read_text(encoding="utf-8"))
+    return "`" * max(3, max(map(len, runs), default=0) + 1)
+
+
 def replace_source_block(markdown: str, source: Path, root: Path) -> str:
     block = re.search(
-        r"(?ms)^```(?:python|\{\.python\})\n.*?^```[ \t]*$", markdown
+        r"(?ms)^(?P<fence>`{3,})(?:python|\{\.python\})\n.*?^(?P=fence)[ \t]*$",
+        markdown,
     )
     if block is None:
         raise ValueError(f"Missing Python code block for {source}")
-    replacement = (
-        f'```{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n```'
-    )
+    fence = source_fence(source)
+    replacement = f'{fence}{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n{fence}'
     return markdown[: block.start()] + replacement + markdown[block.end() :]
 
 

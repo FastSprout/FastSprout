@@ -1,0 +1,373 @@
+# REST
+
+Expose a module's public actions over HTTP with FastAPI. The REST extra also
+installs Boot and Modular.
+
+```bash
+pip install 'fastsprout[rest]'
+```
+
+Put `@rest` on a service to expose its actions, or decorate an individual
+action. For actions defined in the current Python module, use
+`api.include(Module.from_namespace(__name__))` and export
+`app = api.asgi(Boot(api))`.
+Gunicorn starts a FastAPI lifespan in each worker. Boot opens the selected
+modules at startup and closes them at shutdown. REST receives only the bound
+actions and their metadata. The [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
+shows how to run the same app with Gunicorn.
+
+## Run an example
+
+Install FastSprout with REST and testing support.
+
+```bash
+pip install 'fastsprout[rest,testing]'
+```
+
+Save the example with the filename shown and create `pyproject.toml` in the same directory:
+
+```toml
+[project]
+name = "rest-example"
+version = "0.1.0"
+```
+
+```bash
+python 01_validate_request.py
+```
+
+The filename and project version determine the mount path. For example,
+`01_validate_request.py` with version `0.1.0` mounts at
+`/api/01-validate-request/v0`.
+The HTTP examples use FastSprout's `TestRest` to run the app lifespan and send
+requests without opening a port. The WebSocket example uses `TestClient`
+from `fastsprout.testing.interfaces` for `websocket_connect()`.
+
+## Application factory
+
+Use a factory to pass options to the FastAPI constructor. The factory uses
+the constructor passed by REST, so versioned OpenAPI still works.
+
+```python
+app = api.asgi(
+    Boot(api),
+    factory=lambda application: application(title="Catalog", lifespan=lifespan),
+)
+```
+
+The state yielded by `lifespan` is available as `request.state` in actions.
+Constructor options depend on the installed FastAPI version. For example,
+FastAPI 0.166 accepts `telemetry={"tracing": False}`.
+
+Register application error handlers with `@api.exception_handler(ErrorType)`
+before calling `api.asgi()` or starting Boot. Each async handler receives the
+exception and returns a response. See the [exception handler example](../learn/examples/interfaces/rest/9-application/3-exception-handler.md).
+
+## URLs and API documentation
+
+REST mounts each module at `/api/{module}/v{major}`. The module segment uses
+the installed distribution name, the namespace's last component (the script
+filename when run directly), or the inline facade class name without `Facade`.
+REST converts that name to kebab-case.
+
+The major comes from the installed distribution version or the closest
+source project's `[project].version`. For example, Catalog version `2.4.1`
+mounts at `/api/catalog/v2`. REST requires a module version at startup.
+
+Use `Rest(prefix="/public")` for `/public/catalog/v2`, or `Rest(prefix="")` for
+`/catalog/v2`. Each module and major has its own Swagger UI at `/docs`, ReDoc
+at `/redoc`, and schema at `/openapi.json` relative to its mount.
+Two modules can expose the same method and route. Within one mount, each method
+and OpenAPI path template must be unique. Parameter names and converters do not
+distinguish OpenAPI operations. Routes with a `:path` catch-all are registered
+after ordinary routes.
+FastAPI generates these from the action's Python types, validation constraints,
+and docstrings.
+On Python 3.14, a method named `list` with a `list[...]` annotation can fail
+when Python evaluates the annotation. Until this is resolved, add
+`from __future__ import annotations` at the top of that module.
+Configure the FastAPI app's title, description, contact, license and other
+OpenAPI metadata before startup; the versioned schemas use those settings and
+retain the module's major version.
+A custom `app.openapi` function runs for each version. During the call,
+`app.routes`, `app.router`, `app.version`, `app.servers`,
+`app.root_path_in_servers`, and `app.openapi_schema` refer to that version.
+References captured before the call still point to the original objects.
+FastAPI's `docs_url`, `redoc_url`, `openapi_url` and Swagger UI settings also
+apply within each versioned API. Set `redoc_url = None` to disable ReDoc, or
+`openapi_url = None` to disable the schema and documentation pages.
+
+Exception handlers registered on the FastAPI app before startup also apply to
+actions in each versioned API. Register handlers before starting the server.
+Dependencies added to `app.router.dependencies` before startup also apply to
+every action in each versioned API, including their OpenAPI security metadata.
+On FastAPI versions that support `Depends(scope="lifespan")`, each versioned API
+initializes those dependencies at startup, reuses them across requests, and
+closes them at shutdown. A custom server must run the supplied ASGI lifespan.
+`Request.url_for()` follows FastAPI's route lookup: if the same route name is
+present in multiple majors, it resolves to the first registered match.
+
+Synchronous actions run in a worker thread for HTTP requests. FastSprout and
+FastAPI dependencies are resolved before the action runs. A direct synchronous
+call can resolve ordinary synchronous providers. Asynchronous and yield-based
+providers require an async invocation and raise a FastSprout error on a direct
+synchronous call.
+
+If an action has positional-only request inputs, make its FastSprout
+dependencies keyword-only. REST rejects signatures where hiding a dependency
+would shift a request input into its slot.
+
+## Route conventions
+
+`@rest.query` maps to GET. Declare its request and response with `Schema`
+types. A query can omit the request or stream items of a `Schema` type.
+An unclassified action in a REST service maps to POST. Generated path segments
+use kebab-case. `ItemModelService` contributes
+`item-model`, and `lookup_item` contributes `lookup-item`. A service with
+several actions also uses the action name as a suffix. The first parameter of
+a flat action becomes its path key if it is required and scalar. Other scalar
+inputs stay in the query string. Nested groups contribute path segments and
+expose scalar inputs as query arguments. Action query keys use kebab-case by
+default. Set `Query(alias=...)` to specify a public key. An `OrdersService`
+in a v2 module can expose
+`GET /api/catalog/v2/orders/42/lookup?limit=2` and
+`GET /api/catalog/v2/orders/item-model/lookup-item?item-id=3`.
+
+Run the [nested routes example](../learn/examples/interfaces/rest/2-routing/1-nested-routes.md) to
+see how the nested service and its action name form the route. The
+[request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
+shows both a valid JSON body and the response to an invalid one.
+
+The [native router example](../learn/examples/interfaces/rest/9-application/1-native-router.md)
+adds `GET /items` with `app.include_router(router)` on the same FastAPI app
+that serves the versioned module routes. The native router defines its own URLs.
+The [path parameter example](../learn/examples/interfaces/rest/2-routing/2-path-parameter.md)
+shows how FastAPI binds `/items/{item_id}` to the integer field in a request
+schema. Assign the decorated function to the facade with `items = item`.
+Use FastAPI's `Path` for an alias or extra validation. Pass a path to
+`@rest.get()` when you need a specific URL. REST validates that template
+during startup.
+`@rest.connect()` registers a CONNECT handler like FastAPI's
+`add_api_route(..., methods=["CONNECT"])`. It does not create a tunnel.
+
+Configure FastAPI route options on the service and override them on an action:
+
+```python
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import rest
+
+
+class PriceRequestSchema(BaseSchema):
+    quantity: int
+
+
+class PriceSchema(BaseSchema):
+    amount: int
+
+
+@rest(tags=["prices"])
+class PricesService:
+    @rest.query(summary="Calculate price", tags=["quotes"])
+    async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
+        return PriceSchema(amount=request.quantity * 12)
+```
+
+The method's supplied options replace the service's values. A decorated
+subclass overrides only the options it supplies and inherits the rest from its
+base classes. Options left out on an action are inherited from its nearest
+enclosing service. FastAPI application and router defaults still apply.
+Route dependencies use `fastapi.Depends`.
+FastAPI's `response_model_include`, `response_model_exclude`, `response_model_by_alias`,
+and `response_model_exclude_unset`, `response_model_exclude_defaults`, and
+`response_model_exclude_none` options control serialization of the return annotation.
+On FastAPI versions that support them, `max_body_size` and `form_limits` can
+also be set per route. Older versions report an unsupported option at startup.
+
+Set a route's response status by name, for example
+`@rest.post(status_code="HTTP_201_CREATED")` or
+`@rest.query(status_code="HTTP_202_ACCEPTED", response_class=PlainTextResponse)`.
+A service can set these defaults for its actions; an explicit `None` on an
+action clears a service default. FastAPI uses the action's return
+annotation for the response schema. For `HTTP_204_NO_CONTENT`, return `None`.
+An action can also return a FastAPI `Response` directly when it needs to set
+the response body, status, or headers itself. For `Response | Item`, REST uses
+`Item` for response validation and OpenAPI; a returned `Response` passes through.
+The same applies when the union is declared as a type alias.
+See the [response types example](../learn/examples/interfaces/rest/4-responses/1-response-types.md).
+The [custom response example](../learn/examples/interfaces/rest/4-responses/2-custom-response.md)
+returns a CSV attachment and copies the request ID from a typed `Header`.
+FastSprout runs the action in its module scope. FastAPI sends the response's
+body, status, and headers directly. Set `response_class` to document the media
+type in OpenAPI.
+
+FastAPI's `Request` and
+`BackgroundTasks` parameters are available to actions as well.
+Use `fastapi.Depends` or `fastapi.Security` for dependencies that need the
+HTTP request. Use `fastsprout.core.Depends` for dependencies shared with other
+interfaces and direct action calls.
+The [request check example](../learn/examples/interfaces/rest/5-dependencies/2-request-check.md)
+uses `dependencies=[Depends(require_request_id)]` to check a header on the
+incoming `Request` before FastSprout calls the action. The action keeps its
+ordinary Python signature.
+See the [DataS dependency example](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md)
+to run the same `Depends` callback from a generated route and a custom action.
+Path parameters can be declared in FastAPI dependencies, including nested,
+route-level, and WebSocket dependencies. To consume them directly from
+`Request.path_params` or `WebSocket.path_params`, inject the connection into
+the action or a dependency. Declare them as typed arguments if you also want
+FastAPI to validate and document them.
+
+FastAPI's `HTTPException` controls the HTTP status and detail. OpenAPI includes
+statically detectable statuses from actions and native FastAPI dependencies,
+including conditional expressions and simple subclasses with a fixed status,
+without executing them. The [errors and dependencies example](../learn/examples/interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
+checks that OpenAPI includes a dependency's 403 and an action's 404.
+For exceptions handled by a registered FastAPI handler,
+OpenAPI also detects statically declared statuses in direct returns of native
+FastAPI response classes, including conditional returns and handlers that
+replace an `HTTPException` status. Handlers registered during startup or before
+the first request are included. Dynamic statuses and custom response classes
+must be documented explicitly in the route responses. Installed module wheels
+containing Python source work without a repository checkout. With debug mode
+disabled, unhandled exceptions
+produce a 500 response without their internal message unless the application
+provides a server error handler. OpenAPI includes statically detected statuses
+from that handler and lists a possible 500 response for each HTTP action.
+Versioned routes use the application's FastAPI debug setting.
+
+For a bytecode-only wheel, generate OpenAPI descriptions and error metadata
+before removing the Python source. Call `write_exception_docs(actions_module)` from
+`fastsprout.interfaces.rest.metadata` for the modules that define the actions
+or dependencies you want to document. Include each returned
+`*.fastsprout-rest.json` file next to the corresponding module in the same
+wheel, and regenerate it for each build. Use the same Python version to
+generate metadata and compile the module. Normal builds, `-O`, and `-OO`
+are supported. FastSprout uses the saved description when the action has no
+docstring and the saved errors when it has no source. Both require matching
+bytecode. An explicit route description still wins. Runtime request handling
+does not require this file.
+
+A separate documentation build can read the metadata from the installed
+distribution with the standard library. It does not need to import the module
+or start FastAPI.
+
+```python
+import json
+from importlib.metadata import distribution
+
+inventory = distribution("inventory")
+metadata = inventory.locate_file("inventory/actions.fastsprout-rest.json")
+document = json.loads(metadata.read_text(encoding="utf-8"))
+description = document["descriptions"]["Items.read"]
+```
+
+Select the public actions you want to publish. The file may also describe
+private functions. Its exception entries are static facts about the action,
+not the final HTTP responses after application handlers run. Use the
+application's OpenAPI schema for those responses.
+
+Each version's OpenAPI uses the application's configured servers and
+`root_path_in_servers` setting. Versioned routes also use its router's default
+response class, additional responses, and operation ID generator.
+Router settings for redirects, content-type validation, tags, deprecation,
+schema visibility, callbacks, webhooks, and custom route classes also apply to
+versioned routes.
+FastAPI startup and shutdown handlers run while the selected modules are active;
+lifespans of included routers are composed with Boot's lifespan.
+
+An action that returns an `AsyncIterator[Item]` or `Iterator[Item]` streams
+its items as JSON Lines. FastAPI uses `Item` to validate and document each line.
+Closing the response closes the iterator and its action dependencies.
+An async method in a facade or action group can also yield its items directly;
+its direct calls remain async iterators.
+Standalone async generator functions also resolve action dependencies when
+called directly. Their module ownership and group functions without `self` are
+not yet supported.
+For SSE, use `@rest.get(response_class=EventSourceResponse)` with the FastAPI
+class from `fastapi.sse`. For raw chunks, use FastAPI's `StreamingResponse`.
+An action can also return a `StreamingResponse` directly. Its dependencies stay
+open until the response and its background tasks finish or the client
+disconnects. Direct generator actions also keep dependencies open through
+background tasks. If a custom decorator wraps the generator outside its REST
+declaration, those dependencies can close before the background tasks run.
+
+Use `@rest.websocket("/chat")` for an action that handles a native FastAPI
+`WebSocket`. The path is relative to the module major, for example
+`/api/chat/v2/chat`. The action accepts and handles the connection itself; its
+dependencies stay active until the connection ends. WebSockets are not listed
+in OpenAPI. Set `name` and `dependencies` on `@rest.websocket(...)` as with a
+FastAPI WebSocket route. Dependencies can also be inherited from the service.
+See the [WebSocket example](../learn/examples/interfaces/rest/8-websocket/1-websocket.md).
+
+## CRUD examples
+
+Install the SQL extra and SQLite driver to run these examples.
+
+```bash
+pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
+```
+
+- [CRUD](../learn/examples/interfaces/rest/6-crud/1-crud.md) maps POST, GET, PUT, and DELETE to `DataS` operations.
+- [CRUD with join](../learn/examples/interfaces/rest/6-crud/2-crud-join.md) returns each book with its author's name.
+- [Custom CRUD](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md) uses generated PATCH and a custom `@rest.patch` action that calls `self.patch`.
+
+Opt in to generated routes by declaring the entity on the service.
+
+```python
+@rest.datas(BookEntity)
+class BooksService: ...
+```
+
+REST uses `/books` for collection GET and POST, and `/books/{id}` for item GET,
+PUT, and DELETE. It registers enabled operations and derives the HTTP schemas
+from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
+endpoint that invokes `DataS.patch`. The URLs are relative to the module's
+versioned mount.
+
+An explicit REST decorator on an overridden `DataS` operation takes precedence.
+Inside a service, expose custom routes through `@rest` decorators. Keep a
+native `APIRouter` at the application level.
+Pass the entity as the first positional argument to `@rest.datas(...)`.
+The decorator accepts `read_schema`, `create_schema`, `update_schema`,
+`patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
+Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
+The `rest-datas-declaration` lint rule checks that the entity and these
+settings live on the decorator.
+Joins apply to generated GET, POST, PUT, and PATCH responses.
+
+```python
+from fastsprout.actions import Join
+from fastsprout.core import UUID, BaseSchema, Field, ReadField
+from fastsprout.data import Relationship
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.interfaces.rest import rest
+
+
+class BookEntity(SQLEntity[UUID]):
+    author: Field[AuthorEntity] = Relationship()
+    author_id: ReadField[UUID | None] = ReadField(default=None)
+
+
+class BookTitlePatchSchema(BaseSchema):
+    title: str
+
+
+@rest.datas(
+    BookEntity,
+    patch_schema=BookTitlePatchSchema,
+    joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),),
+)
+class BooksService: ...
+```
+
+`Relationship()` creates the SQL foreign key. Annotating `author_id` exposes
+it as a typed, read-only field for `Join`. Collection reads
+load related rows in one batch per declaration. The response includes
+`null` when the related row is missing. The response exposes the key inside
+`author.id`. Request bodies follow the configured DataS write schemas. To
+accept `author_id` in a request, declare it as a writable `Field` or include
+it in the configured write schema. DELETE returns `204 No Content`.
+
+See the [REST API reference](../api/interfaces/rest.md) for the public entry points.
+Use the [REST pytest example](../learn/examples/testing/4-interfaces/1-rest.md)
+to test the API without opening a port.

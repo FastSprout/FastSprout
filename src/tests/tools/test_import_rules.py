@@ -1,0 +1,142 @@
+from pathlib import Path
+
+import pytest
+
+from .test_pylint import lint
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "import asyncio\nfrom typing import Annotated\nimport fastsprout.core\n",
+            [],
+        ),
+        ("import asyncio, pathlib as p\n", [("disallowed-import", 1)]),
+        (
+            "from fastapi import UploadFile\n",
+            [("disallowed-import", 1)],
+        ),
+        ("import pydantic as validation\n", [("disallowed-import", 1)]),
+        ("from uuid import UUID\n", [("disallowed-import", 1)]),
+        (
+            "from service_a.facade import ServiceAFacade\n",
+            [("disallowed-import", 1)],
+        ),
+        (
+            "from fastsprout.core import PositiveInt\n"
+            "from fastsprout.interfaces.rest import UploadFile\n",
+            [],
+        ),
+        ("import fastsprout_other\n", [("disallowed-import", 1)]),
+        ("from . import common\n", [("disallowed-import", 1)]),
+    ],
+)
+def test_only_supported_modules_are_allowed(
+    tmp_path: Path, source: str, expected: list[tuple[str, int]]
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == expected
+
+
+def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
+    package = tmp_path / "fastsprout"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    path = package / "sample.py"
+    path.write_text("from . import core\n")
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == []
+
+
+def test_sibling_example_import_is_allowed(tmp_path: Path) -> None:
+    (tmp_path / "common.py").write_text("value = 1\n")
+    path = tmp_path / "sample.py"
+    path.write_text("from common import value\nimport other\n")
+
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 2)
+    ]
+
+
+def test_native_rest_dependency_is_allowed_only_in_its_layer(
+    tmp_path: Path,
+) -> None:
+    package = tmp_path
+    for part in ("fastsprout", "interfaces", "rest"):
+        package = package / part
+        package.mkdir()
+        (package / "__init__.py").touch()
+    path = package / "route.py"
+    path.write_text(
+        "from fastapi import APIRouter\nfrom inspect import signature\n"
+        "import requests\n"
+    )
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 3)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from typing import Any\n", [("explicit-any", 1)]),
+        (
+            "from typing_extensions import Any as Unknown\n",
+            [("explicit-any", 1)],
+        ),
+        ("import typing as t\nx: list[t.Any]\n", [("explicit-any", 2)]),
+        (
+            "import typing_extensions\nx: typing_extensions.Any\n",
+            [("explicit-any", 2)],
+        ),
+        ("import typing\nis_untyped = object is typing.Any\n", []),
+        ("class Example:\n    Any = object\nx: Example.Any\n", []),
+    ],
+)
+def test_any_is_rejected(
+    tmp_path: Path, source: str, expected: list[tuple[str, int]]
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert lint(path, "--disable=all", "--enable=explicit-any") == expected
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("if True:\n    import os\n", "local-import"),
+        ("def load():\n    from os import path\n", "local-import"),
+        (
+            "import importlib\nimportlib.import_module('os')\n",
+            "lazy-import",
+        ),
+        ("__import__('os')\n", "lazy-import"),
+        (
+            "from importlib import import_module as load\nload('fastapi')\n",
+            "lazy-import",
+        ),
+    ],
+)
+def test_local_and_lazy_imports_are_rejected(
+    tmp_path: Path, source: str, message: str
+) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(source)
+    assert [
+        symbol
+        for symbol, _ in lint(path, "--disable=all", f"--enable={message}")
+    ] == [message]
+
+
+def test_type_import_is_allowed_at_module_level(tmp_path: Path) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n    from fastsprout.core import Schema\n"
+        "else:\n    from fastsprout.core import Depends\n"
+    )
+
+    assert lint(path, "--disable=all", "--enable=local-import") == [
+        ("local-import", 5)
+    ]

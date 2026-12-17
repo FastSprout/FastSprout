@@ -1,6 +1,5 @@
 """Discovery must not lose modules when entry-point metadata is malformed."""
 
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -11,6 +10,7 @@ from fastsprout.boot.protocols import Hostable
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade, Module
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter
 
 
@@ -33,8 +33,8 @@ async def test_required_implementation_without_a_contract_is_not_omitted(
 ) -> None:
     entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
     entries.write_text(f"[{IMPLEMENTATION_ENTRY_POINT}]\n{entry}\n")
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
 
     inline = InlineAdapter(Module(Facade))
     await Boot(inline).run()
@@ -58,7 +58,7 @@ async def test_unavailable_recorded_entry_points_block_only_required_packages(
         entries.mkdir()
 
     inline = InlineAdapter(Module(Facade))
-    selected = import_module("example_b")
+    selected = load_installed_module("example_b")
 
     # when
     await Boot(inline).run()
@@ -71,7 +71,7 @@ async def test_unavailable_recorded_entry_points_block_only_required_packages(
     # then
     assert inline.called
     assert isinstance(caught.value.__cause__, OSError)
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
     assert selected.events == []
 
 
@@ -115,7 +115,7 @@ async def test_selected_graph_reports_damaged_module_metadata(
         installed_modules / f"example_{name}-1.0.dist-info/entry_points.txt"
     )
     entries.write_text(entries.read_text() + f"\n[{group}]\ninvalid\n")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(
@@ -126,8 +126,8 @@ async def test_selected_graph_reports_damaged_module_metadata(
 
     # then
     assert isinstance(error.value.__cause__, (TypeError, ValueError))
-    assert import_module("example_a").events == []
-    assert import_module("example_b").events == []
+    assert load_installed_module("example_a").events == []
+    assert load_installed_module("example_b").events == []
 
 
 @pytest.mark.parametrize("named", [True, False])
@@ -168,7 +168,7 @@ async def test_unreadable_contract_only_blocks_its_required_distribution(
             self.called = host.get(Facade) is not None
 
     adapter = InlineAdapter(Module(Facade))
-    selected = import_module("example_b")
+    selected = load_installed_module("example_b")
     message = (
         f"Invalid module {kind} metadata in example-a"
         if named
@@ -184,7 +184,7 @@ async def test_unreadable_contract_only_blocks_its_required_distribution(
     assert adapter.called
     if named:
         assert isinstance(error.value.__cause__, cause)
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
     assert selected.events == []
 
 
@@ -203,7 +203,7 @@ async def test_invalid_module_encoding_fails_even_with_a_readable_contract(
     entries.write_bytes(
         b"[fastsprout.modules]\na = example_a:Public\n" + content
     )
-    selected = import_module("example_b")
+    selected = load_installed_module("example_b")
 
     # when
     with pytest.raises(
@@ -227,12 +227,12 @@ async def test_metadata_damage_does_not_hide_duplicates(
         + f"\n[{group}]\ninvalid\n"
         + "\n[fastsprout.modules]\na = example_a:Public\n"
     )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     with pytest.raises(FastSproutError, match="Multiple module entry points"):
         await Boot(Adapter(selected)).run()
 
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.parametrize("prefix", [True, False])
@@ -251,7 +251,7 @@ async def test_bad_encoding_preserves_selected_facade_identity(
         b"inline = fastsprout.modular:Facade\n"
     )
     entries.write_bytes(invalid + original if prefix else original + invalid)
-    selected = import_module("example_a")
+    selected = load_installed_module("example_a")
 
     class SelectedAdapter(Adapter):
         async def __call__(self, host: Hostable) -> None:
@@ -274,13 +274,14 @@ async def test_bad_encoding_preserves_selected_facade_identity(
 @pytest.mark.parametrize(
     "group", ["fastsprout.modules", IMPLEMENTATION_ENTRY_POINT]
 )
-async def test_unclosed_module_header_is_not_a_non_module_dependency(
-    installed_modules: Path, group: str
+@pytest.mark.parametrize("suffix", ["", "] trailing", "]: "])
+async def test_invalid_module_header_is_not_a_non_module_dependency(
+    installed_modules: Path, group: str, suffix: str
 ) -> None:
     entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
-    entries.write_text(f"[{group}\na = example_a:Public\n")
+    entries.write_text(f"[{group}{suffix}\na = example_a:Public\n")
     adapter = InlineAdapter(Module(Facade))
-    selected = import_module("example_b")
+    selected = load_installed_module("example_b")
 
     await Boot(adapter).run()
     with pytest.raises(
@@ -290,4 +291,4 @@ async def test_unclosed_module_header_is_not_a_non_module_dependency(
         await Boot(Adapter(selected.module)).run()
 
     assert adapter.called
-    assert import_module("example_a").events == selected.events == []
+    assert load_installed_module("example_a").events == selected.events == []

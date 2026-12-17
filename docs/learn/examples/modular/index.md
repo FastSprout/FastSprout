@@ -32,13 +32,13 @@ quote-1: 3 items, total 37.50
 Service A exposes the pricing protocol and its public types:
 
 ```python
---8<-- "examples/modular/module_service_a/src/service_a/facade/__init__.py"
+--8 < --"examples/modular/module_service_a/src/service_a/facade/__init__.py"
 ```
 
 The adapter starts Boot and obtains Service B's facade from the active host:
 
 ```python
---8<-- "examples/boot/local.py"
+--8 < --"examples/boot/local.py"
 ```
 
 See the [Modular guide](../../../guide/modular.md) for package metadata and

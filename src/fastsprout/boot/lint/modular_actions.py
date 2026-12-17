@@ -6,7 +6,12 @@ from typing import NamedTuple
 
 import astroid.nodes as nodes
 from astroid.bases import Instance
-from astroid.exceptions import AttributeInferenceError, InferenceError, MroError
+from astroid.exceptions import (
+    AstroidError,
+    AttributeInferenceError,
+    InferenceError,
+    MroError,
+)
 from astroid.objects import Property
 from astroid.util import safe_infer
 
@@ -14,14 +19,27 @@ from fastsprout.actions import Action
 
 __all__ = [
     "ReexportSource",
+    "action_decorated",
     "dependency_facade",
     "facade_reexport",
+    "interface_decorated",
+    "is_facade_class",
     "reexport_source",
     "stored_dependency",
 ]
 
 ACTION_CLASS = f"{Action.__module__}.{Action.__qualname__}"
 SERVICE_CLASS = "fastsprout.actions.service.simple_service.Service"
+
+
+def is_facade_class(owner: nodes.ClassDef, facades: set[str]) -> bool:
+    try:
+        return owner.qname() in facades or any(
+            base.qname() == "fastsprout.modular.implementation.facade.Facade"
+            for base in owner.ancestors()
+        )
+    except AstroidError:
+        return False
 
 
 class ReexportSource(NamedTuple):
@@ -83,15 +101,74 @@ def reexport_source(value: nodes.NodeNG | None) -> ReexportSource | None:
     return None
 
 
+def assigned_value(name: nodes.NodeNG) -> nodes.NodeNG | None:
+    if not isinstance(name, nodes.Name):
+        return None
+    _, assignments = name.lookup(name.name)
+    if (
+        len(assignments) != 1
+        or not isinstance(assignments[0], nodes.AssignName)
+        or not isinstance(assignments[0].parent, nodes.Assign | nodes.AnnAssign)
+    ):
+        return None
+    return assignments[0].parent.value
+
+
+def action_symbol(name: nodes.NodeNG) -> bool:
+    current: nodes.NodeNG | None = name
+    seen: set[nodes.NodeNG] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        if imported_symbol(current, "fastsprout.actions", "action"):
+            return True
+        current = assigned_value(current)
+    return False
+
+
 def action_decorated(definition: nodes.ClassDef | nodes.FunctionDef) -> bool:
     decorators = definition.decorators
     if decorators is None:
         return False
-    for decorator in decorators.nodes:
-        name = (
+    return any(
+        action_symbol(
             decorator.func if isinstance(decorator, nodes.Call) else decorator
         )
-        if imported_symbol(name, "fastsprout.actions", "action"):
+        for decorator in decorators.nodes
+    )
+
+
+def interface_import(target: nodes.NodeNG) -> bool:
+    if not isinstance(target, nodes.Name):
+        return False
+    _, names = target.lookup(target.name)
+    return any(
+        isinstance(binding, nodes.ImportFrom)
+        and (parts := (binding.modname or "").split("."))[:2]
+        == ["fastsprout", "interfaces"]
+        and len(parts) == 3
+        and any(
+            original == parts[-1] and (alias or original) == target.name
+            for original, alias in binding.names
+        )
+        for binding in names
+    )
+
+
+def interface_decorated(definition: nodes.FunctionDef) -> bool:
+    if definition.decorators is None:
+        return False
+    for decorator in definition.decorators.nodes:
+        target = (
+            decorator.func if isinstance(decorator, nodes.Call) else decorator
+        )
+        while isinstance(target, nodes.Attribute):
+            target = target.expr
+        if (
+            imported_symbol(target, "fastsprout.interfaces.rest", "rest")
+            or imported_symbol(target, "fastsprout.interfaces", "rest")
+            or imported_symbol(target, "fastsprout.interfaces.common", "all_in")
+            or interface_import(target)
+        ):
             return True
     return False
 

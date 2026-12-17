@@ -3,10 +3,13 @@
 Find signatures and docstrings by package.
 
 - [Core schemas, DTOs, and dependency injection](core.md)
-- [Actions, services, and workflows](actions.md)
-- [DataR and streams](data.md)
-- [SQL entities and queries](sql.md)
 - [Events, buses, and handlers](events.md)
+- [DataR and streams](data.md)
+    - [SQL entities and queries](sql.md)
+- [Actions, services, and workflows](actions.md)
+- Interfaces
+    - [Common adapter contracts](interfaces/common.md)
+    - [REST decorators and HTTP server](interfaces/rest.md)
 - [Modular packages and public facades](modular.md)
 - [Boot adapters, startup, and hosts](boot.md)
 - [Pytest phases and test contexts](testing.md)

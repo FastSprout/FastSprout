@@ -3,24 +3,25 @@ DataS uses the entity for operations without a configured schema.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
 from fastsprout.core import (
+    UUID,
     Field,
     InternalField,
     ReadDTO,
     ReadField,
     WriteDTO,
     WriteField,
+    uuid4,
 )
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -30,13 +31,13 @@ class Hero(sql.SQLEntity[UUID]):
     audit_tag: InternalField[str] = InternalField(default="system")
 
 
-class HeroCreate(WriteDTO, Hero): ...
+class HeroCreate(WriteDTO, HeroEntity): ...
 
 
-class HeroRead(ReadDTO, Hero): ...
+class HeroRead(ReadDTO, HeroEntity): ...
 
 
-heroes = DataS(Hero, create=HeroCreate, read=HeroRead)
+heroes = DataS(HeroEntity, create=HeroCreate, read=HeroRead)
 
 
 async def main() -> None:

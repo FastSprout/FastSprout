@@ -5,21 +5,22 @@ Stream read checks run when the result is consumed, even after take or count.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Field as SQLField
-
-from fastsprout.core import Depends, Field, ReadField, dataclass
+from fastsprout.core import UUID, Depends, Field, ReadField, dataclass, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import (
+    SQLField,
+    StaticPool,
+    async_sessionmaker,
+    create_async_engine,
+)
 from fastsprout.data.backend.sql.entity import SQL_ENTITY_REGISTRY
 
 engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
 backend = sql.SQLSignpost(async_sessionmaker(engine, expire_on_commit=False))
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -45,7 +46,7 @@ def check_access(
     print("Allowed:", operation)
 
 
-def validate_entity(entity: Hero | None = None) -> None:
+def validate_entity(entity: HeroEntity | None = None) -> None:
     # Reads supply a query instead of an entity, so this parameter is optional.
     if entity is not None and entity.power < 0:
         raise ValueError("Power must be non-negative")
@@ -60,16 +61,16 @@ async def main() -> None:
             await connection.run_sync(SQL_ENTITY_REGISTRY.metadata.create_all)
 
         async with datar:
-            ability = datar.ability(Hero)
+            ability = datar.ability(HeroEntity)
             try:
-                await ability.create(Hero(name="Robin", power=-1))
+                await ability.create(HeroEntity(name="Robin", power=-1))
             except ValueError as error:
                 print("Rejected:", error)
 
-            created = await ability.create(Hero(name="Batman"))
+            created = await ability.create(HeroEntity(name="Batman"))
             print("Created:", created.name)
 
-            stream = datar.stream(sql.SQLQuery(entity=Hero)).take(1)
+            stream = datar.stream(sql.SQLQuery(entity=HeroEntity)).take(1)
             print("Stream ready; read check has not run yet")
             count = await stream.count()
             print("Count:", count)

@@ -19,7 +19,8 @@ else:
 
     def __getattr__(name: str) -> "type[Boot]":
         if name == "Boot":
-            # pylint: disable-next=import-outside-toplevel
+            # The core Boot protocols remain available without boot extras.
+            # pylint: disable-next=import-outside-toplevel,local-import
             from .implementation import Boot
 
             return Boot

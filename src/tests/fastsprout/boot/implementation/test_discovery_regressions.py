@@ -1,7 +1,6 @@
 """Regression tests for module discovery and diagnostics."""
 
 import sys
-from importlib import import_module
 from itertools import pairwise
 from pathlib import Path
 
@@ -12,6 +11,8 @@ from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facadeable, Module, Moduleable
+
+from .conftest import load_installed_module
 
 
 @pytest.mark.parametrize("damage", ["entry", "name"])
@@ -64,7 +65,7 @@ async def test_inline_module_ignores_unrelated_ambiguous_distribution(
     await Boot(AdapterWithoutFacadeLookup(Module(Inline))).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -78,13 +79,17 @@ async def test_installed_module_ignores_unrelated_ambiguous_distribution(
     (info / "entry_points.txt").write_text(
         "[fastsprout.modules]\na = missing_module:First\nb = missing_module:Second\n"
     )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    assert import_module("example_a").events == ["open", "init", "close"]
+    assert load_installed_module("example_a").events == [
+        "open",
+        "init",
+        "close",
+    ]
 
 
 class AdapterWithoutFacadeLookup:
@@ -113,8 +118,8 @@ async def test_selected_dependency_does_not_load_installed_implementation(
             "events.append('imported installed implementation')\n"
         )
     info.write_text(entry_points)
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
 
     class ConsumerAdapter(AdapterWithoutFacadeLookup):
         async def __call__(self, host: Hostable) -> None:
@@ -145,7 +150,7 @@ async def test_required_ambiguous_distribution_fails_before_activation(
             f"{duplicate_name} = example_a:Public\n[fastsprout.implementations]",
         )
     )
-    selected = import_module(f"example_{selected_package}").module
+    selected = load_installed_module(f"example_{selected_package}").module
 
     # when
     with pytest.raises(
@@ -154,7 +159,7 @@ async def test_required_ambiguous_distribution_fails_before_activation(
         await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -164,7 +169,7 @@ async def test_required_duplicate_implementations_fail_before_activation(
     # given
     info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
     info.write_text(info.read_text() + "a = example_a:module\n")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(
@@ -173,7 +178,7 @@ async def test_required_duplicate_implementations_fail_before_activation(
         await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -183,13 +188,17 @@ async def test_selected_module_ignores_unused_implementation_entrypoints(
     # given
     info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
     info.write_text(info.read_text() + "a = example_a:module\n")
-    selected = import_module("example_a").module
+    selected = load_installed_module("example_a").module
 
     # when
     await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    assert import_module("example_a").events == ["open", "init", "close"]
+    assert load_installed_module("example_a").events == [
+        "open",
+        "init",
+        "close",
+    ]
 
 
 @pytest.mark.asyncio
@@ -204,14 +213,14 @@ async def test_ambiguous_distribution_fails_before_activation(
     (info / "entry_points.txt").write_text(
         "[fastsprout.modules]\na = example_a:Public\n"
     )
-    selected = import_module(f"example_{selected_package}").module
+    selected = load_installed_module(f"example_{selected_package}").module
 
     # when
     with pytest.raises(FastSproutError, match="Multiple distributions expose"):
         await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 async def test_cycle_path_follows_dependency_direction(
@@ -236,7 +245,7 @@ async def test_cycle_path_follows_dependency_direction(
             f"[fastsprout.modules]\n{name} = example_{name}:Public\n"
             f"[fastsprout.implementations]\n{name} = example_{name}:module\n"
         )
-    selected = import_module("example_d").module
+    selected = load_installed_module("example_d").module
 
     # when
     with pytest.raises(
@@ -253,7 +262,7 @@ async def test_cycle_path_follows_dependency_direction(
         ("example_b.Public", "example_a.Public"),
         ("example_c.Public", "example_b.Public"),
     }
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 async def test_unreadable_metadata_with_broken_contract_does_not_block_boot(

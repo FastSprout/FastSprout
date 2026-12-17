@@ -61,13 +61,12 @@ __all__ = [
 def validated[
     E: Entitieable,
     R: Valuable | Entitieable,
-    Statement,
 ](
     self: QueryOwnable[E, R],
     datar: DataR,
-    query: BaseQuery[E, Statement] | FieldPredicate[E] | None,
+    query: BaseQuery[E, object] | FieldPredicate[E] | None,
     *predicates: FieldPredicate[E],
-) -> BaseQuery[E, Statement]:
+) -> BaseQuery[E, object]:
     if isinstance(query, BaseQuery) and predicates:
         raise FastSproutTypeError("Use a query or field predicates, not both")
     if isinstance(query, BaseQuery) and query.entity is not self.entity:
@@ -213,8 +212,8 @@ async def stream[E: Entitieable, R: Valuable | Entitieable, Statement](
     *predicates: FieldPredicate[E],
     datar: DataR = Depends(),
 ) -> AsyncGenerator[R, None]:
-    query = validated(self, datar, query, *predicates)
-    async with stream_source(datar.stream(query)) as rows:
+    selected_query = validated(self, datar, query, *predicates)
+    async with stream_source(datar.stream(selected_query)) as rows:
         async for entity in rows:
             yield project_read(entity, self.read_schema)
 

@@ -13,20 +13,20 @@ from ...common import (
     MemoryAbility,
     MemoryCreate,
     MemoryQuery,
-    MemoryRecord,
+    MemoryRecordEntity,
 )
-from .common import SelectedMemory, SelectedMemoryActions
+from .common import SelectedMemoryActionsService, SelectedMemoryService
 
 
 class TestSelectedActions:
     @given("selected CRUD actions composed into a Service")
-    def service(self) -> SelectedMemoryActions:
-        return SelectedMemoryActions()
+    def service(self) -> SelectedMemoryActionsService:
+        return SelectedMemoryActionsService()
 
     @when("the selected create action persists a record")
     async def created(
-        self, service: SelectedMemoryActions, memory_context: DataR
-    ) -> MemoryRecord:
+        self, service: SelectedMemoryActionsService, memory_context: DataR
+    ) -> MemoryRecordEntity:
         return await service.create(
             MemoryCreate("Batman"), datar=memory_context
         )
@@ -34,45 +34,45 @@ class TestSelectedActions:
     @then("the selected get action reads the created record")
     async def test_created(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
-        created: MemoryRecord,
+        created: MemoryRecordEntity,
     ) -> None:
         assert await service.get(created.id, datar=memory_context) == created
 
     @when("the selected bulk create action persists two more records")
     async def added(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
-        created: MemoryRecord,
-    ) -> list[MemoryRecord]:
+        created: MemoryRecordEntity,
+    ) -> list[MemoryRecordEntity]:
         return await service.bulk_create(
             (MemoryCreate(name) for name in ("Robin", "Batgirl")),
             datar=memory_context,
         ).to_list()
 
     @then("selected bulk actions preserve their input order")
-    def test_added(self, added: list[MemoryRecord]) -> None:
+    def test_added(self, added: list[MemoryRecordEntity]) -> None:
         assert [row.name for row in added] == ["Robin", "Batgirl"]
 
     @when("the selected delete action removes the original record")
     async def deleted(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
-        created: MemoryRecord,
-        added: list[MemoryRecord],
+        created: MemoryRecordEntity,
+        added: list[MemoryRecordEntity],
     ) -> int:
         return await service.delete(created.id, datar=memory_context)
 
     @then("selected CRUD actions share one backend context")
     async def test_deleted(
         self,
-        service: SelectedMemoryActions,
+        service: SelectedMemoryActionsService,
         memory_context: DataR,
         memory_backend: MemoryAbility,
-        created: MemoryRecord,
+        created: MemoryRecordEntity,
         deleted: int,
     ) -> None:
         assert deleted == 1
@@ -85,13 +85,15 @@ class TestSelectedActions:
 @pytest.mark.parametrize("subclass", [False, True])
 class TestMemoryCRUD:
     @given("a default or subclassed non-SQL data service")
-    def service(self, subclass: bool) -> DataS[MemoryRecord]:
-        return SelectedMemory() if subclass else DataS(MemoryRecord)
+    def service(self, subclass: bool) -> DataS[MemoryRecordEntity]:
+        return (
+            SelectedMemoryService() if subclass else DataS(MemoryRecordEntity)
+        )
 
     @when("a record is created through the default schema")
     async def created(
-        self, service: DataS[MemoryRecord], memory_context: DataR
-    ) -> MemoryRecord:
+        self, service: DataS[MemoryRecordEntity], memory_context: DataR
+    ) -> MemoryRecordEntity:
         return await service.create(
             service.create_schema(name="Batman"), datar=memory_context
         )
@@ -99,14 +101,14 @@ class TestMemoryCRUD:
     @then("default schemas and reads preserve the non-SQL entity")
     async def test_created(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
-        created: MemoryRecord,
+        created: MemoryRecordEntity,
     ) -> None:
-        assert service.read_schema is MemoryRecord
-        assert service.create_schema is MemoryRecord
-        assert isinstance(created, MemoryRecord)
-        assert type(created) is MemoryRecord
+        assert service.read_schema is MemoryRecordEntity
+        assert service.create_schema is MemoryRecordEntity
+        assert isinstance(created, MemoryRecordEntity)
+        assert type(created) is MemoryRecordEntity
         assert created.password == "initial"
         assert created.system_key == "system"
         found = await service.get(created.id, datar=memory_context)
@@ -119,10 +121,10 @@ class TestMemoryCRUD:
     @when("the default update schema replaces the record's name")
     async def updated(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
-        created: MemoryRecord,
-    ) -> MemoryRecord:
+        created: MemoryRecordEntity,
+    ) -> MemoryRecordEntity:
         return await service.update(
             created.id,
             service.update_schema(name="Robin"),
@@ -130,16 +132,16 @@ class TestMemoryCRUD:
         )
 
     @then("non-SQL update returns the updated entity")
-    def test_updated(self, updated: MemoryRecord) -> None:
+    def test_updated(self, updated: MemoryRecordEntity) -> None:
         assert updated.name == "Robin"
 
     @when("the default patch schema changes the record's score")
     async def patched(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
-        updated: MemoryRecord,
-    ) -> MemoryRecord:
+        updated: MemoryRecordEntity,
+    ) -> MemoryRecordEntity:
         return await service.patch(
             updated.id,
             service.patch_schema(name="Robin", score=99),
@@ -149,12 +151,14 @@ class TestMemoryCRUD:
     @then("non-SQL patch, list, and count agree on the stored entity")
     async def test_patched(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
-        patched: MemoryRecord,
+        patched: MemoryRecordEntity,
     ) -> None:
         assert (patched.name, patched.score) == ("Robin", 99)
-        query = MemoryQuery(MemoryRecord).where(MemoryRecord.score.gte(20))
+        query = MemoryQuery(MemoryRecordEntity).where(
+            MemoryRecordEntity.score.gte(20)
+        )
         page = await service.list(query, datar=memory_context)
         assert (
             page.total == await service.count(query, datar=memory_context) == 1
@@ -164,9 +168,9 @@ class TestMemoryCRUD:
     @when("the same non-SQL entity is deleted twice")
     async def deleted(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
-        patched: MemoryRecord,
+        patched: MemoryRecordEntity,
     ) -> tuple[int, int]:
         return await service.delete(
             patched.id, datar=memory_context
@@ -175,7 +179,7 @@ class TestMemoryCRUD:
     @then("deletion reports missing records and keeps one shared context")
     async def test_deleted(
         self,
-        service: DataS[MemoryRecord],
+        service: DataS[MemoryRecordEntity],
         memory_context: DataR,
         memory_backend: MemoryAbility,
         deleted: tuple[int, int],
@@ -188,8 +192,10 @@ class TestMemoryCRUD:
 
 
 @when("a subclassed data service creates matching and non-matching entities")
-async def selected_memory(memory_backend: MemoryAbility) -> SelectedMemory:
-    service = SelectedMemory()
+async def selected_memory(
+    memory_backend: MemoryAbility,
+) -> SelectedMemoryService:
+    service = SelectedMemoryService()
     await service.create(service.create_schema(name="Batman", score=50))
     await service.create(service.create_schema(name="Robin", score=5))
     return service
@@ -197,9 +203,11 @@ async def selected_memory(memory_backend: MemoryAbility) -> SelectedMemory:
 
 @then("non sql service subclass with query")
 async def test_non_sql_service_subclass_with_query(
-    selected_memory: SelectedMemory,
+    selected_memory: SelectedMemoryService,
 ) -> None:
-    query = MemoryQuery(MemoryRecord).where(where(MemoryRecord.score, Gte(20)))
+    query = MemoryQuery(MemoryRecordEntity).where(
+        where(MemoryRecordEntity.score, Gte(20))
+    )
     assert await selected_memory.count(query) == 1
     assert [row.name for row in (await selected_memory.list(query)).items] == [
         "Batman"
@@ -211,9 +219,12 @@ async def unregistered_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> NoBackendError | None:
     monkeypatch.setattr(
-        MemoryRecord, "__signpost__", Signpost(lambda: None), raising=False
+        MemoryRecordEntity,
+        "__signpost__",
+        Signpost(lambda: None),
+        raising=False,
     )
-    service = DataS(MemoryRecord)
+    service = DataS(MemoryRecordEntity)
     try:
         await service.get(uuid4())
     except NoBackendError as error:
@@ -229,18 +240,18 @@ def test_unregistered_non_sql_backend_fails_explicitly(
     assert "Not found backend" in str(unregistered_read)
 
 
-class DifferentMemoryRecord(MemoryRecord): ...
+class DifferentMemoryRecordEntity(MemoryRecordEntity): ...
 
 
 @when("a query entity and then the selected ability mismatch the service")
 async def mismatched_ability(memory_backend: MemoryAbility) -> list[TypeError]:
-    service = DataS(MemoryRecord)
+    service = DataS(MemoryRecordEntity)
     failures: list[TypeError] = []
     try:
-        await service.list(MemoryQuery(DifferentMemoryRecord))
+        await service.list(MemoryQuery(DifferentMemoryRecordEntity))
     except TypeError as error:
         failures.append(error)
-    memory_backend.entity = DifferentMemoryRecord
+    memory_backend.entity = DifferentMemoryRecordEntity
     try:
         await service.count()
     except TypeError as error:

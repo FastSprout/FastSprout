@@ -2,13 +2,11 @@ from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import (
     TYPE_CHECKING,
-    Any,
     ClassVar,
     Generic,
     Protocol,
     Self,
     dataclass_transform,
-    get_args,
 )
 
 from sqlalchemy import MetaData
@@ -18,7 +16,7 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import registry as sa_registry
 from sqlmodel import Field as SQLPydField
 from sqlmodel import SQLModel, Table
-from sqlmodel.main import RelationshipInfo, SQLModelMetaclass
+from sqlmodel.main import SQLModelMetaclass
 from typing_extensions import TypeVar
 
 from fastsprout.core import Field, InternalField, ReadField, Schema
@@ -38,11 +36,13 @@ from fastsprout.core.fields.metaclass import (
 from fastsprout.core.types import IdentificatorType
 from fastsprout.data.backend.implementation import Signpost
 from fastsprout.data.entity import Entitieable, Signpostable
+from fastsprout.data.relationship import inject_relationship_keys
 
 __all__ = [
     "SQL_ENTITY_REGISTRY",
     "SQLEntity",
     "SQLEntityClassable",
+    "SQLRecord",
     "SQLSignpost",
     "SQLSource",
     "TypedSQLMeta",
@@ -51,8 +51,9 @@ __all__ = [
 ]
 
 type SQLSource = Signpostable[AbstractAsyncContextManager[AsyncSession]]
+type SQLRecord = SQLEntity[IdentificatorType]
 
-IDT = TypeVar("IDT", bound=IdentificatorType)
+IDT = TypeVar("IDT", bound=IdentificatorType, covariant=True)
 SourceT = TypeVar(
     "SourceT",
     bound=Signpostable[AbstractAsyncContextManager[AsyncSession]],
@@ -75,67 +76,28 @@ def mro_field_names(cls: type) -> list[str]:
     return out
 
 
-def inject_relationship_keys(
-    name: str,
-    annotations: dict[str, Any],
-    namespace: dict[str, Any],
-) -> list[str]:
-    keys: list[str] = []
-    for fname, annotation in tuple(annotations.items()):
-        relation = namespace.get(fname)
-        if not isinstance(relation, RelationshipInfo) or not getattr(
-            relation, "__fastsprout_auto__", False
-        ):
-            continue
-        optional = type(None) in get_args(annotation)
-        target = next(
-            (arg for arg in get_args(annotation) if arg is not type(None)),
-            annotation,
-        )
-        table = getattr(target, "__table__", None)
-        model_fields = getattr(target, "model_fields", {})
-        if table is None or "id" not in model_fields:
-            raise FastSproutTypeError(
-                f"Relationship {name}.{fname} requires a mapped entity"
-            )
-        fk_name = f"{fname}_id"
-        if fk_name in annotations or fk_name in namespace:
-            raise FastSproutTypeError(
-                f"Relationship {name}.{fname} already has {fk_name}"
-            )
-        id_type = model_fields["id"].annotation
-        annotations[fk_name] = id_type | None
-        keys.append(fk_name)
-        namespace[fk_name] = SQLPydField(
-            default=None,
-            foreign_key=f"{table.name}.id",
-            nullable=optional,
-        )
-    return keys
-
-
 @dataclass_transform(
     kw_only_default=True, field_specifiers=(Field, SQLPydField)
 )
 class TypedSQLMeta(SQLModelMetaclass):
     """SQLModel metaclass + fastsprout Field installation.
 
-    1. __new__: unwrap Field[T] → T for Pydantic/SQLModel
+    1. __new__: unwrap Field[T] -> T for Pydantic/SQLModel
     2. __init__: capture SA InstrumentedAttribute and install Field carrying it
     """
 
     if not TYPE_CHECKING:
 
-        def __getattr__(cls, name: str) -> Any:  # noqa: N805  # metaclass
+        def __getattr__(cls, name: str) -> object:  # noqa: N805  # metaclass
             check_field_visibility(cls, name)
             return super().__getattr__(name)
 
-    def __new__[Value](
+    def __new__(
         mcs,
         name: str,
         bases: tuple[type, ...],
-        namespace: Mapping[str, Value | list[str] | dict[str, type]],
-        **kwargs: Value | bool,
+        namespace: Mapping[str, object],
+        **kwargs: object,
     ) -> "TypedSQLMeta":
         namespace = dict(namespace)
         if any(is_dto_base(base) for base in bases):
@@ -152,19 +114,21 @@ class TypedSQLMeta(SQLModelMetaclass):
         field_descriptors = collect_field_descriptors(annotations)
         field_names = list(field_descriptors)
         unwrap_field_annotations(annotations, namespace)
-        convert_field_specifiers(namespace, field_names)
         relationship_keys = inject_relationship_keys(
             name, annotations, namespace
         )
-        field_names.extend(relationship_keys)
+        convert_field_specifiers(namespace, field_names)
+        field_names.extend(
+            key for key in relationship_keys if key not in field_descriptors
+        )
 
         for fname in field_names:
             if isinstance(annotations.get(fname), TypeVar):
-                annotations[fname] = Any
+                annotations[fname] = object
         namespace["__fastsprout_fields__"] = field_names
         namespace["__fastsprout_descriptors__"] = {
-            **field_descriptors,
             **dict.fromkeys(relationship_keys, InternalField),
+            **field_descriptors,
         }
         token = model_building_context_var.set(True)
         try:
@@ -208,9 +172,9 @@ class TypedSQLMeta(SQLModelMetaclass):
                 if fname in mapper_attrs
                 else None
             )
-            descriptor: Field[Any] = descriptors.get(fname, Field).descriptor(
-                fname, orm_attr
-            )
+            descriptor: Field[object] = descriptors.get(
+                fname, Field
+            ).descriptor(fname, orm_attr)
             descriptor.__set_name__(self, fname)
             setattr(self, fname, descriptor)
 
@@ -233,7 +197,7 @@ class BaseSQLEntity[ID: IdentificatorType](
 class SQLEntity(
     SQLModel,
     Schema,
-    HasOrm[Mapped[Any]],
+    HasOrm[Mapped[object]],
     BaseSQLEntity[IDT],
     # SQLModel requires legacy generics for inherited model parameters.
     Generic[IDT, SourceT],
@@ -287,8 +251,8 @@ def validate_source_type(entity: type[SQLModel], source: SQLSource) -> None:
         if len(arguments) == 2 and metadata.get("origin") is SQLEntity:
             source_type = arguments[1]
             if (
-                source_type is not Any
-                and isinstance(source_type, type)
+                isinstance(source_type, type)
+                and hasattr(source_type, "factory")
                 and not isinstance(source, source_type)
             ):
                 raise FastSproutTypeError(

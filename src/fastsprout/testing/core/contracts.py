@@ -65,7 +65,7 @@ def require_type_defaults[T](annotation: TypeForm[T]) -> None:
 
 def require_type[T](annotation: TypeForm[T]) -> None:
     annotation = resolve_alias(annotation)
-    if annotation in (Signature.empty, typing.Any, object):
+    if annotation is typing.Any or annotation in (Signature.empty, object):
         raise FastSproutTypeError("A concrete type annotation is required")
     require_type_defaults(annotation)
     if annotation in (

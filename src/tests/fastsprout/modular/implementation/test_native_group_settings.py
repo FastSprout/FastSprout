@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -9,6 +10,7 @@ import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, Depends, FastSproutError
 from fastsprout.modular import Facade, Module
 
@@ -25,20 +27,24 @@ async def read_label(settings: Settings = Depends()) -> str:
     return settings.label
 
 
+assert isinstance(read_label, FunctionAction)
+
+
 @action
-class Pricing:
+class PricingService:
     function = read_label
 
+    @action
     async def price(self, settings: Settings = Depends()) -> str:
         await asyncio.sleep(0)
         return settings.label
 
 
 class Catalog(Facade):
-    pricing: Pricing
+    pricing: PricingService
 
     def __init__(self) -> None:
-        self.pricing = Pricing()
+        self.pricing = PricingService()
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="Lazy annotations")
@@ -50,15 +56,19 @@ async def test_group_binding_does_not_evaluate_lazy_facade_fields() -> None:
         assert await catalog.pricing.price() == "catalog"
 
 
+@action
+async def quote(
+    catalog: Catalog, pricing: PricingService = Depends()
+) -> tuple[str, str]:
+    return await catalog.pricing.price(), await pricing.function()
+
+
 class Orders(Facade):
-    pricing: Pricing
+    pricing: PricingService
+    quote: Callable[[Catalog], Awaitable[tuple[str, str]]] = quote
 
     def __init__(self) -> None:
-        self.pricing = Pricing()
-
-    @action
-    async def quote(self, catalog: Catalog) -> tuple[str, str]:
-        return await catalog.pricing.price(), await self.pricing.function()
+        self.pricing = PricingService()
 
 
 async def test_groups_use_own_settings_until_their_module_closes() -> None:
@@ -67,7 +77,7 @@ async def test_groups_use_own_settings_until_their_module_closes() -> None:
         Module(Orders, Settings(label="orders")) as orders,
     ):
         pricing = catalog.pricing
-        assert type(pricing) is Pricing
+        assert type(pricing) is PricingService
         method = pricing.price
         function = pricing.function
         assert await asyncio.gather(
@@ -82,12 +92,12 @@ async def test_groups_use_own_settings_until_their_module_closes() -> None:
 async def test_failed_group_reexport_leaves_original_and_other_groups_usable() -> (
     None
 ):
-    another = Pricing()
+    another = PricingService()
     async with Module(Catalog, Settings(label="catalog")) as catalog:
 
         class Broken(Facade):
-            local: Pricing = another
-            stolen: Pricing = catalog.pricing
+            local: PricingService = another
+            stolen: PricingService = catalog.pricing
 
         with pytest.raises(
             FastSproutError, match=r"Broken\.stolen.*already owned"
@@ -98,7 +108,7 @@ async def test_failed_group_reexport_leaves_original_and_other_groups_usable() -
         assert await catalog.pricing.price() == "catalog"
 
     class Independent(Facade):
-        pricing: Pricing = another
+        pricing: PricingService = another
 
     async with Module(
         Independent, Settings(label="independent")
@@ -119,7 +129,7 @@ async def test_public_group_cannot_reexport_bound_members(
         )
 
         @action
-        class Quotes:
+        class QuotesService:
             price = None if in_constructor else stolen
 
             def __init__(self) -> None:
@@ -131,10 +141,10 @@ async def test_public_group_cannot_reexport_bound_members(
                 pytest.fail("Activation evaluated an unrelated property")
 
         class InvalidFacade(Facade):
-            quotes: Quotes
+            quotes: QuotesService
 
             def __init__(self) -> None:
-                self.quotes = Quotes()
+                self.quotes = QuotesService()
 
         with pytest.raises(
             FastSproutError,
@@ -153,11 +163,11 @@ async def test_live_group_alias_rejects_later_foreign_activation(
     source = Catalog()
 
     @action
-    class Quotes:
+    class QuotesService:
         read = source.pricing.price
 
     class Receiving(Facade):
-        quotes: Quotes = Quotes()
+        quotes: QuotesService = QuotesService()
 
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_providers[Catalog] = lambda: source
@@ -185,15 +195,15 @@ async def test_live_group_alias_rejects_later_foreign_activation(
 
 
 async def test_two_groups_in_one_module_can_share_a_bound_action() -> None:
-    pricing = Pricing()
+    pricing = PricingService()
 
     @action
-    class Quotes:
+    class QuotesService:
         read = pricing.price
 
     class Combined(Facade):
-        source: Pricing = pricing
-        quotes: Quotes = Quotes()
+        source: PricingService = pricing
+        quotes: QuotesService = QuotesService()
 
     async with Module(Combined, Settings(label="combined")) as combined:
         assert await combined.quotes.read() == "combined"
@@ -243,11 +253,11 @@ async def test_failed_facade_lookup_releases_new_group_bindings(
     error: BaseException,
 ) -> None:
     # given
-    fresh = Pricing()
+    fresh = PricingService()
 
     class Broken(Facade):
-        first: Pricing = fresh
-        alias: Pricing = fresh
+        first: PricingService = fresh
+        alias: PricingService = fresh
         second: object
 
         def __getattribute__(self, name: str) -> object:
@@ -256,7 +266,7 @@ async def test_failed_facade_lookup_releases_new_group_bindings(
             return super().__getattribute__(name)
 
     class Valid(Facade):
-        first: Pricing = fresh
+        first: PricingService = fresh
 
     # when
     with pytest.raises(type(error)) as caught:

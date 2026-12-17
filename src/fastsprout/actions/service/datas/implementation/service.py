@@ -12,12 +12,14 @@ from fastsprout.core import (
 )
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutTypeError
+from fastsprout.core.types import IdentificatorType
 from fastsprout.data.consts import DEFAULT_ITERATION_CHUNK_SIZE
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
 from fastsprout.data.types import Valuable
 
 from ...simple_service import Service
+from ..join import Join
 from ..protocols import DataSable
 from ..types import DataSOperation, Page, SchemaSetting
 from . import commands, configuration
@@ -63,6 +65,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
+    joins: tuple[Join[E, IdentificatorType], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
     page_schema: type[Page[R]] = Page

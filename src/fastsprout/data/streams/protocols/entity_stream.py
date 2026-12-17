@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Hashable
-from typing import Any, Protocol, runtime_checkable
+from typing import Never, Protocol, runtime_checkable
 
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import AnyIterable
@@ -44,7 +44,7 @@ class AsyncEntityStreamable[E: Entitieable](AsyncCommonStreamable[E], Protocol):
         self, mapper: MapperCallable[E, R]
     ) -> "AsyncEntityStreamable[R]": ...
 
-    def sort[R: RichComparisonable[Any]](
+    def sort[R: RichComparisonable[Never]](
         self, key: GetterCallable[E, R], reverse: bool = False
     ) -> "AsyncEntityStreamable[E]": ...
     def filter(

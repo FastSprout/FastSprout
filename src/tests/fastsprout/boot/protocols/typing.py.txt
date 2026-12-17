@@ -4,6 +4,7 @@ from typing import assert_type
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Adapterable, Bootable, Hostable
+from fastsprout.interfaces.common import ActionAdapterable
 from fastsprout.core import DependencyInjector
 from fastsprout.modular import Facadeable, Module, Moduleable
 
@@ -95,7 +96,7 @@ class WrongSelectionAdapter:
 
 
 class IndependentBoot:
-    def __init__(self, *adapters: Adapterable) -> None:
+    def __init__(self, *adapters: Adapterable | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]) -> None:
         self.adapters = adapters
 
     async def run(self) -> None:
@@ -116,9 +117,16 @@ second = Module(OtherPublic, OtherSettings())
 without_settings = Module(Public)
 modules = (first, second, without_settings)
 assert_type(first.facade, type[Public])
-assert_type(first.settings, Settings | None)
 assert_type(second, Module[OtherPublic, OtherSettings])
 assert_type(second.settings, OtherSettings | None)
+
+
+def inspect_declaration(module: Moduleable[Public, Settings]) -> None:
+    assert_type(module.settings, Settings | type[Settings] | None)
+
+
+class_settings = Module(Public, Settings)
+assert_type(class_settings, Module[Public, type[Settings]])
 
 adapter: Adapterable = IndependentAdapter()
 host: Hostable = IndependentHost()
@@ -147,6 +155,7 @@ def compose(constructor: type[Bootable], selected: Adapterable) -> Bootable:
 def select(target: Adapterable) -> None:
     target.include(first)
     target.include(first, second)
+    target.include(class_settings)
     target.include(*modules)
     assert_type(target.modules, Sequence[Moduleable[Facadeable, BaseSettings]])
     assert_type(target.modules[0].facade, type[Facadeable])

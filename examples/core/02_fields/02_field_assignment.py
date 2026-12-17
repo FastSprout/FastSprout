@@ -9,7 +9,7 @@ from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.schema import BaseSchema
 
 
-class Hero(BaseSchema):
+class HeroSchema(BaseSchema):
     id: Field[int]
     name: Field[str]
     is_active: Field[bool]
@@ -17,10 +17,10 @@ class Hero(BaseSchema):
 
 def main() -> None:
     # From a field bound to the entity class.
-    assignment = Hero.name.set("Spider")
+    assignment = HeroSchema.name.set("Spider")
 
     # From a class attribute (Hero.is_active is a FieldRef, .set works too).
-    toggled = Hero.is_active.set(False)
+    toggled = HeroSchema.is_active.set(False)
 
     # Bundle changes for a hypothetical repo.update call.
     changes: list[FieldAssignment[str] | FieldAssignment[bool]] = [

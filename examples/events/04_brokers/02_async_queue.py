@@ -6,8 +6,8 @@ can run concurrently. Queue.join waits until delivery finishes for queued events
 """
 
 import asyncio
-from uuid import UUID
 
+from fastsprout.core import UUID
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.async_queue import AsyncQueueBroker
 
@@ -28,7 +28,7 @@ async def main() -> None:
 
         state = await bus.publish(OrderCreated(order_id=42))
         await queue.join()
-        done, pending = await state.wait()
+        done, pending = await state.wait(OrderCreated)
         print("Handled orders:", [event.order_id for event in done])
         print("Pending handlers:", len(pending))
     finally:

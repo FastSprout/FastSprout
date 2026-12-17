@@ -66,7 +66,6 @@ declaration: Moduleable[Public, Settings] = module
 facade_contract: Facadeable = Public()
 assert_type(declaration.facade, type[Public])
 assert_type(module.settings, Settings | None)
-assert_type(declaration.settings, Settings | None)
 assert_type(module.configure, Callable[[DependencyInjector], None] | None)
 assert_type(declaration.configure, Callable[[DependencyInjector], None] | None)
 invalid_configuration = Module(Public, settings, configure=wrong_configuration)  # error: reportArgumentType; mypy: arg-type
@@ -84,10 +83,19 @@ configured = Module(
 assert_type(configured, Module[Public, RequiredSettings])
 assert_type(configured.settings, RequiredSettings | None)
 configured_declaration: Moduleable[Public, RequiredSettings] = configured
-assert_type(configured_declaration.settings, RequiredSettings | None)
+class_configured = Module(Public, RequiredSettings)
+assert_type(class_configured, Module[Public, type[RequiredSettings]])
+assert_type(class_configured.settings, type[RequiredSettings] | None)
+class_declaration: Moduleable[Public, RequiredSettings] = class_configured
+
+
+def inspect_declaration(value: Moduleable[Public, RequiredSettings]) -> None:
+    assert_type(value.settings, RequiredSettings | type[RequiredSettings] | None)
+
+
 invalid_class = Module[Public, Settings](Public, Settings)  # error: reportArgumentType; mypy: arg-type
 invalid_instance = Module[Public, Settings](Public, RequiredSettings(tenant_id=42, namespace="catalog"))  # error: reportArgumentType; mypy: arg-type
-if configured_declaration.settings is not None:
+if isinstance(configured_declaration.settings, RequiredSettings):
     assert_type(configured_declaration.settings.tenant_id, int)
     assert_type(configured_declaration.settings.namespace, str)
 assert_type(DependencyInjector()(Public)(), Public)

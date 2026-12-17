@@ -20,11 +20,33 @@
 
 ## Framework purpose and ergonomics
 
+- A module needs a facade only when it exposes capabilities to other modules.
+  Exposing an action through REST or another interface must not require adding
+  it to a facade or make it public to other modules. Do not introduce facade
+  boilerplate solely to start an application or run an example. Use
+  `Module.from_namespace(__name__)` for a standalone interface example.
+- Starting a module runs all of its actions declared for the selected
+  interfaces. The framework discovers these declarations and maintains the
+  module's registry; users must not register each action a second time. A
+  facade is explicit and optional, and exposes only what other modules need.
+  Interface exposure alone does not publish an action to other modules. If an
+  action is exposed through both paths, both use the same module-owned instance.
+- A module facade exposes public capabilities; it must not implement business
+  actions as its own methods. Put actions and services in separate objects and
+  expose them as facade fields. The same rule applies to examples and tests,
+  except tests that explicitly verify the rejection of invalid facades.
+- Name service classes with a `Service` suffix, for example `ItemsService`.
+  Pylint checks this with `service-class-name`. Common derives kebab-case
+  segments without the suffix, so REST uses `/item-model` for `ItemModelService`.
 - FastSprout exists to make application development easier. The framework owns
   its bookkeeping, lifecycle, and integration details.
 - Do not require people, AI-generated code, or generators to add boilerplate
   solely to accommodate framework internals. For example, action groups must
   not need manual `__weakref__` declarations for module lifecycle tracking.
+- Use the dedicated FastSprout type for a single value when one exists. For a
+  REST upload, import `UploadFile` from `fastsprout.interfaces.rest` and declare
+  `file: UploadFile` directly. Use a custom `BaseSchema` for a request with
+  multiple fields.
 - Assess designs from the caller's perspective, including ordinary Python
   classes, typing, object identity, and compatibility. Explain unavoidable
   restrictions or observable changes before asking for a design decision.
@@ -38,6 +60,61 @@
   to read the docs or run a documented example. Use published packages or
   include the files needed to run the example in the published docs.
 - Repository links are optional pointers to source, not a required step.
+
+## Examples
+
+- When an example needs a facade, declare its groups as typed fields. Declare
+  class actions and nested groups as dependencies, such as
+  `items: Items = Depends()`, so FastSprout constructs them.
+- Follow the numbered, runnable examples already in the relevant layer. Keep
+  each example focused on one feature, with a short docstring, concrete types,
+  a `main()` that uses the feature, and output readers can compare. Keep
+  exhaustive edge cases in tests.
+- For example, `examples/actions/02_action_group/01_service/01_class/01_standard.py`
+  declares a service, calls it from `main()`, and prints the result.
+  Include generated documentation and update the example index when adding an
+  example.
+- Group related examples in numbered directories, with numbered, descriptive
+  files. Keep independent demonstrations in separate files, as in:
+
+  ```text
+  examples/actions/
+    02_action_group/
+      01_service/
+        01_class/
+          01_standard.py
+          02_composite.py
+        02_decorator/
+          01_standard.py
+          02_composite.py
+  ```
+
+  For example, a small runnable example can look like this:
+
+  ```python
+  """Use typed fields on a dataclass."""
+
+  from fastsprout.core.decorators import typed_dataclass
+  from fastsprout.core.fields import Field
+
+
+  @typed_dataclass
+  class Point:
+      x: Field[int]
+      y: Field[int]
+
+
+  def main() -> None:
+      point = Point(x=1, y=2)
+      print(point)
+
+
+  if __name__ == "__main__":
+      main()
+  ```
+
+  Define the required types in the example itself. Show the actual result in
+  the generated docs so readers can run and compare it.
 
 ## Framework errors
 

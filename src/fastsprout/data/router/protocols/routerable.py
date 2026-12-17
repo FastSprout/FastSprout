@@ -1,9 +1,9 @@
 from abc import abstractmethod
 from collections.abc import Sequence
+from contextlib import AbstractAsyncContextManager
 from types import TracebackType
 from typing import (
     TYPE_CHECKING,
-    Any,
     Protocol,
     Self,
     overload,
@@ -47,7 +47,12 @@ class Routerable(Finalizable, Protocol):
 
     def ability[E: Entitieable](
         self, entity: type[E]
-    ) -> DataAbilitable[E, Any, BaseQuery[E, Any], Finalizable]: ...
+    ) -> DataAbilitable[
+        E,
+        AbstractAsyncContextManager[object],
+        BaseQuery[E, object],
+        Finalizable,
+    ]: ...
 
     @overload
     def stream[E: Entitieable, ContextT, *Ts](

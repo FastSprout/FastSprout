@@ -14,5 +14,5 @@ The join action receives a typed ForkResult and returns a DocumentReport.
 ## Result
 
 ```text
-analysis=Analysis(words=5) summary=Summary(content='FastSprout makes bac')
+analysis=AnalysisSchema(words=5) summary=SummarySchema(content='FastSprout makes bac')
 ```

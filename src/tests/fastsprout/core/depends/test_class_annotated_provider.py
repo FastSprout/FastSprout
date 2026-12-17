@@ -9,6 +9,29 @@ from fastsprout.core import DependencyInjector, Depends, FastSproutError
 if TYPE_CHECKING:
     TypeOnly = str
 
+type TypeOnlyAlias = TypeOnly
+
+
+class Ready:
+    value = "ready"
+
+
+type Injected[T] = Annotated[T, Depends()]
+type ReadyValue = Injected[Ready]
+
+
+def test_generic_alias_provides_implicit_dependency_type() -> None:
+    # given
+    class Public:
+        def __init__(self, dependency: ReadyValue) -> None:
+            self.value = dependency.value
+
+    # when
+    result = DependencyInjector().resolve(Depends(Public), Public)
+
+    # then
+    assert result.value == "ready"
+
 
 class Contracts:
     if TYPE_CHECKING:
@@ -17,6 +40,19 @@ class Contracts:
 
 def provide() -> str:
     return "configured"
+
+
+def test_unavailable_alias_keeps_parameter_default() -> None:
+    # given
+    class Public:
+        def __init__(self, value: TypeOnlyAlias = "default") -> None:
+            self.value = value
+
+    # when
+    result = DependencyInjector().resolve(Depends(Public), Public)
+
+    # then
+    assert result.value == "default"
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -230,6 +266,6 @@ async def test_resolved_class_annotations_are_evaluated_once(
 
     # then
     if nested:
-        value = value.child
-    assert value.values == ("value", 1)
+        value = vars(value)["child"]
+    assert vars(value)["values"] == ("value", 1)
     assert namespace["seen"] == ["evaluated"]

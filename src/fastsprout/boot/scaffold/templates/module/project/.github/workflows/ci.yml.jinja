@@ -29,7 +29,7 @@ jobs:
         uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.13.5"
-          python-version: "{{ python_default }}"
+          python-version: "{{ requires_python }},=={{ python_default }}.*"
           enable-cache: true
           cache-dependency-glob: |
             uv.lock
@@ -53,8 +53,8 @@ jobs:
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.13.5"
-{% raw %}          python-version: ${{ matrix.python }}
-{% endraw %}          enable-cache: true
+          python-version: "{{ requires_python }},=={% raw %}${{ matrix.python }}{% endraw %}.*"
+          enable-cache: true
           cache-dependency-glob: |
             uv.lock
             pyproject.toml

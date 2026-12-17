@@ -11,7 +11,7 @@ from fastsprout.data import DataR, sql
 from ...common import Record, RecordRead
 
 
-class RecordSummary(BaseSchema):
+class RecordSummarySchema(BaseSchema):
     label: str
 
 
@@ -25,10 +25,10 @@ class TestMap:
             await records.create(Record(name="Batman"), datar=datar)
             query = sql.SQLQuery(Record).where(lambda row: row.name == "Batman")
 
-            def summarize(row: Record) -> RecordSummary:
-                return RecordSummary(label=row.name.upper())
+            def summarize(row: Record) -> RecordSummarySchema:
+                return RecordSummarySchema(label=row.name.upper())
 
-            async def summarize_async(row: Record) -> RecordSummary:
+            async def summarize_async(row: Record) -> RecordSummarySchema:
                 await asyncio.sleep(0)
                 return summarize(row)
 
@@ -43,7 +43,7 @@ class TestMap:
             ]
 
             # then
-            assert summaries == [RecordSummary(label="BATMAN")]
+            assert summaries == [RecordSummarySchema(label="BATMAN")]
 
     @pytest.mark.parametrize("fail", [False, True])
     async def test_mapping_is_lazy_and_closes_on_stop_or_failure(
@@ -56,11 +56,11 @@ class TestMap:
         def check(operation: str) -> None:
             calls.append(operation)
 
-        async def summarize(row: RecordRead) -> RecordSummary:
+        async def summarize(row: RecordRead) -> RecordSummarySchema:
             assert isinstance(row, RecordRead)
             if fail:
                 raise ValueError("mapping failed")
-            return RecordSummary(label=row.name)
+            return RecordSummarySchema(label=row.name)
 
         service = DataS(Record, read=RecordRead, dependencies=[Depends(check)])
         rows = service.map(sql.SQLQuery(Record), summarize)
@@ -72,7 +72,7 @@ class TestMap:
                 with pytest.raises(ValueError, match="mapping failed"):
                     await anext(rows)
             else:
-                assert await anext(rows) == RecordSummary(label="Batman")
+                assert await anext(rows) == RecordSummarySchema(label="Batman")
         # then
         assert calls == ["map"]
         assert dependency_resources.get() is None

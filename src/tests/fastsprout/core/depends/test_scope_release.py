@@ -7,10 +7,18 @@ from weakref import ref
 import pytest
 
 from fastsprout.core import DependencyInjector, FastSproutError
-from fastsprout.core.depends.providers import current_provider, provider_scope
+from fastsprout.core.depends.providers import (
+    bind_group_provider,
+    current_provider,
+    provider_scope,
+    use_group_provider,
+)
 from fastsprout.core.depends.scope import (
+    async_invocation_scope,
     current_dependency_cache,
+    dependency_resources,
     invocation_scope,
+    separate_cache,
 )
 
 
@@ -31,6 +39,30 @@ async def test_closed_module_scope_releases_its_injector() -> None:
         provider()
 
 
+async def test_separate_cache_retains_resources_and_restores_after_failure() -> (
+    None
+):
+    # given
+    async with async_invocation_scope() as parent:
+        parent["value"] = "parent"
+        resources = dependency_resources.get()
+        assert resources is not None
+
+        # when
+        with pytest.raises(ValueError, match="failed"):
+            with separate_cache():
+                assert current_dependency_cache() is None
+                assert dependency_resources.get() is resources
+                with invocation_scope() as child:
+                    child["value"] = "child"
+                raise ValueError("failed")
+
+        # then
+        assert current_dependency_cache() is parent
+        assert parent["value"] == "parent"
+        assert dependency_resources.get() is resources
+
+
 def test_closed_context_releases_cached_dependencies() -> None:
     class Dependency:
         pass
@@ -47,3 +79,26 @@ def test_closed_context_releases_cached_dependencies() -> None:
     assert inherited.run(current_dependency_cache) is None
     assert not cache
     assert reference() is None
+
+
+async def test_copied_context_does_not_keep_group_alive() -> None:
+    # given
+    class Group:
+        pass
+
+    injector = DependencyInjector()
+    group = Group()
+    reference = ref(group)
+
+    async with AsyncExitStack() as resources:
+        with provider_scope(injector, resources) as provider:
+            bind_group_provider(group, provider, "group")
+            with use_group_provider(group):
+                inherited = copy_context()
+
+            # when
+            del group
+
+            # then
+            assert reference() is None
+            assert inherited.get(current_provider) is provider

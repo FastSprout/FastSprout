@@ -1,5 +1,6 @@
 """Structural contracts used to compose local module activations."""
 
+from importlib.metadata import Distribution
 from typing import Protocol
 
 from pydantic_settings import BaseSettings
@@ -18,6 +19,8 @@ class CompositionHostable(Hostable, Protocol):
 
 
 class ModuleGraphable(Protocol):
+    def distribution(self, facade: type[Facadeable]) -> Distribution | None: ...
+
     def order(
         self,
     ) -> tuple[Moduleable[Facadeable, BaseSettings], ...]: ...

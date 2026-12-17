@@ -6,7 +6,7 @@ import pytest
 from fastsprout.events import EventResult, EventState
 from fastsprout.testing.core import given, then, when
 
-from .common import Message, Reply
+from .common import Message, ReplySchema
 
 
 class TestResultRouting:
@@ -21,33 +21,40 @@ class TestResultRouting:
     @when("subscribers return a reply, a mixed sequence and unrelated data")
     async def routed(
         self, state: EventState[Message], early_view: bool
-    ) -> EventResult[Message, Reply]:
+    ) -> EventResult[Message, ReplySchema]:
         if early_view:
-            state.result.route(Reply)
-        for value in (Reply(value=2), [Reply(value=3), "other"], "other", None):
-            future: asyncio.Future[Reply | list[Reply | str] | str | None] = (
-                asyncio.get_running_loop().create_future()
-            )
+            state.result.route(ReplySchema)
+        for value in (
+            ReplySchema(value=2),
+            [ReplySchema(value=3), "other"],
+            "other",
+            None,
+        ):
+            future: asyncio.Future[
+                ReplySchema | list[ReplySchema | str] | str | None
+            ] = asyncio.get_running_loop().create_future()
             state.result.add_pending(future)
             future.set_result(value)
         await state.wait()
-        return await state.wait(Reply)
+        return await state.wait(ReplySchema)
 
     @pytest.mark.parametrize("early_view", [True, False], indirect=True)
     @then("the view selects replies without changing the raw results")
     def test_selects_schema(
-        self, state: EventState[Message], routed: EventResult[Message, Reply]
+        self,
+        state: EventState[Message],
+        routed: EventResult[Message, ReplySchema],
     ) -> None:
         done, pending = routed
         raw, _ = state.result
-        assert done == [Reply(value=2), Reply(value=3)]
+        assert done == [ReplySchema(value=2), ReplySchema(value=3)]
         assert raw == [
-            Reply(value=2),
-            [Reply(value=3), "other"],
+            ReplySchema(value=2),
+            [ReplySchema(value=3), "other"],
             "other",
         ]
-        assert routed is state.result.route(Reply)
-        assert routed.route(Reply) is routed
+        assert routed is state.result.route(ReplySchema)
+        assert routed.route(ReplySchema) is routed
         assert routed.state is state
         assert pending == []
         assert routed.errors == ()
@@ -56,23 +63,23 @@ class TestResultRouting:
         assert len({routed, state.result}) == 2
         done.clear()
         retained, _ = routed
-        assert retained == [Reply(value=2), Reply(value=3)]
+        assert retained == [ReplySchema(value=2), ReplySchema(value=3)]
 
     @when("an unrelated result finishes while a reply remains pending")
     async def timed_out(
         self, state: EventState[Message]
-    ) -> tuple[EventResult[Message, Reply], asyncio.Future[Reply]]:
+    ) -> tuple[EventResult[Message, ReplySchema], asyncio.Future[ReplySchema]]:
         unrelated: asyncio.Future[str] = (
             asyncio.get_running_loop().create_future()
         )
-        reply: asyncio.Future[Reply] = (
+        reply: asyncio.Future[ReplySchema] = (
             asyncio.get_running_loop().create_future()
         )
         state.result.add_pending(unrelated)
         state.result.add_pending(reply)
         unrelated.set_result("unrelated")
         result = await state.wait(
-            Reply, return_when="FIRST_COMPLETED", timeout=0
+            ReplySchema, return_when="FIRST_COMPLETED", timeout=0
         )
         return result, reply
 
@@ -81,7 +88,9 @@ class TestResultRouting:
     )
     def test_timeout(
         self,
-        timed_out: tuple[EventResult[Message, Reply], asyncio.Future[Reply]],
+        timed_out: tuple[
+            EventResult[Message, ReplySchema], asyncio.Future[ReplySchema]
+        ],
     ) -> None:
         result, reply = timed_out
         done, pending = result
@@ -93,35 +102,37 @@ class TestResultRouting:
     async def resumed(
         self,
         state: EventState[Message],
-        timed_out: tuple[EventResult[Message, Reply], asyncio.Future[Reply]],
-    ) -> EventResult[Message, Reply]:
+        timed_out: tuple[
+            EventResult[Message, ReplySchema], asyncio.Future[ReplySchema]
+        ],
+    ) -> EventResult[Message, ReplySchema]:
         _, reply = timed_out
-        reply.set_result(Reply(value=4))
-        return await state.wait(Reply, return_when="FIRST_COMPLETED")
+        reply.set_result(ReplySchema(value=4))
+        return await state.wait(ReplySchema, return_when="FIRST_COMPLETED")
 
     @then("the same view receives the late reply")
-    def test_resume(self, resumed: EventResult[Message, Reply]) -> None:
+    def test_resume(self, resumed: EventResult[Message, ReplySchema]) -> None:
         done, pending = resumed
-        assert done == [Reply(value=4)]
+        assert done == [ReplySchema(value=4)]
         assert pending == []
 
     @when("a subscriber fails before or after the view is created")
     async def failed(
         self, state: EventState[Message], early_view: bool
-    ) -> EventResult[Message, Reply]:
-        future: asyncio.Future[Reply] = (
+    ) -> EventResult[Message, ReplySchema]:
+        future: asyncio.Future[ReplySchema] = (
             asyncio.get_running_loop().create_future()
         )
         state.result.add_pending(future)
         if early_view:
-            state.result.route(Reply)
+            state.result.route(ReplySchema)
         future.set_exception(ValueError("subscriber failed"))
         await state.wait()
-        return await state.wait(Reply, return_when="FIRST_EXCEPTION")
+        return await state.wait(ReplySchema, return_when="FIRST_EXCEPTION")
 
     @pytest.mark.parametrize("early_view", [True, False], indirect=True)
     @then("schema routing retains subscriber errors")
-    def test_errors(self, failed: EventResult[Message, Reply]) -> None:
+    def test_errors(self, failed: EventResult[Message, ReplySchema]) -> None:
         done, pending = failed
         assert done == []
         assert pending == []
@@ -131,49 +142,49 @@ class TestResultRouting:
     @when("an unrelated handler finishes before a delayed matching reply")
     async def first_reply(
         self, state: EventState[Message]
-    ) -> EventResult[Message, Reply]:
+    ) -> EventResult[Message, ReplySchema]:
         unrelated: asyncio.Future[str] = (
             asyncio.get_running_loop().create_future()
         )
-        reply: asyncio.Future[Reply] = (
+        reply: asyncio.Future[ReplySchema] = (
             asyncio.get_running_loop().create_future()
         )
         state.result.add_pending(unrelated)
         state.result.add_pending(reply)
         unrelated.set_result("ignored")
         asyncio.get_running_loop().call_later(
-            0.01, reply.set_result, Reply(value=5)
+            0.01, reply.set_result, ReplySchema(value=5)
         )
-        return await state.wait(Reply, return_when="FIRST_COMPLETED")
+        return await state.wait(ReplySchema, return_when="FIRST_COMPLETED")
 
     @then("FIRST_COMPLETED waits for the requested schema")
     def test_first_reply(
-        self, first_reply: EventResult[Message, Reply]
+        self, first_reply: EventResult[Message, ReplySchema]
     ) -> None:
         done, pending = first_reply
-        assert done == [Reply(value=5)]
+        assert done == [ReplySchema(value=5)]
         assert pending == []
 
     @when("two callers await a reply while another handler remains pending")
     async def concurrent_waits(
         self, state: EventState[Message]
-    ) -> AsyncIterator[list[EventResult[Message, Reply]]]:
-        first: asyncio.Future[Reply] = (
+    ) -> AsyncIterator[list[EventResult[Message, ReplySchema]]]:
+        first: asyncio.Future[ReplySchema] = (
             asyncio.get_running_loop().create_future()
         )
-        second: asyncio.Future[Reply] = (
+        second: asyncio.Future[ReplySchema] = (
             asyncio.get_running_loop().create_future()
         )
         state.result.add_pending(first)
         state.result.add_pending(second)
         waiters = [
             asyncio.create_task(
-                state.wait(Reply, return_when="FIRST_COMPLETED")
+                state.wait(ReplySchema, return_when="FIRST_COMPLETED")
             )
             for _ in range(2)
         ]
         asyncio.get_running_loop().call_later(
-            0.01, first.set_result, Reply(value=6)
+            0.01, first.set_result, ReplySchema(value=6)
         )
         try:
             yield await asyncio.wait_for(asyncio.gather(*waiters), timeout=1)
@@ -185,10 +196,10 @@ class TestResultRouting:
 
     @then("both callers receive the first matching reply")
     def test_concurrent_waits(
-        self, concurrent_waits: list[EventResult[Message, Reply]]
+        self, concurrent_waits: list[EventResult[Message, ReplySchema]]
     ) -> None:
         assert len(concurrent_waits) == 2
         assert concurrent_waits[0] is concurrent_waits[1]
         done, pending = concurrent_waits[0]
-        assert done == [Reply(value=6)]
+        assert done == [ReplySchema(value=6)]
         assert len(pending) == 1

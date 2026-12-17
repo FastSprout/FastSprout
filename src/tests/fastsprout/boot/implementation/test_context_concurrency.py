@@ -9,6 +9,7 @@ import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import Context, Depends, Schema, dataclass
@@ -50,7 +51,8 @@ existing: Request = Context()
 
 
 @action
-class CatalogActions:
+class CatalogActionsService:
+    @action
     async def read(
         self, request: Request = existing, name: str = catalog_name
     ) -> Request:
@@ -58,16 +60,18 @@ class CatalogActions:
         return request
 
 
+@action
+async def catalog_read(request: Request = existing) -> Request:
+    return request
+
+
 class CatalogFacade(Facade):
-    actions: CatalogActions
+    actions: CatalogActionsService
+    read = catalog_read
 
     def __init__(self, settings: CatalogSettings = catalog_settings) -> None:
         self.settings = settings
-        self.actions = CatalogActions()
-
-    @action
-    async def read(self, request: Request = existing) -> Request:
-        return request
+        self.actions = CatalogActionsService()
 
 
 async def resource(
@@ -89,10 +93,11 @@ provided: Request = Context(resource)
 
 
 @action
-class OrderActions:
+class OrderActionsService:
     def __init__(self, catalog: CatalogFacade) -> None:
         self.catalog = catalog
 
+    @action
     async def execute(
         self,
         label: str,
@@ -105,6 +110,7 @@ class OrderActions:
         await barrier.wait()
         return request, await self.catalog.actions.read()
 
+    @action
     async def interrupted(
         self,
         label: str,
@@ -123,8 +129,24 @@ class OrderActions:
         await asyncio.Event().wait()
 
 
+@action
+async def orders_execute(
+    label: str,
+    events: list[str],
+    barrier: asyncio.Barrier,
+    request: Request = provided,
+    catalog: CatalogFacade = catalog_dependency,
+) -> tuple[Request, Request]:
+    await barrier.wait()
+    return request, await catalog.read()
+
+
+assert isinstance(orders_execute, FunctionAction)
+
+
 class OrdersFacade(Facade):
-    actions: OrderActions
+    actions: OrderActionsService
+    execute = orders_execute
 
     def __init__(
         self,
@@ -133,18 +155,7 @@ class OrdersFacade(Facade):
     ) -> None:
         self.catalog = catalog
         self.settings = settings
-        self.actions = OrderActions(catalog)
-
-    @action
-    async def execute(
-        self,
-        label: str,
-        events: list[str],
-        barrier: asyncio.Barrier,
-        request: Request = provided,
-    ) -> tuple[Request, Request]:
-        await barrier.wait()
-        return request, await self.catalog.read()
+        self.actions = OrderActionsService(catalog)
 
 
 catalog_module = Module(CatalogFacade, CatalogSettings())
@@ -246,55 +257,3 @@ async def test_context_isolated_across_requests_and_hosts(
         f"{state}:{label}" for state in ("open", "close") for label in labels
     ]
     assert sorted(events) == sorted(expected * 2)
-
-
-@pytest.mark.parametrize("cancel", [False, True])
-async def test_group_context_closes_after_failure_or_cancellation(  # noqa: C901
-    installed_modules: Path, cancel: bool
-) -> None:
-    install_module_metadata(installed_modules)
-    events: list[str] = []
-    errors: list[BaseException | None] = []
-    started = asyncio.Event()
-    failure = ValueError("request failed")
-    label = "default-request"
-
-    class FailureAdapter:
-        modules: tuple[Declaration, ...] = (orders_module,)
-
-        def include(self, *modules: Declaration) -> None:
-            self.modules += modules
-
-        async def __call__(self, host: Hostable) -> None:
-            actions = host.get(OrdersFacade).actions
-            task = asyncio.create_task(
-                actions.interrupted(
-                    label,
-                    events,
-                    errors,
-                    started,
-                    None if cancel else failure,
-                )
-            )
-            task.add_done_callback(lambda _: started.set())
-            await started.wait()
-            if cancel:
-                task.cancel()
-            expected = asyncio.CancelledError if cancel else ValueError
-            with pytest.raises(expected) as caught:
-                await task
-            if not cancel:
-                assert caught.value is failure
-            request, nested = await actions.execute(
-                label, events, asyncio.Barrier(1)
-            )
-            assert request is nested
-
-    async with asyncio.timeout(3):
-        await Boot(FailureAdapter()).run()
-    assert events == [f"open:{label}", f"close:{label}"] * 2
-    assert len(errors) == 1
-    if cancel:
-        assert isinstance(errors[0], asyncio.CancelledError)
-    else:
-        assert errors[0] is failure

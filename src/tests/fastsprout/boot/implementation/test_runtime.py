@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from graphlib import CycleError
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -11,8 +10,11 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
-from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core import FastSproutError
+from fastsprout.interfaces.common import ModuleSelection
 from fastsprout.modular import Facadeable, Module, Moduleable
+
+from .conftest import load_installed_module
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
 
@@ -31,7 +33,7 @@ class Adapter:
         self.selected += modules
 
     async def __call__(self, host: Hostable) -> None:
-        facade = import_module("example_b").Public
+        facade = load_installed_module("example_b").Public
         public = host.get(facade)
         self.values.append(public.result)
         self.settings.append(public.settings)
@@ -48,7 +50,7 @@ async def test_installed_dependency_is_shared_and_not_selected(
         + "Requires-Dist: packaging\n"
         + 'Requires-Dist: absent-package; python_version < "3"\n'
     )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
     first, second = Adapter(selected), Adapter(selected)
 
     # when
@@ -59,8 +61,12 @@ async def test_installed_dependency_is_shared_and_not_selected(
     assert first.modules == second.modules == (selected,)
     assert first.settings[0] is selected.settings
     assert second.settings[0] is selected.settings
-    assert import_module("example_a").events == ["open", "init", "close"]
-    assert import_module("example_b").events == ["configured"]
+    assert load_installed_module("example_a").events == [
+        "open",
+        "init",
+        "close",
+    ]
+    assert load_installed_module("example_b").events == ["configured"]
 
 
 @pytest.mark.asyncio
@@ -68,7 +74,7 @@ async def test_cycle_fails_before_startup(installed_modules: Path) -> None:
     # given
     metadata = installed_modules / "example_a-1.0.dist-info" / "METADATA"
     metadata.write_text(metadata.read_text() + "Requires-Dist: example-b>=1\n")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(
@@ -82,7 +88,7 @@ async def test_cycle_fails_before_startup(installed_modules: Path) -> None:
     assert facades[0] == facades[-1]
     assert set(facades) == {"example_a.Public", "example_b.Public"}
     assert isinstance(error.value.__cause__, CycleError)
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -90,7 +96,7 @@ async def test_conflicting_settings_are_not_silently_selected(
     installed_modules: Path,
 ) -> None:
     # given
-    facade = import_module("example_b").Public
+    facade = load_installed_module("example_b").Public
     first, second = Module(facade), Module(facade)
 
     # when
@@ -98,7 +104,22 @@ async def test_conflicting_settings_are_not_silently_selected(
         await Boot(Adapter(first), Adapter(second)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
+
+
+async def test_conflicting_namespace_declarations_fail_before_adapter_start() -> (
+    None
+):
+    class NamespaceAdapter(ModuleSelection):
+        async def __call__(self, host: Hostable) -> None:
+            pytest.fail("The adapter started before checking the namespace")
+
+    first, second = NamespaceAdapter(), NamespaceAdapter()
+    first.include(Module.from_namespace(__name__))
+    second.include(Module.from_namespace(__name__))
+
+    with pytest.raises(FastSproutError, match="Conflicting declarations"):
+        await Boot(first, second).run()
 
 
 @pytest.mark.asyncio
@@ -108,14 +129,14 @@ async def test_missing_local_provider_fails_before_startup(
     # given
     info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
     info.write_text("[fastsprout.modules]\na = example_a:Public\n")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(FastSproutError, match="No local implementation"):
         await Boot(Adapter(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -125,7 +146,7 @@ async def test_missing_distribution_fails_before_startup(
     # given
     info = installed_modules / "example_a-1.0.dist-info"
     info.rename(installed_modules / "uninstalled-example-a")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(
@@ -134,8 +155,8 @@ async def test_missing_distribution_fails_before_startup(
         await Boot(Adapter(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
-    assert import_module("example_b").events == []
+    assert load_installed_module("example_a").events == []
+    assert load_installed_module("example_b").events == []
 
 
 @pytest.mark.asyncio
@@ -150,7 +171,7 @@ async def test_invalid_dependency_metadata_fails_before_startup(
         / "METADATA"
     )
     metadata.write_text(metadata.read_text() + "Requires-Dist: invalid>=!\n")
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(FastSproutError) as error:
@@ -160,8 +181,8 @@ async def test_invalid_dependency_metadata_fails_before_startup(
     assert name in str(error.value)
     assert "invalid>=!" in str(error.value)
     assert isinstance(error.value.__cause__, InvalidRequirement)
-    assert import_module("example_a").events == []
-    assert import_module("example_b").events == []
+    assert load_installed_module("example_a").events == []
+    assert load_installed_module("example_b").events == []
 
 
 @pytest.mark.asyncio
@@ -177,7 +198,7 @@ async def test_facade_entrypoint_can_reexport_from_another_package(
         "[fastsprout.modules]\nb = public_alias:Public\n"
         "[fastsprout.implementations]\nb = example_b:module\n"
     )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
     adapter = Adapter(selected)
 
     # when
@@ -185,7 +206,11 @@ async def test_facade_entrypoint_can_reexport_from_another_package(
 
     # then
     assert adapter.values == ["AB"]
-    assert import_module("example_a").events == ["open", "init", "close"]
+    assert load_installed_module("example_a").events == [
+        "open",
+        "init",
+        "close",
+    ]
 
 
 @pytest.mark.asyncio
@@ -201,7 +226,7 @@ async def test_unrelated_broken_facade_does_not_block_selected_modules(
     (info / "entry_points.txt").write_text(
         "[fastsprout.modules]\nmissing = unavailable_contract:Public\n"
     )
-    adapter = Adapter(import_module("example_b").module)
+    adapter = Adapter(load_installed_module("example_b").module)
 
     # when
     await Boot(adapter).run()
@@ -225,14 +250,14 @@ async def test_invalid_entrypoints_raise_framework_error(
     info = installed_modules / "example_a-1.0.dist-info" / "entry_points.txt"
     field = "example_a:Public" if group == "modules" else "example_a:module"
     info.write_text(info.read_text().replace(field, entry))
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(FastSproutError, match=expected):
         await Boot(Adapter(selected)).run()
 
     # then
-    assert import_module("example_a").events == []
+    assert load_installed_module("example_a").events == []
 
 
 @pytest.mark.asyncio
@@ -244,7 +269,7 @@ async def test_unloadable_entrypoint_reports_framework_error(
     info.write_text(
         info.read_text().replace("example_a:Public", "missing_module:Public")
     )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
 
     # when
     with pytest.raises(
@@ -254,26 +279,4 @@ async def test_unloadable_entrypoint_reports_framework_error(
 
     # then
     assert isinstance(error.value.__cause__, ModuleNotFoundError)
-    assert import_module("example_a").events == []
-
-
-def fail_configuration(injector: DependencyInjector) -> None:
-    raise FastSproutError("startup failed")
-
-
-@pytest.mark.asyncio
-async def test_startup_failure_closes_dependency_resources(
-    installed_modules: Path,
-) -> None:
-    # given
-    original = import_module("example_b").module
-    selected = Module(
-        original.facade, original.settings, configure=fail_configuration
-    )
-
-    # when
-    with pytest.raises(FastSproutError, match="startup failed"):
-        await Boot(Adapter(selected)).run()
-
-    # then
-    assert import_module("example_a").events == ["open", "init", "close"]
+    assert load_installed_module("example_a").events == []

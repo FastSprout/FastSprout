@@ -102,4 +102,9 @@ class PythonTarget:
                 raise FastSproutError(
                     f"Invalid Python requirement: {requested}"
                 ) from error
-        return SpecifierSet(f"=={release}.*")
+        suffix = (
+            ""
+            if release.is_prerelease or release.is_postrelease or release.local
+            else ".*"
+        )
+        return SpecifierSet(f"=={release}{suffix}")

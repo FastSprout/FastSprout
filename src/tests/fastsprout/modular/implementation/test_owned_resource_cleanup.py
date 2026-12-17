@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncIterator, Awaitable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from functools import partial
@@ -63,20 +63,22 @@ async def test_nested_resource_cleanup_uses_its_owner(
 
     supplied: int = Depends(async_resource if asynchronous else resource)
 
+    @action
+    async def open_resource(value: int = supplied) -> int:
+        return value
+
     class Catalog(Facade):
-        @action
-        async def open(self, value: int = supplied) -> int:
-            return value
+        open: Callable[[], Awaitable[int]] = open_resource
+
+    @action
+    async def prepare_quote(catalog: Catalog, value: int = supplied) -> None:
+        assert await invoke(catalog.open(), child_task) == value == 1
+        assert inject_depends.resolve(Depends(module_label), str) == "orders"
+        if failure is not None:
+            raise failure
 
     class Orders(Facade):
-        @action
-        async def quote(self, catalog: Catalog, value: int = supplied) -> None:
-            assert await invoke(catalog.open(), child_task) == value == 1
-            assert (
-                inject_depends.resolve(Depends(module_label), str) == "orders"
-            )
-            if failure is not None:
-                raise failure
+        quote: Callable[[Catalog], Awaitable[None]] = prepare_quote
 
     async with (
         Module(Catalog, Settings(label="catalog")) as catalog,

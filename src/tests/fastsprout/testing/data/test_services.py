@@ -13,7 +13,7 @@ from fastsprout.testing.data.sql import connect
 from tests.services import wait_for_service
 
 from .base_test_database import BaseTestSQLDatabase
-from .conftest import ContextRecord
+from .conftest import ContextRecordEntity
 
 
 @asynccontextmanager
@@ -27,7 +27,7 @@ async def database_service() -> AsyncIterator[TestSQLDatabase[SQLSignpost]]:
     try:
         await wait_for_service(connected)
         async with connect(
-            engine, (ContextRecord,), SQLSignpost, dispose=False
+            engine, (ContextRecordEntity,), SQLSignpost, dispose=False
         ) as database:
             yield database
     finally:
@@ -48,11 +48,13 @@ class TestSQLService(BaseTestSQLDatabase):
         with pytest.raises(ValueError, match="body failed"):
             async with self.make_database():
                 async with DataR() as datar:
-                    await datar.ability(ContextRecord).create(
-                        ContextRecord(id=1, name="committed before failure")
+                    await datar.ability(ContextRecordEntity).create(
+                        ContextRecordEntity(
+                            id=1, name="committed before failure"
+                        )
                     )
                 raise ValueError("body failed")
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)
         async with self.make_database() as database:
             yield database
 
@@ -62,8 +64,8 @@ class TestSQLService(BaseTestSQLDatabase):
     ) -> None:
         async with DataR() as datar:
             assert (
-                await datar.ability(ContextRecord).find_first(
-                    datar.ability(ContextRecord).query_for()
+                await datar.ability(ContextRecordEntity).find_first(
+                    datar.ability(ContextRecordEntity).query_for()
                 )
                 is None
             )

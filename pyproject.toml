@@ -39,7 +39,7 @@ fastsprout-settings = "fastsprout.modular.documentation:SettingsExportPlugin"
 [project.optional-dependencies]
 data-sql = ["sqlmodel==0.0.44", 'sqlalchemy[asyncio]']
 events = ["bubus>=1.5.6", "croniter>=6.2.4"]
-testing = ["hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
+testing = ["httpx>=0.28,<1", "hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
 standard = ["fastsprout[data-sql,events]"]
 testing-data = [
     "asyncmy>=0.2.10",
@@ -69,6 +69,7 @@ events-kafka = [
 ]
 
 modular = ["pydantic-settings>=2,<3", "packaging>=24"]
+rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
 
 boot = [
     "fastsprout[modular]",
@@ -117,9 +118,9 @@ docs = [
 
 
 [project.urls]
-Homepage = "https://github.com/FastSprout/fastsprout"
-Documentation = "https://github.com/FastSprout/fastsprout/tree/development/docs"
-Repository = "https://github.com/FastSprout/fastsprout"
+Homepage = "https://fastsprout.dev/"
+Documentation = "https://fastsprout.dev/"
+Repository = "https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout"
 Issues = "https://github.com/FastSprout/fastsprout/issues"
 
 [build-system]
@@ -141,7 +142,7 @@ lint.select = ["B", "C9", "E", "F", "I", "N", "RUF", "UP", "T"]
 line-length = 80
 
 [tool.ruff.lint.per-file-ignores]
-"examples/*.py" = ["T201", 'B008']
+"examples/*.py" = ["T201", 'B008', "UP035"]
 # Numeric prefixes define the chapter order of runnable documentation examples.
 "examples/**/[0-9]*_*.py" = ["N999"]
 "docs_src/*.py" = ["T201", 'B008']
@@ -180,8 +181,9 @@ root = "examples/boot"
 extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 
 [tool.pylint.main]
+ignore = ["CVS", ".venv"]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions"]
+load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "tools.pylint.interfaces", "tools.pylint.imports"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -189,11 +191,25 @@ enable = [
     "too-many-lines",
     "import-outside-toplevel",
     "non-fastsprout-exception",
+    "non-ascii-source",
+    "disallowed-import",
+    "local-import",
+    "lazy-import",
+    "explicit-any",
+    "interface-decorator-order",
+    "incompatible-rest-decorators",
+    "rest-datas-declaration",
+    "api-router-in-service",
+    "service-class-name",
+    "missing-action-decorator",
     "missing-module-all",
     "import-outside-all",
     "foreign-module-action-group",
     "foreign-module-action",
     "module-boundary",
+    "protocol-name",
+    "schema-class-name",
+    "entity-class-name",
     "private-name",
     "private-module-name",
     "missing-package-init",

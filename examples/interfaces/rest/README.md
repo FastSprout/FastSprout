@@ -1,0 +1,91 @@
+# REST Examples
+
+Run the examples from the repository root. The HTTP examples use
+FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+The WebSocket example uses FastAPI's WebSocket test client.
+
+```bash
+uv run --extra rest --extra testing python examples/interfaces/rest/01_decorators/01_action.py
+```
+
+To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP, start Gunicorn.
+
+```bash
+uv run --extra rest gunicorn -k asgi --asgi-lifespan on examples.interfaces.rest.03_requests.01_validate_request:app
+```
+
+Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
+
+## 1. Decorators
+
+| File | Shows |
+| --- | --- |
+| [01_decorators/01_action.py](01_decorators/01_action.py) | Expose one action with an explicit HTTP method and status. |
+| [01_decorators/02_service.py](01_decorators/02_service.py) | Expose a service with the default POST method. |
+
+## 2. Routing
+
+| File | Shows |
+| --- | --- |
+| [02_routing/01_nested_routes.py](02_routing/01_nested_routes.py) | Use a service hierarchy to derive a nested REST route. |
+| [02_routing/02_path_parameter.py](02_routing/02_path_parameter.py) | Validate a path parameter from a typed request. |
+
+## 3. Requests
+
+| File | Shows |
+| --- | --- |
+| [03_requests/01_validate_request.py](03_requests/01_validate_request.py) | Validate a JSON request with a FastSprout schema and return a typed result. |
+| [03_requests/02_query.py](03_requests/02_query.py) | Validate query parameters on a REST action. |
+| [03_requests/03_form.py](03_requests/03_form.py) | Accept form fields with FastAPI validation. |
+| [03_requests/04_upload.py](03_requests/04_upload.py) | Validate a multipart upload with FastSprout schemas. |
+
+## 4. Responses
+
+| File | Shows |
+| --- | --- |
+| [04_responses/01_response_types.py](04_responses/01_response_types.py) | Return typed data or a custom FastAPI response from one action. |
+| [04_responses/02_custom_response.py](04_responses/02_custom_response.py) | Return a custom FastAPI response from a versioned REST action. |
+
+## 5. Dependencies
+
+| File | Shows |
+| --- | --- |
+| [05_dependencies/01_errors_and_dependencies.py](05_dependencies/01_errors_and_dependencies.py) | Document errors raised by a FastAPI dependency and a REST action. |
+| [05_dependencies/02_request_check.py](05_dependencies/02_request_check.py) | Check a FastAPI request before calling a REST action. |
+| [05_dependencies/03_service_dependency.py](05_dependencies/03_service_dependency.py) | Inject the result of a function into a REST service action. |
+
+## 6. CRUD
+
+| File | Shows |
+| --- | --- |
+| [06_crud/01_crud.py](06_crud/01_crud.py) | Create, read, update, and delete a book over HTTP. |
+| [06_crud/02_crud_join.py](06_crud/02_crud_join.py) | Return the author when writing and reading books. |
+| [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Patch a product through generated CRUD and a custom REST action. |
+
+## 7. Streaming
+
+| File | Shows |
+| --- | --- |
+| [07_streaming/01_stream.py](07_streaming/01_stream.py) | Stream typed results as JSON Lines with FastAPI. |
+
+## 8. Websocket
+
+| File | Shows |
+| --- | --- |
+| [08_websocket/01_websocket.py](08_websocket/01_websocket.py) | Receive a message over WebSocket and send a reply. |
+
+## 9. Application
+
+| File | Shows |
+| --- | --- |
+| [09_application/01_native_router.py](09_application/01_native_router.py) | Add GET /items with FastAPI's APIRouter. |
+| [09_application/02_cors.py](09_application/02_cors.py) | Add FastAPI CORS middleware to the REST application. |
+| [09_application/03_exception_handler.py](09_application/03_exception_handler.py) | Handle a domain error with a FastSprout exception handler. |
+| [09_application/04_background_task.py](09_application/04_background_task.py) | Run a background task after returning a REST response. |
+| [09_application/05_multiple_modules.py](09_application/05_multiple_modules.py) | Serve two modules through one REST interface. |
+
+## 10. Security
+
+| File | Shows |
+| --- | --- |
+| [10_security/01_bearer.py](10_security/01_bearer.py) | Require a bearer token with FastAPI security dependencies. |

@@ -10,12 +10,12 @@ from fastsprout.actions import Action, Service, action
 from fastsprout.core import BaseSchema, Depends, Field
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class CheckContent(Action[Document, Document]):
-    async def __call__(self, document: Document) -> Document:
+class CheckContent(Action[DocumentSchema, DocumentSchema]):
+    async def __call__(self, document: DocumentSchema) -> DocumentSchema:
         if not document.content.strip():
             raise ValueError("Document content is required")
         print("Content checked:", document.content)
@@ -23,39 +23,40 @@ class CheckContent(Action[Document, Document]):
 
 
 @action
-async def check_access(document: Document) -> None:
+async def check_access(document: DocumentSchema) -> None:
     print("Access checked:", document.content)
 
 
-class DocumentChecks(Service):
+class DocumentChecksService(Service):
     access = check_access
 
 
-checks = DocumentChecks()
+checks = DocumentChecksService()
 check_content = CheckContent()
 
 
-class Documents(Service):
+class DocumentsService(Service):
     dependencies = (checks.access.dependency, Depends(check_content))
 
-    async def publish(self, document: Document) -> Document:
+    @action
+    async def publish(self, document: DocumentSchema) -> DocumentSchema:
         print("Published:", document.content)
         return document
 
 
 @action(dependencies=[Depends(checks.access), Depends(check_content)])
-async def archive(document: Document) -> Document:
+async def archive(document: DocumentSchema) -> DocumentSchema:
     print("Archived:", document.content)
     return document
 
 
 async def main() -> None:
-    documents = Documents()
-    await documents.publish(Document(content="Invoice"))
-    await documents.publish(Document(content="Receipt"))
-    await archive(Document(content="Invoice"))
+    documents = DocumentsService()
+    await documents.publish(DocumentSchema(content="Invoice"))
+    await documents.publish(DocumentSchema(content="Receipt"))
+    await archive(DocumentSchema(content="Invoice"))
     try:
-        await documents.publish(Document(content=""))
+        await documents.publish(DocumentSchema(content=""))
     except ValueError as error:
         print("Rejected:", error)
 

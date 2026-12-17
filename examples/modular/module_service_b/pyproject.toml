@@ -81,7 +81,7 @@ source = ["service_b"]
 [tool.ruff]
 line-length = 80
 lint.select = ["B", "E", "F", "I", "RUF", "UP"]
-lint.ignore = ["E501"]
+lint.ignore = ["E501", "UP035"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]

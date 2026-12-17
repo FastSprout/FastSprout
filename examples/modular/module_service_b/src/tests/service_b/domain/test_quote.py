@@ -1,8 +1,7 @@
 """Budget and policy limits are independent business boundaries."""
 
-from decimal import Decimal
-
-import pytest
+from fastsprout.core import Decimal
+from fastsprout.testing.core import pytest
 
 from service_b.domain.quote import (
     QuoteRejected,

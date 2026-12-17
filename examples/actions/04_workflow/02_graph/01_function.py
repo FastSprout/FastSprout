@@ -7,47 +7,47 @@ from fastsprout.actions import ForkResult, Workflow, action
 from fastsprout.core import BaseSchema
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class Analysis(BaseSchema):
+class AnalysisSchema(BaseSchema):
     words: int
 
 
-class Summary(BaseSchema):
+class SummarySchema(BaseSchema):
     content: str
 
 
-class DocumentReport(BaseSchema):
-    analysis: Analysis
-    summary: Summary
+class DocumentReportSchema(BaseSchema):
+    analysis: AnalysisSchema
+    summary: SummarySchema
 
 
 @action
-async def load(document: Document) -> Document:
+async def load(document: DocumentSchema) -> DocumentSchema:
     return document
 
 
 @action
-async def analyze(document: Document) -> Analysis:
-    return Analysis(
+async def analyze(document: DocumentSchema) -> AnalysisSchema:
+    return AnalysisSchema(
         words=len(document.content.split()),
     )
 
 
 @action
-async def summarize(document: Document) -> Summary:
-    return Summary(
+async def summarize(document: DocumentSchema) -> SummarySchema:
+    return SummarySchema(
         content=document.content[:20],
     )
 
 
 @action
 async def build_report(
-    results: ForkResult[Analysis, Summary],
-) -> DocumentReport:
-    return DocumentReport(
+    results: ForkResult[AnalysisSchema, SummarySchema],
+) -> DocumentReportSchema:
+    return DocumentReportSchema(
         analysis=results.left,
         summary=results.right,
     )
@@ -65,7 +65,7 @@ workflow = (
 
 async def main() -> None:
     async for report in workflow(
-        Document(content="FastSprout makes backend development simple")
+        DocumentSchema(content="FastSprout makes backend development simple")
     ):
         print(report)
 

@@ -6,10 +6,12 @@ from contextvars import ContextVar
 from functools import partial
 from inspect import unwrap
 from types import TracebackType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from weakref import ReferenceType, ref
 
 from fastsprout.core.exceptions import FastSproutError
+
+from .protocols import ReceiverDependencyable
 
 if TYPE_CHECKING:
     from .injector import DependencyInjector
@@ -20,11 +22,13 @@ __all__ = [
     "Resolution",
     "bind_group_provider",
     "check_group_owner",
+    "current_group",
     "current_provider",
     "group_provider",
     "has_group_provider",
     "has_provider_owner",
     "partial_target",
+    "provider_group",
     "provider_injectors",
     "provider_scope",
     "registered_provider",
@@ -32,22 +36,32 @@ __all__ = [
     "separate_providers",
     "unbind_group_provider",
     "use_group_provider",
+    "uses_receiver",
 ]
 
-type ProviderMap = dict[Callable[..., Any], Callable[..., Any]]
+type ProviderMap = dict[Callable[..., object], Callable[..., object]]
 type Resolution = tuple[int, Callable[[], "DependencyInjector"] | None]
+type GroupBinding = tuple[
+    ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
+]
 
 current_provider: ContextVar[Callable[[], "DependencyInjector"] | None] = (
     ContextVar("fastsprout_construction_provider", default=None)
 )
 
+current_group: ContextVar[GroupBinding | None] = ContextVar(
+    "fastsprout_current_group", default=None
+)
 
-group_providers: dict[
-    int,
-    tuple[
-        ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
-    ],
-] = {}
+
+group_providers: dict[int, GroupBinding] = {}
+
+
+def uses_receiver(provider: object) -> bool:
+    return (
+        isinstance(provider, ReceiverDependencyable)
+        and provider.__depends_receiver__()
+    )
 
 
 def has_group_provider(group: object) -> bool:
@@ -110,6 +124,24 @@ def group_provider(
     return provider
 
 
+def provider_group[T](
+    group_type: type[T], provider: Callable[[], "DependencyInjector"]
+) -> T | None:
+    provider()
+    groups = [
+        group
+        for reference, owner in tuple(group_providers.values())
+        if owner() is provider
+        and (group := reference()) is not None
+        and isinstance(group, group_type)
+    ]
+    if len(groups) > 1:
+        raise FastSproutError(
+            f"Cannot resolve dependency: multiple instances of {group_type.__qualname__} are exposed"
+        )
+    return groups[0] if groups else None
+
+
 @contextmanager
 def use_group_provider(group: object) -> Iterator[bool]:
     provider = group_provider(group)
@@ -117,9 +149,11 @@ def use_group_provider(group: object) -> Iterator[bool]:
         yield False
         return
     token = current_provider.set(provider)
+    group_token = current_group.set((ref(group), ref(provider)))
     try:
         yield True
     finally:
+        current_group.reset(group_token)
         current_provider.reset(token)
 
 
@@ -201,7 +235,7 @@ class ModuleProvider:
 
     async def close_streams(self, error: BaseException | None) -> None:
         stack = AsyncExitStack()
-        for close in self.streams:
+        for close in tuple(self.streams):
             stack.push_async_callback(self.close_suspended, close, error)
         await stack.__aexit__(
             None if error is None else type(error),
@@ -248,9 +282,10 @@ def is_hashable(value: object) -> bool:
     return True
 
 
-def registered_provider[**P, R](
-    dependency: Callable[P, R], injectors: tuple["DependencyInjector", ...]
-) -> Callable[P, R]:
+def registered_provider(
+    dependency: Callable[..., object],
+    injectors: tuple["DependencyInjector", ...],
+) -> Callable[..., object]:
     for injector in injectors:
         for providers in (
             injector.dependency_overrides,

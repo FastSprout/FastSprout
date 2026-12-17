@@ -10,12 +10,7 @@ __all__ = ["module"]
 
 
 def configure(injector: DependencyInjector) -> None:
-    if ServiceBSettings not in injector.dependency_providers:
-        settings = ServiceBSettings()
-        injector.dependency_providers[ServiceBSettings] = lambda: settings
     injector.dependency_providers[PrepareQuoteable] = lambda: prepare_quote
 
 
-module: Module[ServiceBFacade, ServiceBSettings] = Module(
-    ServiceBFacade, configure=configure
-)
+module = Module(ServiceBFacade, ServiceBSettings, configure=configure)

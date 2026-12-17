@@ -4,10 +4,10 @@ A's public facade exports the callable pricing contract, request and result
 schemas, domain errors and settings. B imports those names from
 `service_a.facade`, including for type checking.
 
-Each module declares its facade and a `configure(injector)` callback in
-`module.py`. That callback binds the callable protocols to native
-`@action` functions. Importing the declaration creates no settings or resources.
-Callers can supply settings as an instance in `Module(Facade, settings,
+Each module declares its facade and settings class in `module.py`. Settings are
+loaded when the module starts; importing its declaration creates no settings or
+resources. The `configure(injector)` callback binds callable protocols to native
+actions. Tests can pass a settings instance to `Module(Facade, settings,
 configure=configure)`.
 
 ## Installed module discovery

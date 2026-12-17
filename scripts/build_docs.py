@@ -310,7 +310,7 @@ def main() -> None:
 
     releases = release_refs()
     with tempfile.TemporaryDirectory(prefix="fastsprout-docs-") as temp:
-        temp_dir = Path(temp)
+        temp_dir = Path(temp).resolve()
         for _, version, tag in releases:
             source = temp_dir / f"release-{version}"
             source.mkdir()

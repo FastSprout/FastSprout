@@ -7,10 +7,10 @@ from fastsprout.core import ReadDTO
 from fastsprout.data.backend.sql.entity import SQL_ENTITY_REGISTRY
 from fastsprout.testing.core import then, when
 
-from .conftest import VisibilitySQLUser
+from .conftest import VisibilitySQLUserEntity
 
 
-class UserRead(ReadDTO, VisibilitySQLUser): ...
+class UserRead(ReadDTO, VisibilitySQLUserEntity): ...
 
 
 class ChildRead(UserRead): ...
@@ -32,11 +32,11 @@ def read(read_type: type[UserRead]) -> UserRead:
 class TestSQLReadDTO:
     @then("read DTOs preserve their source, defaults and forbidden fields")
     def test_preserves_source_and_defaults(self, read: UserRead) -> None:
-        assert isinstance(read, VisibilitySQLUser)
+        assert isinstance(read, VisibilitySQLUserEntity)
         assert isinstance(read.id, UUID)
         assert read.email == "a@b.c"
         assert read.created_at == datetime(2026, 9, 17)
-        assert type(read).__fastsprout_source__ is VisibilitySQLUser
+        assert type(read).__fastsprout_source__ is VisibilitySQLUserEntity
         assert type(read).__fastsprout_forbidden__ == {
             "password",
             "password_hash",

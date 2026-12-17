@@ -1,0 +1,30 @@
+from typing import assert_type
+from fastsprout.actions import action
+from fastsprout.core import BaseSchema
+
+
+class ValueSchema(BaseSchema):
+    value: int
+
+
+class TextSchema(BaseSchema):
+    text: str
+
+
+class Group:
+    @action
+    @staticmethod
+    async def direct(request: ValueSchema) -> TextSchema:
+        return TextSchema(text=str(request.value))
+
+    @action()
+    @staticmethod
+    async def configured(request: ValueSchema) -> TextSchema:
+        return TextSchema(text=str(request.value))
+
+
+async def test() -> None:
+    request = ValueSchema(value=1)
+    assert_type(await Group.direct(request), TextSchema)
+    assert_type(await Group().configured(request), TextSchema)
+    await Group.direct("invalid")  # error: reportArgumentType; mypy: arg-type

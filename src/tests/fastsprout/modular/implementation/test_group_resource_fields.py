@@ -1,7 +1,7 @@
 """Synchronous resource fields on native module action groups."""
 
 import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import nullcontext
 
 import pytest
@@ -34,27 +34,30 @@ async def test_resource_field_uses_its_module_scope(  # noqa: C901
             current = inject_depends.resolve(Depends(), Settings)
             seen.append((current.increment, sys.exception()))
 
-    class Pricing(Service):
+    class PricingService(Service):
         value: int = Depends(provide)
 
+        @action
         async def price(self) -> int:
             return self.value
 
     class Catalog(Facade):
-        pricing: Pricing
+        pricing: PricingService
 
         def __init__(self) -> None:
-            self.pricing = Pricing()
+            self.pricing = PricingService()
 
     async with Module(Catalog, Settings(increment=7)) as catalog:
 
+        @action
+        async def prepare_quote(settings: Settings = Depends()) -> None:
+            assert settings.increment == 11
+            assert await catalog.pricing.price() == 7
+            if failure is not None:
+                raise failure
+
         class Consumer(Facade):
-            @action
-            async def quote(self, settings: Settings = Depends()) -> None:
-                assert settings.increment == 11
-                assert await catalog.pricing.price() == 7
-                if failure is not None:
-                    raise failure
+            quote: Callable[[], Awaitable[None]] = prepare_quote
 
         with pytest.raises(
             FastSproutError, match="require an async invocation"

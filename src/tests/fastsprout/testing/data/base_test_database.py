@@ -6,14 +6,14 @@ from fastsprout.data.backend.sql import SQLSignpost
 from fastsprout.testing.core import given, then, when
 from fastsprout.testing.data import TestSQLDatabase, TestSQLite
 
-from .conftest import ContextRecord
+from .conftest import ContextRecordEntity
 
 
 class BaseTestSQLDatabase:
     def make_database(
         self,
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
-        return TestSQLite(ContextRecord)
+        return TestSQLite(ContextRecordEntity)
 
     @given("an isolated database for records")
     async def database(self) -> AsyncIterator[TestSQLDatabase[SQLSignpost]]:
@@ -23,24 +23,24 @@ class BaseTestSQLDatabase:
     @when("a record is committed through DataR")
     async def committed_record(
         self, database: TestSQLDatabase[SQLSignpost]
-    ) -> ContextRecord:
+    ) -> ContextRecordEntity:
         async with DataR() as datar:
-            record = await datar.ability(ContextRecord).create(
-                ContextRecord(id=1, name="Ada")
+            record = await datar.ability(ContextRecordEntity).create(
+                ContextRecordEntity(id=1, name="Ada")
             )
         return record
 
     @then("committed data remains visible in the same database context")
     async def test_commits(
         self,
-        committed_record: ContextRecord,
+        committed_record: ContextRecordEntity,
         database: TestSQLDatabase[SQLSignpost],
     ) -> None:
         async with DataR() as datar:
-            found = await datar.ability(ContextRecord).find_exactly_one(
-                datar.ability(ContextRecord)
+            found = await datar.ability(ContextRecordEntity).find_exactly_one(
+                datar.ability(ContextRecordEntity)
                 .query_for()
-                .where(ContextRecord.id.eq(committed_record.id))
+                .where(ContextRecordEntity.id.eq(committed_record.id))
             )
             assert found.name == "Ada"
         async with database.session() as session:
@@ -52,8 +52,8 @@ class BaseTestSQLDatabase:
     ) -> AsyncIterator[TestSQLDatabase[SQLSignpost]]:
         async with self.make_database():
             async with DataR() as datar:
-                await datar.ability(ContextRecord).create(
-                    ContextRecord(id=1, name="Ada")
+                await datar.ability(ContextRecordEntity).create(
+                    ContextRecordEntity(id=1, name="Ada")
                 )
         async with self.make_database() as database:
             yield database
@@ -64,8 +64,8 @@ class BaseTestSQLDatabase:
     ) -> None:
         async with DataR() as datar:
             assert (
-                await datar.ability(ContextRecord).find_first(
-                    datar.ability(ContextRecord).query_for()
+                await datar.ability(ContextRecordEntity).find_first(
+                    datar.ability(ContextRecordEntity).query_for()
                 )
                 is None
             )

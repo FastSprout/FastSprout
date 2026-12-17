@@ -2,9 +2,9 @@ from collections.abc import (
     AsyncIterator,
     Sequence,
 )
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from fastsprout.core.fields.field_assigment import FieldAssignment
+from fastsprout.core.fields.field_assigment import FieldAssignmentable
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.capabilities.query import BaseQuery
 from fastsprout.data.entity import Entitieable
@@ -29,5 +29,5 @@ class UpdatableByQueryable[E: Entitieable, Q: BaseQuery](Protocol):
         self,
         query: Q,
         /,
-        *assignments: FieldAssignment[Any],
+        *assignments: FieldAssignmentable,
     ) -> int: ...

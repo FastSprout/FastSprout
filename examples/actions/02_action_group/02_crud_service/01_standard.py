@@ -2,17 +2,16 @@
 
 import asyncio
 from typing import assert_type
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(
@@ -23,21 +22,21 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:
     async with database():
         created = await heroes.create(
-            Hero(
+            HeroEntity(
                 name="Batman",
                 power=100,
             )
         )
-        assert_type(created, Hero)
+        assert_type(created, HeroEntity)
 
         found = await heroes.get(created.id)
-        assert_type(found, Hero | None)
+        assert_type(found, HeroEntity | None)
 
         assert found is not None
 
@@ -46,7 +45,7 @@ async def main() -> None:
                 update={"power": 101},
             )
         )
-        assert_type(updated, Hero)
+        assert_type(updated, HeroEntity)
 
         await heroes.delete(updated.id)
 

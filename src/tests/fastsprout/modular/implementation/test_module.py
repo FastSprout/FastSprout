@@ -7,7 +7,7 @@ from typing import Protocol
 import pytest
 from pydantic_settings import BaseSettings
 
-from fastsprout.actions import Action, Service
+from fastsprout.actions import Action, Service, action
 from fastsprout.core import (
     Actionable,
     ActionGroupable,
@@ -20,10 +20,13 @@ from fastsprout.modular import Facade, Facadeable, Module, Moduleable
 
 __all__ = [
     "PrepareQuoteable",
+    "PricingService",
     "PricingServiceable",
     "Public",
     "Quote",
     "QuoteRequest",
+    "Settings",
+    "configure",
 ]
 
 
@@ -60,6 +63,7 @@ class PricingService(Service):
         super().__init__()
         self.settings = settings
 
+    @action
     async def calculate(self, payload: QuoteRequest, /) -> Quote:
         return Quote(total=self.settings.unit_price * payload.quantity)
 
@@ -124,6 +128,20 @@ def create_public(module: Moduleable[Public, Settings]) -> Public:
     if module.configure is not None:
         module.configure(dependencies)
     return dependencies(module.facade)()
+
+
+async def test_facade_resolves_locally_declared_group() -> None:
+    # given
+    class LocalPricing:
+        pass
+
+    class Catalog(Facade):
+        pricing: LocalPricing
+
+    # when
+    async with Module(Catalog) as catalog:
+        # then
+        assert isinstance(catalog.pricing, LocalPricing)
 
 
 class TestModuleDeclaration:

@@ -9,7 +9,10 @@ Track the modular monolith and its path to separate processes under one epic. Re
 - Replace the separate checklist with this change under the existing [modular epic #65](https://openproject.3dcra.eu/work_packages/65).
 - Specify explicit `adapter.include(*modules)`, `Boot(*adapters)`, and parameterless `await boot.run()` composition with minimal typed Hostable access. Module inclusion belongs to adapters; Boot has no separate include operation. The boot-contracts increment verifies the protocols, and module-composition verifies local execution.
 - Specify ready adapters that automatically register interface declarations on native actions and groups, including REST, MCP, CLI, TUI, and events, without hand-written forwarding handlers.
+- Require `.datas` as the DataS declaration on every interface, with shared service settings and an operation selection for each interface.
 - Specify concurrent adapters sharing one activation of each selected module, with isolated invocation scopes and coordinated shutdown.
+- Plan one Boot entry point that loads modules declared in Python, selects the execution mode and starts REST without an application-specific server wrapper. Module-owned settings and business code stay independent of the selected mode.
+- Plan a combined environment example, optional project documentation and a skill that directs LLMs to current project and module documentation.
 - Link verified monolith, packaging, scaffolding, CI, and documentation work to the remaining interface, middleware, remote execution, and graph milestones.
 - Record verified baseline work separately from unaccepted prototypes and superseded contracts. Preserve historical evidence and reopen tasks whose target contract has changed.
 - Remove the obsolete checklist and its configuration references after migration. Do not change runtime code as part of this planning migration.

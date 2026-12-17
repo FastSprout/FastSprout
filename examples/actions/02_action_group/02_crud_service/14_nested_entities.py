@@ -3,47 +3,46 @@ The query explicitly loads relationships so they remain available after reading.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import DataR, Relationship, sql
+from fastsprout.data.backend.sql import SQLField, select, selectinload
 
 
-class Team(sql.SQLEntity[UUID]):
+class TeamEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
-    team: Field[Team] = Relationship()
+    team: Field[TeamEntity] = Relationship()
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:
     async with database():
         async with DataR() as datar:
             created = await heroes.create(
-                Hero(name="Batman", team=Team(name="Justice League")),
+                HeroEntity(
+                    name="Batman", team=TeamEntity(name="Justice League")
+                ),
                 datar=datar,
             )
             query = sql.SQLQuery(
-                Hero,
-                statement=select(Hero)
-                .where(Hero.__table__.c.id == created.id)
+                HeroEntity,
+                statement=select(HeroEntity)
+                .where(HeroEntity.__table__.c.id == created.id)
                 .options(selectinload("*")),
             )
             found = await heroes.find_exactly_one(query, datar=datar)

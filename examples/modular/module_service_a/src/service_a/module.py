@@ -3,19 +3,14 @@
 from fastsprout.core import DependencyInjector
 from fastsprout.modular import Module
 
-from .actions.pricing import Pricing
+from .actions.pricing import PricingService
 from .facade import Pricingable, ServiceAFacade, ServiceASettings
 
 __all__ = ["module"]
 
 
 def configure(injector: DependencyInjector) -> None:
-    if ServiceASettings not in injector.dependency_providers:
-        settings = ServiceASettings()
-        injector.dependency_providers[ServiceASettings] = lambda: settings
-    injector.dependency_providers[Pricingable] = Pricing
+    injector.dependency_providers[Pricingable] = PricingService
 
 
-module: Module[ServiceAFacade, ServiceASettings] = Module(
-    ServiceAFacade, configure=configure
-)
+module = Module(ServiceAFacade, ServiceASettings, configure=configure)

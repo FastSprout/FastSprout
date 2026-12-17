@@ -1,14 +1,20 @@
 """Run Service B while Boot discovers its installed provider."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from typing import Awaitable, Callable, Sequence
 
-import pytest
 from fastsprout.boot import Boot, Hostable
-from fastsprout.modular import Facadeable, Module, Moduleable
-from pydantic_settings import BaseSettings
+from fastsprout.core import Schema, dataclass
+from fastsprout.modular import BaseSettings, Facadeable, Module, Moduleable
+from fastsprout.testing.core import pytest
 
 from service_b.facade import ServiceBFacade, ServiceBSettings
 from service_b.module import module
+
+
+@dataclass
+class QuoteInvocationSchema(Schema):
+    facade: ServiceBFacade
+    label: str
 
 
 class RunServiceB:
@@ -20,7 +26,11 @@ class RunServiceB:
         self.check = check
         self.modules: Sequence[Moduleable[Facadeable, BaseSettings]] = ()
         self.include(
-            Module(module.facade, settings, configure=module.configure)
+            Module(
+                module.facade,
+                settings if settings is not None else ServiceBSettings,
+                configure=module.configure,
+            )
         )
 
     def include(self, *modules: Moduleable[Facadeable, BaseSettings]) -> None:

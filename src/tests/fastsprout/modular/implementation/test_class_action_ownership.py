@@ -1,5 +1,7 @@
 """Individual facade actions use their owning module's settings."""
 
+from collections.abc import Awaitable, Callable
+
 import pytest
 from pydantic_settings import BaseSettings
 
@@ -45,21 +47,25 @@ async def test_class_action_uses_its_module_settings(
     async with Module(LabelPublic, Settings(value="owner")) as facade:
         read = facade.read
 
-        class Consumer(Facade):
-            @action
-            async def direct(
-                self, settings: Settings = Depends()
-            ) -> tuple[str, str]:
-                return (await read(payload)).value, settings.value
+        @action
+        async def read_direct(
+            settings: Settings = Depends(),
+        ) -> tuple[str, str]:
+            return (await read(payload)).value, settings.value
 
-            @action
-            async def injected(
-                self,
-                payload: Label,
-                result: Label = Depends(read),
-                settings: Settings = Depends(),
-            ) -> tuple[str, str]:
-                return result.value, settings.value
+        @action
+        async def read_injected(
+            payload: Label,
+            result: Label = Depends(read),
+            settings: Settings = Depends(),
+        ) -> tuple[str, str]:
+            return result.value, settings.value
+
+        class Consumer(Facade):
+            direct: Callable[[], Awaitable[tuple[str, str]]] = read_direct
+            injected: Callable[[Label], Awaitable[tuple[str, str]]] = (
+                read_injected
+            )
 
         async with Module(Consumer, Settings(value="consumer")) as consumer:
             if as_dependency:
@@ -84,11 +90,11 @@ async def test_class_action_cannot_be_exposed_by_another_module(
             read: ReadLabel = facade.read
 
         @action
-        class InvalidActions:
+        class InvalidActionsService:
             read = facade.read
 
         class InvalidGroupPublic(Facade):
-            actions: InvalidActions = InvalidActions()
+            actions: InvalidActionsService = InvalidActionsService()
 
         invalid = (
             Module(InvalidGroupPublic) if in_group else Module(InvalidPublic)
@@ -137,3 +143,23 @@ async def test_class_action_property_preserves_its_module_ownership() -> None:
 
     with pytest.raises(FastSproutError, match="Module activation is closed"):
         await read(payload)
+
+
+async def test_unannotated_facade_field_cannot_reexport_action() -> None:
+    # given
+    async with Module(LabelPublic, Settings(value="owner")) as facade:
+
+        class InvalidPublic(Facade):
+            read = facade.read
+
+        # when
+        with pytest.raises(
+            FastSproutError, match=r"InvalidPublic\.read.*already owned"
+        ):
+            async with Module(InvalidPublic):
+                pytest.fail("A foreign action was accepted")
+
+        # then
+        assert (await facade.read(Label(value="payload"))).value == (
+            "owner:payload"
+        )

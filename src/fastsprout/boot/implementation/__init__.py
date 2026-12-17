@@ -1,6 +1,7 @@
 """Boot runtime and passive adapter selection."""
 
+from fastsprout.interfaces.common import ModuleSelection
+
 from .runtime import Boot
-from .selection import ModuleSelection
 
 __all__ = ["Boot", "ModuleSelection"]

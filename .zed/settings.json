@@ -1,0 +1,21 @@
+{
+  "languages": {
+    "Python": {
+      "language_servers": ["basedpyright", "ruff", "pylsp"]
+    }
+  },
+  "lsp": {
+    "pylsp": {
+      "settings": {
+        "pylsp": {
+          "plugins": {
+            "pylint": { "enabled": true, "executable": ".venv/bin/pylint" },
+            "pycodestyle": { "enabled": false },
+            "pyflakes": { "enabled": false },
+            "mccabe": { "enabled": false }
+          }
+        }
+      }
+    }
+  }
+}

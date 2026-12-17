@@ -26,7 +26,11 @@ from .contracts import (
     checked_async,
     checked_signature,
 )
-from .parameters import STEP_PARAMETERS, parameter_key, parameterize
+from .parameters import (
+    STEP_PARAMETERS,
+    parameter_key,
+    parameterize,
+)
 
 __all__ = [
     "pytest_collection_modifyitems",
@@ -93,6 +97,7 @@ def fixture_names(item: pytest.Function) -> set[str]:
 def fixture_functions(item: pytest.Function) -> Iterator[Hashable]:
     resolver = item.config.pluginmanager.get_plugin("funcmanage")
     if not isinstance(resolver, FixtureResolvable):
+        # Pytest requires its final UsageError for this exit status.
         raise pytest.UsageError("Pytest fixture resolver is unavailable")  # pylint: disable=non-fastsprout-exception
     for name in fixture_names(item):
         for definition in reversed(resolver.getfixturedefs(name, item) or ()):

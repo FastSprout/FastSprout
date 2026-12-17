@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from types import NoneType
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
@@ -175,7 +175,7 @@ class BaseTestSimpleAsyncValueStream[T: HashableAndValuable](
     )
     async def test_stream_nested_call(
         self,
-        stream_call: Callable[[type[T], AnyIterable[T]], Awaitable[Any]],
+        stream_call: Callable[[type[T], AnyIterable[T]], Awaitable[object]],
         expected_result,
     ):
         # given

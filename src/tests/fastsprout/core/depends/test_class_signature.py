@@ -152,7 +152,7 @@ async def test_inherited_metaclass_call_uses_defining_namespace(
             pass
 
     class Product(metaclass=ChildFactory):
-        pass
+        value: ParentFactory.Dependency
 
     expected = ParentFactory.Dependency()
     injector = DependencyInjector()

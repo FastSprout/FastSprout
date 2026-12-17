@@ -1,0 +1,73 @@
+"""Intentionally invalid facades used to test runtime validation."""
+
+from collections.abc import AsyncIterator
+from functools import wraps
+
+from fastsprout.actions import action
+from fastsprout.interfaces.common import Binding, declare
+from fastsprout.modular import Facade
+
+
+def interface[T](target: T) -> T:
+    return declare(target, Binding())
+
+
+class Catalog(Facade):
+    @action
+    async def price(self) -> int:
+        return 12
+
+
+class Derived(Catalog):
+    pass
+
+
+class PrivateCatalog(Facade):
+    @action
+    async def _price(self) -> int:
+        return 12
+
+
+async def external_action() -> int:
+    return 1
+
+
+class WrappedCatalog(Facade):
+    @action
+    @wraps(external_action)
+    async def price(self) -> int:
+        return 12
+
+
+class InterfaceCatalog(Facade):
+    @interface
+    async def price(self) -> int:
+        return 12
+
+
+class StaticCatalog(Facade):
+    @staticmethod
+    @action
+    async def price() -> int:
+        return 12
+
+
+class ReverseStaticCatalog(Facade):
+    @action
+    @staticmethod
+    async def price() -> int:
+        return 12
+
+
+class ClassCatalog(Facade):
+    @classmethod
+    @action
+    async def price(cls) -> int:
+        return 12
+
+
+class StaticStreamCatalog(Facade):
+    @staticmethod
+    @interface
+    async def price() -> AsyncIterator[int]:
+        yield 12

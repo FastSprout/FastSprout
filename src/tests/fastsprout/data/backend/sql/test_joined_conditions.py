@@ -11,10 +11,10 @@ from fastsprout.testing.core import then, when
 
 from .base_test_joined_query import (
     BaseTestSQLJoinedQuery,
-    QueryCountry,
-    QueryTeam,
+    QueryCountryEntity,
+    QueryTeamEntity,
 )
-from .conftest import Hero
+from .conftest import HeroEntity
 
 
 class TestJoinedConditions(BaseTestSQLJoinedQuery):
@@ -22,9 +22,11 @@ class TestJoinedConditions(BaseTestSQLJoinedQuery):
     def foreign_condition(
         self, joined_source: SQLSignpost, monkeypatch: pytest.MonkeyPatch
     ) -> TypeError | None:
-        condition = Hero.id.eq(1)
-        monkeypatch.setattr(condition, "source", QueryCountry)
-        query = SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
+        condition = HeroEntity.id.eq(1)
+        monkeypatch.setattr(condition, "source", QueryCountryEntity)
+        query = SQLQuery(HeroEntity).join(
+            QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id
+        )
         query.where(condition)
         try:
             query.build()
@@ -42,24 +44,32 @@ class TestJoinedConditions(BaseTestSQLJoinedQuery):
     async def grouped_stream(
         self,
         selects: list[str],
-        condition: Expression[Hero],
+        condition: Expression[HeroEntity],
         before_join: bool,
-    ) -> AsyncIterator[AsyncJoinedStreamable[Hero, QueryTeam, QueryCountry]]:
+    ) -> AsyncIterator[
+        AsyncJoinedStreamable[HeroEntity, QueryTeamEntity, QueryCountryEntity]
+    ]:
         assert isinstance(condition, FieldPredicate)
-        query = SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
+        query = SQLQuery(HeroEntity).join(
+            QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id
+        )
         group = query.Or(
-            Hero.id.eq(999),
-            FieldPredicate(QueryTeam, "id", condition.condition),
+            HeroEntity.id.eq(999),
+            FieldPredicate(QueryTeamEntity, "id", condition.condition),
         )
         if before_join:
             query.where(group)
         joined = query.join(
-            QueryCountry, QueryTeam.country_id == QueryCountry.id
+            QueryCountryEntity,
+            QueryTeamEntity.country_id == QueryCountryEntity.id,
         )
         if not before_join:
             joined.where(group)
-        joined.where(QueryCountry.name.eq("Poland"), QueryTeam.country_id.eq(1))
-        joined.order_by(Hero.id).offset(1).limit(1)
+        joined.where(
+            QueryCountryEntity.name.eq("Poland"),
+            QueryTeamEntity.country_id.eq(1),
+        )
+        joined.order_by(HeroEntity.id).offset(1).limit(1)
         async with DataR() as datar:
             yield datar.stream(joined)
 
@@ -73,7 +83,9 @@ class TestJoinedConditions(BaseTestSQLJoinedQuery):
         selects: list[str],
         consumed: list[int],
         kind: str,
-        grouped_stream: AsyncJoinedStreamable[Hero, QueryTeam, QueryCountry],
+        grouped_stream: AsyncJoinedStreamable[
+            HeroEntity, QueryTeamEntity, QueryCountryEntity
+        ],
     ) -> None:
         assert selects == []
         assert consumed == []

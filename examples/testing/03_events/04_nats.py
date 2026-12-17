@@ -7,13 +7,11 @@ EventState tracks results from this adapter's subscribers, not remote RPC
 results. A published transport message cannot be retracted.
 """
 
-from collections.abc import AsyncIterator
-
-import pytest
+from typing import AsyncIterator
 
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.nats import NATSBroker
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.events import TestNATS
 
 

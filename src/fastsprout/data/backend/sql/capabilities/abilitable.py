@@ -1,5 +1,4 @@
 from contextlib import AbstractAsyncContextManager
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
@@ -8,7 +7,7 @@ from fastsprout.core import Undefined, UndefinedType
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.backend.protocols import DataAbilitable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.backend.sql.query import SQLQuery
 from fastsprout.data.capabilities.query import BaseQuery
@@ -26,7 +25,7 @@ from .upsertable import SQLUpsertable
 __all__ = ["SQLAbilitable"]
 
 
-class SQLAbilitable[E: SQLEntity[Any]](
+class SQLAbilitable[E: SQLRecord](
     DataAbilitable[
         E,
         AbstractAsyncContextManager[AsyncSession],

@@ -1,10 +1,10 @@
 from fastsprout.core import BaseSchema
 
 
-class Amount(BaseSchema):
+class AmountSchema(BaseSchema):
     value: int
 
 
-class Computed(BaseSchema):
+class ComputedSchema(BaseSchema):
     value: int
     request_id: str

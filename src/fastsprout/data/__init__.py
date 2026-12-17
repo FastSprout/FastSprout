@@ -21,8 +21,11 @@ __all__ = [
 ]
 
 try:
+    # The generic data layer runs without SQL dependencies.
+    # pylint: disable-next=local-import
     import fastsprout.data.backend.sql as sql
 
+    # pylint: disable-next=local-import
     from .relationship import Relationship as Relationship
 except ModuleNotFoundError as error:
     error: ModuleNotFoundError

@@ -6,9 +6,9 @@ typed pytest phases as the container examples, without requiring Docker.
 """
 
 from asyncio import Queue
-from collections.abc import AsyncIterator
-from uuid import UUID
+from typing import AsyncIterator
 
+from fastsprout.core import UUID
 from fastsprout.events import Event, EventBus, EventResult, sub
 from fastsprout.events.backend.async_queue import AsyncQueueBroker
 from fastsprout.testing.core import given, then, when
@@ -28,7 +28,9 @@ async def broker() -> AsyncIterator[AsyncQueueBroker]:
 
 
 @when("an order event finishes delivery through the queue")
-async def handled_order(broker: AsyncQueueBroker) -> EventResult[OrderCreated]:
+async def handled_order(
+    broker: AsyncQueueBroker,
+) -> EventResult[OrderCreated, OrderCreated]:
     bus = EventBus(broker)
 
     @sub(OrderCreated, bus=bus)
@@ -37,11 +39,13 @@ async def handled_order(broker: AsyncQueueBroker) -> EventResult[OrderCreated]:
 
     state = await bus.publish(OrderCreated(order_id=42))
     await broker.queue.join()
-    return await state.wait()
+    return await state.wait(OrderCreated)
 
 
 @then("the queued order has a completed subscriber result")
-def test_queue_delivery(handled_order: EventResult[OrderCreated]) -> None:
+def test_queue_delivery(
+    handled_order: EventResult[OrderCreated, OrderCreated],
+) -> None:
     done, pending = handled_order
     assert [event.order_id for event in done] == [42]
     assert pending == []

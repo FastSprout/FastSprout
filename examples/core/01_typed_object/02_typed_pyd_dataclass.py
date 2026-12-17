@@ -3,8 +3,7 @@
 Use Field[T] and validate with Pydantic without inheriting from BaseModel.
 """
 
-from pydantic import TypeAdapter, ValidationError
-
+from fastsprout.core import TypeAdapter, ValidationError
 from fastsprout.core.decorators import typed_pydantic_dataclass
 from fastsprout.core.fields import Field
 

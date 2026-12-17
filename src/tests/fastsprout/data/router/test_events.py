@@ -9,10 +9,12 @@ from fastsprout.data.router import DataR
 from fastsprout.events import EventBus
 from fastsprout.testing.core import given, then, when
 
-from .conftest import Item
+from .conftest import ItemEntity
 
 type Operation = Literal["create", "update", "delete"]
-type ItemEvent = CreateEvent[Item] | UpdateEvent[Item] | DeleteEvent[int]
+type ItemEvent = (
+    CreateEvent[ItemEntity] | UpdateEvent[ItemEntity] | DeleteEvent[int]
+)
 
 
 @dataclass
@@ -27,29 +29,31 @@ class Delivery:
 @pytest.mark.parametrize("operation", ["create", "update", "delete"])
 class TestDataEvents:
     @given("a recorder of delivered entities and deleted identities")
-    def received(self) -> list[Item | int]:
+    def received(self) -> list[ItemEntity | int]:
         return []
 
     @given("subscribers for concrete create, update and delete event types")
     def subscribed_bus(
-        self, bus: EventBus, received: list[Item | int]
+        self, bus: EventBus, received: list[ItemEntity | int]
     ) -> EventBus:
         async def entity_handler(
-            event: CreateEvent[Item] | UpdateEvent[Item],
+            event: CreateEvent[ItemEntity] | UpdateEvent[ItemEntity],
         ) -> None:
             received.append(event.entity)
 
         async def delete_handler(event: DeleteEvent[int]) -> None:
             received.append(event.id)
 
-        bus.subscribe(CreateEvent[Item], entity_handler)
-        bus.subscribe(UpdateEvent[Item], entity_handler)
+        bus.subscribe(CreateEvent[ItemEntity], entity_handler)
+        bus.subscribe(UpdateEvent[ItemEntity], entity_handler)
         bus.subscribe(DeleteEvent[int], delete_handler)
         return bus
 
     @given("a new item for create or a persisted item for update and delete")
-    async def item(self, operation: Operation, signpost: SQLSignpost) -> Item:
-        item = Item(name="created" if operation == "create" else "before")
+    async def item(
+        self, operation: Operation, signpost: SQLSignpost
+    ) -> ItemEntity:
+        item = ItemEntity(name="created" if operation == "create" else "before")
         if operation != "create":
             async with signpost.factory() as session:
                 session.add(item)
@@ -58,23 +62,23 @@ class TestDataEvents:
 
     @when("the operation commits and its event handlers finish")
     async def delivered(
-        self, operation: Operation, item: Item, subscribed_bus: EventBus
+        self, operation: Operation, item: ItemEntity, subscribed_bus: EventBus
     ) -> Delivery:
         event_type: type[ItemEvent] = (
-            CreateEvent[Item]
+            CreateEvent[ItemEntity]
             if operation == "create"
-            else UpdateEvent[Item]
+            else UpdateEvent[ItemEntity]
             if operation == "update"
             else DeleteEvent[int]
         )
         affected: int | None = None
         async with DataR(bus=subscribed_bus) as data:
-            ability = data.ability(Item)
+            ability = data.ability(ItemEntity)
             if operation == "create":
                 await ability.create(item)
             elif operation == "update":
                 affected = await ability.update_by_query(
-                    SQLQuery(Item), Item.name.set("after")
+                    SQLQuery(ItemEntity), ItemEntity.name.set("after")
                 )
             else:
                 affected = await ability.delete(item)
@@ -101,7 +105,7 @@ class TestDataEvents:
         self,
         operation: Operation,
         delivered: Delivery,
-        received: list[Item | int],
+        received: list[ItemEntity | int],
     ) -> None:
         assert delivered.before_commit == 0
         assert delivered.after_commit == 1
@@ -112,7 +116,7 @@ class TestDataEvents:
             assert received == [delivered.identity]
         else:
             assert len(received) == 1
-            assert isinstance(received[0], Item)
+            assert isinstance(received[0], ItemEntity)
             assert received[0].name == (
                 "created" if operation == "create" else "after"
             )

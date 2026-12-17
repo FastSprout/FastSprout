@@ -23,27 +23,28 @@ class Settings(BaseSettings):
     value: str = "default"
 
 
-class Public(Facade):
+@action
+class ReadsService:
     @action
-    async def read(self, settings: Settings = Depends()) -> tuple[int, str]:
-        return id(self), settings.value
+    async def read(
+        self, public: "Public" = Depends(), settings: Settings = Depends()
+    ) -> tuple[int, str]:
+        return id(public), settings.value
 
-    @action
-    async def indirect(self) -> tuple[int, str]:
-        return await call()
+
+class Public(Facade):
+    reads: ReadsService
 
 
 @action
-async def call(
-    result: tuple[int, str] = Depends(Public.read),
-) -> tuple[int, str]:
-    return result
+async def call(public: Public = Depends()) -> tuple[int, str]:
+    return await public.reads.read()
 
 
 @pytest.mark.parametrize(
     "registry", ["dependency_providers", "dependency_overrides"]
 )
-async def test_class_method_dependency_uses_the_active_facade(
+async def test_action_dependency_uses_the_active_facade(
     registry: str,
 ) -> None:
     # given
@@ -71,7 +72,7 @@ async def test_class_method_dependency_uses_the_active_facade(
 
     # when
     async with module as public:
-        actual = await public.indirect()
+        actual = await public.reads.read()
 
     # then
     assert actual == (id(public), "owned")
@@ -99,7 +100,8 @@ async def test_uncached_resources_can_open_concurrently() -> None:
         finally:
             closed.append(value)
 
-    class Concurrent(Facade):
+    @action
+    class ConcurrentActionsService:
         @action
         async def read(
             self, value: tuple[int, str] = Depends(resource, use_cache=False)
@@ -110,10 +112,13 @@ async def test_uncached_resources_can_open_concurrently() -> None:
         async def both(self) -> list[tuple[int, str]]:
             return list(await asyncio.gather(self.read(), self.read()))
 
+    class Concurrent(Facade):
+        actions: ConcurrentActionsService
+
     # when
     async with Module(Concurrent, Settings(value="owned")) as public:
         async with asyncio.timeout(1):
-            results = await public.both()
+            results = await public.actions.both()
 
     # then
     assert results == opened == [(0, "owned"), (1, "owned")]
@@ -129,6 +134,9 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
     closed: list[str] = []
     errors: list[BaseException | None] = []
     failure = FastSproutError("module failed")
+
+    class Empty(Facade):
+        pass
 
     @stream_dependencies
     async def values(
@@ -146,10 +154,10 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
         finally:
             closed.append("outer")
 
-    async def create(parent: str = Depends(outer)) -> AsyncIterator[Public]:
+    async def create(parent: str = Depends(outer)) -> AsyncIterator[Empty]:
         assert parent == "outer"
         try:
-            yield Public()
+            yield Empty()
         finally:
             stream = values()
             pending.push_async_callback(stream.aclose)
@@ -158,13 +166,13 @@ async def test_module_closes_a_stream_started_during_cleanup(  # noqa: C901
                 raise failure
 
     def configure(injector: DependencyInjector) -> None:
-        injector.dependency_providers[Public] = create
+        injector.dependency_providers[Empty] = create
 
     # when
     async with pending:
         with pytest.raises(FastSproutError) as caught:
             async with Module(
-                Public, Settings(value="owned"), configure=configure
+                Empty, Settings(value="owned"), configure=configure
             ):
                 if not fail_in_cleanup:
                     raise failure
@@ -190,15 +198,16 @@ async def test_unhashable_provider_uses_own_module_settings() -> None:
     provider = Provider(2)
 
     @action
-    class Actions:
+    class ActionsService:
+        @action
         async def read(self, value: int = Depends(provider)) -> int:
             return value
 
     class Public(Facade):
-        actions: Actions
+        actions: ActionsService
 
         def __init__(self) -> None:
-            self.actions = Actions()
+            self.actions = ActionsService()
 
     async def run(value: int) -> int:
         async with Module(Public, OwnSettings(value=value)) as facade:

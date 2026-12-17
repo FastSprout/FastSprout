@@ -33,8 +33,8 @@ checks facade exports and detectable action re-exports.
 The public namespace and facade class live together in `facade/__init__.py`.
 
 Import `module` from `{{ package_name }}.module` and use `async with module as
-facade` for local activation{% if has_actions %} after supplying settings with
-`Module(module.facade, {{ class_name }}Settings(), configure=module.configure)`{% endif %}.
+facade` for local activation. Settings are loaded from the environment when
+the module starts.
 For a composed application, include the declaration in an adapter and run
 `await Boot(adapter).run()`. Boot finds installed module dependencies through
 package metadata and their FastSprout entry points.

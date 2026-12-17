@@ -3,22 +3,23 @@ Undefined keeps defaults; a schema class overrides them; None disables CRUD.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
 from fastsprout.core import (
+    UUID,
     BaseSchema,
     Field,
     ReadField,
     Undefined,
+    uuid4,
 )
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -26,14 +27,14 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int] = Field(default=100)
 
 
-class HeroCreate(BaseSchema):
+class HeroCreateSchema(BaseSchema):
     name: Field[str]
     power: Field[int] = Field(default=20)
 
 
-default = DataS(Hero, create=Undefined)
-custom = DataS(Hero, create=HeroCreate)
-catalog = DataS(Hero, create=None, update=None, patch=None)
+default = DataS(HeroEntity, create=Undefined)
+custom = DataS(HeroEntity, create=HeroCreateSchema)
+catalog = DataS(HeroEntity, create=None, update=None, patch=None)
 
 
 async def main() -> None:
@@ -41,7 +42,7 @@ async def main() -> None:
         batman = await default.create(default.create_schema(name="Batman"))
         print("Entity schema:", batman.name, batman.power)
 
-        robin = await custom.create(HeroCreate(name="Robin"))
+        robin = await custom.create(HeroCreateSchema(name="Robin"))
         print("Custom schema:", robin.name, robin.power)
 
         print("Create enabled:", "create" in catalog.operations)

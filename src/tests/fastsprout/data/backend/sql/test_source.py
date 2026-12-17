@@ -1,7 +1,6 @@
-from typing import Any
-
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import Select
 from sqlmodel import Field as SQLField
 
 from fastsprout.core import FastSproutError, Field, ReadField
@@ -17,7 +16,7 @@ class CRM(SQLSignpost): ...
 class ERP(SQLSignpost): ...
 
 
-class CRMModel(SQLEntity[int, CRM], table=False):
+class CRMModelEntity(SQLEntity[int, CRM], table=False):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
 
@@ -26,7 +25,7 @@ class TestSQLSource:
     @when("the source type anchor is called as a runtime factory")
     def source_factory(self) -> TypeError | None:
         try:
-            CRMModel.__sql_source__()
+            CRMModelEntity.__sql_source__()
         except TypeError as error:
             return error
         return None
@@ -45,16 +44,16 @@ class TestSQLSource:
     def bound_candidate(
         self, crm: CRM, source_type: type[SQLSignpost]
     ) -> tuple[SQLSignpost, SQLSource, TypeError | None]:
-        class Bound(CRMModel, table=False):
+        class BoundEntity(CRMModelEntity, table=False):
             __signpost__ = crm
 
         candidate = source_type(crm.factory)
         failure = None
         try:
-            candidate.bind(Bound)
+            candidate.bind(BoundEntity)
         except TypeError as error:
             failure = error
-        return candidate, Bound.__signpost__, failure
+        return candidate, BoundEntity.__signpost__, failure
 
     @pytest.mark.parametrize("source_type", [CRM, ERP, SQLSignpost])
     @then("source binding validates before replacing class metadata")
@@ -76,24 +75,26 @@ class TestSQLSource:
     @when("a scoped subclass is mapped and persisted through its bound source")
     async def inherited_entity(
         self, crm: CRM, sql_session: AsyncSession
-    ) -> type[CRMModel]:
-        class ScopedHero(CRMModel): ...
+    ) -> type[CRMModelEntity]:
+        class ScopedHeroEntity(CRMModelEntity): ...
 
-        crm.bind(ScopedHero)
+        crm.bind(ScopedHeroEntity)
         await sql_session.run_sync(
-            lambda session: ScopedHero.__table__.create(session.connection())
+            lambda session: ScopedHeroEntity.__table__.create(
+                session.connection()
+            )
         )
         async with DataR() as datar:
-            await datar.ability(ScopedHero).create(
-                ScopedHero(id=1, name="Batman")
+            await datar.ability(ScopedHeroEntity).create(
+                ScopedHeroEntity(id=1, name="Batman")
             )
-        return ScopedHero
+        return ScopedHeroEntity
 
     @then("a scoped entity keeps its source through inherited query execution")
     async def test_inherited_source(
         self,
         crm: CRM,
-        inherited_entity: type[CRMModel],
+        inherited_entity: type[CRMModelEntity],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         entity = inherited_entity
@@ -113,7 +114,9 @@ class TestSQLSource:
         pinned = SQLQuery(entity, source=crm)
         assert pinned.build().column_descriptions[0]["entity"] is entity
         monkeypatch.setattr(entity, "__signpost__", CRM(crm.factory))
-        assert query.build().column_descriptions[0]["entity"] is entity
+        statement = query.build()
+        assert isinstance(statement, Select)
+        assert statement.column_descriptions[0]["entity"] is entity
         with pytest.raises(TypeError, match="their declared signpost"):
             pinned.build()
         monkeypatch.setattr(entity, "__signpost__", ERP(crm.factory))
@@ -124,15 +127,15 @@ class TestSQLSource:
 
     @when("scoped and legacy source declarations are used in queries")
     def direct_sources(self, crm: CRM) -> tuple[tuple[SQLSource, bool], ...]:
-        class DirectScoped(SQLEntity[int, CRM], table=False):
+        class DirectScopedEntity(SQLEntity[int, CRM], table=False):
             __signpost__ = crm
 
-        class AnyScoped(SQLEntity[int, Any], table=False):
+        class DefaultScopedEntity(SQLEntity[int], table=False):
             __signpost__ = crm
 
         return tuple(
             (entity.__signpost__, SQLQuery(entity).entity is entity)
-            for entity in (DirectScoped, AnyScoped)
+            for entity in (DirectScopedEntity, DefaultScopedEntity)
         )
 
     @then("direct source declarations retain the existing query constructor")
@@ -152,14 +155,14 @@ class TestSQLSource:
         failures: list[TypeError] = []
         try:
 
-            class InvalidScoped(CRMModel):
+            class InvalidScopedEntity(CRMModelEntity):
                 __signpost__ = source
         except TypeError as error:
             failures.append(error)
 
         try:
 
-            class InvalidDirect(SQLEntity[int, CRM]):
+            class InvalidDirectEntity(SQLEntity[int, CRM]):
                 __signpost__ = source
         except TypeError as error:
             failures.append(error)

@@ -21,6 +21,7 @@ class WithoutFastAPI(MetaPathFinder):
 sys.meta_path.insert(0, WithoutFastAPI())
 
 from fastsprout.core import Depends, inject_depends
+from fastsprout.core.depends.marker import FastSproutDepends
 
 def provider() -> int:
     return 42
@@ -37,6 +38,7 @@ print(sync(), asyncio.run(asynchronous()))
 print(repr(Depends(provider, use_cache=False)))
 print(repr(Depends()))
 print(repr(Depends(partial(provider))))
+print(isinstance(Depends(), FastSproutDepends))
 """
 
     @when("sync and async dependencies use the fallback marker")
@@ -61,4 +63,5 @@ print(repr(Depends(partial(provider))))
             "DependsClass(provider, use_cache=False)",
             "DependsClass(NoneType)",
             "DependsClass(partial)",
+            "True",
         ]

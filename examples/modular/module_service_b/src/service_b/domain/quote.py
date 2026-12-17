@@ -1,7 +1,6 @@
 """Accept a quote only within the customer's budget and the module policy."""
 
-from decimal import Decimal
-from enum import StrEnum
+from fastsprout.core import Decimal, StrEnum
 
 __all__ = ["QuoteRejected", "QuoteRejectionReason", "validate_budget"]
 

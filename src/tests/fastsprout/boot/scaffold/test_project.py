@@ -85,7 +85,7 @@ class TestLayers:
                 "from decimal import Decimal\n"
                 "from example.facade import ExampleFacade, ExampleSettings, calculate_total\n"
                 "from example.module import module\n"
-                "assert module.settings is None\n"
+                "assert module.settings is ExampleSettings\n"
                 "settings = ExampleSettings(unit_price=Decimal('5.75'), max_quantity=4)\n"
                 "assert calculate_total(3, settings.unit_price, settings.max_quantity) == Decimal('17.25')\n"
                 "async def activate():\n"

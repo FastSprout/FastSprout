@@ -1,0 +1,20 @@
+from collections.abc import Sequence
+from typing import assert_type
+
+from fastsprout.interfaces.common import ModuleSelectionable
+
+
+class IntegerSelection:
+    @property
+    def modules(self) -> Sequence[int]:
+        return ()
+
+    def include(self, *modules: int) -> None:
+        pass
+
+
+selection: ModuleSelectionable[int] = IntegerSelection()
+assert_type(selection.modules, Sequence[int])
+selection.include(1, 2)
+selection.include("invalid")  # error: reportArgumentType; mypy: arg-type
+wrong: ModuleSelectionable[str] = IntegerSelection()  # error: reportAssignmentType; mypy: assignment

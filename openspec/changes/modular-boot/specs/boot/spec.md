@@ -9,24 +9,35 @@ Define explicit adapter composition, shared module activation, and ownership of 
 ### Requirement: Explicit adapter module selection
 Each adapter SHALL accept `include(*modules)` to select the modules it exposes. One call SHALL accept individual declarations or an unpacked collection containing different module types. Selection SHALL remain passive and SHALL NOT select modules for other adapters.
 
-#### Scenario: Web exposes two modules while MCP exposes one
-- **WHEN** web includes an unpacked collection of catalog and orders modules and MCP includes only catalog
-- **THEN** web exposes the declared REST capabilities of both modules and MCP exposes only catalog's declared MCP capabilities
+#### Scenario: A shared selection contract does not depend on Modular
+- **WHEN** an interface implements the common selection protocol
+- **THEN** it can declare the type it selects without importing Modular into Common
+- **AND** Boot's adapter contract retains its typed module selection
+- **AND** runtime inspection resolves the concrete module type for Common, Boot, and REST selections
+
+#### Scenario: REST exposes two modules while MCP exposes one
+- **WHEN** REST includes an unpacked collection of catalog and orders modules and MCP includes only catalog
+- **THEN** REST exposes the declared HTTP capabilities of both modules and MCP exposes only catalog's declared MCP capabilities
 - **AND** registration creates no settings, services, connections, or servers
 
 ### Requirement: Explicit Boot adapter composition
-Boot SHALL accept its application adapters through `Boot(*adapters)` and expose `await boot.run()` as its sole lifecycle entry point. Adapter execution SHALL be asynchronous and support structurally compatible implementations without a mandatory framework base class or closed transport list.
+Boot SHALL accept its application adapters through `Boot(*adapters)` and expose `await boot.run()` for adapter-owned run loops. Adapter execution SHALL be asynchronous and support structurally compatible implementations without a mandatory framework base class or closed transport list.
 
 #### Scenario: Compose application interfaces before running
-- **WHEN** a consumer constructs Boot with web, MCP, and events adapters and then awaits run without arguments
+- **WHEN** a consumer constructs Boot with adapters that own their run loops and awaits run without arguments
 - **THEN** Boot runs the selected interfaces on one module runtime
 - **AND** the consumer needs no coordinating coroutine or hand-written action forwarding handlers
+
+#### Scenario: An external ASGI server owns the REST run loop
+- **WHEN** a Gunicorn ASGI worker starts the app returned by `api.asgi(Boot(api))`
+- **THEN** the FastAPI lifespan uses Boot to activate that worker's selected modules and register their bound REST actions
+- **AND** lifespan shutdown closes those modules without starting another HTTP server
 
 ### Requirement: Shared activation across adapters
 Boot SHALL collect the modules selected by its adapters and activate each shared module once per Boot run. Adapter selection SHALL NOT create separate module settings, DI ownership, or resource lifetimes. Dependency and invocation scopes SHALL retain their existing isolation rules.
 
 #### Scenario: Three adapters select the same module
-- **WHEN** web, MCP, and events include the same catalog module
+- **WHEN** REST, MCP, and events adapters include the same catalog module and run in the same Boot composition
 - **THEN** catalog starts once and all three interfaces use that activation
 - **AND** independent incoming calls retain isolated invocation context and scoped dependencies
 - **AND** catalog resources close once after the adapters stop
@@ -43,10 +54,10 @@ Module inclusion SHALL occur through adapters. Boot SHALL collect their selectio
 Modules required only by a selected module's configured dependencies SHALL participate in dependency resolution and activation without a separate Boot inclusion API. Resolving a dependency SHALL NOT automatically expose its capabilities through the calling module's adapters.
 
 #### Scenario: An included module requires an internal local module
-- **WHEN** web includes orders and the configured local orders provider requires catalog, which web has not selected
+- **WHEN** REST includes orders and the configured local orders provider requires catalog, which REST has not selected
 - **THEN** Boot resolves and activates the required local catalog provider as a dependency
 - **AND** catalog is available through the active host while the adapter's selection still contains only orders
-- **AND** web does not publish catalog capabilities merely because orders depends on them
+- **AND** REST does not publish catalog capabilities merely because orders depends on them
 
 #### Scenario: A dependency marker is inactive for the current host
 - **WHEN** installed metadata lists a known module behind a marker that did not contribute a dependency to the active graph
@@ -93,7 +104,7 @@ Module construction and adapter inclusion SHALL NOT instantiate settings, servic
 - **AND** selection does not create resources or start services
 
 ### Requirement: Minimal host access
-The adapter-facing `Hostable` SHALL expose read-only activity and `get[F: Facadeable](type[F]) -> F`, without startup or shutdown methods. Retrieving an unavailable facade or accessing a closed host SHALL raise RuntimeError.
+For custom local composition callbacks, `Hostable` SHALL expose read-only activity and `get[F: Facadeable](type[F]) -> F`, without startup or shutdown methods. Retrieving an unavailable facade or accessing a closed host SHALL raise RuntimeError.
 
 #### Scenario: Adapter retrieves its concrete facade type
 - **WHEN** an adapter requests a registered facade from its active host
@@ -267,3 +278,44 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 - **THEN** `Hostable.active` reports that the host can provide its facades
 - **AND** readiness ends before module cleanup begins
 - **AND** `Boot.run()` waits for module cleanup before returning or propagating a failure
+
+### Requirement: One Boot entry point starts selected modules and interfaces
+Boot SHALL provide a Typer CLI for selecting an execution mode and starting the application's interfaces under one Boot. The application SHALL declare its modules in Python code instead of requiring a module list in CLI arguments. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without requiring an application-specific FastAPI entrypoint. The application declaration and mode syntax are not yet fixed.
+
+#### Scenario: Business code receives only module settings
+- **WHEN** Boot loads settings for an execution mode and activates a module
+- **THEN** the module's business code receives its own settings through the module's dependencies
+- **AND** it does not depend on the execution mode or its settings
+
+#### Scenario: Run installed modules as a monolith
+- **WHEN** the application declares modules A and B and the user selects REST mode
+- **THEN** Boot loads their declarations, resolves installed dependencies and activates each module once per Boot activation
+- **AND** REST exposes eligible public facade actions and starts the server without an application-specific forwarding app
+- **AND** module code does not need to know the selected interface or command
+
+#### Scenario: Run multiple interfaces together
+- **WHEN** supported interfaces select the same module in one Boot
+- **THEN** they share its activation and receive the appropriate capabilities
+- **AND** Boot coordinates their execution and shutdown
+
+#### Scenario: Run a single module in another process
+- **WHEN** the application declaration for a separate process contains only A
+- **THEN** the same declaration and facade can run without changing A's business code
+- **AND** this does not claim that cross-process B-to-A calls are already implemented
+
+#### Scenario: Run startup and shutdown with server workers
+- **WHEN** the REST server starts and stops its workers
+- **THEN** each worker opens and closes its own module activation and application lifespan
+- **AND** FastAPI-native startup and shutdown hooks remain usable
+- **AND** work required exactly once before all workers has a separate explicit execution point
+
+### Requirement: Installed module distribution metadata
+Boot SHALL retain the installed distribution metadata associated with each module facade. Inline modules without an installed distribution SHALL have no distribution metadata.
+
+#### Scenario: An installed module is discovered
+- **WHEN** Boot discovers an installed module facade
+- **THEN** its distribution metadata is available to module composition
+
+#### Scenario: A local module has no installed distribution
+- **WHEN** Boot discovers an inline module without an installed entry point
+- **THEN** the module has no distribution metadata

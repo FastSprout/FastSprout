@@ -9,32 +9,32 @@ from fastsprout.core import BaseSchema
 from fastsprout.core.action import NullableActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     name: str
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-async def find(request: DocumentRequest) -> Document | None:
+async def find(request: DocumentRequestSchema) -> DocumentSchema | None:
     if request.name == "guide":
-        return Document(content="FastSprout")
+        return DocumentSchema(content="FastSprout")
     return None
 
 
-async def render(document: Document) -> Document:
-    return Document(content=document.content.upper())
+async def render(document: DocumentSchema) -> DocumentSchema:
+    return DocumentSchema(content=document.content.upper())
 
 
-nullable: NullableActionable[DocumentRequest, Document] = find
+nullable: NullableActionable[DocumentRequestSchema, DocumentSchema] = find
 lookup = Workflow(nullable).then(render)
 
 
 async def main() -> None:
     for name in ("guide", "missing"):
         print("Looking up:", name)
-        async for document in lookup(DocumentRequest(name=name)):
+        async for document in lookup(DocumentRequestSchema(name=name)):
             print(document)
 
 

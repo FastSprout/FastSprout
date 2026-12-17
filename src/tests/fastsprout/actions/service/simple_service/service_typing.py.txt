@@ -1,19 +1,31 @@
 from typing import Literal, assert_type
 
 from fastsprout.actions import Service, action
-from fastsprout.core import Depends
+from fastsprout.core import BaseSchema, Depends
 from fastsprout.core.depends import DependsClass
 
 
+class ContentSchema(BaseSchema):
+    text: str
+
+
+class OperationSchema(BaseSchema):
+    operation: Literal["create", "delete"]
+
+
+class AccessSchema(BaseSchema):
+    allowed: bool
+
+
 @action
-async def render(content: str) -> str:
+async def render(content: ContentSchema) -> ContentSchema:
     return content
 
 
 class Checks(Service):
     @action
-    async def access(self, operation: Literal["create", "delete"]) -> bool:
-        return operation == "create"
+    async def access(self, request: OperationSchema) -> AccessSchema:
+        return AccessSchema(allowed=request.operation == "create")
 
     render = render
 
@@ -30,11 +42,11 @@ Depends(checks.access)
 
 
 async def usage() -> None:
-    assert_type(await Checks.access("create"), bool)
-    assert_type(await checks.access("delete"), bool)
-    assert_type(await InheritedChecks.access("create"), bool)
-    assert_type(await Checks.render("Invoice"), str)
-    assert_type(await checks.render("Invoice"), str)
+    assert_type(await Checks.access(OperationSchema(operation="create")), AccessSchema)
+    assert_type(await checks.access(OperationSchema(operation="delete")), AccessSchema)
+    assert_type(await InheritedChecks.access(OperationSchema(operation="create")), AccessSchema)
+    assert_type(await Checks.render(ContentSchema(text="Invoice")), ContentSchema)
+    assert_type(await checks.render(ContentSchema(text="Invoice")), ContentSchema)
     await Checks.access("read")  # error: reportArgumentType; mypy: arg-type
     await checks.access(1)  # error: reportArgumentType; mypy: arg-type
     await checks.render(1)  # error: reportArgumentType; mypy: arg-type

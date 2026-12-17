@@ -3,17 +3,16 @@ Bulk upserts consume iterable inputs in chunks and return the configured read DT
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadDTO, ReadField
+from fastsprout.core import UUID, Field, ReadDTO, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -21,29 +20,29 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-class HeroRead(ReadDTO, Hero): ...
+class HeroRead(ReadDTO, HeroEntity): ...
 
 
-heroes = DataS(Hero, read=HeroRead, chunk_size=2)
+heroes = DataS(HeroEntity, read=HeroRead, chunk_size=2)
 
 
 async def main() -> None:
     async with database():
         async with DataR() as datar:
             created = await heroes.upsert(
-                Hero(name="Batman", power=80), datar=datar
+                HeroEntity(name="Batman", power=80), datar=datar
             )
             print("Inserted:", created.name, created.power)
             updated = await heroes.upsert(
-                Hero(id=created.id, name="Batman", power=90), datar=datar
+                HeroEntity(id=created.id, name="Batman", power=90), datar=datar
             )
             print("Updated:", updated.name, updated.power)
             inputs = (
                 hero
                 for hero in (
-                    Hero(name="Robin", power=50),
-                    Hero(id=created.id, name="Batman", power=100),
-                    Hero(name="Batgirl", power=70),
+                    HeroEntity(name="Robin", power=50),
+                    HeroEntity(id=created.id, name="Batman", power=100),
+                    HeroEntity(name="Batgirl", power=70),
                 )
             )
             async for hero in heroes.bulk_upsert(inputs, datar=datar):

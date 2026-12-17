@@ -7,10 +7,10 @@ from fastsprout.data.backend.sql import SQLEntity, SQLSignpost
 class CRM(SQLSignpost): ...
 
 
-class ContextRecord(SQLEntity[int]):
+class ContextRecordEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str] = SQLField(max_length=100)
 
 
-class CRMRecord(SQLEntity[int, CRM]):
+class CRMRecordEntity(SQLEntity[int, CRM]):
     id: ReadField[int] = SQLField(primary_key=True)

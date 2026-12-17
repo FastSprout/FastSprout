@@ -7,7 +7,7 @@ Define installable module boundaries and typed public APIs that remain usable in
 ## ADDED Requirements
 
 ### Requirement: Declarative module identity
-A shared module declaration SHALL identify its facade and own an optional settings instance while retaining their concrete types. Construction and imports SHALL remain free of implicit settings construction and service startup. Facade identity SHALL use its class; package name and version SHALL come from distribution metadata.
+A shared module declaration SHALL own its optional settings and MAY expose a facade for use by other modules. Construction and imports SHALL remain free of implicit settings construction and service startup. A facade's identity SHALL use its class; package name and version SHALL come from distribution metadata. A module without a facade SHALL still support its own interface-declared actions.
 
 #### Scenario: Inspect a declaration without activation
 - **WHEN** a consumer reads a module declaration's facade, optional settings, or help
@@ -29,7 +29,7 @@ Module SHALL accept Module(Facade, settings) with settings: S | None = None and 
 
 #### Scenario: An example runs one module directly
 - **WHEN** the standalone example opens its module with explicit settings
-- **THEN** the native facade action receives the settings without a Boot adapter or a separate operation binding
+- **THEN** the native action exposed through the facade receives the settings without a Boot adapter or a separate operation binding
 - **AND** the example runs with just the Modular extra
 
 ### Requirement: Module-owned native provider configuration
@@ -42,6 +42,17 @@ Module and Moduleable SHALL expose an optional configure(injector: DependencyInj
 
 ### Requirement: Public capabilities retain native types
 A facade SHALL expose selected native action groups, data services, and individual use cases together with their public domain types. Public action and group fields SHALL be declared in the facade's type annotations, or in the return annotation of a read-only property. It SHALL preserve arguments and results without requiring each group method to be redeclared as a facade operation.
+
+#### Scenario: An action is implemented as a facade method
+- **WHEN** a facade declares a business action as its own method
+- **THEN** module activation rejects the facade with a FastSprout error
+- **AND** the module boundary linter reports statically detectable cases
+- **AND** a separately implemented action exposed as a facade field remains valid
+
+#### Scenario: Resolve a declared facade field
+- **WHEN** a facade declares a public dependency field with a type annotation, with or without `Depends()`
+- **THEN** module activation resolves the field using the module's injector and settings
+- **AND** an existing field value is preserved
 
 #### Scenario: Consumer uses a group and a use case
 - **WHEN** a consumer calls a public service method and a public use case with their declared schemas
@@ -132,6 +143,11 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **THEN** the framework rejects the re-export and identifies the group's member
 - **AND** callers can still use the original action through the owning module's facade
 
+#### Scenario: An unannotated facade field aliases a foreign action
+- **WHEN** a facade exposes another module's owned action as an unannotated public class field
+- **THEN** activation rejects the re-export and identifies the field
+- **AND** the original action remains available through its owning facade
+
 #### Scenario: An action group stores a foreign capability in a public slot
 - **WHEN** an action group stores a foreign bound action or already-owned group in a public field, including a Python slot
 - **THEN** activation rejects the re-export without evaluating property getters or changing the foreign capability's owner
@@ -173,9 +189,9 @@ Public module and facade protocols SHALL support compatible implementations with
 - **WHEN** a caller requests help from a facade whose defining namespace is not loaded
 - **THEN** help documents the class without importing the namespace
 
-#### Scenario: An action method satisfies a public protocol
-- **WHEN** a facade implements a public protocol method with `@action`
-- **THEN** mypy and basedpyright accept the facade as an implementation of that protocol
+#### Scenario: A facade exposes a typed action group
+- **WHEN** a facade exposes a separately implemented action group through a public protocol
+- **THEN** mypy and basedpyright check consumers against that protocol
 
 ### Requirement: Explicit facade exports define dependency access
 Module consumers SHALL use only explicitly exported contracts, schemas, constants, enums, events, services, actions, errors, and utilities. The boundary SHALL also apply in TYPE_CHECKING and SHALL be enforceable for flat files and nested packages with source-location diagnostics.
@@ -271,3 +287,22 @@ A module's complete source and distribution SHALL remain unchanged when moving f
 - **WHEN** the same module artifact is run locally and then in a separate process before 1.0.0
 - **THEN** the actual B -> A business flow succeeds with unchanged business code
 - **AND** public input, result, error, and context behavior remain compatible
+
+### Requirement: Module-owned settings are available to module capabilities
+A module SHALL own its settings independently of deployment mode, Boot CLI, and interface selection. `Module(Facade, Settings)` SHALL construct the settings class at each activation, and `Module(Facade, settings)` SHALL use the supplied instance. Required fields SHALL be validated at activation.
+
+#### Scenario: An action and services access the same module settings
+- **WHEN** an active module exposes an action, a Service and a CRUD DataS that request its settings through the existing dependency mechanism
+- **THEN** each receives the settings belonging to that module activation without deployment-specific code or per-method settings plumbing
+- **AND** an explicit settings instance supplied for a test takes precedence over default construction
+
+#### Scenario: Required settings are missing
+- **WHEN** a module's settings require values that are unavailable at activation
+- **THEN** activation fails with a useful validation error instead of silently constructing invalid settings
+- **AND** the error identifies invalid fields and their validation codes without including input values
+- **AND** importing or inspecting its declaration does not require the values
+
+#### Scenario: The deployment topology changes
+- **WHEN** the same module is selected in a modular monolith or deployed separately
+- **THEN** its business code and facade contract do not need deployment-mode branches
+- **AND** remote communication requires a separately implemented provider and is not implied by selecting a module

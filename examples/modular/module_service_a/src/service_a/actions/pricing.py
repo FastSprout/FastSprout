@@ -8,14 +8,15 @@ from ..contracts.pricing import Price, PriceRequest
 from ..domain.pricing import calculate_total
 from ..settings import ServiceASettings
 
-__all__ = ["Pricing"]
+__all__ = ["PricingService"]
 
 configuration: ServiceASettings = Depends()
 invocation_context: InvocationID = Context()
 
 
 @action
-class Pricing:
+class PricingService:
+    @action
     async def calculate(
         self,
         request: PriceRequest,

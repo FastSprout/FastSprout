@@ -1,15 +1,14 @@
 """Verify shared activation with the installed provider and two adapters."""
 
 import asyncio
-from decimal import Decimal
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.core import Context
+from fastsprout.core import Context, Decimal
 from service_a.facade import ServiceAFacade
 
 from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade
-from tests.service_b.conftest import RunServiceB
+from tests.service_b.conftest import QuoteInvocationSchema, RunServiceB
 
 
 async def test_two_adapters_share_modules_but_not_request_context(
@@ -20,32 +19,31 @@ async def test_two_adapters_share_modules_but_not_request_context(
     first_finished = asyncio.Event()
     invocation_ids: list[InvocationID] = []
 
-    def request_id(label: str) -> InvocationID:
-        return InvocationID(label)
+    def request_id(call: QuoteInvocationSchema) -> InvocationID:
+        return InvocationID(call.label)
 
     @action
     async def quote(
-        facade: ServiceBFacade,
-        label: str,
+        call: QuoteInvocationSchema,
         invocation_id: InvocationID = Context(request_id),
     ) -> None:
         await both_running.wait()
-        result = await facade.prepare_quote(
+        result = await call.facade.prepare_quote(
             QuoteRequest(quantity=3, budget=Decimal("40"))
         )
         assert result.price.total == Decimal("21.75")
         assert (
             result.price.invocation_id is result.invocation_id is invocation_id
         )
-        assert invocation_id == label
+        assert invocation_id == call.label
         invocation_ids.append(invocation_id)
 
     async def check_first(facade: ServiceBFacade) -> None:
-        await quote(facade, "first")
+        await quote(QuoteInvocationSchema(facade, "first"))
         first_finished.set()
 
     async def check_second(facade: ServiceBFacade) -> None:
-        await quote(facade, "second")
+        await quote(QuoteInvocationSchema(facade, "second"))
         await first_finished.wait()
         await asyncio.sleep(0)
         assert second.host.active

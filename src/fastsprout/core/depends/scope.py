@@ -15,7 +15,7 @@ from contextlib import (
     contextmanager,
 )
 from contextvars import ContextVar
-from typing import Any
+from typing import cast
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
@@ -29,7 +29,7 @@ from .resource_tracking import (
     resource_used,
     uses_resource,
 )
-from .stream_worker import isolate_stream
+from .stream.worker import isolate_stream
 
 __all__ = [
     "InvocationResources",
@@ -44,12 +44,13 @@ __all__ = [
     "parent_cache",
     "resolve_sync_yield",
     "resolve_yield",
+    "separate_cache",
     "separate_invocations",
     "shared_cache",
     "stream_invocation_scope",
 ]
 
-type DependencyCache = dict[object, Any]
+type DependencyCache = dict[object, object]
 
 
 dependency_resources: ContextVar[AsyncExitStack | None] = ContextVar(
@@ -177,7 +178,7 @@ async def async_invocation_scope() -> AsyncIterator[DependencyCache]:
             dependency_resources.reset(token)
 
 
-class InvocationCache(dict[object, Any]):
+class InvocationCache(dict[object, object]):
     active = True
 
     def __init__(self, parent: DependencyCache | None) -> None:
@@ -191,16 +192,24 @@ dependency_cache: ContextVar[DependencyCache | None] = ContextVar(
 
 
 @contextmanager
-def separate_invocations() -> Iterator[None]:
-    cache_token = dependency_cache.set(None)
-    resources_token = dependency_resources.set(None)
-    tracking_token = resource_use.set(None)
+def separate_cache() -> Iterator[None]:
+    token = dependency_cache.set(None)
     try:
         yield
     finally:
-        resource_use.reset(tracking_token)
-        dependency_resources.reset(resources_token)
-        dependency_cache.reset(cache_token)
+        dependency_cache.reset(token)
+
+
+@contextmanager
+def separate_invocations() -> Iterator[None]:
+    with separate_cache():
+        resources_token = dependency_resources.set(None)
+        tracking_token = resource_use.set(None)
+        try:
+            yield
+        finally:
+            resource_use.reset(tracking_token)
+            dependency_resources.reset(resources_token)
 
 
 @contextmanager
@@ -263,7 +272,9 @@ def cache_owner(cache: DependencyCache, key: object) -> DependencyCache:
 
 
 def context_values(cache: DependencyCache) -> dict[type[Schema], Schema]:
-    return cache.setdefault(context_values, {})
+    return cast(
+        dict[type[Schema], Schema], cache.setdefault(context_values, {})
+    )
 
 
 @asynccontextmanager

@@ -11,20 +11,24 @@ The CTE, join, extra condition, ordering and limit all execute in SQL.
 
 import asyncio
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Field as SQLField
-
 from fastsprout.core import Field, ReadField
-from fastsprout.data import DataR
-from fastsprout.data.backend.sql import SQLEntity, SQLQuery, SQLSignpost
+from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import (
+    SQLEntity,
+    SQLField,
+    SQLQuery,
+    SQLSignpost,
+    async_sessionmaker,
+    create_async_engine,
+    select,
+)
 
 engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 factory = async_sessionmaker(engine, expire_on_commit=False)
 backend = SQLSignpost(factory)
 
 
-class Customer(SQLEntity[int]):
+class CustomerEntity(SQLEntity[int]):
     __signpost__ = backend
 
     id: ReadField[int] = SQLField(primary_key=True)
@@ -32,7 +36,7 @@ class Customer(SQLEntity[int]):
     active: Field[bool] = Field(default=True)
 
 
-class Order(SQLEntity[int]):
+class OrderEntity(SQLEntity[int]):
     __signpost__ = backend
 
     id: ReadField[int] = SQLField(primary_key=True)
@@ -44,45 +48,47 @@ class Order(SQLEntity[int]):
 async def main() -> None:
     try:
         async with engine.begin() as connection:
-            for entity in (Customer, Order):
+            for entity in (CustomerEntity, OrderEntity):
                 await connection.run_sync(entity.__table__.create)
         async with factory() as session:
             session.add_all(
                 [
-                    Customer(id=1, name="Ada"),
-                    Customer(id=2, name="Grace"),
-                    Customer(id=3, name="Linus", active=False),
-                    Customer(id=4, name="Margaret"),
-                    Order(id=1, customer_id=1, amount=80),
-                    Order(id=2, customer_id=1, amount=70),
-                    Order(id=3, customer_id=2, amount=200),
-                    Order(id=4, customer_id=2, amount=100, paid=False),
-                    Order(id=5, customer_id=3, amount=150),
-                    Order(id=6, customer_id=3, amount=150),
-                    Order(id=7, customer_id=4, amount=60),
-                    Order(id=8, customer_id=4, amount=60),
+                    CustomerEntity(id=1, name="Ada"),
+                    CustomerEntity(id=2, name="Grace"),
+                    CustomerEntity(id=3, name="Linus", active=False),
+                    CustomerEntity(id=4, name="Margaret"),
+                    OrderEntity(id=1, customer_id=1, amount=80),
+                    OrderEntity(id=2, customer_id=1, amount=70),
+                    OrderEntity(id=3, customer_id=2, amount=200),
+                    OrderEntity(id=4, customer_id=2, amount=100, paid=False),
+                    OrderEntity(id=5, customer_id=3, amount=150),
+                    OrderEntity(id=6, customer_id=3, amount=150),
+                    OrderEntity(id=7, customer_id=4, amount=60),
+                    OrderEntity(id=8, customer_id=4, amount=60),
                 ]
             )
             await session.commit()
 
         paid_orders = (
             select(
-                Order.customer_id.orm.label("customer_id"),
-                func.sum(Order.amount.orm).label("total"),
+                OrderEntity.customer_id.orm.label("customer_id"),
+                sql.sum(OrderEntity.amount.orm).label("total"),
             )
-            .where(Order.paid.orm.is_(True))
-            .group_by(Order.customer_id.orm)
-            .having(func.count() >= 2, func.sum(Order.amount.orm) >= 100)
+            .where(OrderEntity.paid.orm.is_(True))
+            .group_by(OrderEntity.customer_id.orm)
+            .having(sql.count() >= 2, sql.sum(OrderEntity.amount.orm) >= 100)
             .cte("paid_orders")
         )
         statement = (
-            select(Customer)
-            .join(paid_orders, Customer.id.orm == paid_orders.c.customer_id)
-            .order_by(paid_orders.c.total.desc(), Customer.id.orm)
+            select(CustomerEntity)
+            .join(
+                paid_orders, CustomerEntity.id.orm == paid_orders.c.customer_id
+            )
+            .order_by(paid_orders.c.total.desc(), CustomerEntity.id.orm)
         )
         query = (
-            SQLQuery(Customer, statement=statement)
-            .where(Customer.active.eq(True))
+            SQLQuery(CustomerEntity, statement=statement)
+            .where(CustomerEntity.active.eq(True))
             .limit(1)
         )
 

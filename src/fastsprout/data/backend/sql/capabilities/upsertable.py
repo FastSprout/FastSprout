@@ -1,5 +1,4 @@
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -7,7 +6,7 @@ from sqlalchemy.orm import Mapped, class_mapper
 
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.helpers import get_primary_key
 from fastsprout.data.capabilities.protocols import Upsertable
 from fastsprout.data.events import CreateEvent, UpdateEvent
@@ -17,7 +16,7 @@ from fastsprout.data.utils.collect import collect
 __all__ = ["SQLUpsertable"]
 
 
-class SQLUpsertable[E: SQLEntity[Any]](Upsertable[E], SQLDataBackend):
+class SQLUpsertable[E: SQLRecord](Upsertable[E], SQLDataBackend):
     async def upsert(self, entity: E, /) -> E:
         return (await self.bulk_upsert([entity]))[0]
 
@@ -35,7 +34,7 @@ class SQLUpsertable[E: SQLEntity[Any]](Upsertable[E], SQLDataBackend):
                 entity_cls = type(chunk[0])
                 mapper = class_mapper(entity_cls)
                 pk_keys = get_primary_key(entity_cls)
-                pk: Mapped[Any] = entity_cls.id.orm  # pyright: ignore[reportGeneralTypeIssues]
+                pk: Mapped[object] = entity_cls.id.orm  # pyright: ignore[reportGeneralTypeIssues]
                 built_q_id = (
                     select(pk)
                     .where(pk.in_(item.id for item in chunk))

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 from copy import copy
-from typing import Annotated, Generic, Protocol, Self, runtime_checkable
+from typing import Annotated, Final, Generic, Protocol, Self, runtime_checkable
 
 from annotated_types import Ge
 from typing_extensions import TypeVar
@@ -19,7 +19,7 @@ from .predicate import Expression, FieldPredicate
 __all__ = ["BaseQuery", "JoinedQueryable"]
 
 E = TypeVar("E", bound=Entitieable)
-StatementT = TypeVar("StatementT")
+StatementT = TypeVar("StatementT", covariant=True)
 # TypeVar defaults preserve two-parameter queries on Python 3.12.
 RowT = TypeVar("RowT", default=None)
 
@@ -34,7 +34,7 @@ class BaseQuery(ABC, Generic[E, StatementT, RowT]):
     Nand = Nand
 
     entity: type[E]
-    statement: StatementT | None = None
+    statement: Final[StatementT | None] = None
     limit_value: int | UndefinedType | None = Undefined
     offset_value: Annotated[int, Ge(0)] = 0
     conditions: tuple[Expression[E], ...] = ()

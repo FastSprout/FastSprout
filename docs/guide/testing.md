@@ -133,3 +133,11 @@ for native settings. Its public default image is
 remain available through the native Kafka API.
 
 See the [Kafka example](../learn/examples/testing/3-events/5-kafka.md).
+
+## REST
+
+Install `fastsprout[rest,testing]` to test a REST app without Gunicorn or a
+listening port. `TestRest(app)` runs the FastAPI lifespan and yields a native
+`httpx.AsyncClient`. It shuts down the module resources after the client closes.
+
+See the [REST pytest example](../learn/examples/testing/4-interfaces/1-rest.md).

@@ -1,0 +1,87 @@
+from collections.abc import AsyncIterator
+from typing import Annotated, assert_type
+from fastapi import Form
+from fastsprout.actions import action
+from fastsprout.core import Context, Schema
+from fastsprout.interfaces.common import Binding, Operation, declare, declare_action, operation
+from fastsprout.interfaces.rest import BackgroundTasks, WebSocket, rest
+from fastsprout.modular import Facade
+
+class Input(Schema): ...
+class Output(Schema): ...
+
+@rest.post("/greeting")
+async def greet(payload: Annotated[Input, Form()]) -> Output:
+    return Output()
+
+class Catalog(Facade):
+    greet = greet
+
+@action
+async def run(payload: Input) -> Output:
+    return Output()
+
+@action()
+async def trigger(output: Output = Context(Output)) -> Output:
+    return output
+
+@rest.query
+async def stream(payload: Input) -> AsyncIterator[Output]:
+    yield Output()
+
+@rest.websocket("/chat")
+async def chat(socket: WebSocket) -> None:
+    await socket.close()
+
+@rest.post("/schedule")
+async def schedule(payload: Input, background: BackgroundTasks) -> Output:
+    return Output()
+
+async def use(catalog: Catalog, socket: WebSocket, background: BackgroundTasks) -> None:
+    assert_type(await schedule(Input(), background), Output)
+    assert_type(await chat(socket), None)
+    assert_type(await catalog.greet(Input()), Output)
+    assert_type(await run(Input()), Output)
+    assert_type(await trigger(), Output)
+    assert_type(stream(Input()), AsyncIterator[Output])
+
+@rest.post("/invalid")  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+async def invalid_greeting(name: Annotated[str, Form(min_length=1)]) -> str:
+    return name
+
+
+@rest.query  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+def invalid_scalar_query(quantity: int) -> int:
+    return quantity
+
+@rest.query  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+async def invalid_scalar_stream(payload: Input) -> AsyncIterator[int]:
+    yield 1
+
+
+async def wrong(name: Annotated[str, Form(min_length=1)]) -> str:
+    return name
+
+async def wrong_payload(name: str) -> Output:
+    return Output()
+
+rest.post("/greeting")(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+rest.post("/greeting")(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+action(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+action(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+action()(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+action()(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+declare(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+declare(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+declare_action(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+declare_action(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+operation(Operation.QUERY)(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+operation(Operation.QUERY)(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+
+declare_action(greet, Binding())
+operation(Operation.QUERY)(greet)
+registered = rest.post("/run")(run)
+
+
+async def call_registered(payload: Input) -> None:
+    assert_type(await registered(payload), Output)

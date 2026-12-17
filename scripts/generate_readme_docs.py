@@ -1,4 +1,5 @@
 import ast
+import os
 import re
 from itertools import groupby
 from pathlib import Path
@@ -6,20 +7,22 @@ from pathlib import Path
 if __package__:
     from .docs_nav import (  # type: ignore[import-not-found]
         Navigation,
-        example_pages,
         example_parts,
+        example_sections,
         render_example_output,
         run_python_example,
         shared_name,
+        source_fence,
     )
 else:
     from docs_nav import (
         Navigation,
-        example_pages,
         example_parts,
+        example_sections,
         render_example_output,
         run_python_example,
         shared_name,
+        source_fence,
     )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +31,7 @@ LEARN_DIR = ROOT / "docs/learn/examples"
 
 README_BRAND = (
     "# FastSprout\n\n"
-    '<img src="https://raw.githubusercontent.com/FastSprout/fastsprout/development/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
+    '<img src="https://fastsprout.dev/dev/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
     "**Typed building blocks for Python backends.**\n\n"
 )
 DOCS_BRAND = (
@@ -43,7 +46,7 @@ project_readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if not project_readme.startswith(README_BRAND):
     raise ValueError("README.md brand header changed")
 home = project_readme[len(README_BRAND) :].replace(
-    "[Runnable examples](https://github.com/FastSprout/fastsprout/tree/development/examples)",
+    "[Runnable examples](https://fastsprout.dev/dev/learn/examples/)",
     "[Runnable examples](learn/examples/index.md)",
 )
 home = home.replace(
@@ -89,6 +92,22 @@ Run from the repository root with the events extra:
 uv run --extra events python {example}
 ```
 """,
+    "interfaces/rest": """Run the examples from the repository root. The HTTP examples use
+FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+The WebSocket example uses FastAPI's WebSocket test client.
+
+```bash
+uv run --extra rest --extra testing python {example}
+```
+
+To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP, start Gunicorn.
+
+```bash
+uv run --extra rest gunicorn -k asgi --asgi-lifespan on examples.interfaces.rest.03_requests.01_validate_request:app
+```
+
+Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
+""",
     "testing": """Pytest fixtures and tests declare typed BDD phases. Share cases
 through fixtures and base classes; property tests use Hypothesis. Database
 contexts prepare isolated tables and restore entity bindings. Run container
@@ -97,6 +116,12 @@ Run from the repository root:
 
 ```bash
 uv run --extra testing-data --extra testing-events pytest -p fastsprout.testing.core.plugin -o addopts= {example}
+```
+
+Run the REST example without a server or a container:
+
+```bash
+uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
 ```
 """,
 }
@@ -126,6 +151,11 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     number, title = parts[-1]
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
+    fence = source_fence(example)
+    setup = []
+    if layer == "interfaces/rest":
+        guide = Path(os.path.relpath(ROOT / "docs/guide/rest.md", page.parent))
+        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
     content = [
         f"# {number}. {title}",
         "",
@@ -133,11 +163,12 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
         description(example),
         "",
+        *setup,
         "## Source",
         "",
-        "```{.python}",
+        f"{fence}{{.python}}",
         f'--8<-- "{source}"',
-        "```",
+        fence,
         "",
         "## Result",
         "",
@@ -190,7 +221,7 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
     if layer != "actions":
         first_example = examples[0].relative_to(ROOT).as_posix()
         layer_readme = [
-            f"# {layer.upper()} Examples",
+            f"# {layer.rsplit('/', 1)[-1].upper()} Examples",
             "",
             layer_description.format(example=first_example).rstrip(),
             "",
@@ -243,11 +274,10 @@ for path, content in pages.items():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
 
-for layer in LAYER_DESCRIPTION:
-    if not generated[layer]:
-        continue
-    learn.extend((f"## {layer.title()}", ""))
-    learn.extend(index_links(example_pages(ROOT / "docs", layer)))
+generated_layers = (layer for layer in LAYER_DESCRIPTION if generated[layer])
+for label, items in example_sections(ROOT / "docs", generated_layers).items():
+    learn.extend((f"## {label}", ""))
+    learn.extend(index_links(items))
     learn.append("")
 
 if (LEARN_DIR / "modular/index.md").is_file():

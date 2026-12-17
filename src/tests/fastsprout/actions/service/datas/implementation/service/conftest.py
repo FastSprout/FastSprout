@@ -11,7 +11,7 @@ from fastsprout.testing.core import given
 from ...common import (
     MemoryAbility,
     MemoryQuery,
-    MemoryRecord,
+    MemoryRecordEntity,
 )
 from .common import engine
 
@@ -20,7 +20,9 @@ from .common import engine
 def memory_backend(monkeypatch: pytest.MonkeyPatch) -> MemoryAbility:
     backend = MemoryAbility()
 
-    def ability(datar: DataR, entity: type[MemoryRecord]) -> MemoryAbility:
+    def ability(
+        datar: DataR, entity: type[MemoryRecordEntity]
+    ) -> MemoryAbility:
         if entity is not backend.entity:
             raise TypeError("Ability must use the service entity")
         backend.contexts.append(datar)
@@ -28,7 +30,7 @@ def memory_backend(monkeypatch: pytest.MonkeyPatch) -> MemoryAbility:
 
     def stream(
         datar: DataR, query: MemoryQuery
-    ) -> AsyncEntityStreamable[MemoryRecord]:
+    ) -> AsyncEntityStreamable[MemoryRecordEntity]:
         return ability(datar, query.entity).stream(query)
 
     monkeypatch.setattr(DataR, "ability", ability)

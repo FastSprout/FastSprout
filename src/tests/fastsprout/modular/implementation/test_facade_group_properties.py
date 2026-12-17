@@ -7,16 +7,16 @@ import pytest
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade, Module
 
-from .test_native_group_settings import Pricing, Settings
+from .test_native_group_settings import PricingService, Settings
 
 
 class Catalog(Facade):
     def __init__(self) -> None:
-        self.cached_pricing = Pricing()
+        self.cached_pricing = PricingService()
         self.reads = 0
 
     @property
-    def pricing(self) -> Pricing:
+    def pricing(self) -> PricingService:
         self.reads += 1
         return self.cached_pricing
 
@@ -35,7 +35,7 @@ async def test_typed_property_keeps_module_settings_without_eager_read(
     async with Module(facade_type, Settings(label="catalog")) as catalog:
         assert catalog.reads == 0
         group = catalog.pricing
-        assert type(group) is Pricing
+        assert type(group) is PricingService
         assert catalog.reads == 1
         assert await group.price() == "catalog"
         assert group is catalog.pricing
@@ -51,7 +51,7 @@ async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
 
         class Reexport(Facade):
             @property
-            def pricing(self) -> Pricing:
+            def pricing(self) -> PricingService:
                 return owned
 
         async with Module(Reexport) as consumer:
@@ -66,8 +66,8 @@ async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
 async def test_typed_property_can_return_a_new_group_each_time() -> None:
     class Factory(Facade):
         @property
-        def pricing(self) -> Pricing:
-            return Pricing()
+        def pricing(self) -> PricingService:
+            return PricingService()
 
     async with Module(Factory, Settings(label="factory")) as facade:
         first, second = facade.pricing, facade.pricing

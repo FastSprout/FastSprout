@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import cast
 
 from fastsprout.core.depends.resolver import SchemaProvider
 from fastsprout.core.depends.resource_tracking import (
@@ -89,11 +89,11 @@ def resolving_context(annotation: type[Schema]) -> Iterator[None]:
         resolving_providers.reset(token)
 
 
-def Context(  # noqa: N802  # Context follows the public Depends marker naming.
-    provider: SchemaProvider | None = None,
-) -> Any:
+def Context[T: Schema](  # noqa: N802  # Context follows the public Depends marker naming.
+    provider: SchemaProvider[T] | None = None,
+) -> T:
     """Request a typed value from the current invocation or its provider."""
-    return ContextClass(provider)
+    return cast(T, ContextClass(provider))
 
 
 def require_context_scope[Cache](cache: Cache | None) -> Cache:
@@ -160,8 +160,11 @@ async def aresolve_context[T: Schema](
     if (value := cached_context(annotation)) is not None:
         return value
     cache = require_context_scope(current_dependency_cache())
-    lock: asyncio.Lock = shared_cache(cache).setdefault(
-        (aresolve_context, annotation), asyncio.Lock()
+    lock = cast(
+        asyncio.Lock,
+        shared_cache(cache).setdefault(
+            (aresolve_context, annotation), asyncio.Lock()
+        ),
     )
     with resolving_context(annotation):
         async with lock:

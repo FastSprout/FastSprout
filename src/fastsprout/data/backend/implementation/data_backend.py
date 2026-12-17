@@ -16,8 +16,8 @@ class BaseDataBackend[T, F: Finalizable](Backendable[T, F], ABC):
     """Base class for data backends.
 
     Class hierarchy may be abstract (framework machinery like SQLDataBackend
-    and capability mixins), but only concrete classes — all type
-    parameters bound, no abstract methods left — can be instantiated.
+    and capability mixins), but only concrete classes - all type
+    parameters bound, no abstract methods left - can be instantiated.
     """
 
     def __init__(

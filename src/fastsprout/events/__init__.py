@@ -51,6 +51,8 @@ else:
             raise EventAttributeError(
                 f"module {__name__!r} has no attribute {name!r}"
             )
+        # Load broker dependencies only when their exports are requested.
+        # pylint: disable-next=lazy-import
         value: object = getattr(import_module(module, __name__), name)
         globals()[name] = value
         return value

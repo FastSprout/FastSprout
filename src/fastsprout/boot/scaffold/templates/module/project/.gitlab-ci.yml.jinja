@@ -26,6 +26,8 @@ default:
       prefix: "uv-$PYTHON_VERSION"
       files: [uv.lock, pyproject.toml]
     paths: [.uv-cache/]
+  before_script:
+    - export UV_PYTHON="{{ requires_python }},==${PYTHON_VERSION}.*"
   after_script:
     - uv cache prune --ci
 

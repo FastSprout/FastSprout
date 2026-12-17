@@ -1,4 +1,3 @@
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -7,6 +6,7 @@ from fastsprout.boot.implementation import Boot
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.modular import Facade, Module
 
+from .conftest import load_installed_module
 from .test_discovery_regressions import AdapterWithoutFacadeLookup
 
 
@@ -37,7 +37,7 @@ async def test_provider_error_reports_actual_type(
     installed_modules: Path,
 ) -> None:
     # given
-    facade = import_module("example_a").Public
+    facade = load_installed_module("example_a").Public
 
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_providers[facade] = lambda: 1

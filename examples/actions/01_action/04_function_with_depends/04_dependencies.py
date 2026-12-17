@@ -9,7 +9,7 @@ from fastsprout.actions import action
 from fastsprout.core import BaseSchema, Depends, Field, dataclass
 
 
-class Hero(BaseSchema):
+class HeroSchema(BaseSchema):
     name: Field[str]
     power: Field[int] = Field(default=100)
 
@@ -28,22 +28,22 @@ def check_access(actor: Annotated[Actor, Depends(current_actor)]) -> None:
         raise PermissionError("Writing is forbidden")
 
 
-def check_power(payload: Hero) -> None:
+def check_power(payload: HeroSchema) -> None:
     if payload.power < 0:
         raise ValueError("Power must be non-negative")
 
 
 @action(dependencies=[Depends(check_access), Depends(check_power)])
-async def strengthen(payload: Hero) -> Hero:
-    return Hero(name=payload.name, power=payload.power + 1)
+async def strengthen(payload: HeroSchema) -> HeroSchema:
+    return HeroSchema(name=payload.name, power=payload.power + 1)
 
 
 async def main() -> None:
-    hero = await strengthen(Hero(name="Batman"))
-    assert_type(hero, Hero)
+    hero = await strengthen(HeroSchema(name="Batman"))
+    assert_type(hero, HeroSchema)
     print("Strengthened:", hero.name, hero.power)
     try:
-        await strengthen(Hero(name="Robin", power=-1))
+        await strengthen(HeroSchema(name="Robin", power=-1))
     except ValueError as error:
         print("Rejected:", error)
 

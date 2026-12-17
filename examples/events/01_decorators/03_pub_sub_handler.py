@@ -1,7 +1,7 @@
 """Publish a second event from a subscribed handler."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.events import Event, EventBus, EventResult, EventState, pub, sub
 

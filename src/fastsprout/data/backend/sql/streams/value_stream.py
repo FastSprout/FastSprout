@@ -1,10 +1,10 @@
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
-from typing import Any, cast, overload
+from typing import cast, overload
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.sql import Select
+from sqlalchemy.sql import ColumnElement, Select
 
 from fastsprout.core import lazy_await
 from fastsprout.core.types.protocols.ables import Addable, RichComparisonable
@@ -53,7 +53,9 @@ class SQLValueStream[T: Valuable](
     def __aiter__(self) -> AsyncIterator[T]:
         return self.scalars(self.statement)
 
-    async def aggregate(self, fn: Any) -> Any:
+    async def aggregate[R](
+        self, fn: Callable[[ColumnElement[T]], ColumnElement[R]]
+    ) -> R | None:
         sub = self.statement.subquery()
         column = next(iter(sub.c))
         async with self.session() as session:

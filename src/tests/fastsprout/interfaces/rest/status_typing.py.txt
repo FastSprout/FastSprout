@@ -1,0 +1,9 @@
+from fastsprout.interfaces.rest import rest
+
+rest.post(status_code="HTTP_201_CREATED")
+rest.post(status_code="HTTP_413_REQUEST_ENTITY_TOO_LARGE")
+rest.post(status_code="HTTP_414_REQUEST_URI_TOO_LONG")
+rest.post(status_code="HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE")
+rest.post(status_code="HTTP_422_UNPROCESSABLE_ENTITY")
+rest.post(status_code="HTTP_299_UNKNOWN")  # error: reportArgumentType; mypy: arg-type
+rest.post(status_code=201)  # error: reportArgumentType; mypy: arg-type

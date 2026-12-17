@@ -9,7 +9,7 @@ from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.data import sql
 from fastsprout.testing.core import then, when
 
-from ...common import Record, Team
+from ...common import Record, TeamEntity
 
 
 class TestReadGuards:
@@ -45,7 +45,7 @@ class TestReadGuards:
     async def rejected_stream(
         self,
         records: DataS[Record],
-        predicate: FieldPredicate[Record] | FieldPredicate[Team],
+        predicate: FieldPredicate[Record] | FieldPredicate[TeamEntity],
         additional: bool,
     ) -> AttributeError | TypeError | None:
         first = Record.score.gte(0) if additional else predicate
@@ -60,7 +60,11 @@ class TestReadGuards:
     @pytest.mark.parametrize(
         "predicate, error, message",
         [
-            (Team.name.eq("Batman"), TypeError, "belong to the service entity"),
+            (
+                TeamEntity.name.eq("Batman"),
+                TypeError,
+                "belong to the service entity",
+            ),
             (
                 Record.system_key.eq("system"),
                 AttributeError,

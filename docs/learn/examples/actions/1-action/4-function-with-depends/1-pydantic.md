@@ -13,5 +13,5 @@ Inject HeroPower into a function action that uses BaseSchema objects.
 ## Result
 
 ```text
-HeroOut: name='Batman' power=HeroPower(value='Money')
+HeroOut: name='Batman' power=HeroPowerSchema(value='Money')
 ```

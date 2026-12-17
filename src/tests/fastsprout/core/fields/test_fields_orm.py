@@ -1,4 +1,4 @@
-from typing import Any, dataclass_transform
+from typing import dataclass_transform
 
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm.attributes import InstrumentedAttribute
@@ -19,7 +19,7 @@ from fastsprout.core.fields.metaclass import (
 class TypedSQLMeta(SQLModelMetaclass):
     """SQLModel metaclass + fastsprout Field installation.
 
-    1. __new__: unwrap Field[T] → T for Pydantic/SQLModel
+    1. __new__: unwrap Field[T] -> T for Pydantic/SQLModel
     2. __init__: capture SA InstrumentedAttribute and install Field carrying it
     """
 
@@ -36,13 +36,13 @@ class TypedSQLMeta(SQLModelMetaclass):
             return
         for fname in getattr(cls, "__fastsprout_fields__", []):
             orm_attr = getattr(cls, fname, None)
-            descriptor: Field[Any] = Field.descriptor(fname, orm_attr)
+            descriptor: Field[object] = Field.descriptor(fname, orm_attr)
             descriptor.__set_name__(cls, fname)
             setattr(cls, fname, descriptor)
 
 
 class BaseSQLEntity(
-    HasOrm[Mapped[Any]],
+    HasOrm[Mapped[object]],
     SQLModel,
     metaclass=TypedSQLMeta,
 ):

@@ -3,26 +3,30 @@ from fastsprout.core import FastSproutError, Field, dataclass
 from fastsprout.data import DataR
 from fastsprout.testing.core import given, then, when
 
-from ..common import MemoryRecord
+from ..common import MemoryRecordEntity
 
 
 @dataclass(kw_only=True)
-class CyclicRecord(MemoryRecord):
-    parent: Field["CyclicRecord | None"] = Field(default=None)
+class CyclicRecordEntity(MemoryRecordEntity):
+    parent: Field["CyclicRecordEntity | None"] = Field(default=None)
 
 
 class TestPayloadRelations:
     @given("a persisted entity whose relationship points to itself")
-    def cyclic(self) -> CyclicRecord:
-        entity = CyclicRecord(name="cycle")
+    def cyclic(self) -> CyclicRecordEntity:
+        entity = CyclicRecordEntity(name="cycle")
         entity.parent = entity
         return entity
 
     @when("the cyclic relationship is prepared for an update")
-    async def rejected(self, cyclic: CyclicRecord) -> ValueError | None:
+    async def rejected(self, cyclic: CyclicRecordEntity) -> ValueError | None:
         try:
             await materialize(
-                CyclicRecord, cyclic, DataR(), creating=False, stored=cyclic
+                CyclicRecordEntity,
+                cyclic,
+                DataR(),
+                creating=False,
+                stored=cyclic,
             )
         except ValueError as error:
             return error

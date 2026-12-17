@@ -5,6 +5,7 @@ from functools import cached_property
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.core import Context, Depends, Schema, dataclass, inject_depends
 from fastsprout.modular import Facade, Module
 
@@ -46,27 +47,32 @@ class TestModuleContextIsolation:
             name: str
 
         @action
-        class Group:
+        class GroupService:
             def __init__(self, initial_name: str) -> None:
                 self.initial_name = initial_name
 
+            @action
             async def read(
                 self, settings: Settings = Depends()
             ) -> tuple[str, str]:
                 return self.initial_name, settings.name
 
-        def create_group(facade: Facade) -> Group:
+        def create_group(facade: Facade) -> GroupService:
             settings: Settings = inject_depends.resolve(Depends(), Settings)
-            return Group(settings.name)
+            return GroupService(settings.name)
 
         class Configured(Facade):
-            group: cached_property[Group] = cached_property(create_group)
+            group: cached_property[GroupService] = cached_property(create_group)
+
+        @action
+        async def activate_module() -> tuple[str, str]:
+            async with Module(Configured, Settings(name="inner")) as module:
+                return await module.group.read()
+
+        assert isinstance(activate_module, FunctionAction)
 
         class Caller(Facade):
-            @action
-            async def activate(self) -> tuple[str, str]:
-                async with Module(Configured, Settings(name="inner")) as module:
-                    return await module.group.read()
+            activate = activate_module
 
         # when
         async with Module(Caller, Settings(name="outer")) as caller:

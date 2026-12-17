@@ -106,7 +106,9 @@ class TestPublisher:
         assert state is not None
         assert state.event is event
         successful, pending = state.result
-        assert [result.value for result in successful] == [2]
+        assert len(successful) == 1
+        assert isinstance(successful[0], Message)
+        assert successful[0].value == 2
         assert pending == []
 
     @when("a publisher and subscriber receive their declared dependencies")
@@ -137,7 +139,9 @@ class TestPublisher:
     ) -> None:
         assert injected_publication is not None
         successful, pending = injected_publication.result
-        assert [result.value for result in successful] == [4]
+        assert len(successful) == 1
+        assert isinstance(successful[0], Message)
+        assert successful[0].value == 4
         assert pending == []
 
 

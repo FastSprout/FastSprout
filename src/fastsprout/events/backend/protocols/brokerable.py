@@ -1,13 +1,8 @@
-from collections.abc import AsyncIterator
-from typing import Any, Protocol, Unpack, overload, runtime_checkable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Protocol, Unpack, overload, runtime_checkable
 
 from typing_extensions import TypeVarTuple
 
-from fastsprout.core import Actionable
-from fastsprout.core.action import (
-    NullableActionable,
-    SequenceActionable,
-)
 from fastsprout.events.event import (
     Event,
     Eventable,
@@ -15,7 +10,9 @@ from fastsprout.events.event import (
     EventStatesGroup,
 )
 
-__all__ = ["Brokerable"]
+__all__ = ["Brokerable", "EventHandler"]
+
+type EventHandler[E: Event] = Callable[[E], Awaitable[object]]
 ETs = TypeVarTuple("ETs", default=Unpack[tuple[Eventable, ...]])
 
 
@@ -28,9 +25,7 @@ class Brokerable(Protocol):
     def subscribe[E: Event](
         self,
         event_type: type[E],
-        handler: NullableActionable[E, Any]
-        | Actionable[E, Any]
-        | SequenceActionable[E, Any],
+        handler: EventHandler[E],
     ) -> None: ...
 
     @overload

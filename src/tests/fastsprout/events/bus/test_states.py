@@ -1,6 +1,5 @@
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.events import EventBus, EventState
-from fastsprout.events.event import Eventable
 from fastsprout.testing.core import given, then, when
 
 from ..backend.base_test_broker import Message
@@ -90,7 +89,7 @@ class TestEventStates:
     @when("two messages are published through the EventBus context manager")
     async def group_delivery(
         self, responding_bus: EventBus, messages: tuple[Message, Message]
-    ) -> tuple[EventState[Message] | None, list[EventState[Eventable]]]:
+    ) -> tuple[EventState[Message] | None, list[EventState[Message]]]:
         async with responding_bus(*messages) as group:
             first = await group.get(messages[0])
             completed = [state async for state in group.as_completed()]
@@ -100,7 +99,7 @@ class TestEventStates:
     def test_group_delivery(
         self,
         group_delivery: tuple[
-            EventState[Message] | None, list[EventState[Eventable]]
+            EventState[Message] | None, list[EventState[Message]]
         ],
         messages: tuple[Message, Message],
     ) -> None:

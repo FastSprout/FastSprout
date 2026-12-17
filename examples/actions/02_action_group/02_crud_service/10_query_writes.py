@@ -3,17 +3,16 @@ Both operations return the number of affected records.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -21,7 +20,7 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:
@@ -29,19 +28,19 @@ async def main() -> None:
         async with DataR() as datar:
             await heroes.bulk_create(
                 (
-                    Hero(name=name, power=power)
+                    HeroEntity(name=name, power=power)
                     for name, power in (("Batman", 80), ("Robin", 50))
                 ),
                 datar=datar,
             ).to_list()
-            query = datar.ability(Hero).query_for(Hero)
-            selection = query.copy().where(Hero.name.eq("Robin"))
+            query = datar.ability(HeroEntity).query_for(HeroEntity)
+            selection = query.copy().where(HeroEntity.name.eq("Robin"))
             updated = await heroes.update_by_query(
-                selection, Hero.power.set(60), datar=datar
+                selection, HeroEntity.power.set(60), datar=datar
             )
             print("Updated:", updated)
             async for hero in heroes.stream(
-                query.order_by(Hero.power), datar=datar
+                query.order_by(HeroEntity.power), datar=datar
             ):
                 print(hero.name, hero.power)
             deleted = await heroes.delete_by_query(

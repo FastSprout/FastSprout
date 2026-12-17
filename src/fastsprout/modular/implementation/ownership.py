@@ -1,7 +1,7 @@
 """Module ownership of native facade members."""
 
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static
 from types import MemberDescriptorType
@@ -12,15 +12,22 @@ from fastsprout.actions.action.function_action import (
     MethodAction,
 )
 from fastsprout.core import DependencyInjector
+from fastsprout.core.depends.invocation import (
+    is_dependency_stream,
+    is_sync_action,
+)
 from fastsprout.core.depends.providers import (
     bind_group_provider,
     check_group_owner,
 )
+from fastsprout.core.depends.stream.action import StaticStreamAction
 
 read_annotations: Callable[
     [type[object] | Callable[..., object]], Mapping[str, object]
 ] = get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
+    # annotationlib is available starting with Python 3.14.
+    # pylint: disable-next=local-import
     import annotationlib
 
     read_annotations = partial(
@@ -29,16 +36,43 @@ if sys.version_info >= (3, 14):  # pragma: no cover
 
 __all__ = [
     "bind_public_member",
+    "check_action_members",
+    "class_members",
+    "declared_fields",
     "facade_annotations",
     "has_native_receiver",
+    "is_native_group",
     "is_public_capability",
+    "is_typed_property",
 ]
 
 
 def facade_annotations(
     owner: type[object] | Callable[..., object],
 ) -> Mapping[str, object]:
+    if isinstance(owner, type) and "__annotations__" in vars(owner):
+        return get_annotations(owner)
     return read_annotations(owner)
+
+
+def declared_fields(facade: object) -> dict[str, None]:
+    fields: dict[str, None] = {}
+    for base in type(facade).__mro__:
+        annotations = facade_annotations(base)
+        fields.update(
+            dict.fromkeys(
+                name for name in annotations if not name.startswith("_")
+            )
+        )
+    return fields
+
+
+def is_typed_property(member: object) -> bool:
+    return (
+        isinstance(member, property)
+        and member.fget is not None
+        and "return" in facade_annotations(member.fget)
+    )
 
 
 def is_native_group(member: object) -> bool:
@@ -46,22 +80,43 @@ def is_native_group(member: object) -> bool:
 
 
 def is_public_capability(member: object) -> bool:
-    return isinstance(
-        member, Action | FunctionAction | partial
-    ) or is_native_group(member)
+    return (
+        isinstance(member, Action | FunctionAction | partial)
+        or is_native_group(member)
+        or is_sync_action(member)
+    )
+
+
+def action_sources(action: object) -> Iterator[object]:
+    seen: set[int] = set()
+    while id(action) not in seen:
+        seen.add(id(action))
+        yield action
+        if isinstance(action, partial):
+            action = action.func
+        elif (callable(action) or isinstance(action, StaticStreamAction)) and (
+            wrapped := getattr(action, "__wrapped__", None)
+        ) is not None:
+            action = wrapped
+        else:
+            break
 
 
 def check_action_owner(
     action: object, provider: Callable[[], DependencyInjector], field: str
 ) -> None:
-    while isinstance(action, FunctionAction | partial):
-        if isinstance(action, FunctionAction):
-            check_group_owner(action.binding_owner, provider, field)
-            action = action.__wrapped__
-        else:
-            action = action.func
-    if isinstance(action, Action):
-        check_group_owner(action, provider, field)
+    for source in action_sources(action):
+        if isinstance(source, Action):
+            check_group_owner(source, provider, field)
+        elif (callable(source) or isinstance(source, StaticStreamAction)) and (
+            isinstance(source, FunctionAction | StaticStreamAction)
+            or is_dependency_stream(source)
+            or is_sync_action(source)
+        ):
+            owner = getattr(
+                source, "__self__", getattr(source, "binding_owner", None)
+            )
+            check_group_owner(owner, provider, field)
 
 
 def class_members(value: object) -> dict[str, object]:
@@ -74,20 +129,24 @@ def class_members(value: object) -> dict[str, object]:
 
 def has_native_receiver(value: object) -> bool:
     return is_native_group(value) or any(
-        isinstance(member, MethodAction | GroupFunctionAction)
+        isinstance(
+            member, MethodAction | GroupFunctionAction | StaticStreamAction
+        )
+        or is_dependency_stream(member)
+        or is_sync_action(member)
         for member in class_members(value).values()
     )
 
 
-def check_group_actions(
-    group: object, provider: Callable[[], DependencyInjector], field: str
+def check_action_members(
+    owner: object, provider: Callable[[], DependencyInjector], field: str
 ) -> None:
-    members = class_members(group)
-    members.update(getattr(group, "__dict__", {}))
+    members = class_members(owner)
+    members.update(getattr(owner, "__dict__", {}))
     for name, member in members.items():
         if not name.startswith("_"):
             if isinstance(member, MemberDescriptorType):
-                member = getattr(group, name, None)
+                member = getattr(owner, name, None)
             path = f"{field}.{name}"
             if is_native_group(member):
                 check_group_owner(member, provider, path)
@@ -95,15 +154,33 @@ def check_group_actions(
                 check_action_owner(member, provider, path)
 
 
+def bound_group(member: object) -> object | None:
+    for target in action_sources(member):
+        if (
+            isinstance(target, FunctionAction)
+            or is_dependency_stream(target)
+            or is_sync_action(target)
+        ):
+            owner = getattr(
+                target, "binding_owner", getattr(target, "__self__", None)
+            )
+            if is_native_group(owner):
+                return owner
+    return None
+
+
 def bind_public_member(
     member: object, provider: Callable[[], DependencyInjector], field: str
-) -> bool:
+) -> object | None:
+    if (owner := bound_group(member)) is not None:
+        check_action_owner(member, provider, field)
+        member = owner
     if is_native_group(member):
-        check_group_actions(member, provider, field)
+        check_action_members(member, provider, field)
         bind_group_provider(member, provider, field)
-        return True
+        return member
     if isinstance(member, Action):
         bind_group_provider(member, provider, field)
-        return True
+        return member
     check_action_owner(member, provider, field)
-    return False
+    return None

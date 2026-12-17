@@ -1,7 +1,15 @@
 import contextvars
 from collections.abc import Callable
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, overload
+from typing import (
+    TYPE_CHECKING,
+    ClassVar,
+    Generic,
+    Self,
+    TypedDict,
+    cast,
+    overload,
+)
 
 from typing_extensions import TypeVar
 
@@ -29,7 +37,12 @@ if TYPE_CHECKING:
         Writable,
     )
 
-__all__ = ["Field", "check_field_visibility", "model_building_context_var"]
+__all__ = [
+    "Field",
+    "FieldConstraints",
+    "check_field_visibility",
+    "model_building_context_var",
+]
 
 model_building_context_var: contextvars.ContextVar[bool] = (
     contextvars.ContextVar("fastsprout_model_building", default=False)
@@ -49,16 +62,26 @@ FieldOwner = TypeVar("FieldOwner", default=object)
 FieldOrm = TypeVar("FieldOrm", default=None)
 
 
+class FieldConstraints(TypedDict, total=False):
+    gt: int | float
+    ge: int | float
+    lt: int | float
+    le: int | float
+    min_length: int
+    max_length: int
+    alias: str
+
+
 class Field(Generic[T, FieldOwner, FieldOrm]):
     """Typed field descriptor.
 
     Annotation form: `is_active: Field[bool]`
 
     Behavior:
-      - On class:    `Hero.is_active` → FieldRef[Hero, bool, OrmCtor]
+      - On class:    `Hero.is_active` -> FieldRef[Hero, bool, OrmCtor]
         (carries entity binding for repository.select; the SQLAlchemy
         overload types `.orm` as `Mapped[T]`)
-      - On instance: `hero.is_active` → bool (the value)
+      - On instance: `hero.is_active` -> bool (the value)
 
     Declare defaults with `Field(...)` so the type checker and the model
     builder see the same field declaration:
@@ -71,7 +94,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         Hero.is_active.set(True)        # FieldAssignment[bool]
     """
 
-    __slots__ = ("default", "default_factory", "name", "orm")
+    __slots__ = ("constraints", "default", "default_factory", "name", "orm")
     __fastsprout_ops__: ClassVar[frozenset[str]] = frozenset({"read", "write"})
 
     def __init__(
@@ -79,11 +102,34 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         *,
         default: T | UndefinedType = Undefined,
         default_factory: Callable[[], T] | None = None,
+        gt: int | float | None = None,
+        ge: int | float | None = None,
+        lt: int | float | None = None,
+        le: int | float | None = None,
+        min_length: int | None = None,
+        max_length: int | None = None,
+        alias: str | None = None,
     ) -> None:
         self.name: str = ""
         self.orm: FieldOrm | None = None
         self.default: T | UndefinedType = default
         self.default_factory: Callable[[], T] | None = default_factory
+        self.constraints: FieldConstraints = cast(
+            FieldConstraints,
+            {
+                key: value
+                for key, value in {
+                    "gt": gt,
+                    "ge": ge,
+                    "lt": lt,
+                    "le": le,
+                    "min_length": min_length,
+                    "max_length": max_length,
+                    "alias": alias,
+                }.items()
+                if value is not None
+            },
+        )
 
     @classmethod
     def descriptor(cls, name: str, orm: FieldOrm | None = None) -> Self:
@@ -96,6 +142,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self.orm = orm
         self.default = Undefined
         self.default_factory = None
+        self.constraints = {}
         return self
 
     def __set_name__(self, owner: type, name: str) -> None:
@@ -158,7 +205,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self: "Field[T, object, FieldOrm]",
         instance: None,
         owner: type[HasOrm[OrmCtor]],
-    ) -> FieldRef[Any, T, OrmCtor]: ...
+    ) -> FieldRef[HasOrm[OrmCtor], T, OrmCtor]: ...
     @overload
     def __get__[E](
         self: "Field[T, object, FieldOrm]", instance: None, owner: type[E]
@@ -169,9 +216,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
     ) -> FieldRef[FieldOwner, T, FieldOrm | None]: ...
     @overload
     def __get__(self, instance: FieldOwner, owner: type[FieldOwner]) -> T: ...
-    def __get__(
-        self, instance: object | None, owner: type
-    ) -> FieldRef[Any, T, Any] | T:
+    def __get__(self, instance: object | None, owner: type) -> object:
         if model_building_context_var.get() and instance is None:
             raise FastSproutAttributeError(self.name)
         self.check_visibility(owner)

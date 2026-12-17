@@ -16,6 +16,19 @@ from {{ package_name }}.module import module
 
 
 class TestCalculatePrice:
+    async def test_calculates_total_with_environment_settings(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        monkeypatch.setenv("{{ package_name | upper }}_UNIT_PRICE", "5.75")
+
+        # when
+        async with module as facade:
+            result = await facade.calculate_price(PriceRequest(quantity=3))
+
+        # then
+        assert result == Price(quantity=3, total=Decimal("17.25"))
+
     async def test_calculates_total_from_module_settings(self) -> None:
         # given
         settings = {{ class_name }}Settings(unit_price=Decimal("5.75"), max_quantity=4)

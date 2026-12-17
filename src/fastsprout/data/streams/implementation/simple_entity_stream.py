@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterable, Hashable
 from operator import itemgetter
-from typing import Any, cast
+from typing import Never, cast
 
 from fastsprout.core import hidden_lazy_await
 from fastsprout.core.fields.field_ref import FieldRef
@@ -67,7 +67,7 @@ class SimpleAsyncEntityStream[E: Entitieable](
         return SimpleAsyncEntityStream[R](gen())
 
     @hidden_lazy_await
-    async def sort[R: RichComparisonable[Any]](
+    async def sort[R: RichComparisonable[Never]](
         self,
         key: GetterCallable[E, R],
         reverse: bool = False,

@@ -50,10 +50,12 @@ component/
 - Protocols must allow structurally compatible implementations without mandatory
   inheritance. An abstract base class is not a substitute for a structural
   protocol. Reuse existing protocols before introducing a new one.
-- Keep responsibility-based files inside these directories. Do not add a nested
-  package for each class or split every function into a file. A flat structure
-  means avoiding unnecessary nesting within these boundaries; it does not mean
-  mixing contracts and implementations to reduce the number of files.
+- Group related files by responsibility. When several files share a component
+  prefix, such as `patch_models.py`, `patch_request.py`, and
+  `patch_security.py`, prefer a `patch/` package with `models.py`, `request.py`,
+  and `security.py`. Do not create a package for every class or a file for
+  every function. Avoid unnecessary nesting and keep protocols separate from
+  implementations.
 - Mirror implementation and contract tests in the corresponding test packages.
   Keep accepted and rejected typing cases together where they test the same
   public contract. Enforce the dependency direction with import-linter.

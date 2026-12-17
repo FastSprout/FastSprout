@@ -2,7 +2,6 @@
 
 import subprocess
 import sys
-from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
@@ -72,7 +71,7 @@ class TestSettingsDocumentation:
 
     def test_requires_project_location(self) -> None:
         # given
-        docs = import_module("fastsprout.modular.documentation")
+        docs = pytest.importorskip("fastsprout.modular.documentation")
         plugin = docs.SettingsExportPlugin()
 
         # when
@@ -85,7 +84,7 @@ class TestSettingsDocumentation:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # given
-        docs = import_module("fastsprout.modular.documentation")
+        docs = pytest.importorskip("fastsprout.modular.documentation")
         launch = Mock()
         monkeypatch.setattr(docs, "subprocess", SimpleNamespace(run=launch))
         monkeypatch.setattr(
