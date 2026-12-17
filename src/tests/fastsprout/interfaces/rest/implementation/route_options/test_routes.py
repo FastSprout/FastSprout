@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any, get_type_hints
+from typing import get_type_hints
 
 import pytest
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -80,7 +80,7 @@ async def test_custom_route_class_wraps_the_rest_action() -> None:
     class HeaderRoute(APIRoute):
         def get_route_handler(
             self,
-        ) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        ) -> Callable[[Request], Coroutine[object, object, Response]]:
             assert get_type_hints(self.endpoint) == {
                 "limit": int,
                 "return": int,

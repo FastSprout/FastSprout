@@ -14,15 +14,15 @@ from fastsprout.data.backend.sql import (
 from fastsprout.data.capabilities.query import Expression
 from fastsprout.testing.core import given
 
-from .conftest import Hero
+from .conftest import HeroEntity
 
 
-class QueryCountry(SQLEntity[int, SQLSignpost]):
+class QueryCountryEntity(SQLEntity[int, SQLSignpost]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
 
 
-class QueryTeam(SQLEntity[int, SQLSignpost]):
+class QueryTeamEntity(SQLEntity[int, SQLSignpost]):
     id: ReadField[int] = SQLField(primary_key=True)
     country_id: Field[int]
 
@@ -33,7 +33,9 @@ class BaseTestSQLJoinedQuery:
         return []
 
     @given("a condition requiring lazy Python evaluation")
-    def condition(self, kind: str, consumed: list[int]) -> Expression[Hero]:
+    def condition(
+        self, kind: str, consumed: list[int]
+    ) -> Expression[HeroEntity]:
         def values() -> Iterator[int]:
             consumed.extend((3, 4))
             yield from (3, 4)
@@ -42,13 +44,13 @@ class BaseTestSQLJoinedQuery:
             for value in values():
                 yield value
 
-        async def matching(hero: Hero) -> bool:
+        async def matching(hero: HeroEntity) -> bool:
             return hero.age in (3, 4)
 
-        conditions: dict[str, Expression[Hero]] = {
-            "native": Hero.age.in_([3, 4]),
-            "sync": Hero.age.in_(values()),
-            "async": Hero.age.in_(async_values()),
+        conditions: dict[str, Expression[HeroEntity]] = {
+            "native": HeroEntity.age.in_([3, 4]),
+            "sync": HeroEntity.age.in_(values()),
+            "async": HeroEntity.age.in_(async_values()),
             "python": lambda hero: hero.age in (3, 4),
             "async-python": matching,
         }
@@ -61,11 +63,11 @@ class BaseTestSQLJoinedQuery:
         sql_signpost: SQLSignpost,
         monkeypatch: pytest.MonkeyPatch,
     ) -> SQLSignpost:
-        for entity in (Hero, QueryTeam, QueryCountry):
+        for entity in (HeroEntity, QueryTeamEntity, QueryCountryEntity):
             monkeypatch.setattr(
                 entity, "__signpost__", sql_signpost, raising=False
             )
-        for entity in (QueryTeam, QueryCountry):
+        for entity in (QueryTeamEntity, QueryCountryEntity):
             await sql_session.run_sync(
                 lambda session, table=entity.__table__: table.create(
                     session.connection()
@@ -73,9 +75,9 @@ class BaseTestSQLJoinedQuery:
             )
         sql_session.add_all(
             [
-                QueryTeam(id=3, country_id=1),
-                QueryTeam(id=4, country_id=1),
-                QueryCountry(id=1, name="Poland"),
+                QueryTeamEntity(id=3, country_id=1),
+                QueryTeamEntity(id=4, country_id=1),
+                QueryCountryEntity(id=1, name="Poland"),
             ]
         )
         await sql_session.flush()

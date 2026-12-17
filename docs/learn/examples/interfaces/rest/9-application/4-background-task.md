@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/09_application/04_background_task.py -->
 
-The REST action receives `BackgroundTasks` directly and schedules a receipt after the response.
+Run a background task after returning a REST response.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

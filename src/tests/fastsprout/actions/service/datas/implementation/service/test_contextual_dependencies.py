@@ -1,4 +1,5 @@
 from fastsprout.actions import DataS, Service, action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service.datas import DataSOperation
 from fastsprout.core import Depends, dataclass
 from fastsprout.data import DataR
@@ -95,6 +96,8 @@ class TestContextualDependencies:
             contexts.append(datar)
             seen.append(actor)
             assert actor is actors[-1]
+
+        assert isinstance(check_account, FunctionAction)
 
         class AccountChecksService(Service):
             account = check_account

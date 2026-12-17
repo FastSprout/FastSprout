@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
 @action
 class PricesService:
+    @action
     async def calculate(self, settings: Settings = Depends()) -> str:
         return settings.label
 
@@ -184,6 +185,7 @@ async def test_common_contract_describes_delivered_actions() -> None:
     @operation(Operation.QUERY)
     @action
     class PricingService:
+        @action
         async def calculate(
             self, quantity: int, settings: Settings = Depends()
         ) -> str:

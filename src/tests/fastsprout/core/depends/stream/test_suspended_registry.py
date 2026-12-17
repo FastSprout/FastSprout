@@ -6,7 +6,6 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import AsyncExitStack, ExitStack
 from threading import Event, Thread
 from types import TracebackType
-from typing import Any
 from weakref import ref
 
 import pytest
@@ -179,9 +178,9 @@ def stream_registration_barrier(
     def synchronize(
         stack: AsyncExitStack,
         callback: Callable[..., Awaitable[object]],
-        *args: Any,
-        **kwargs: Any,
-    ) -> Any:
+        *args: object,
+        **kwargs: object,
+    ) -> object:
         if (
             getattr(callback, "__func__", None)
             is ModuleProvider.close_suspended

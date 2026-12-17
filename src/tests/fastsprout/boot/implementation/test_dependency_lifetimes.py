@@ -5,7 +5,6 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from functools import partial, wraps
-from importlib import import_module
 
 import pytest
 
@@ -13,6 +12,7 @@ from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import DependencyInjector, FastSproutError
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter
 
 
@@ -38,8 +38,8 @@ async def test_dependency_resources_close_in_reverse_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     events = first.events
     errors: list[BaseException | None] = []
 
@@ -97,8 +97,8 @@ async def test_cancellation_during_consumer_startup_closes_resources(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     events = first.events
     errors: list[BaseException | None] = []
     started = asyncio.Event()
@@ -134,8 +134,8 @@ async def test_cancellation_during_consumer_startup_closes_resources(
 async def test_cleanup_error_preserves_cancellation_and_closes_dependency(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     events = first.events
     started = asyncio.Event()
     cancellation: list[asyncio.CancelledError] = []
@@ -177,8 +177,8 @@ async def test_adapter_errors_survive_consumer_cleanup_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     events = first.events
     started = asyncio.Event()
     errors: list[BaseException | None] = []

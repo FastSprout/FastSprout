@@ -38,6 +38,8 @@ else:
 
     def __getattr__(name: str) -> object:
         if name == "ModuleSelection":
+            # Selection imports Modular, which already uses Common declarations.
+            # pylint: disable-next=lazy-import
             return import_module(
                 ".implementation.selection", __name__
             ).ModuleSelection

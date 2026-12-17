@@ -1,26 +1,37 @@
 """Bind dependency arguments and invoke prepared providers."""
 
 import inspect
+from asyncio import Lock
 from collections.abc import AsyncGenerator, Callable, Generator, Iterator
 from collections.abc import Hashable as RuntimeHashable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from functools import partial
 from inspect import BoundArguments, Signature
 from types import BuiltinFunctionType, FunctionType, MethodType
-from typing import Any, Protocol
+from typing import cast
 from uuid import UUID
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.protocols.ables import Hashable
 
 from .annotations import provider_hints, provider_signature
-from .errors import DependencyScopeError, DependencyTypeError
-from .marker import DependsClass
-from .protocols import DependencyBindable
+from .errors import (
+    CircularDependencyError,
+    DependencyScopeError,
+    DependencyTypeError,
+)
+from .marker import Dependency, DependsClass
+from .protocols.invocationable import (
+    AsyncProviderCallable,
+    DependencyBindable,
+    MarkerReadable,
+    SyncProviderCallable,
+)
 from .providers import partial_target
 from .resolver import DependencyResolvable
 from .scope import (
+    cache_owner,
     current_dependency_cache,
     dependency_resources,
     resolve_sync_yield,
@@ -28,14 +39,15 @@ from .scope import (
 )
 
 __all__ = [
-    "AsyncProviderCall",
+    "AsyncProviderCallable",
     "DependencyBindable",
-    "MarkerReader",
-    "SyncProviderCall",
+    "MarkerReadable",
+    "SyncProviderCallable",
     "bind_arguments",
     "bind_forwarded",
     "binding_scope",
     "cache_key",
+    "cache_lock",
     "call_async",
     "call_sync",
     "current_bindings",
@@ -46,34 +58,6 @@ __all__ = [
     "prepare_arguments",
     "provider_key",
 ]
-
-
-class MarkerReader(Protocol):
-    def __call__(
-        self, parameter: inspect.Parameter, annotation: Any
-    ) -> tuple[Any, Any]: ...
-
-
-class SyncProviderCall(Protocol):
-    def __call__(
-        self,
-        provider: Callable[..., Any],
-        bound: BoundArguments,
-        *,
-        cache: dict[object, Any] | None = None,
-        key: object = None,
-    ) -> Any: ...
-
-
-class AsyncProviderCall(Protocol):
-    async def __call__(
-        self,
-        provider: Callable[..., Any],
-        bound: BoundArguments,
-        *,
-        cache: dict[object, Any] | None = None,
-        key: object = None,
-    ) -> Any: ...
 
 
 class IdentityKey[T]:
@@ -96,10 +80,6 @@ def provider_key(value: object) -> Hashable:
         else:
             return value
     return IdentityKey(value)
-
-
-class CircularDependencyError(FastSproutError, RuntimeError):
-    """A dependency provider recursively requires itself."""
 
 
 class BindingScope:
@@ -143,6 +123,15 @@ def dependency_bindings(
                 cache.pop(key, None)
 
 
+def cache_lock(
+    cache: dict[object, object], key: object, *, use_cache: bool
+) -> Lock | nullcontext[None]:
+    if not use_cache:
+        return nullcontext()
+    owner = cache_owner(cache, key)
+    return cast(Lock, owner.setdefault((key, "lock"), Lock()))
+
+
 def cache_key[Injector: Hashable](
     injector: Injector, provider: object, token: UUID | None
 ) -> tuple[Injector, Hashable, UUID | None]:
@@ -174,14 +163,13 @@ def enter_provider[Provider, R](
 ) -> None:
     if provider in active:
         target = provider if detail is None else detail
-        name = (
-            target.__qualname__
-            if isinstance(
-                target, FunctionType | MethodType | BuiltinFunctionType | type
-            )
-            else type(target).__qualname__
+        if not isinstance(
+            target, FunctionType | MethodType | BuiltinFunctionType | type
+        ):
+            target = type(target)
+        raise CircularDependencyError(
+            f"Circular dependency: {target.__qualname__}"
         )
-        raise CircularDependencyError(f"Circular dependency: {name}")
     active.add(provider)
 
 
@@ -201,7 +189,7 @@ def forwarded_values(
 def bind_forwarded(
     bound: inspect.BoundArguments,
     forwarded: dict[str, object],
-    marker_for: MarkerReader,
+    marker_for: MarkerReadable,
 ) -> None:
     parameters = bound.signature.parameters
     for name in parameters.keys() & forwarded.keys():
@@ -214,15 +202,18 @@ def bind_forwarded(
 
 
 def prepare_arguments(
-    function: Callable[..., Any],
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
+    function: Callable[..., object],
+    args: tuple[object, ...],
+    kwargs: dict[str, object],
     supplied: inspect.BoundArguments | None = None,
     *,
-    cache: dict[object, Any] | None,
-    marker_for: MarkerReader,
+    cache: dict[object, object] | None,
+    marker_for: MarkerReadable,
     bind_forwarded: Callable[[inspect.BoundArguments, dict[str, object]], None],
-) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
+) -> tuple[
+    inspect.BoundArguments,
+    list[tuple[str, Dependency, object]],
+]:
     try:
         target = inspect.unwrap(partial_target(function))
         signature = provider_signature(function, target)
@@ -263,12 +254,12 @@ def prepare_arguments(
 
 
 def call_sync(
-    provider: Callable[..., Any],
+    provider: Callable[..., object],
     bound: inspect.BoundArguments,
     *,
-    cache: dict[object, Any] | None = None,
+    cache: dict[object, object] | None = None,
     key: object = None,
-) -> Any:
+) -> object:
     value = provider(*bound.args, **bound.kwargs)
     if isinstance(value, Generator):
         resources = dependency_resources.get()
@@ -286,12 +277,12 @@ def call_sync(
 
 
 async def call_async(
-    provider: Callable[..., Any],
+    provider: Callable[..., object],
     bound: inspect.BoundArguments,
     *,
-    cache: dict[object, Any] | None = None,
+    cache: dict[object, object] | None = None,
     key: object = None,
-) -> Any:
+) -> object:
     value = provider(*bound.args, **bound.kwargs)
     if isinstance(value, AsyncGenerator | Generator):
         forget = None if cache is None else partial(cache.pop, key, None)

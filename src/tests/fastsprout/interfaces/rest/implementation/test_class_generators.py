@@ -21,7 +21,9 @@ class NumberSchema(BaseSchema):
 def test_generator_class_method_keeps_ordinary_binding() -> None:
     @rest
     class CatalogService:
+        # Exercise generator methods exposed by the class declaration.
         @classmethod
+        # pylint: disable=missing-action-decorator
         def names(cls) -> Iterator[NameSchema]:
             yield NameSchema(value=cls.__name__)
 

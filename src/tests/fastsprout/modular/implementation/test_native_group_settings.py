@@ -10,6 +10,7 @@ import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, Depends, FastSproutError
 from fastsprout.modular import Facade, Module
 
@@ -26,10 +27,14 @@ async def read_label(settings: Settings = Depends()) -> str:
     return settings.label
 
 
+assert isinstance(read_label, FunctionAction)
+
+
 @action
 class PricingService:
     function = read_label
 
+    @action
     async def price(self, settings: Settings = Depends()) -> str:
         await asyncio.sleep(0)
         return settings.label

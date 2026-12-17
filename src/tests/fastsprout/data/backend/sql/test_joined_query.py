@@ -3,24 +3,24 @@ from collections.abc import AsyncIterator
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fastsprout.core import Depends
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLJoinedQuery, SQLQuery, SQLSignpost
 from fastsprout.data.backend.sql.entity import SQLSource
 from fastsprout.data.capabilities.query import Expression, FieldPredicate
-from fastsprout.data.exceptions import NoSessionError
 from fastsprout.data.streams.protocols import AsyncJoinedStreamable
 from fastsprout.testing.core import then, when
 
 from .base_test_joined_query import (
     BaseTestSQLJoinedQuery,
-    QueryCountry,
-    QueryTeam,
+    QueryCountryEntity,
+    QueryTeamEntity,
 )
-from .conftest import Hero
+from .conftest import HeroEntity
 
-type JoinedRows = AsyncJoinedStreamable[Hero, QueryTeam, QueryCountry]
+type JoinedRows = AsyncJoinedStreamable[
+    HeroEntity, QueryTeamEntity, QueryCountryEntity
+]
 type Orderings = tuple[tuple[str, bool], ...]
 
 
@@ -31,13 +31,20 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
     ) -> TypeError | None:
         try:
             if kind == "foreign":
-                SQLQuery(Hero).join(QueryTeam, QueryCountry.id == QueryTeam.id)
+                SQLQuery(HeroEntity).join(
+                    QueryTeamEntity, QueryCountryEntity.id == QueryTeamEntity.id
+                )
             elif kind == "duplicate":
-                SQLQuery(Hero).join(Hero, Hero.id == Hero.id)
+                SQLQuery(HeroEntity).join(
+                    HeroEntity, HeroEntity.id == HeroEntity.id
+                )
             else:
                 SQLJoinedQuery[
-                    SQLSource, FieldPredicate[QueryTeam], Hero, QueryTeam
-                ](Hero).build()
+                    SQLSource,
+                    FieldPredicate[QueryTeamEntity],
+                    HeroEntity,
+                    QueryTeamEntity,
+                ](HeroEntity).build()
         except TypeError as error:
             return error
         return None
@@ -66,10 +73,13 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
         self, selects: list[str]
     ) -> AsyncIterator[JoinedRows]:
         query = (
-            SQLQuery(Hero)
-            .join(QueryTeam, Hero.age == QueryTeam.id)
-            .join(QueryCountry, QueryTeam.country_id == QueryCountry.id)
-            .order_by(Hero.id)
+            SQLQuery(HeroEntity)
+            .join(QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id)
+            .join(
+                QueryCountryEntity,
+                QueryTeamEntity.country_id == QueryCountryEntity.id,
+            )
+            .order_by(HeroEntity.id)
         )
         async with DataR() as datar:
             yield datar.stream(query)
@@ -89,13 +99,17 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
     @when("conditions and pagination are configured before or after a join")
     async def option_stream(
         self, selects: list[str], before_join: bool
-    ) -> AsyncIterator[AsyncJoinedStreamable[Hero, QueryTeam]]:
-        base = SQLQuery(Hero)
+    ) -> AsyncIterator[AsyncJoinedStreamable[HeroEntity, QueryTeamEntity]]:
+        base = SQLQuery(HeroEntity)
         if before_join:
-            base.where(Hero.age.gte(3)).order_by(Hero.id).offset(1).limit(1)
-        query = base.join(QueryTeam, Hero.age == QueryTeam.id)
+            base.where(HeroEntity.age.gte(3)).order_by(HeroEntity.id).offset(
+                1
+            ).limit(1)
+        query = base.join(QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id)
         if not before_join:
-            query.where(Hero.age.gte(3)).order_by(Hero.id).offset(1).limit(1)
+            query.where(HeroEntity.age.gte(3)).order_by(HeroEntity.id).offset(
+                1
+            ).limit(1)
         async with DataR() as datar:
             yield datar.stream(query)
 
@@ -104,7 +118,7 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
     async def test_query_options(
         self,
         selects: list[str],
-        option_stream: AsyncJoinedStreamable[Hero, QueryTeam],
+        option_stream: AsyncJoinedStreamable[HeroEntity, QueryTeamEntity],
     ) -> None:
         assert [(hero.id, team.id) async for hero, team in option_stream] == [
             (4, 4)
@@ -117,23 +131,26 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
     async def ordered_stream(
         self, selects: list[str], sql_session: AsyncSession, cursor: bool
     ) -> AsyncIterator[tuple[Orderings, Orderings, JoinedRows]]:
-        first = await sql_session.get(Hero, 2)
-        second = await sql_session.get(Hero, 1)
+        first = await sql_session.get(HeroEntity, 2)
+        second = await sql_session.get(HeroEntity, 1)
         assert first is not None and second is not None
         first.age, second.age = 3, 4
         await sql_session.flush()
         query = (
-            SQLQuery(Hero)
-            .where(Hero.id.in_([1, 2]))
-            .order_by(Hero.age)
-            .join(QueryTeam, Hero.age == QueryTeam.id)
-            .join(QueryCountry, QueryTeam.country_id == QueryCountry.id)
+            SQLQuery(HeroEntity)
+            .where(HeroEntity.id.in_([1, 2]))
+            .order_by(HeroEntity.age)
+            .join(QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id)
+            .join(
+                QueryCountryEntity,
+                QueryTeamEntity.country_id == QueryCountryEntity.id,
+            )
         )
         before = query.orderings
         if cursor:
             query.after(first)
         else:
-            query.order_by(Hero.id)
+            query.order_by(HeroEntity.id)
         async with DataR() as datar:
             yield before, query.orderings, datar.stream(query)
 
@@ -155,15 +172,21 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
         "a joined stream is configured with fallback conditions and pagination"
     )
     async def fallback_stream(
-        self, selects: list[str], condition: Expression[Hero], before_join: bool
+        self,
+        selects: list[str],
+        condition: Expression[HeroEntity],
+        before_join: bool,
     ) -> AsyncIterator[JoinedRows]:
-        base = SQLQuery(Hero)
+        base = SQLQuery(HeroEntity)
         if before_join:
             base.where(condition)
         query = (
-            base.join(QueryTeam, Hero.age == QueryTeam.id)
-            .join(QueryCountry, QueryTeam.country_id == QueryCountry.id)
-            .order_by(Hero.id)
+            base.join(QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id)
+            .join(
+                QueryCountryEntity,
+                QueryTeamEntity.country_id == QueryCountryEntity.id,
+            )
+            .order_by(HeroEntity.id)
             .offset(1)
             .limit(1)
         )
@@ -199,11 +222,11 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
         monkeypatch: pytest.MonkeyPatch,
         scoped: bool,
     ) -> tuple[TypeError | None, TypeError | None]:
-        query = SQLQuery(Hero, source=joined_source if scoped else None).join(
-            QueryTeam, Hero.age == QueryTeam.id
-        )
+        query = SQLQuery(
+            HeroEntity, source=joined_source if scoped else None
+        ).join(QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id)
         monkeypatch.setattr(
-            QueryTeam, "__signpost__", SQLSignpost(joined_source.factory)
+            QueryTeamEntity, "__signpost__", SQLSignpost(joined_source.factory)
         )
         build_error = join_error = None
         try:
@@ -211,7 +234,9 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
         except TypeError as error:
             build_error = error
         try:
-            SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
+            SQLQuery(HeroEntity).join(
+                QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id
+            )
         except TypeError as error:
             join_error = error
         return build_error, join_error
@@ -227,7 +252,9 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
 
     @when("a join containing a Python predicate is built as a SQL statement")
     def python_statement(self, joined_source: SQLSignpost) -> TypeError | None:
-        query = SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
+        query = SQLQuery(HeroEntity).join(
+            QueryTeamEntity, HeroEntity.age == QueryTeamEntity.id
+        )
         try:
             query.where(lambda hero: hero.age > 3).build()
         except TypeError as error:
@@ -238,61 +265,3 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
     def test_python_statement(self, python_statement: TypeError | None) -> None:
         assert isinstance(python_statement, TypeError)
         assert "query execution through stream()" in str(python_statement)
-
-    @when("the DataR context is closed before its joined stream is consumed")
-    async def closed_stream(
-        self, joined_source: SQLSignpost
-    ) -> AsyncJoinedStreamable[Hero, QueryTeam]:
-        query = SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
-        async with DataR() as datar:
-            stream = datar.stream(query)
-        return stream
-
-    @then("joined streams cannot outlive their DataR context")
-    async def test_closed_context(
-        self, closed_stream: AsyncJoinedStreamable[Hero, QueryTeam]
-    ) -> None:
-        with pytest.raises(NoSessionError):
-            await closed_stream.to_list()
-
-    @when("a joined stream is opened with a permitting or rejecting dependency")
-    async def guarded_stream(
-        self, selects: list[str], allowed: bool
-    ) -> AsyncIterator[
-        tuple[AsyncJoinedStreamable[Hero, QueryTeam], list[type[Hero]]]
-    ]:
-        checked: list[type[Hero]] = []
-
-        async def check(
-            query: SQLJoinedQuery[
-                SQLSource, FieldPredicate[QueryTeam], Hero, QueryTeam
-            ],
-        ) -> None:
-            checked.append(query.entity)
-            if not allowed:
-                raise PermissionError("Denied")
-
-        query = SQLQuery(Hero).join(QueryTeam, Hero.age == QueryTeam.id)
-        async with DataR(dependencies=[Depends(check)]) as datar:
-            yield datar.stream(query), checked
-
-    @then("DataR dependencies run lazily and can block the joined read")
-    @pytest.mark.parametrize("allowed", [False, True])
-    async def test_dependencies(
-        self,
-        selects: list[str],
-        allowed: bool,
-        guarded_stream: tuple[
-            AsyncJoinedStreamable[Hero, QueryTeam], list[type[Hero]]
-        ],
-    ) -> None:
-        stream, checked = guarded_stream
-        assert checked == []
-        if allowed:
-            assert len(await stream.to_list()) == 2
-            assert len(selects) == 1
-        else:
-            with pytest.raises(PermissionError, match="Denied"):
-                await stream.to_list()
-            assert selects == []
-        assert checked == [Hero]

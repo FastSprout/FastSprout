@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable
-from typing import Any, cast
+from typing import cast
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -284,7 +284,9 @@ class BaseTestSimpleAsyncEntityStream[E: Entitieable](
     )
     async def test_stream_nested_call(
         self,
-        stream_call: Callable[[Any, AnyIterable[E]], Awaitable[Any]],
+        stream_call: Callable[
+            [Callable[[], E], AnyIterable[E]], Awaitable[object]
+        ],
         expected_result,
     ):
         # given

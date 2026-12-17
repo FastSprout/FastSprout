@@ -14,7 +14,7 @@ from fastsprout.events import (
 from fastsprout.events.backend.in_memory import InMemoryBroker
 from fastsprout.testing.core import given, then, when
 
-from ..event.common import Message, Reply
+from ..event.common import Message, ReplySchema
 
 
 @dataclass
@@ -41,8 +41,8 @@ class BaseTestBroker:
     @when("a message is published and all handlers finish")
     async def delivered(self, bus: EventBus) -> EventState[Message]:
         @sub(Message, bus=bus)
-        async def handler(event: Message) -> Reply:
-            return Reply(value=event.value + 1)
+        async def handler(event: Message) -> ReplySchema:
+            return ReplySchema(value=event.value + 1)
 
         async with timeout(15):
             state = await bus.publish(Message(value=1))
@@ -62,11 +62,13 @@ class BaseTestBroker:
     @when("the published event is awaited using its reply schema")
     async def routed(
         self, delivered: EventState[Message]
-    ) -> EventResult[Message, Reply]:
-        return await delivered.wait(Reply)
+    ) -> EventResult[Message, ReplySchema]:
+        return await delivered.wait(ReplySchema)
 
     @then("schema routing works through the broker's shared event state")
-    def test_result_schema(self, routed: EventResult[Message, Reply]) -> None:
+    def test_result_schema(
+        self, routed: EventResult[Message, ReplySchema]
+    ) -> None:
         done, pending = routed
         assert [reply.value for reply in done] == [2]
         assert pending == []
@@ -79,13 +81,13 @@ class BaseTestBroker:
         release = Signal()
 
         @sub(Message, bus=bus)
-        async def fast(event: Message) -> Reply:
-            return Reply(value=event.value)
+        async def fast(event: Message) -> ReplySchema:
+            return ReplySchema(value=event.value)
 
         @sub(Message, bus=bus)
-        async def slow(event: Message) -> Reply:
+        async def slow(event: Message) -> ReplySchema:
             await release.wait()
-            return Reply(value=event.value + 1)
+            return ReplySchema(value=event.value + 1)
 
         async with timeout(15):
             state = await bus.publish(Message(value=1))
@@ -110,21 +112,23 @@ class BaseTestBroker:
     @when("the remaining subscriber is released")
     async def completed(
         self, first_completion: Completion
-    ) -> EventResult[Message, Reply]:
+    ) -> EventResult[Message, ReplySchema]:
         first_completion.release.set()
         async with timeout(15):
             return await first_completion.state.wait()
 
     @then("all subscriber results remain available after completion")
     def test_all_completed(
-        self, completed: EventResult[Message, Reply]
+        self, completed: EventResult[Message, ReplySchema]
     ) -> None:
         done, pending = completed
         assert sorted(reply.value for reply in done) == [1, 2]
         assert pending == []
 
     @when("a handler rejects the published message")
-    async def rejected(self, bus: EventBus) -> EventResult[Message, Reply]:
+    async def rejected(
+        self, bus: EventBus
+    ) -> EventResult[Message, ReplySchema]:
         @sub(Message, bus=bus)
         async def handler(event: Message) -> None:
             raise RuntimeError(f"rejected {event.value}")
@@ -135,7 +139,7 @@ class BaseTestBroker:
 
     @then("subscriber failures remain available on the event result")
     def test_handler_failure(
-        self, rejected: EventResult[Message, Reply]
+        self, rejected: EventResult[Message, ReplySchema]
     ) -> None:
         assert any(isinstance(error, RuntimeError) for error in rejected.errors)
         done, pending = rejected
@@ -143,21 +147,23 @@ class BaseTestBroker:
         assert pending == []
 
     @when("a handler is added between two publications")
-    async def late_delivery(self, bus: EventBus) -> EventResult[Message, Reply]:
+    async def late_delivery(
+        self, bus: EventBus
+    ) -> EventResult[Message, ReplySchema]:
         async with timeout(15):
             first = await bus.publish(Message(value=1))
             await first.wait()
 
             @sub(Message, bus=bus)
-            async def handler(event: Message) -> Reply:
-                return Reply(value=event.value)
+            async def handler(event: Message) -> ReplySchema:
+                return ReplySchema(value=event.value)
 
             second = await bus.publish(Message(value=2))
             return await second.wait()
 
     @then("late subscriptions start on the next dispatch")
     def test_late_subscription(
-        self, late_delivery: EventResult[Message, Reply]
+        self, late_delivery: EventResult[Message, ReplySchema]
     ) -> None:
         done, pending = late_delivery
         assert [reply.value for reply in done] == [2]

@@ -20,7 +20,7 @@ from fastsprout.testing.data import TestSQLDatabase, TestSQLite
 from tests.type_checking import TypeChecker
 
 from .base_test_database import BaseTestSQLDatabase
-from .conftest import CRM, ContextRecord, CRMRecord
+from .conftest import CRM, ContextRecordEntity, CRMRecordEntity
 
 
 class TestSQLiteContext(BaseTestSQLDatabase):
@@ -31,11 +31,11 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         fail: bool,
     ) -> tuple[SQLSource, SQLSignpost, ValueError | None]:
         failure = None
-        nested = TestSQLite(ContextRecord)
+        nested = TestSQLite(ContextRecordEntity)
         bound: SQLSource = database.signpost
         try:
             async with nested:
-                bound = ContextRecord.__signpost__
+                bound = ContextRecordEntity.__signpost__
                 if fail:
                     raise ValueError("body failed")
         except ValueError as error:
@@ -54,7 +54,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         assert bound is nested_source
         assert nested_source is not database.signpost
         assert (failure is not None) is fail
-        assert ContextRecord.__signpost__ is database.signpost
+        assert ContextRecordEntity.__signpost__ is database.signpost
 
     @when("a context temporarily replaces an inherited entity binding")
     async def inherited_binding(
@@ -62,8 +62,8 @@ class TestSQLiteContext(BaseTestSQLDatabase):
     ) -> tuple[SQLSignpost, SQLSource]:
         previous = SQLSignpost(async_sessionmaker())
         monkeypatch.setattr(SQLEntity, "__signpost__", previous, raising=False)
-        async with TestSQLite(ContextRecord):
-            during = ContextRecord.__signpost__
+        async with TestSQLite(ContextRecordEntity):
+            during = ContextRecordEntity.__signpost__
         return previous, during
 
     @then("an inherited binding is restored without a class override")
@@ -72,19 +72,19 @@ class TestSQLiteContext(BaseTestSQLDatabase):
     ) -> None:
         previous, during = inherited_binding
         assert during is not previous
-        assert ContextRecord.__signpost__ is previous
-        assert "__signpost__" not in vars(ContextRecord)
+        assert ContextRecordEntity.__signpost__ is previous
+        assert "__signpost__" not in vars(ContextRecordEntity)
 
     @when("a scoped entity is passed to a context with an incompatible source")
     async def invalid_source(self) -> tuple[TypeError | None, bool]:
         failure = None
-        async with TestSQLite(CRMRecord, signpost=CRM) as database:
+        async with TestSQLite(CRMRecordEntity, signpost=CRM) as database:
             try:
-                async with TestSQLite(CRMRecord):
+                async with TestSQLite(CRMRecordEntity):
                     pass
             except TypeError as error:
                 failure = error
-            unchanged = CRMRecord.__signpost__ is database.signpost
+            unchanged = CRMRecordEntity.__signpost__ is database.signpost
         return failure, unchanged
 
     @then("an invalid source leaves the original binding unchanged")
@@ -95,7 +95,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         assert isinstance(failure, TypeError)
         assert "instance of CRM" in str(failure)
         assert unchanged
-        assert "__signpost__" not in vars(CRMRecord)
+        assert "__signpost__" not in vars(CRMRecordEntity)
 
     @given("a caller-owned SQLite engine")
     async def caller_engine(self) -> AsyncIterator[AsyncEngine]:
@@ -111,7 +111,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         caller_engine: AsyncEngine,
     ) -> tuple[AsyncEngine, bool]:
         async with TestSQLite(
-            ContextRecord,
+            ContextRecordEntity,
             engine=caller_engine,
             sessions=partial(
                 async_sessionmaker, class_=AsyncSession, expire_on_commit=True
@@ -134,7 +134,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
             tables = await connection.run_sync(
                 lambda connection: inspect(connection).get_table_names()
             )
-            assert ContextRecord.__table__.name not in tables
+            assert ContextRecordEntity.__table__.name not in tables
 
     @when("an active database context is entered again")
     async def reentry_error(
@@ -156,7 +156,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         assert isinstance(reentry_error, RuntimeError)
         assert isinstance(reentry_error, FastSproutError)
         assert "already entered" in str(reentry_error)
-        assert ContextRecord.__signpost__ is database.signpost
+        assert ContextRecordEntity.__signpost__ is database.signpost
 
     @when("the SQLite context client is checked")
     def checked_types(self, type_checker: TypeChecker) -> CompletedProcess[str]:

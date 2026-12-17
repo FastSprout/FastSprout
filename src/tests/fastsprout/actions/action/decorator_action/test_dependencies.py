@@ -88,6 +88,7 @@ async def test_class_action_uses_the_same_dependency_execution() -> None:
     execute = Execute(dependencies=[Depends(check)])
 
     class ChecksService(Service):
+        @action
         async def verify(self, payload: Input) -> None:
             values.append(-payload.value)
 
@@ -123,9 +124,12 @@ async def test_service_and_function_dependencies_share_cache() -> None:
     async def execute(payload: Input) -> int:
         return payload.value
 
+    assert isinstance(execute, FunctionAction)
+
     class DocumentsService(Service):
         run = execute
 
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value
 
@@ -155,10 +159,12 @@ async def test_dependencies_apply_to_overridden_service_methods() -> None:
         operations.append(operation)
 
     class BaseDocumentsService(Service):
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value
 
     class DocumentsService(BaseDocumentsService):
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value * 2
 

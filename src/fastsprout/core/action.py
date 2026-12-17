@@ -93,6 +93,9 @@ class DeclaredActionable[**P, R](CallableActionable[P, R], Protocol):
 type ActionReturn = (
     Coroutine[object, object, Schema | Iterable[Schema] | None]
     | AsyncIterator[Schema]
+    | Iterable[Schema]
+    | Schema
+    | None
 )
 type ActionTarget[I: Schema] = (
     Actionable[I, Schema]

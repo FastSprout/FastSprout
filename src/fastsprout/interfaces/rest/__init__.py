@@ -87,5 +87,7 @@ else:
 
     def __getattr__(name: str) -> object:
         if (source := exports.get(name)) is not None:
+            # Typing-only REST exports can be imported without FastAPI.
+            # pylint: disable-next=lazy-import
             return getattr(import_module(source, __name__), name)
         return object.__getattribute__(modules[__name__], name)

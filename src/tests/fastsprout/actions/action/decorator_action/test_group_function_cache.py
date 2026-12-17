@@ -4,7 +4,7 @@ from types import ModuleType
 from typing import Annotated
 from weakref import ref
 
-from fastsprout.actions import Service, action
+from fastsprout.actions import FunctionAction, Service, action
 from fastsprout.core import Depends
 
 
@@ -59,6 +59,8 @@ async def test_group_function_dependency_is_cached_per_instance() -> None:
         calls.append("lookup")
         return 42
 
+    assert isinstance(lookup, FunctionAction)
+
     class CatalogService(Service):
         read = lookup
 
@@ -89,6 +91,8 @@ async def test_group_function_dependency_is_isolated_per_invocation() -> None:
         await asyncio.sleep(0)
         return result
 
+    assert isinstance(lookup, FunctionAction)
+
     class CatalogService(Service):
         read = lookup
 
@@ -117,6 +121,8 @@ async def test_group_function_respects_disabled_dependency_cache() -> None:
         nonlocal calls
         calls += 1
         return calls
+
+    assert isinstance(lookup, FunctionAction)
 
     class CatalogService(Service):
         read = lookup
@@ -147,6 +153,8 @@ async def test_group_function_tracks_changed_dependencies() -> None:
     async def lookup() -> None:
         pass
 
+    assert isinstance(lookup, FunctionAction)
+
     class CatalogService(Service):
         read = lookup
 
@@ -164,6 +172,8 @@ def test_group_function_does_not_keep_unreachable_group_alive() -> None:
     @action
     async def lookup() -> None:
         pass
+
+    assert isinstance(lookup, FunctionAction)
 
     class CatalogService(Service):
         read = lookup
@@ -255,6 +265,8 @@ async def test_group_function_reuses_restored_dependencies() -> None:
         nonlocal calls
         calls += 1
         return calls
+
+    assert isinstance(lookup, FunctionAction)
 
     class CatalogService(Service):
         read = lookup

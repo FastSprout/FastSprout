@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
 @action
 class GroupService:
+    @action
     async def read(self, settings: Settings = Depends()) -> int:
         return settings.value
 

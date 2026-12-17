@@ -46,8 +46,8 @@ def read_cached[V](cache: dict[object, V], key: object) -> V:
 
 
 @contextmanager
-def resource_resolution[V](
-    cache: dict[object, V | bool], key: object, *, cache_value: bool = True
+def resource_resolution(
+    cache: dict[object, object], key: object, *, cache_value: bool = True
 ) -> Iterator[None]:
     use = ResourceUse()
     token = resource_use.set(use)

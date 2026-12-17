@@ -47,7 +47,7 @@ class Rest(ModuleSelection):
             raise FastSproutError(f"REST prefix must start with /: {prefix!r}")
         self.prefix: str = prefix.rstrip("/")
         self.serve_application = serve
-        self._handlers: dict[
+        self.error_handlers: dict[
             type[Exception], Callable[[Request, Exception], Awaitable[Response]]
         ] = {}
 
@@ -60,18 +60,18 @@ class Rest(ModuleSelection):
             handler: Callable[[E], Awaitable[R]],
         ) -> Callable[[E], Awaitable[R]]:
             @wraps(handler)
-            async def dispatch(_request: Request, error: Exception) -> Response:
+            async def dispatch(request: Request, error: Exception) -> Response:
                 if not isinstance(error, error_type):
                     raise error
                 return await handler(error)
 
-            self._handlers[error_type] = dispatch
+            self.error_handlers[error_type] = dispatch
             return handler
 
         return register
 
-    def _configure_app(self, app: RootFastAPI) -> RootFastAPI:
-        for error, handler in self._handlers.items():
+    def configure_app(self, app: RootFastAPI) -> RootFastAPI:
+        for error, handler in self.error_handlers.items():
             app.add_exception_handler(error, handler)
         return app
 
@@ -82,7 +82,7 @@ class Rest(ModuleSelection):
         factory: Callable[[type[RootFastAPI]], RootFastAPI] | None = None,
     ) -> FastAPI:
         """Create a FastAPI app whose lifespan owns the selected modules."""
-        app = self._configure_app(
+        app = self.configure_app(
             default_app() if factory is None else factory(RootFastAPI)
         )
 
@@ -112,7 +112,7 @@ class Rest(ModuleSelection):
     async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
         if self.serve_application is None:
             raise FastSproutError("Use Rest.asgi(Boot(api)) for an ASGI server")
-        app = self._configure_app(default_app())
+        app = self.configure_app(default_app())
         mounted: list[BaseRoute] = []
         mount_actions(app, actions, self.prefix, mounted)
         bind_lifespan(app.router, partial(mounted_lifespan, mounted))

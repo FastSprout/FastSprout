@@ -6,17 +6,16 @@ For exactly one match, pass a Query or field predicates combined with AND.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadDTO, ReadField
+from fastsprout.core import UUID, Field, ReadDTO, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -24,10 +23,10 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-class HeroRead(ReadDTO, Hero): ...
+class HeroRead(ReadDTO, HeroEntity): ...
 
 
-heroes = DataS(Hero, read=HeroRead)
+heroes = DataS(HeroEntity, read=HeroRead)
 
 
 async def main() -> None:
@@ -35,16 +34,20 @@ async def main() -> None:
         async with DataR() as datar:
             await heroes.bulk_create(
                 (
-                    Hero(name=name, power=power)
+                    HeroEntity(name=name, power=power)
                     for name, power in (("Batman", 80), ("Robin", 50))
                 ),
                 datar=datar,
             ).to_list()
-            query = datar.ability(Hero).query_for().order_by(Hero.power)
+            query = (
+                datar.ability(HeroEntity).query_for().order_by(HeroEntity.power)
+            )
             first = await heroes.find_first(query, datar=datar)
             print("First:", first.name if first else None)
             only = await heroes.find_exactly_one(
-                Hero.name.eq("Batman"), Hero.power.gte(50), datar=datar
+                HeroEntity.name.eq("Batman"),
+                HeroEntity.power.gte(50),
+                datar=datar,
             )
             print("Exactly one:", only.name)
             matches = await heroes.find_all(query, datar=datar)

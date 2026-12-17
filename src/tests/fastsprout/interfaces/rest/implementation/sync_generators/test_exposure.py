@@ -17,6 +17,8 @@ class NumberSchema(BaseSchema):
 async def test_sync_generator_on_service_is_exposed() -> None:
     @rest
     class CatalogService:
+        # Exercise generator discovery through the class declaration.
+        # pylint: disable-next=missing-action-decorator
         def values(self) -> Iterator[NumberSchema]:
             yield NumberSchema(value=1)
             yield NumberSchema(value=2)

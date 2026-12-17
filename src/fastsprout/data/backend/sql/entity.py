@@ -8,10 +8,8 @@ from typing import (
     Protocol,
     Self,
     dataclass_transform,
-    get_args,
 )
 
-from pydantic_core import PydanticUndefined
 from sqlalchemy import MetaData
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,14 +17,13 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import registry as sa_registry
 from sqlmodel import Field as SQLPydField
 from sqlmodel import SQLModel, Table
-from sqlmodel.main import RelationshipInfo, SQLModelMetaclass
+from sqlmodel.main import SQLModelMetaclass
 from typing_extensions import TypeVar
 
 from fastsprout.core import Field, InternalField, ReadField, Schema
 from fastsprout.core.dto import is_dto_base
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field import (
-    FieldConstraints,
     check_field_visibility,
     model_building_context_var,
 )
@@ -38,9 +35,9 @@ from fastsprout.core.fields.metaclass import (
     unwrap_field_annotations,
 )
 from fastsprout.core.types import IdentificatorType
-from fastsprout.core.types.undefined import Undefined
 from fastsprout.data.backend.implementation import Signpost
 from fastsprout.data.entity import Entitieable, Signpostable
+from fastsprout.data.relationship import inject_relationship_keys
 
 __all__ = [
     "SQL_ENTITY_REGISTRY",
@@ -78,57 +75,6 @@ def mro_field_names(cls: type) -> list[str]:
     return out
 
 
-def inject_relationship_keys(
-    name: str,
-    annotations: dict[str, Any],
-    namespace: dict[str, Any],
-) -> list[str]:
-    keys: list[str] = []
-    for fname, annotation in tuple(annotations.items()):
-        relation = namespace.get(fname)
-        if not isinstance(relation, RelationshipInfo) or not getattr(
-            relation, "__fastsprout_auto__", False
-        ):
-            continue
-        optional = type(None) in get_args(annotation)
-        target = next(
-            (arg for arg in get_args(annotation) if arg is not type(None)),
-            annotation,
-        )
-        table = getattr(target, "__table__", None)
-        model_fields = getattr(target, "model_fields", {})
-        if table is None or "id" not in model_fields:
-            raise FastSproutTypeError(
-                f"Relationship {name}.{fname} requires a mapped entity"
-            )
-        fk_name = f"{fname}_id"
-        key_type = model_fields["id"].annotation | None
-        key = namespace.get(fk_name)
-        if annotations.get(fk_name, key_type) != key_type or (
-            key is not None and not isinstance(key, Field)
-        ):
-            raise FastSproutTypeError(
-                f"Relationship {name}.{fname} already has {fk_name}; "
-                f"declare it as a field of type {key_type}"
-            )
-        annotations[fk_name] = key_type
-        keys.append(fk_name)
-        default = key.default if isinstance(key, Field) else None
-        factory = key.default_factory if isinstance(key, Field) else None
-        constraints: FieldConstraints = (
-            key.constraints if isinstance(key, Field) else {}
-        )
-        default = None if default is Undefined else default
-        namespace[fk_name] = SQLPydField(
-            default=PydanticUndefined if factory is not None else default,
-            default_factory=factory,
-            foreign_key=f"{table.name}.id",
-            nullable=optional,
-            **constraints,
-        )
-    return keys
-
-
 @dataclass_transform(
     kw_only_default=True, field_specifiers=(Field, SQLPydField)
 )
@@ -145,12 +91,12 @@ class TypedSQLMeta(SQLModelMetaclass):
             check_field_visibility(cls, name)
             return super().__getattr__(name)
 
-    def __new__[Value](
+    def __new__(
         mcs,
         name: str,
         bases: tuple[type, ...],
-        namespace: Mapping[str, Value | list[str] | dict[str, type]],
-        **kwargs: Value | bool,
+        namespace: Mapping[str, object],
+        **kwargs: object,
     ) -> "TypedSQLMeta":
         namespace = dict(namespace)
         if any(is_dto_base(base) for base in bases):

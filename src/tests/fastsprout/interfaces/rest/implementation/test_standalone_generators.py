@@ -23,13 +23,15 @@ class NumberSchema(BaseSchema):
 async def test_group_exposes_standalone_sync_generator_without_binding_self() -> (
     None
 ):
-    def values(start: int) -> Iterator[int]:
-        yield start
-        yield start + 1
+    def values(request: NumberSchema) -> Iterator[NumberSchema]:
+        yield request
+        yield NumberSchema(value=request.value + 1)
 
     @rest
     class ReadingsService:
-        rows: Callable[[int], Iterator[int]] = staticmethod(values)
+        rows: Callable[[NumberSchema], Iterator[NumberSchema]] = staticmethod(
+            values
+        )
 
     class Public(Facade):
         readings: ReadingsService
@@ -39,18 +41,22 @@ async def test_group_exposes_standalone_sync_generator_without_binding_self() ->
 
     module = Module(Public)
     async with module as public:
-        assert list(public.readings.rows(7)) == [7, 8]
+        assert [
+            item.value for item in public.readings.rows(NumberSchema(value=7))
+        ] == [7, 8]
 
     api = Rest()
     api.include(module)
     app = api.asgi(Boot(api))
-    app.post("/native/{start}")(values)
+    app.post("/native")(values)
     async with TestRest(app) as client:
-        native = await client.post("/native/7")
-        generated = await client.post("/api/public/v0/readings/7")
+        native = await client.post("/native", json={"value": 7})
+        generated = await client.post(
+            "/api/public/v0/readings", json={"value": 7}
+        )
 
     assert generated.status_code == native.status_code == 200
-    assert generated.content == native.content == b"7\n8\n"
+    assert generated.content == native.content == b'{"value":7}\n{"value":8}\n'
     assert generated.headers["content-type"] == "application/jsonl"
 
 

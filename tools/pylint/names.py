@@ -127,12 +127,16 @@ class NamesChecker(BaseChecker):
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         self.check_name(node, node.name, "Class")
         bases = inferred_bases(node)
+        entity = is_entity(bases.copy())
         for base in bases:
             if rule := CLASS_SUFFIXES.get(base.qname()):
                 suffix, message = rule
-                if not node.name.endswith(suffix):
+                if not (
+                    node.name.endswith(suffix)
+                    or (entity and suffix == "Schema")
+                ):
                     self.add_message(message, node=node, args=(node.name,))
-        if not node.name.endswith("Entity") and is_entity(bases):
+        if entity and not node.name.endswith("Entity"):
             self.add_message("entity-class-name", node=node, args=(node.name,))
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:

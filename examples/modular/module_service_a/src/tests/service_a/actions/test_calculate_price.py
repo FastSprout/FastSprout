@@ -1,11 +1,9 @@
 """Pricing uses the module's settings and preserves the invocation identity."""
 
-from decimal import Decimal
-
-import pytest
 from fastsprout.actions import action
-from fastsprout.core import Context, FastSproutError, inject_depends
+from fastsprout.core import Context, Decimal, FastSproutError, inject_depends
 from fastsprout.modular import Module
+from fastsprout.testing.core import pytest
 
 from service_a.facade import (
     InvalidQuantity,

@@ -11,10 +11,10 @@ from fastsprout.data.capabilities.query import Eq
 from fastsprout.data.capabilities.query.predicate import evaluate
 from fastsprout.testing.core import given, then, when
 
-from ..common import MemoryRecord, Record, Status
+from ..common import MemoryRecordEntity, Record, Status
 
 
-class ForeignRead(ReadDTO, MemoryRecord): ...
+class ForeignRead(ReadDTO, MemoryRecordEntity): ...
 
 
 class TestReadVisibility:

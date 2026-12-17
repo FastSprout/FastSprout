@@ -10,7 +10,7 @@ from fastsprout.data.events import DeleteEvent
 from fastsprout.data.router import DataR
 from fastsprout.events import EventBus
 
-from .conftest import Item
+from .conftest import ItemEntity
 
 
 @pytest.mark.usefixtures("signpost")
@@ -20,7 +20,9 @@ async def test_nested_event_scope_follows_savepoint_result(
 ) -> None:
     failure = RuntimeError("roll back the savepoint")
     async with DataR(bus=bus) as data:
-        backend = SQLDataBackend(data.__init_bindings__.add(Item), bus=bus)
+        backend = SQLDataBackend(
+            data.__init_bindings__.add(ItemEntity), bus=bus
+        )
         async with backend.transaction():
             await backend.publish_to_bus(DeleteEvent[int](id=1))
             try:
@@ -51,13 +53,13 @@ async def test_commit_publishes_remaining_events_after_failure() -> None:
 
     with pytest.raises(PostCommitError, match="committed") as caught:
         async with DataR() as data:
-            backend = SQLDataBackend(data.__init_bindings__.add(Item))
+            backend = SQLDataBackend(data.__init_bindings__.add(ItemEntity))
             async with backend.bind() as flow:
-                flow.db_session.add(Item(name="committed"))
+                flow.db_session.add(ItemEntity(name="committed"))
                 flow.after_commit.extend((broken, remaining))
 
     async with DataR() as data:
-        items = await data.stream(SQLQuery(Item)).to_list()
+        items = await data.stream(SQLQuery(ItemEntity)).to_list()
 
     assert [item.name for item in items] == ["committed"]
     assert published == ["remaining"]
@@ -68,7 +70,9 @@ async def test_commit_publishes_remaining_events_after_failure() -> None:
 @pytest.mark.usefixtures("signpost")
 async def test_events_require_an_active_sql_transaction(bus: EventBus) -> None:
     async with DataR(bus=bus) as data:
-        backend = SQLDataBackend(data.__init_bindings__.add(Item), bus=bus)
+        backend = SQLDataBackend(
+            data.__init_bindings__.add(ItemEntity), bus=bus
+        )
         with pytest.raises(
             FastSproutError, match="require an active transaction"
         ):

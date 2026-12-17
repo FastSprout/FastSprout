@@ -166,7 +166,9 @@ async def test_class_method_uses_module_settings_and_action_dependencies() -> (
 def test_synchronous_class_method_keeps_ordinary_binding() -> None:
     @rest
     class CatalogService:
+        # Exercise the ordinary classmethod descriptor without an action wrapper.
         @classmethod
+        # pylint: disable=missing-action-decorator
         def name(cls) -> NameSchema:
             return NameSchema(value=cls.__name__)
 

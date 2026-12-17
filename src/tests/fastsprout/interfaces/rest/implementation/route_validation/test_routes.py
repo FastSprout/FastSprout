@@ -1,6 +1,5 @@
 from collections.abc import Awaitable, Callable, Coroutine
 from http import HTTPMethod
-from importlib import import_module
 from typing import Annotated
 
 import pytest
@@ -9,7 +8,9 @@ from fastapi.exceptions import FastAPIError
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
+import fastsprout.interfaces.rest as rest_package
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.interfaces.common import BoundAction, bindings, declare_action
@@ -36,8 +37,7 @@ from .cases import (
 
 
 def test_unknown_rest_export_is_not_exposed() -> None:
-    package = import_module("fastsprout.interfaces.rest")
-    assert not hasattr(package, "Nonexistent")
+    assert not hasattr(rest_package, "Nonexistent")
 
 
 def test_bound_action_metadata_before_later_declaration() -> None:
@@ -46,6 +46,8 @@ def test_bound_action_metadata_before_later_declaration() -> None:
     @action
     async def find() -> int:
         return 1
+
+    assert isinstance(find, FunctionAction)
 
     bound = find.bind_owner(object())
     rest.get("/item_models")(find)
@@ -69,9 +71,12 @@ def test_explicit_repeated_route_binding_is_rejected() -> None:
     declared = declare_action(declare_action(find, binding), binding)
     exposed = BoundAction(declared, "find", (), tuple(bindings(declared)))
 
-    # when / then
-    with pytest.raises(FastSproutError, match="Incompatible REST decorators"):
+    # when
+    with pytest.raises(FastSproutError) as failure:
         route_for(exposed, "")
+
+    # then
+    assert "Incompatible REST decorators" in str(failure.value)
 
 
 @pytest.mark.asyncio

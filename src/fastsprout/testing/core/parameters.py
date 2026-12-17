@@ -13,7 +13,13 @@ from fastsprout.core.types.protocols.ables import Hashable
 
 from .contracts import FIXTURE_CONTRACTS, checked_signature
 
-__all__ = ["STEP_PARAMETERS", "StepPattern", "parameter_key", "parameterize"]
+__all__ = [
+    "STEP_PARAMETERS",
+    "StepPattern",
+    "parameter_key",
+    "parameterize",
+]
+
 
 type StepValue = str | int | float
 
@@ -148,4 +154,5 @@ def parameterize(
             parameter_key(metafunc.definition)
         ] = frozenset(names)
     except ValueError as error:
-        raise pytest.UsageError(str(error)) from error
+        # Pytest requires its final UsageError for this exit status.
+        raise pytest.UsageError(str(error)) from error  # pylint: disable=non-fastsprout-exception

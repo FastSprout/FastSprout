@@ -3,12 +3,16 @@
 import asyncio
 from typing import assert_type
 
-from fastsprout.actions import Service
+from fastsprout.actions import Service, action
 from fastsprout.core import BaseSchema, Depends, Field
 
 
 class DocumentSchema(BaseSchema):
     content: Field[str]
+
+
+class RenderedDocumentSchema(BaseSchema):
+    content: Field[bytes]
 
 
 class SignedDocumentSchema(BaseSchema):
@@ -30,11 +34,15 @@ class DocumentService(Service):
     renderer: DocumentRenderer = Depends()
     signer: Signer = Depends()
 
-    async def render(self, document: DocumentSchema) -> bytes:
-        return await self.renderer.render(document)
+    @action
+    async def render(self, document: DocumentSchema) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(
+            content=await self.renderer.render(document)
+        )
 
+    @action
     async def sign(self, document: DocumentSchema) -> SignedDocumentSchema:
-        content = await self.render(document)
+        content = (await self.render(document)).content
 
         return SignedDocumentSchema(
             content=content,
@@ -47,7 +55,7 @@ async def main() -> None:
     document = DocumentSchema(content="FastSprout")
 
     content = await documents.render(document)
-    assert_type(content, bytes)
+    assert_type(content, RenderedDocumentSchema)
 
     signed = await documents.sign(document)
     assert_type(signed, SignedDocumentSchema)

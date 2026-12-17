@@ -39,6 +39,8 @@ async def test_operation_describes_a_group() -> None:
     @operation(Operation.QUERY)
     @action
     class GroupService:
+        # Exercise class-level declaration and preserve the original method descriptor.
+        # pylint: disable-next=missing-action-decorator
         async def find(self) -> int:
             return 7
 
@@ -113,6 +115,7 @@ def test_declaring_an_existing_group_preserves_its_actions() -> None:
     # given
     @action
     class GroupService:
+        # pylint: disable-next=missing-action-decorator
         async def find(self) -> int:
             return 7
 

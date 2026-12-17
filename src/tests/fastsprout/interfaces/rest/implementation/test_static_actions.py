@@ -10,6 +10,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
 
 
 class ValueSchema(BaseSchema):
@@ -42,11 +43,14 @@ async def test_service_exposes_static_methods() -> None:
 
     @rest
     class LocalCatalogService(BaseCatalog):
+        # Exercise REST discovery through the class decorator.
         @staticmethod
+        # pylint: disable=missing-action-decorator
         def count() -> ValueSchema:
             return ValueSchema(value=3)
 
         @staticmethod
+        # pylint: disable=missing-action-decorator
         async def total() -> ValueSchema:
             return ValueSchema(value=4)
 
@@ -155,6 +159,7 @@ async def test_static_action_uses_module_settings_and_checks_lifecycle() -> (
     @rest
     class LocalCatalogService:
         @staticmethod
+        # pylint: disable=missing-action-decorator
         def value(settings: Settings = Depends()) -> ValueSchema:
             return ValueSchema(value=settings.value)
 
@@ -218,10 +223,12 @@ async def test_static_generators_remain_directly_callable() -> None:
     @rest
     class CatalogService:
         @staticmethod
+        # pylint: disable=missing-action-decorator
         def rows() -> Iterator[ValueSchema]:
             yield ValueSchema(value=1)
 
         @staticmethod
+        # pylint: disable=missing-action-decorator
         async def updates() -> AsyncIterator[ValueSchema]:
             yield ValueSchema(value=2)
 
@@ -232,3 +239,39 @@ async def test_static_generators_remain_directly_callable() -> None:
     # then
     assert [row.value for row in rows] == [1]
     assert [update.value for update in updates] == [2]
+
+
+async def test_static_action_is_exposed_as_a_rest_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    calls: list[str] = []
+
+    def audit() -> None:
+        calls.append("audit")
+
+    @rest
+    class PricesService:
+        @rest.query
+        @action(dependencies=[Depends(audit)])
+        @staticmethod
+        async def calculate(quantity: int) -> int:
+            return quantity * 12
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    monkeypatch.setattr(
+        "fastsprout.modular.implementation.exposure.source_version",
+        lambda facade: "1.0",
+    )
+    api = Rest()
+    api.include(Module(Catalog))
+
+    # when
+    async with TestRest(api.asgi(Boot(api))) as client:
+        response = await client.get("/api/catalog/v1/prices/3")
+
+    # then
+    assert response.status_code == 200 and response.json() == 36
+    assert calls == ["audit"]

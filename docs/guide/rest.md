@@ -119,8 +119,10 @@ would shift a request input into its slot.
 
 ## Route conventions
 
-`@rest.query` maps to GET. An unclassified action in a REST service maps to
-POST. Generated path segments use kebab-case. `ItemModelService` contributes
+`@rest.query` maps to GET. Declare its request and response with `Schema`
+types. A query can omit the request or stream items of a `Schema` type.
+An unclassified action in a REST service maps to POST. Generated path segments
+use kebab-case. `ItemModelService` contributes
 `item-model`, and `lookup_item` contributes `lookup-item`. A service with
 several actions also uses the action name as a suffix. The first parameter of
 a flat action becomes its path key if it is required and scalar. Other scalar
@@ -151,11 +153,23 @@ during startup.
 Configure FastAPI route options on the service and override them on an action:
 
 ```python
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import rest
+
+
+class PriceRequestSchema(BaseSchema):
+    quantity: int
+
+
+class PriceSchema(BaseSchema):
+    amount: int
+
+
 @rest(tags=["prices"])
 class PricesService:
     @rest.query(summary="Calculate price", tags=["quotes"])
-    async def calculate(self, quantity: int) -> int:
-        return quantity * 12
+    async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
+        return PriceSchema(amount=request.quantity * 12)
 ```
 
 The method's supplied options replace the service's values. A decorated

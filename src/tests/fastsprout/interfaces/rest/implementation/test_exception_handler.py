@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
@@ -21,6 +21,20 @@ async def unavailable() -> None:
 
 class InventoryFacade(Facade):
     stock: Callable[[], Awaitable[None]] = unavailable
+
+
+async def test_rest_handler_propagates_an_unmatched_exception() -> None:
+    api = Rest()
+
+    @api.exception_handler(UnavailableError)
+    async def handle(error: UnavailableError) -> JSONResponse:
+        pytest.fail(f"Handler received an unmatched error: {error}")
+
+    error = ValueError("unmatched")
+    dispatch = api.error_handlers[UnavailableError]
+    with pytest.raises(ValueError) as caught:
+        await dispatch(Request({"type": "http"}), error)
+    assert caught.value is error
 
 
 @pytest.mark.asyncio

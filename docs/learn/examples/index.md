@@ -168,9 +168,10 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **5. Dependencies**
     - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
     - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)
+    - [3. Service Dependency](interfaces/rest/5-dependencies/3-service-dependency.md)
   - **6. CRUD**
     - [1. CRUD](interfaces/rest/6-crud/1-crud.md)
-    - [2. CRUD with Join](interfaces/rest/6-crud/2-crud-join.md)
+    - [2. CRUD Join](interfaces/rest/6-crud/2-crud-join.md)
     - [3. Custom CRUD](interfaces/rest/6-crud/3-custom-crud.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)

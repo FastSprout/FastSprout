@@ -101,10 +101,12 @@ async def resource() -> AsyncIterator[int]:
 class ItemsService:
     calls = 0
 
+    @action
     async def read(self, token: int = Depends(resource)) -> tuple[int, int]:
         self.calls += 1
         return id(self), token
 
+    @action
     async def indirect(self) -> tuple[tuple[int, int], tuple[int, int]]:
         return await call_twice()
 

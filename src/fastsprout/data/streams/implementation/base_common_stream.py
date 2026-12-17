@@ -7,7 +7,7 @@ from collections.abc import (
 from contextlib import aclosing
 from copy import deepcopy
 from functools import wraps
-from typing import Any
+from typing import Never
 
 from fastsprout.core import lazy_await
 from fastsprout.core.types import AnyIterable, LazyAwait
@@ -157,7 +157,7 @@ class BaseCommonStream[T: Valuable | Entitieable]:
         return buffer
 
     @lazy_await
-    async def min[K: RichComparisonable[Any]](
+    async def min[K: RichComparisonable[Never]](
         self, key: GetterCallable[T, K]
     ) -> T | None:
         resolved_key = resolve_any_callable(key)

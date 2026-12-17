@@ -50,6 +50,8 @@ else:
             raise ActionAttributeError(
                 f"module {__name__!r} has no attribute {name!r}"
             )
+        # Keep DataS and its SQL dependencies optional when importing Actions.
+        # pylint: disable-next=lazy-import
         value: object = getattr(import_module(module, __name__), name)
         globals()[name] = value
         return value

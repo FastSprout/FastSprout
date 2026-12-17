@@ -70,6 +70,7 @@ class CatalogActionsService:
     def __init__(self, records: DataS[Record]) -> None:
         self.records = records
 
+    @action
     async def open(self) -> AsyncGenerator[Record, None]:
         stream = resolve_any_iterable(
             self.records.stream(sql.SQLQuery(Record).order_by(Record.name))

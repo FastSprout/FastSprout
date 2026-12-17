@@ -18,7 +18,7 @@ from fastsprout.testing.data import (
 )
 
 from ..common import RecordedContainer
-from .conftest import CRM, ContextRecord
+from .conftest import CRM, ContextRecordEntity
 
 
 class RecordedDatabase(RecordedContainer):
@@ -74,7 +74,7 @@ class BaseTestDatabaseFactory[C: RecordedDatabase]:
             server, CRM if custom else None, engine
         ) as database:
             async with database.session() as session:
-                session.add(ContextRecord(id=1, name="configured"))
+                session.add(ContextRecordEntity(id=1, name="configured"))
                 await session.commit()
             return type(database.signpost)
 
@@ -92,7 +92,7 @@ class BaseTestDatabaseFactory[C: RecordedDatabase]:
         assert configured is (CRM if custom else SQLSignpost)
         assert urls == [self.expected_url]
         assert server.calls == ["start", "stop"]
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)
 
 
 class TestMySQLFactory(BaseTestDatabaseFactory[MySQLServer]):
@@ -106,7 +106,10 @@ class TestMySQLFactory(BaseTestDatabaseFactory[MySQLServer]):
         engine: Callable[[str], AsyncEngine],
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
         return TestMySQL(
-            ContextRecord, container=server, signpost=signpost, engine=engine
+            ContextRecordEntity,
+            container=server,
+            signpost=signpost,
+            engine=engine,
         )
 
 
@@ -118,7 +121,10 @@ class TestMariaDBFactory(TestMySQLFactory):
         engine: Callable[[str], AsyncEngine],
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
         return TestMariaDB(
-            ContextRecord, container=server, signpost=signpost, engine=engine
+            ContextRecordEntity,
+            container=server,
+            signpost=signpost,
+            engine=engine,
         )
 
 
@@ -133,7 +139,10 @@ class TestPostgreSQLFactory(BaseTestDatabaseFactory[PostgreSQLServer]):
         engine: Callable[[str], AsyncEngine],
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
         return TestPostgreSQL(
-            ContextRecord, container=server, signpost=signpost, engine=engine
+            ContextRecordEntity,
+            container=server,
+            signpost=signpost,
+            engine=engine,
         )
 
 
@@ -148,5 +157,8 @@ class TestOracleFactory(BaseTestDatabaseFactory[OracleServer]):
         engine: Callable[[str], AsyncEngine],
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
         return TestOracle(
-            ContextRecord, container=server, signpost=signpost, engine=engine
+            ContextRecordEntity,
+            container=server,
+            signpost=signpost,
+            engine=engine,
         )

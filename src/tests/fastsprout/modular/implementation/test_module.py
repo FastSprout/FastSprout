@@ -7,7 +7,7 @@ from typing import Protocol
 import pytest
 from pydantic_settings import BaseSettings
 
-from fastsprout.actions import Action, Service
+from fastsprout.actions import Action, Service, action
 from fastsprout.core import (
     Actionable,
     ActionGroupable,
@@ -63,6 +63,7 @@ class PricingService(Service):
         super().__init__()
         self.settings = settings
 
+    @action
     async def calculate(self, payload: QuoteRequest, /) -> Quote:
         return Quote(total=self.settings.unit_price * payload.quantity)
 

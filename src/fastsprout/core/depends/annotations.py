@@ -6,7 +6,7 @@ import sys
 import typing
 from collections.abc import Callable, Collection, Container
 from functools import partial
-from typing import Any, get_type_hints
+from typing import cast, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
 
@@ -15,6 +15,8 @@ from .marker import DependsClass, dependency_marker
 from .providers import partial_target
 
 if sys.version_info >= (3, 14):
+    # annotationlib is available starting with Python 3.14.
+    # pylint: disable-next=local-import
     from annotationlib import Format  # pragma: no cover
 
 __all__ = ["provider_hints", "provider_signature", "signature_hints"]
@@ -36,7 +38,7 @@ def provider_hints(
     target: object,
     signature: inspect.Signature,
     supplied: Collection[str],
-    cache: dict[object, Any] | None = None,
+    cache: dict[object, object] | None = None,
     *,
     forwarded: Collection[str] = (),
 ) -> dict[str, object]:
@@ -57,7 +59,7 @@ def provider_hints(
                 target,
                 class_hints(target, signature, supplied, forwarded),
             )
-        return cache[key][2]
+        return cast(tuple[object, object, dict[str, object]], cache[key])[2]
     if not inspect.isroutine(target):
         target = type(target).__call__
     return signature_hints(function, target, signature)

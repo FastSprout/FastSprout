@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import cast
 
 import pytest
 
@@ -52,7 +53,7 @@ async def test_context_flows_across_module_owners(child_task: bool) -> None:
         return request
 
     class Orders(Facade):
-        quote: Callable[[Catalog], Awaitable[Request]] = prepare_quote
+        quote = cast(Callable[[Catalog], Awaitable[Request]], prepare_quote)
 
     @action
     async def run(

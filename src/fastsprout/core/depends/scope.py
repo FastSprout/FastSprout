@@ -15,7 +15,7 @@ from contextlib import (
     contextmanager,
 )
 from contextvars import ContextVar
-from typing import Any
+from typing import cast
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
@@ -50,7 +50,7 @@ __all__ = [
     "stream_invocation_scope",
 ]
 
-type DependencyCache = dict[object, Any]
+type DependencyCache = dict[object, object]
 
 
 dependency_resources: ContextVar[AsyncExitStack | None] = ContextVar(
@@ -178,7 +178,7 @@ async def async_invocation_scope() -> AsyncIterator[DependencyCache]:
             dependency_resources.reset(token)
 
 
-class InvocationCache(dict[object, Any]):
+class InvocationCache(dict[object, object]):
     active = True
 
     def __init__(self, parent: DependencyCache | None) -> None:
@@ -272,7 +272,9 @@ def cache_owner(cache: DependencyCache, key: object) -> DependencyCache:
 
 
 def context_values(cache: DependencyCache) -> dict[type[Schema], Schema]:
-    return cache.setdefault(context_values, {})
+    return cast(
+        dict[type[Schema], Schema], cache.setdefault(context_values, {})
+    )
 
 
 @asynccontextmanager

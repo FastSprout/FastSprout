@@ -13,7 +13,6 @@ from pydantic_settings import BaseSettings
 from starlette.requests import ClientDisconnect
 from starlette.types import Message, Receive, Scope, Send
 
-from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, Schema
 from fastsprout.interfaces.rest import Rest, rest
@@ -265,39 +264,3 @@ async def test_descriptor_stream_disconnect_closes_resources(path: str) -> None:
 
     assert chunks == [b"3\n"]
     assert events == ["generator closed", "dependency closed"]
-
-
-async def test_static_action_is_exposed_as_a_rest_query(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # given
-    calls: list[str] = []
-
-    def audit() -> None:
-        calls.append("audit")
-
-    @rest
-    class PricesService:
-        @rest.query
-        @action(dependencies=[Depends(audit)])
-        @staticmethod
-        async def calculate(quantity: int) -> int:
-            return quantity * 12
-
-    class Catalog(Facade):
-        prices: PricesService
-
-    monkeypatch.setattr(
-        "fastsprout.modular.implementation.exposure.source_version",
-        lambda facade: "1.0",
-    )
-    api = Rest()
-    api.include(Module(Catalog))
-
-    # when
-    async with TestRest(api.asgi(Boot(api))) as client:
-        response = await client.get("/api/catalog/v1/prices/3")
-
-    # then
-    assert response.status_code == 200 and response.json() == 36
-    assert calls == ["audit"]

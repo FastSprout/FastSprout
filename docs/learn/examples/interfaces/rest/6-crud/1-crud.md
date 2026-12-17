@@ -2,11 +2,9 @@
 
 <!-- example-source: examples/interfaces/rest/06_crud/01_crud.py -->
 
-`@rest.datas(BookEntity)` exposes the entity's enabled DataS operations. The example
-creates, reads, updates, and deletes a book through those generated routes.
+Create, read, update, and delete a book over HTTP.
 
-[Install the CRUD example dependencies](../../../../../guide/rest.md#crud-examples)
-and [run the example](../../../../../guide/rest.md#run-an-example).
+[Run this example](../../../../../guide/rest.md#run-an-example).
 
 ## Source
 

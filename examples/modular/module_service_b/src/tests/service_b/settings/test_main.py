@@ -1,9 +1,7 @@
 """Environment input is validated by the public settings model."""
 
-from decimal import Decimal
-
-import pytest
-from pydantic import ValidationError
+from fastsprout.core import Decimal, ValidationError
+from fastsprout.testing.core import pytest
 
 from service_b.facade import ServiceBSettings
 

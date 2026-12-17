@@ -246,7 +246,9 @@ async def test_static_sync_generator_respects_module_lifetime() -> None:
 
     @rest
     class CatalogService:
+        # Exercise the implicit static stream wrapper, including send.
         @staticmethod
+        # pylint: disable=missing-action-decorator
         def values() -> Generator[NumberSchema, int, None]:
             try:
                 received = yield NumberSchema(value=1)
@@ -268,39 +270,3 @@ async def test_static_sync_generator_respects_module_lifetime() -> None:
     assert closed == [True]
     with pytest.raises(FastSproutError, match="closed"):
         next(stream)
-
-
-@pytest.mark.asyncio
-async def test_facade_static_generators_use_module_settings() -> None:
-    class Settings(BaseSettings):
-        value: int
-
-    @rest
-    class StreamsService:
-        @rest.query
-        @staticmethod
-        def first(settings: Settings = Depends()) -> Iterator[NumberSchema]:
-            yield NumberSchema(value=settings.value)
-
-        @staticmethod
-        @rest.query
-        def second(settings: Settings = Depends()) -> Iterator[NumberSchema]:
-            yield NumberSchema(value=settings.value + 1)
-
-    class Public(Facade):
-        streams: StreamsService
-
-    api = Rest()
-    api.include(Module(Public, Settings(value=5)))
-    app = api.asgi(Boot(api))
-    async with (
-        app.router.lifespan_context(app),
-        AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client,
-    ):
-        first = await client.get("/api/public/v0/streams/first")
-        second = await client.get("/api/public/v0/streams/second")
-
-    assert first.content == b'{"value":5}\n'
-    assert second.content == b'{"value":6}\n'

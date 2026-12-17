@@ -13,15 +13,16 @@ from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 from fastsprout.core.types.schema import Schema
 
+from ..binding import Binding, bindings
 from .callable import original_function
 from .method_annotations import group_members
+
+__all__ = ["validate_group"]
 
 
 def schema_type(annotation: object, *, result: bool = False) -> bool:
     annotation, generics, _ = resolve_alias(annotation)
     annotation = resolve_type_parameters(annotation, generics)
-    if annotation in (inspect.Signature.empty, typing.Any):
-        return True
     if annotation in (None, type(None)):
         return result
     origin = typing.get_origin(annotation)
@@ -46,23 +47,31 @@ def check_annotation(
     result: bool,
     strict: bool,
 ) -> None:
+    cause: NameError | None = None
+    unresolved = annotation
     try:
-        if isinstance(annotation, str):
-            raise NameError(annotation)
-        valid = schema_type(annotation, result=result)
+        valid = (
+            None
+            if isinstance(annotation, str)
+            else schema_type(annotation, result=result)
+        )
     except NameError as error:
-        if strict:
-            raise FastSproutError(
-                f"Action {group.__qualname__}.{name} has unresolved annotation for {field}: {error}"
-            ) from error
-        return
-    if not valid:
+        valid = None
+        cause = error
+        unresolved = str(error)
+    if valid is False:
         raise FastSproutError(
             f"Action {group.__qualname__}.{name} requires a Schema {field}; got {annotation!r}"
         )
+    if valid is None and strict:
+        raise FastSproutError(
+            f"Action {group.__qualname__}.{name} has unresolved annotation for {field}: {unresolved}"
+        ) from cause
 
 
-def validate_group(group: type, *, strict: bool = False) -> None:  # noqa: C901
+def validate_group(  # noqa: C901
+    group: type, *, native_binding: type[Binding], strict: bool = False
+) -> None:
     if issubclass(group, Action):
         return
     for name, member in group_members(group):
@@ -74,6 +83,11 @@ def validate_group(group: type, *, strict: bool = False) -> None:  # noqa: C901
         wrapped = getattr(
             member, STREAM_SOURCE, getattr(member, "__wrapped__", member)
         )
+        if any(
+            isinstance(binding, native_binding)
+            for binding in bindings(member, declared, wrapped)
+        ):
+            continue
         source = original_function(
             wrapped.__func__
             if isinstance(wrapped, classmethod | staticmethod)

@@ -2,11 +2,10 @@
 
 from typing import Awaitable, Callable, Sequence
 
-import pytest
 from fastsprout.boot import Boot, Hostable
 from fastsprout.core import Schema, dataclass
-from fastsprout.modular import Facadeable, Module, Moduleable
-from pydantic_settings import BaseSettings
+from fastsprout.modular import BaseSettings, Facadeable, Module, Moduleable
+from fastsprout.testing.core import pytest
 
 from service_b.facade import ServiceBFacade, ServiceBSettings
 from service_b.module import module

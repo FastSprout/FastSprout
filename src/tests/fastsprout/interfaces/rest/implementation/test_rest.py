@@ -94,6 +94,7 @@ class OtherFacade(Facade):
 
 class ItemsService(Service):
     @operation(Operation.QUERY)
+    @action
     async def lookup(
         self, item_id: int, settings: PricingSettings = Depends()
     ) -> int:
@@ -112,6 +113,7 @@ class OrdersService(Service):
     async def cancel(self, order_id: int) -> int:
         return order_id
 
+    @rest.post()
     async def submit(self, order_id: int) -> int:
         return order_id
 
@@ -259,13 +261,14 @@ class TestRest:
             }
 
         api = Rest(serve=serve)
-        api.include(Module(OrdersFacade, PricingSettings(rate=7)))
+        module = Module(OrdersFacade, PricingSettings(rate=7))
+        api.include(module)
 
         # when
         await Boot(api).run()
 
         # then
-        assert api.modules[0].facade is OrdersFacade
+        assert api.modules[0] is module
 
     @pytest.mark.asyncio
     async def test_modules_can_expose_the_same_route_at_the_same_major(

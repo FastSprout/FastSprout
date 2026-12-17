@@ -14,7 +14,7 @@ from collections.abc import (
 )
 from functools import partial
 from types import MethodType
-from typing import Self, get_type_hints, overload
+from typing import Self, cast, get_type_hints, overload
 
 from fastsprout.core.action import FunctionActionable, MethodActionable
 from fastsprout.core.depends import DependsClass, inject_depends
@@ -34,6 +34,8 @@ read_annotations: Callable[[type], Mapping[str, object]] = (
     inspect.get_annotations
 )
 if sys.version_info >= (3, 14):  # pragma: no cover
+    # annotationlib is available starting with Python 3.14.
+    # pylint: disable-next=local-import
     from annotationlib import Format, get_annotations
 
     read_annotations = partial(get_annotations, format=Format.FORWARDREF)
@@ -70,7 +72,7 @@ class ActionGroupDependency[T]:
         if instance is None:
             return self
         with use_group_provider(instance):
-            return inject_depends.resolve(self.marker, self.annotation)
+            return cast(T, inject_depends.resolve(self.marker, self.annotation))
 
 
 def group_action[I: Schema, O: Schema, **P, R](

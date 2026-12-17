@@ -6,8 +6,8 @@ can run concurrently. Queue.join waits until delivery finishes for queued events
 """
 
 import asyncio
-from uuid import UUID
 
+from fastsprout.core import UUID
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.async_queue import AsyncQueueBroker
 

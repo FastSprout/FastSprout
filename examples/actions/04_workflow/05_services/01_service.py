@@ -22,6 +22,7 @@ class SignedDocumentSchema(BaseSchema):
 
 @action
 class DocumentRendererService:
+    @action
     async def render(
         self,
         document: DocumentSchema,
@@ -31,6 +32,7 @@ class DocumentRendererService:
 
 @action
 class DocumentSignerService:
+    @action
     async def sign(
         self,
         document: RenderedDocumentSchema,
@@ -46,6 +48,7 @@ class DocumentService:
     renderer: DocumentRendererService = Depends()
     signer: DocumentSignerService = Depends()
 
+    @action
     async def prepare(
         self,
         document: DocumentSchema,

@@ -1,9 +1,10 @@
 """Dependency markers compatible with FastAPI when it is installed."""
 
+import typing
 from collections.abc import Callable
 from contextlib import suppress
 from inspect import Parameter, isfunction, unwrap
-from typing import TYPE_CHECKING, Annotated, Any, TypeAliasType, get_origin
+from typing import TYPE_CHECKING, Annotated, TypeAliasType, get_origin
 
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
@@ -11,6 +12,7 @@ from .resolver import DependencyResolvable
 
 __all__ = [
     "METHOD_DEPENDENCY",
+    "Dependency",
     "Depends",
     "DependsClass",
     "FastSproutDepends",
@@ -22,8 +24,8 @@ METHOD_DEPENDENCY = "__fastsprout_method_dependency__"
 
 
 def bound_local_member(
-    member: object, provider: Callable[..., Any], receiver: object
-) -> Callable[..., Any] | None:
+    member: object, provider: Callable[..., object], receiver: object
+) -> Callable[..., object] | None:
     if not callable(member):
         return None
     bind = getattr(member, "__get__", None)
@@ -40,8 +42,8 @@ def bound_local_member(
 
 
 def local_method(
-    provider: Callable[..., Any], receiver: object
-) -> Callable[..., Any] | None:
+    provider: Callable[..., object], receiver: object
+) -> Callable[..., object] | None:
     source = getattr(provider, "__wrapped__", provider)
     if not isfunction(source):
         return None
@@ -67,8 +69,8 @@ def local_method(
 
 
 def method_dependency(
-    provider: Callable[..., Any], receiver: object | None = None
-) -> Callable[..., Any]:
+    provider: Callable[..., object], receiver: object | None = None
+) -> Callable[..., object]:
     if (
         receiver is not None
         and (bound := local_method(provider, receiver)) is not None
@@ -84,12 +86,12 @@ def method_dependency(
 if TYPE_CHECKING:
 
     class DependsClass:
-        dependency: Callable[..., Any] | None
+        dependency: Callable[..., object] | None
         use_cache: bool
 
         def __init__(
             self,
-            dependency: Callable[..., Any] | None = None,
+            dependency: Callable[..., object] | None = None,
             *,
             use_cache: bool = True,
         ): ...
@@ -99,13 +101,15 @@ if TYPE_CHECKING:
 
 else:
     try:
+        # Core supplies a compatible marker when the REST dependencies are absent.
+        # pylint: disable-next=local-import
         from fastapi.params import Depends as DependsClass
     except ImportError:
 
         class DependsClass:
             def __init__(
                 self,
-                dependency: Callable[..., Any] | None = None,
+                dependency: Callable[..., object] | None = None,
                 *,
                 use_cache: bool = True,
             ):
@@ -121,6 +125,8 @@ else:
 
 
 try:
+    # Native request markers belong to FastAPI's injector when installed.
+    # pylint: disable-next=local-import
     from fastapi.params import Body, Param
 
     fastapi_fields: tuple[type, ...] = (Body, Param)
@@ -132,15 +138,21 @@ class FastSproutDepends(DependsClass):
     """A dependency resolved by FastSprout's action runtime."""
 
 
+# The parameter annotation supplies the type of the injected value.
 def Depends(  # noqa: N802  # The public dependency marker follows FastAPI naming.
-    dependency: Callable[..., Any] | None = None,
+    dependency: Callable[..., object] | None = None,
     *,
     use_cache: bool = True,
-) -> Any:
+) -> typing.Any:  # pylint: disable=explicit-any
     return FastSproutDepends(dependency=dependency, use_cache=use_cache)
 
 
-def dependency_marker(parameter: Parameter, annotation: Any) -> tuple[Any, Any]:
+type Dependency = DependsClass | DependencyResolvable
+
+
+def dependency_marker(
+    parameter: Parameter, annotation: object
+) -> tuple[Dependency | None, object]:
     if isinstance(parameter.default, DependsClass | DependencyResolvable):
         return parameter.default, annotation
     origin = get_origin(annotation)
@@ -162,6 +174,8 @@ def dependency_marker(parameter: Parameter, annotation: Any) -> tuple[Any, Any]:
         )
         if marker is not None:
             return (
-                None if isinstance(marker, fastapi_fields) else marker
+                marker
+                if isinstance(marker, DependsClass | DependencyResolvable)
+                else None
             ), resolve_type_parameters(value_type, generics)
     return None, annotation

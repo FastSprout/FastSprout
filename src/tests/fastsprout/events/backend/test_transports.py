@@ -42,7 +42,7 @@ class StrictMessage(StrictNotification):
     detail: str
 
 
-class Reply(BaseSchema):
+class ReplySchema(BaseSchema):
     text: str
 
 
@@ -62,12 +62,12 @@ class BaseTestTransport:
     @when("a transported message reaches a successful or failing subscriber")
     async def delivered(
         self, broker: TransportBroker, received: list[Message], fail: bool
-    ) -> tuple[EventResult[Message, Reply], ValueError | None]:
-        async def handler(event: Message) -> Reply:
+    ) -> tuple[EventResult[Message, ReplySchema], ValueError | None]:
+        async def handler(event: Message) -> ReplySchema:
             received.append(event)
             if fail:
                 raise ValueError("Rejected")
-            return Reply(text=event.text.upper())
+            return ReplySchema(text=event.text.upper())
 
         async def ignore(event: Event) -> None:
             pass
@@ -91,7 +91,7 @@ class BaseTestTransport:
     )
     def test_delivery(
         self,
-        delivered: tuple[EventResult[Message, Reply], ValueError | None],
+        delivered: tuple[EventResult[Message, ReplySchema], ValueError | None],
         received: list[Message],
         fail: bool,
     ) -> None:
@@ -142,10 +142,10 @@ class BaseTestTransport:
     @when("the transport receives an event published outside this broker")
     async def external_delivery(
         self, broker: TransportBroker, received: list[Message]
-    ) -> tuple[EventResult[Message, Reply], bool]:
-        async def handler(event: Message) -> Reply:
+    ) -> tuple[EventResult[Message, ReplySchema], bool]:
+        async def handler(event: Message) -> ReplySchema:
             received.append(event)
-            return Reply(text=event.text.upper())
+            return ReplySchema(text=event.text.upper())
 
         broker.subscribe(Message, handler)
         await broker.start()
@@ -159,17 +159,17 @@ class BaseTestTransport:
         state = await broker.get(event)
         if state is None:
             raise LookupError("Transport did not register the received event")
-        return await state.wait(Reply), await broker.retract(state)
+        return await state.wait(ReplySchema), await broker.retract(state)
 
     @then("external events acquire local state and cannot be retracted")
     def test_external_delivery(
         self,
-        external_delivery: tuple[EventResult[Message, Reply], bool],
+        external_delivery: tuple[EventResult[Message, ReplySchema], bool],
         received: list[Message],
     ) -> None:
         result, retracted = external_delivery
         successful, pending = result
-        assert successful == [Reply(text="EXTERNAL")]
+        assert successful == [ReplySchema(text="EXTERNAL")]
         assert pending == []
         assert [event.__event_id__ for event in received] == [
             result.state.event.__event_id__

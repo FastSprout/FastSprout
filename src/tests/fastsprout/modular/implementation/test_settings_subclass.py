@@ -4,7 +4,7 @@ from collections.abc import Sequence
 import pytest
 from pydantic_settings import BaseSettings
 
-from fastsprout.actions import DataS, Service
+from fastsprout.actions import DataS, Service, action
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import DependencyInjector, Depends
@@ -36,7 +36,7 @@ class Public(Facade):
         self.other = other
 
 
-class Record(BaseEntity[int]):
+class RecordEntity(BaseEntity[int]):
     pass
 
 
@@ -45,16 +45,18 @@ class LabelsService(Service):
         super().__init__()
         self.initial = settings
 
+    @action
     async def read(self, settings: Settings = Depends()) -> Settings:
         await asyncio.sleep(0)
         return settings
 
 
-class RecordsService(DataS[Record]):
+class RecordsService(DataS[RecordEntity]):
     def __init__(self, settings: Settings = Depends()) -> None:
         super().__init__()
         self.initial = settings
 
+    @action
     async def read_settings(self, settings: Settings = Depends()) -> Settings:
         await asyncio.sleep(0)
         return settings

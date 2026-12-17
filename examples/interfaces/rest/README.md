@@ -52,15 +52,15 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | --- | --- |
 | [05_dependencies/01_errors_and_dependencies.py](05_dependencies/01_errors_and_dependencies.py) | Document errors raised by a FastAPI dependency and a REST action. |
 | [05_dependencies/02_request_check.py](05_dependencies/02_request_check.py) | Check a FastAPI request before calling a REST action. |
-| [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Run a `Depends` callback for generated PATCH and a custom action that calls `self.patch`. |
+| [05_dependencies/03_service_dependency.py](05_dependencies/03_service_dependency.py) | Inject the result of a function into a REST service action. |
 
 ## 6. CRUD
 
 | File | Shows |
 | --- | --- |
-| [06_crud/01_crud.py](06_crud/01_crud.py) | Generate CRUD routes for a book with `@rest.datas`. |
-| [06_crud/02_crud_join.py](06_crud/02_crud_join.py) | Include the author in both generated GET responses with `Join`. |
-| [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Add a custom `@rest.patch` action that calls `self.patch` alongside generated CRUD. |
+| [06_crud/01_crud.py](06_crud/01_crud.py) | Create, read, update, and delete a book over HTTP. |
+| [06_crud/02_crud_join.py](06_crud/02_crud_join.py) | Return the author when writing and reading books. |
+| [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Patch a product through generated CRUD and a custom REST action. |
 
 ## 7. Streaming
 
@@ -72,7 +72,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 
 | File | Shows |
 | --- | --- |
-| [08_websocket/01_websocket.py](08_websocket/01_websocket.py) | Run a native FastAPI WebSocket action. |
+| [08_websocket/01_websocket.py](08_websocket/01_websocket.py) | Receive a message over WebSocket and send a reply. |
 
 ## 9. Application
 
@@ -81,7 +81,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [09_application/01_native_router.py](09_application/01_native_router.py) | Add GET /items with FastAPI's APIRouter. |
 | [09_application/02_cors.py](09_application/02_cors.py) | Add FastAPI CORS middleware to the REST application. |
 | [09_application/03_exception_handler.py](09_application/03_exception_handler.py) | Handle a domain error with a FastSprout exception handler. |
-| [09_application/04_background_task.py](09_application/04_background_task.py) | Run a FastAPI background task after returning a response. |
+| [09_application/04_background_task.py](09_application/04_background_task.py) | Run a background task after returning a REST response. |
 | [09_application/05_multiple_modules.py](09_application/05_multiple_modules.py) | Serve two modules through one REST interface. |
 
 ## 10. Security

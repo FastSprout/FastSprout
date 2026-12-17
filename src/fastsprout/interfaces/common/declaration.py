@@ -2,14 +2,31 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterable, Callable, Generator, Iterable
 from enum import StrEnum, auto
-from importlib import import_module
 from inspect import isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
-from typing import NamedTuple, overload
+from typing import NamedTuple, cast, overload
 
+from fastsprout.actions.action import Action, action
+from fastsprout.actions.action.function_action import (
+    ClassMethodAction,
+    GroupFunctionAction,
+    MethodAction,
+)
 from fastsprout.core.action import ActionTarget, CallableActionable
+from fastsprout.core.depends.invocation import (
+    SyncFunctionAction,
+    stream_dependencies,
+    sync_dependencies,
+    sync_generator_dependencies,
+)
 from fastsprout.core.depends.method import async_generator_method, sync_method
+from fastsprout.core.depends.stream.action import (
+    ClassStreamAction,
+    StaticStreamAction,
+    is_original_stream,
+)
+from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.types.schema import Schema
 
 from .binding import (
@@ -25,6 +42,7 @@ from .implementation.method_annotations import (
     is_function_action,
     is_sync_function,
 )
+from .implementation.sync_class import SyncClassMethodAction
 
 __all__ = [
     "BINDINGS",
@@ -110,31 +128,31 @@ def declare(target: object, binding: Binding) -> object:
 def prepare_generator(
     target: Callable[..., object], *, owner: type[object] | None = None
 ) -> object:
-    invocation = import_module("fastsprout.core.depends.invocation")
     receiver = True if owner is not None else None
     if isasyncgenfunction(target):
-        if import_module(
-            "fastsprout.core.depends.stream.action"
-        ).is_original_stream(target):
+        if is_original_stream(target):
             run = target
         else:
-            run = invocation.stream_dependencies(target, receiver=receiver)
+            run = stream_dependencies(target, receiver=receiver)
         return async_generator_method(run, owner) if owner is not None else run
-    run = invocation.sync_generator_dependencies(target, receiver=receiver)
+    run = sync_generator_dependencies(
+        cast(Callable[..., Generator[object, None, object]], target),
+        receiver=receiver,
+    )
     discard_copied_bindings(target, run)
     return sync_method(run, owner) if owner is not None else run
 
 
 def prepare_static_stream(function: Callable[..., object]) -> object:
-    actions = import_module("fastsprout.core.depends.stream.action")
-    invocation = import_module("fastsprout.core.depends.invocation")
     source = (
-        getattr(function, invocation.STREAM_SOURCE)
-        if actions.is_original_stream(function)
+        getattr(function, STREAM_SOURCE)
+        if is_original_stream(function)
         and getattr(function, "binding_owner", None) is None
         else function
     )
-    action = actions.StaticStreamAction(source)
+    action = StaticStreamAction(
+        cast(Callable[..., AsyncIterable[object]], source)
+    )
     if inherited := tuple(local_declarations(function, source)):
         vars(action)[BINDINGS] = inherited
     return action
@@ -145,27 +163,21 @@ def prepare_static_method(member: staticmethod[..., object]) -> object:
     if isasyncgenfunction(function):
         action = prepare_static_stream(function)
     elif is_function_action(function):
-        action = import_module(
-            "fastsprout.actions.action.function_action"
-        ).GroupFunctionAction(
+        action = GroupFunctionAction(
             function.target,
             dependencies=function.dependencies,
             source=function,
         )
     elif iscoroutinefunction(function):
-        action = import_module(
-            "fastsprout.actions.action.function_action"
-        ).GroupFunctionAction(function)
+        action = GroupFunctionAction(function)
     elif isgeneratorfunction(function) or is_sync_function(function):
-        invocation = import_module("fastsprout.core.depends.invocation")
-        prepare = (
-            invocation.sync_generator_dependencies
+        prepared = (
+            sync_generator_dependencies(function, receiver=False)
             if isgeneratorfunction(function)
-            else invocation.sync_dependencies
+            else sync_dependencies(function, receiver=False)
         )
-        prepared = prepare(function, receiver=False)
         discard_copied_bindings(function, prepared)
-        action = invocation.SyncFunctionAction(prepared)
+        action = SyncFunctionAction(prepared)
     else:
         return member
     vars(action)[BINDINGS] = (
@@ -182,22 +194,16 @@ def prepare_class_method[Owner, **P, R](
     function = original.target if is_function_action(original) else original
     dependencies = original.dependencies if is_function_action(original) else ()
     if isasyncgenfunction(function):
-        stream = import_module("fastsprout.core.depends.stream.action")
-        invocation = import_module("fastsprout.core.depends.invocation")
         source = (
-            getattr(function, invocation.STREAM_SOURCE)
-            if stream.is_original_stream(function)
+            getattr(function, STREAM_SOURCE)
+            if is_original_stream(function)
             else function
         )
-        action = stream.ClassStreamAction(source)
+        action = ClassStreamAction(source)
     elif iscoroutinefunction(function):
-        action = import_module(
-            "fastsprout.actions.action.function_action"
-        ).ClassMethodAction(function, dependencies=dependencies)
+        action = ClassMethodAction(function, dependencies=dependencies)
     elif isgeneratorfunction(function) or is_sync_function(function):
-        action = import_module(
-            "fastsprout.interfaces.common.implementation.sync_class"
-        ).SyncClassMethodAction(function)
+        action = SyncClassMethodAction(function)
     else:
         return member
     vars(action)[BINDINGS] = (
@@ -215,24 +221,21 @@ def prepare_group_member(member: object, owner: type[object]) -> object:
             else prepare_static_method(member)
         )
     if iscoroutinefunction(member):
-        actions = import_module("fastsprout.actions.action.function_action")
-        return actions.MethodAction(member)
+        return MethodAction(member)
     if isasyncgenfunction(member) or isgeneratorfunction(member):
         return prepare_generator(member, owner=owner)
     if is_sync_function(member):
-        invocation = import_module("fastsprout.core.depends.invocation")
-        prepared = invocation.sync_dependencies(member, receiver=True)
+        prepared = sync_dependencies(member, receiver=True)
         discard_copied_bindings(member, prepared)
         return sync_method(prepared, owner)
     return member
 
 
 def prepare_group[T](target: type[T]) -> type[T]:
-    actions = import_module("fastsprout.actions.action")
-    if issubclass(target, actions.Action):
+    if issubclass(target, Action):
         return target
     if vars(target).get("__action_group__") is not True:
-        target = actions.action(target)
+        target = action(target)
     for name, original in group_members(target):
         prepared = prepare_group_member(original, target)
         if prepared is not original:
@@ -259,13 +262,11 @@ def prepare_action(target: object, binding: Binding) -> object:
     if isinstance(target, type):
         target = prepare_group(target)
     elif iscoroutinefunction(target):
-        target = import_module("fastsprout.actions.action").action(target)
+        target = action(target)
     elif isasyncgenfunction(target) or isgeneratorfunction(target):
         target = prepare_generator(target)
     elif is_sync_function(target):
-        prepared = import_module(
-            "fastsprout.core.depends.invocation"
-        ).sync_dependencies(target)
+        prepared = sync_dependencies(target)
         discard_copied_bindings(target, prepared)
         target = prepared
     return attach_binding(target, binding)

@@ -1,17 +1,23 @@
 """Map read results into a custom response schema with an async function."""
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import BaseSchema, Field, InternalField, ReadField
+from fastsprout.core import (
+    UUID,
+    BaseSchema,
+    Field,
+    InternalField,
+    ReadField,
+    uuid4,
+)
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -23,19 +29,19 @@ class HeroSummarySchema(BaseSchema):
     label: str
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
-async def summarize(hero: Hero) -> HeroSummarySchema:
+async def summarize(hero: HeroEntity) -> HeroSummarySchema:
     return HeroSummarySchema(label=hero.name.upper())
 
 
 async def main() -> None:
     async with database():
         async with DataR() as datar:
-            await heroes.create(Hero(name="Batman"), datar=datar)
+            await heroes.create(HeroEntity(name="Batman"), datar=datar)
             async for summary in heroes.map(
-                sql.SQLQuery(Hero), summarize, datar=datar
+                sql.SQLQuery(HeroEntity), summarize, datar=datar
             ):
                 print(summary.model_dump_json())
 

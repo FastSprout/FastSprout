@@ -8,7 +8,7 @@ from sqlalchemy.orm.base import Mapped
 from sqlalchemy.sql import Select
 
 from fastsprout.core.exceptions import FastSproutLookupError
-from fastsprout.core.fields.field_assigment import FieldAssignment
+from fastsprout.core.fields.field_assigment import FieldAssignmentable
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 from fastsprout.data.backend.sql.entity import SQLEntity
@@ -127,13 +127,13 @@ class SQLUpdatableByQuery[E: SQLEntity[Any]](
         self,
         query: BaseQuery[E, Select[tuple[E]]],
         /,
-        *assignments: FieldAssignment[Any],
+        *assignments: FieldAssignmentable,
     ) -> int:
         if not assignments:
             return 0
 
         entity = query.entity
-        pk: Mapped[Any] = entity.id.orm  # pyright: ignore[reportGeneralTypeIssues]
+        pk: Mapped[object] = entity.id.orm  # pyright: ignore[reportGeneralTypeIssues]
         selections = (
             resolve_any_iterable((query.build().with_only_columns(pk),))
             if native_conditions(query)
@@ -154,7 +154,8 @@ class SQLUpdatableByQuery[E: SQLEntity[Any]](
                         .values(
                             {
                                 cast(
-                                    Mapped[Any], getattr(entity, field.name).orm
+                                    Mapped[object],
+                                    getattr(entity, field.name).orm,
                                 ): field.value
                                 for field in assignments
                             }

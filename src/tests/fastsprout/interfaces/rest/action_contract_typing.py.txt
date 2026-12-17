@@ -45,9 +45,18 @@ async def use(catalog: Catalog, socket: WebSocket, background: BackgroundTasks) 
     assert_type(await trigger(), Output)
     assert_type(stream(Input()), AsyncIterator[Output])
 
-@rest.post("/invalid")  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+@rest.post("/invalid")  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
 async def invalid_greeting(name: Annotated[str, Form(min_length=1)]) -> str:
     return name
+
+
+@rest.query  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+def invalid_scalar_query(quantity: int) -> int:
+    return quantity
+
+@rest.query  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+async def invalid_scalar_stream(payload: Input) -> AsyncIterator[int]:
+    yield 1
 
 
 async def wrong(name: Annotated[str, Form(min_length=1)]) -> str:
@@ -56,18 +65,18 @@ async def wrong(name: Annotated[str, Form(min_length=1)]) -> str:
 async def wrong_payload(name: str) -> Output:
     return Output()
 
-rest.post("/greeting")(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-rest.post("/greeting")(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+rest.post("/greeting")(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+rest.post("/greeting")(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
 action(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
 action(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
 action()(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
 action()(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-declare(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-declare(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-declare_action(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-declare_action(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-operation(Operation.QUERY)(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
-operation(Operation.QUERY)(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+declare(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+declare(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+declare_action(wrong, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+declare_action(wrong_payload, Binding())  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
+operation(Operation.QUERY)(wrong)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|arg-type
+operation(Operation.QUERY)(wrong_payload)  # error: reportCallIssue, reportArgumentType; mypy: call-overload|type-var
 
 declare_action(greet, Binding())
 operation(Operation.QUERY)(greet)

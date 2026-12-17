@@ -1,10 +1,10 @@
 """Verify installed module facades with typing-only fields."""
 
-from importlib import import_module
 from pathlib import Path
 
 from fastsprout.boot.implementation import Boot
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter
 
 
@@ -20,7 +20,7 @@ async def test_boot_accepts_typing_only_facade_fields(
                 "class Public(Facade):\n    public_contract: TypeCheckingOnly\n",
             )
         )
-    selected = import_module("example_b").module
+    selected = load_installed_module("example_b").module
     adapter = Adapter(selected)
 
     await Boot(adapter).run()

@@ -106,7 +106,7 @@ To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP,
 uv run --extra rest gunicorn -k asgi --asgi-lifespan on examples.interfaces.rest.03_requests.01_validate_request:app
 ```
 
-Open `http://127.0.0.1:8000/api/v0/docs` for Swagger UI.
+Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 """,
     "testing": """Pytest fixtures and tests declare typed BDD phases. Share cases
 through fixtures and base classes; property tests use Hypothesis. Database

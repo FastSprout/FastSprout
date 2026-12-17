@@ -27,15 +27,14 @@ async def test_cached_sync_action_runs_off_loop(explicit: bool) -> None:
     event_loop_thread = get_ident()
     calls: list[int] = []
 
+    @lru_cache(maxsize=1)
+    def cached_thread(self: object) -> ThreadSchema:
+        calls.append(get_ident())
+        return ThreadSchema(identifier=calls[-1])
+
     @rest
     class WorkersService:
-        @lru_cache(maxsize=1)  # noqa: B019 - scoped test class and instance.
-        def thread(self) -> ThreadSchema:
-            calls.append(get_ident())
-            return ThreadSchema(identifier=calls[-1])
-
-        if explicit:
-            thread = rest.query(thread)
+        thread = rest.query(cached_thread) if explicit else cached_thread
 
     class Public(Facade):
         workers: WorkersService

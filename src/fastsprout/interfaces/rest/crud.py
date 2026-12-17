@@ -10,14 +10,6 @@ from pydantic import BaseModel, create_model
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service import DataS
 from fastsprout.actions.service.datas import Page
-from fastsprout.actions.service.datas.implementation.service import (
-    C,
-    CreateSetting,
-    E,
-    P,
-    R,
-    U,
-)
 from fastsprout.actions.service.datas.join import declared_joins
 from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core import Depends, Schema, UndefinedType
@@ -65,8 +57,15 @@ def resource_path(groups: tuple[ActionGroup, ...]) -> str:
     )
 
 
-def body_schema(
-    service: DataS[E, R, C, U, P, CreateSetting],
+def body_schema[
+    Entity: Entitieable,
+    Read: Valuable | Entitieable,
+    Create: Schema | Entitieable,
+    Update: Schema | Entitieable,
+    Patch: Schema | Entitieable,
+    CreateMode: UndefinedType | None,
+](
+    service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     entity: type[BaseModel],
     operation: CrudRoute,
 ) -> type[BaseModel] | None:
@@ -125,7 +124,7 @@ def page_schema[Item](
             items=(list.__class_getitem__(read), ...),
         )
     model = Page.__class_getitem__(read)
-    if not isinstance(model, type) or not issubclass(model, BaseModel):
+    if not isinstance(model, type):
         raise FastSproutError("REST CRUD could not build the page schema")
     return model
 
@@ -184,8 +183,16 @@ def route_action[
     return FunctionAction(invoke).bind_owner(service)
 
 
-def enabled_routes(
-    service: DataS[E, R, C, U, P, CreateSetting], route_type: type[Binding]
+def enabled_routes[
+    Entity: Entitieable,
+    Read: Valuable | Entitieable,
+    Create: Schema | Entitieable,
+    Update: Schema | Entitieable,
+    Patch: Schema | Entitieable,
+    CreateMode: UndefinedType | None,
+](
+    service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
+    route_type: type[Binding],
 ) -> Iterator[CrudRoute]:
     for entry in ROUTES:
         native = getattr_static(type(service), entry.operation)

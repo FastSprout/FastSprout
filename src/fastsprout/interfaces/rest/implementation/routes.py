@@ -17,6 +17,7 @@ from starlette.routing import compile_path
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import BoundAction, Operation
+from fastsprout.interfaces.common.binding import bindings
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
@@ -213,10 +214,14 @@ def validate_action_group(action: BoundAction) -> None:
     owner = getattr(action.action, "binding_owner", None)
     if owner is None:
         owner = getattr(action.action, "__self__", None)
-    if owner is not None and any(
-        group.identity == id(owner) for group in action.groups
+    if (
+        owner is not None
+        and any(group.identity == id(owner) for group in action.groups)
+        and any(
+            isinstance(item, RouteBinding) for item in bindings(type(owner))
+        )
     ):
-        validate_group(type(owner), strict=True)
+        validate_group(type(owner), native_binding=RouteBinding, strict=True)
 
 
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:

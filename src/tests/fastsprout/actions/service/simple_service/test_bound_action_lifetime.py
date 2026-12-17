@@ -8,6 +8,7 @@ def test_self_referencing_bound_action_does_not_keep_service_alive() -> None:
     class ChecksService(Service):
         saved: object
 
+        @action
         async def access(self) -> None:
             pass
 
@@ -24,6 +25,7 @@ def test_self_referencing_bound_action_does_not_keep_service_alive() -> None:
 async def test_saved_bound_action_keeps_service_alive_until_released() -> None:
     # given
     class ChecksService(Service):
+        @action
         async def access(self) -> int:
             return 42
 
@@ -54,6 +56,7 @@ async def test_bound_actions_are_stable_for_slotted_groups() -> None:
         def __eq__(self, other: object) -> bool:
             return self is other
 
+        @action
         async def access(self) -> int:
             return self.value
 

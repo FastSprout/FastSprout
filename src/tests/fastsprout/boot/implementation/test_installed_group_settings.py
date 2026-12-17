@@ -1,7 +1,6 @@
 """Exercise module-owned settings through installed facade dependencies."""
 
 import asyncio
-from importlib import import_module
 from pathlib import Path
 from textwrap import dedent
 
@@ -12,6 +11,7 @@ from fastsprout.boot.protocols import Hostable
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade, Module
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter, Declaration
 
 
@@ -80,8 +80,8 @@ async def test_installed_groups_keep_their_own_settings(
             module = Module(Public, Settings(increment=11))
             """)
     )
-    catalog = import_module("example_a")
-    orders = import_module("example_b")
+    catalog = load_installed_module("example_a")
+    orders = load_installed_module("example_b")
 
     class OrdersAdapter(Adapter):
         def __init__(self, module: Declaration) -> None:

@@ -94,6 +94,8 @@ def namespace_module_name(namespace: ModuleType) -> str:
 async def namespace_actions(
     name: str, injector: DependencyInjector, provider: ModuleProvider
 ) -> tuple[BoundAction, ...]:
+    # The module name is supplied by the registered namespace.
+    # pylint: disable-next=lazy-import
     namespace = import_module(name)
     owner = ModuleType(name)
     bind_group_provider(owner, provider, name)

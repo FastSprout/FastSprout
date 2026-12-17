@@ -1,11 +1,10 @@
 """Verify shared activation with the installed provider and two adapters."""
 
 import asyncio
-from decimal import Decimal
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.core import Context
+from fastsprout.core import Context, Decimal
 from service_a.facade import ServiceAFacade
 
 from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade

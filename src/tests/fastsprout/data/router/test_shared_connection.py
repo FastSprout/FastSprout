@@ -11,7 +11,7 @@ from fastsprout.data.exceptions import NoSessionError
 from fastsprout.data.router import DataR
 from fastsprout.data.router.exceptions import DataRError
 
-from .conftest import Item
+from .conftest import ItemEntity
 
 
 @pytest.mark.parametrize(
@@ -54,7 +54,7 @@ async def test_shared_connection_acquisition(
                 cleanup_errors.append(sys.exception())
 
     monkeypatch.setattr(signpost, "factory", factory)
-    shared = router.__init_bindings__.add(Item).factory
+    shared = router.__init_bindings__.add(ItemEntity).factory
 
     async def acquire() -> object:
         async with shared() as connection:

@@ -3,10 +3,8 @@
 import asyncio
 from typing import assert_type
 
-from pydantic import SecretStr
-
 from fastsprout.actions import Service, action
-from fastsprout.core import BaseSchema, Depends, Field
+from fastsprout.core import BaseSchema, Depends, Field, SecretStr
 
 
 class DocumentSchema(BaseSchema):
@@ -29,7 +27,11 @@ async def render_document(document: DocumentSchema) -> RenderedDocumentSchema:
 
 @action
 class DocumentSignerService:
-    async def sign(self, content: bytes) -> SignedDocumentSchema:
+    @action
+    async def sign(
+        self, document: RenderedDocumentSchema
+    ) -> SignedDocumentSchema:
+        content = document.content
         return SignedDocumentSchema(
             content=content,
             signature=SecretStr(f"signed:{len(content)}"),
@@ -48,7 +50,7 @@ async def main() -> None:
     rendered = await documents.render(document)
     assert_type(rendered, RenderedDocumentSchema)
 
-    signed = await documents.signer.sign(rendered.content)
+    signed = await documents.signer.sign(rendered)
     assert_type(signed, SignedDocumentSchema)
     print(signed.content, signed.signature.get_secret_value())
 

@@ -16,6 +16,7 @@ invocation_context: InvocationID = Context()
 
 @action
 class PricingService:
+    @action
     async def calculate(
         self,
         request: PriceRequest,

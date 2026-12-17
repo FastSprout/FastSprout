@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Any
 
 from fastapi import Depends, FastAPI
 from fastapi.routing import APIRouter
@@ -107,7 +106,7 @@ class VersionedFastAPI(FastAPI):
             super().__call__, scope, receive, send, self.lifespan_state or {}
         )
 
-    def __getattr__(self, name: str) -> Any:
+    def __getattr__(self, name: str) -> object:
         if (
             name in INHERITED_ATTRIBUTES
             and "parent_app" in vars(self)

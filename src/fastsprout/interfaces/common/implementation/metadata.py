@@ -3,14 +3,13 @@
 import inspect
 import json
 import marshal
+import tokenize
 from functools import lru_cache
 from hashlib import sha256
 from importlib.machinery import SourceFileLoader, SourcelessFileLoader
 from inspect import getblock
 from pathlib import Path
 from sys import modules
-from tokenize import TokenError
-from tokenize import open as open_source
 from types import CodeType, FunctionType, ModuleType
 from typing import cast
 
@@ -103,7 +102,7 @@ def source_snapshot(
     revision: FileRevision,
 ) -> tuple[list[str], dict[str, list[CodeType]]]:
     path = revision[0]
-    with open_source(path) as source:
+    with tokenize.open(path) as source:
         lines = source.readlines()
     code = compile("".join(lines), str(path), "exec", dont_inherit=True)
     return lines, function_codes(code)
@@ -115,7 +114,13 @@ def loaded_source(function: FunctionType, origin: str) -> str | None:
         code = function.__code__
         if code in codes.get(function.__qualname__, ()):
             return "".join(getblock(lines[code.co_firstlineno - 1 :]))
-    except (OSError, SyntaxError, ValueError, RecursionError, TokenError):
+    except (
+        OSError,
+        SyntaxError,
+        ValueError,
+        RecursionError,
+        tokenize.TokenError,
+    ):
         return None
     return None
 

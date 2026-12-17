@@ -37,6 +37,7 @@ async def test_resource_field_uses_its_module_scope(  # noqa: C901
     class PricingService(Service):
         value: int = Depends(provide)
 
+        @action
         async def price(self) -> int:
             return self.value
 

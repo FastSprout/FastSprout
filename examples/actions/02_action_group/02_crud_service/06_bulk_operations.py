@@ -5,18 +5,17 @@ uses (identifier, payload) pairs. Results keep the order of their inputs.
 
 import asyncio
 from typing import AsyncIterator, Iterable, assert_type
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import BaseSchema, Field, ReadField
+from fastsprout.core import UUID, BaseSchema, Field, ReadField, uuid4
 from fastsprout.core.types import AnyIterable
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -28,7 +27,7 @@ class HeroPatchSchema(BaseSchema):
     power: Field[int]
 
 
-heroes = DataS(Hero, patch=HeroPatchSchema)
+heroes = DataS(HeroEntity, patch=HeroPatchSchema)
 
 
 async def async_items[T](items: Iterable[T]) -> AsyncIterator[T]:
@@ -39,11 +38,11 @@ async def async_items[T](items: Iterable[T]) -> AsyncIterator[T]:
 async def main() -> None:
     async with database():
         async with DataR() as datar:
-            payloads: AnyIterable[Hero] = (
+            payloads: AnyIterable[HeroEntity] = (
                 heroes.create_schema(name=name) for name in ("Batman", "Robin")
             )
             created = await heroes.bulk_create(payloads, datar=datar).to_list()
-            assert_type(created, list[Hero])
+            assert_type(created, list[HeroEntity])
             print("Created:", [(hero.name, hero.power) for hero in created])
 
             updated = await heroes.bulk_update(
@@ -53,7 +52,7 @@ async def main() -> None:
                 ),
                 datar=datar,
             ).to_list()
-            assert_type(updated, list[Hero])
+            assert_type(updated, list[HeroEntity])
             print("Updated:", [(hero.name, hero.power) for hero in updated])
 
             replaced = await heroes.bulk_update(

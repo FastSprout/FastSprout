@@ -10,7 +10,7 @@ from fastsprout.data import DataR, JoinedStream, SimpleAsyncValueStream
 from fastsprout.data.backend.sql import SQLQuery
 from fastsprout.data.router.exceptions import DataRError
 
-from .conftest import JoinCustomer, JoinOrder, JoinProduct
+from .conftest import JoinCustomerEntity, JoinOrderEntity, JoinProductEntity
 
 
 async def test_building_a_routed_join_executes_no_queries(databases) -> None:
@@ -22,8 +22,8 @@ async def test_building_a_routed_join_executes_no_queries(databases) -> None:
     for engine in databases:
         event.listen(engine.sync_engine, "before_cursor_execute", record)
     async with DataR() as data:
-        stream = data.join(SQLQuery(entity=JoinOrder)).join(
-            SQLQuery(entity=JoinCustomer),
+        stream = data.join(SQLQuery(entity=JoinOrderEntity)).join(
+            SQLQuery(entity=JoinCustomerEntity),
             on=(lambda row: row[0].customer_id, lambda customer: customer.id),
         )
         assert statements == []
@@ -36,16 +36,16 @@ async def test_join_routes_three_sources_across_two_databases(
 ) -> None:
     async with DataR() as data:
         stream = (
-            data.join(SQLQuery(entity=JoinOrder))
+            data.join(SQLQuery(entity=JoinOrderEntity))
             .join(
-                SQLQuery(entity=JoinCustomer),
+                SQLQuery(entity=JoinCustomerEntity),
                 on=(
                     lambda row: row[0].customer_id,
                     lambda customer: customer.id,
                 ),
             )
             .join(
-                SQLQuery(entity=JoinProduct),
+                SQLQuery(entity=JoinProductEntity),
                 on=(lambda row: row[0].product_id, lambda product: product.id),
             )
         )
@@ -65,7 +65,9 @@ async def test_router_closes_remaining_connections_after_cleanup_error(
     closed: list[str] = []
     failure = RuntimeError("orders connection cleanup failed")
 
-    def track(entity: type[JoinOrder] | type[JoinCustomer], name: str) -> None:
+    def track(
+        entity: type[JoinOrderEntity] | type[JoinCustomerEntity], name: str
+    ) -> None:
         signpost = entity.signpost()
         factory = signpost.factory
 
@@ -79,15 +81,15 @@ async def test_router_closes_remaining_connections_after_cleanup_error(
 
         monkeypatch.setattr(signpost, "factory", connection)
 
-    track(JoinOrder, "orders")
-    track(JoinCustomer, "catalog")
+    track(JoinOrderEntity, "orders")
+    track(JoinCustomerEntity, "catalog")
 
     with pytest.raises(
         RuntimeError, match="orders connection cleanup"
     ) as error:
         async with DataR() as router:
-            await router.stream(SQLQuery(entity=JoinOrder)).to_list()
-            await router.stream(SQLQuery(entity=JoinCustomer)).to_list()
+            await router.stream(SQLQuery(entity=JoinOrderEntity)).to_list()
+            await router.stream(SQLQuery(entity=JoinCustomerEntity)).to_list()
 
     assert error.value is failure
     assert closed == ["orders", "catalog"]
@@ -103,7 +105,9 @@ async def test_router_connections_receive_the_same_exit_error(
     failure = error_type("stopped")
     received: list[tuple[str, BaseException]] = []
 
-    def track(entity: type[JoinOrder] | type[JoinCustomer], name: str) -> None:
+    def track(
+        entity: type[JoinOrderEntity] | type[JoinCustomerEntity], name: str
+    ) -> None:
         signpost = entity.signpost()
         factory = signpost.factory
 
@@ -119,14 +123,14 @@ async def test_router_connections_receive_the_same_exit_error(
 
         monkeypatch.setattr(signpost, "factory", connection)
 
-    track(JoinOrder, "orders")
-    track(JoinCustomer, "catalog")
+    track(JoinOrderEntity, "orders")
+    track(JoinCustomerEntity, "catalog")
 
     # when
     with pytest.raises(error_type) as caught:
         async with DataR() as router:
-            await router.stream(SQLQuery(entity=JoinOrder)).to_list()
-            await router.stream(SQLQuery(entity=JoinCustomer)).to_list()
+            await router.stream(SQLQuery(entity=JoinOrderEntity)).to_list()
+            await router.stream(SQLQuery(entity=JoinCustomerEntity)).to_list()
             raise failure
 
     # then
@@ -138,10 +142,14 @@ async def test_join_respects_query_statements_limits_and_offsets(
     databases,
 ) -> None:
     async with DataR() as data:
-        stream = data.join(SQLQuery(entity=JoinOrder).offset(1).limit(1)).join(
+        stream = data.join(
+            SQLQuery(entity=JoinOrderEntity).offset(1).limit(1)
+        ).join(
             SQLQuery(
-                entity=JoinCustomer,
-                statement=select(JoinCustomer).where(JoinCustomer.id.orm == 11),
+                entity=JoinCustomerEntity,
+                statement=select(JoinCustomerEntity).where(
+                    JoinCustomerEntity.id.orm == 11
+                ),
             ),
             on=(lambda row: row[0].customer_id, lambda customer: customer.id),
         )
@@ -155,16 +163,16 @@ async def test_routed_branches_are_independent_and_see_pending_writes(
     databases,
 ) -> None:
     async with DataR() as data:
-        await data.ability(JoinCustomer).bulk_create(
-            [JoinCustomer(id=99, name="New")]
+        await data.ability(JoinCustomerEntity).bulk_create(
+            [JoinCustomerEntity(id=99, name="New")]
         )
-        base = data.join(SQLQuery(entity=JoinOrder))
+        base = data.join(SQLQuery(entity=JoinOrderEntity))
         customers = base.join(
-            SQLQuery(entity=JoinCustomer),
+            SQLQuery(entity=JoinCustomerEntity),
             on=(lambda row: row[0].customer_id, lambda customer: customer.id),
         )
         products = base.join(
-            SQLQuery(entity=JoinProduct),
+            SQLQuery(entity=JoinProductEntity),
             on=(lambda row: row[0].product_id, lambda product: product.id),
         )
         assert [customer.name for _, customer in await customers.to_list()] == [
@@ -184,7 +192,9 @@ async def test_standalone_join_combines_sql_and_memory_streams(
     databases,
 ) -> None:
     async with DataR() as data:
-        stream = JoinedStream(data.stream(SQLQuery(entity=JoinOrder))).join(
+        stream = JoinedStream(
+            data.stream(SQLQuery(entity=JoinOrderEntity))
+        ).join(
             SimpleAsyncValueStream([10, 11]),
             on=(
                 lambda row: row[0].customer_id,
@@ -199,18 +209,18 @@ async def test_standalone_join_combines_sql_and_memory_streams(
 
 async def test_join_requires_an_active_router_context(databases) -> None:
     with pytest.raises(DataRError, match="not initialized"):
-        DataR().join(SQLQuery(entity=JoinOrder))
+        DataR().join(SQLQuery(entity=JoinOrderEntity))
 
 
 @pytest.mark.parametrize("chained", [False, True])
 async def test_join_rejects_streams_from_another_router(databases, chained):
     # given
     async with DataR() as data, DataR() as other:
-        foreign = other.stream(SQLQuery(entity=JoinCustomer))
+        foreign = other.stream(SQLQuery(entity=JoinCustomerEntity))
         # then
         with pytest.raises(DataRError, match="Not supported source"):
             if chained:
-                data.join(SQLQuery(entity=JoinOrder)).join(
+                data.join(SQLQuery(entity=JoinOrderEntity)).join(
                     foreign,
                     on=(
                         lambda row: row[0].customer_id,
@@ -224,22 +234,26 @@ async def test_join_rejects_streams_from_another_router(databases, chained):
 async def test_all_join_sources_share_pending_writes_and_abort(databases):
     # given
     async with DataR() as data:
-        await data.ability(JoinOrder).create(
-            JoinOrder(id=4, customer_id=12, product_id=22)
+        await data.ability(JoinOrderEntity).create(
+            JoinOrderEntity(id=4, customer_id=12, product_id=22)
         )
-        await data.ability(JoinCustomer).create(JoinCustomer(id=12, name="New"))
-        await data.ability(JoinProduct).create(JoinProduct(id=22, name="Cake"))
+        await data.ability(JoinCustomerEntity).create(
+            JoinCustomerEntity(id=12, name="New")
+        )
+        await data.ability(JoinProductEntity).create(
+            JoinProductEntity(id=22, name="Cake")
+        )
         stream = (
-            data.join(SQLQuery(entity=JoinOrder))
+            data.join(SQLQuery(entity=JoinOrderEntity))
             .join(
-                SQLQuery(entity=JoinCustomer),
+                SQLQuery(entity=JoinCustomerEntity),
                 on=(
                     lambda row: row[0].customer_id,
                     lambda customer: customer.id,
                 ),
             )
             .join(
-                SQLQuery(entity=JoinProduct),
+                SQLQuery(entity=JoinProductEntity),
                 on=(lambda row: row[0].product_id, lambda product: product.id),
             )
         )
@@ -267,12 +281,12 @@ async def test_join_requires_queries_instead_of_entity_classes(
     async with DataR() as data:
         with pytest.raises(DataRError, match="Not supported source"):
             if chained:
-                data.join(SQLQuery(entity=JoinOrder)).join(
-                    JoinCustomer,
+                data.join(SQLQuery(entity=JoinOrderEntity)).join(
+                    JoinCustomerEntity,
                     on=(
                         lambda row: row[0].customer_id,
                         lambda customer: customer.id,
                     ),
                 )
             else:
-                data.join(JoinOrder)
+                data.join(JoinOrderEntity)

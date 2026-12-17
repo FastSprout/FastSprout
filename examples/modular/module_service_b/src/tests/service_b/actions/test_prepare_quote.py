@@ -2,14 +2,13 @@
 
 import asyncio
 import sys
-from decimal import Decimal
 from pathlib import Path
 from typing import AsyncGenerator
 
-import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.core import Context, FastSproutError, inject_depends
+from fastsprout.core import Context, Decimal, FastSproutError, inject_depends
+from fastsprout.testing.core import pytest
 from service_a.facade import PriceRequest, ServiceAFacade
 
 from service_b.facade import (

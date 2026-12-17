@@ -2,11 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/08_websocket/01_websocket.py -->
 
-Run a WebSocket action using only FastSprout imports.
-
-`Module.from_namespace(__name__)` selects the current Python module. REST
-registers the action from its `@rest.websocket` declaration and passes the
-active connection as the `WebSocket` argument.
+Receive a message over WebSocket and send a reply.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

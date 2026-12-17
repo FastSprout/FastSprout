@@ -7,7 +7,7 @@ from fastsprout.data import DataR, JoinedStream, SimpleAsyncValueStream
 from fastsprout.data.backend.sql import SQLQuery
 from fastsprout.data.exceptions import MixedStreamContextsError, NoSessionError
 
-from .conftest import JoinCustomer, JoinOrder
+from .conftest import JoinCustomerEntity, JoinOrderEntity
 
 
 @pytest.mark.usefixtures("databases")
@@ -20,11 +20,11 @@ class TestJoinedStreamContext:
         # given
         async with DataR() as first, DataR() as second:
             other = first if shared else second
-            left = first.stream(SQLQuery(JoinCustomer))
+            left = first.stream(SQLQuery(JoinCustomerEntity))
             # when
             stream = left.join(
-                other.stream(SQLQuery(JoinCustomer)),
-                on=(JoinCustomer.id, JoinCustomer.id),
+                other.stream(SQLQuery(JoinCustomerEntity)),
+                on=(JoinCustomerEntity.id, JoinCustomerEntity.id),
             )
             joined = (
                 stream.join(
@@ -60,9 +60,11 @@ class TestJoinedStreamContext:
         async with DataR() as first, DataR() as second:
             right_router = first if shared else second
             stream = JoinedStream(
-                transform(first.stream(SQLQuery(entity=JoinOrder)))
+                transform(first.stream(SQLQuery(entity=JoinOrderEntity)))
             ).join(
-                transform(right_router.stream(SQLQuery(entity=JoinCustomer))),
+                transform(
+                    right_router.stream(SQLQuery(entity=JoinCustomerEntity))
+                ),
                 on=(
                     lambda row: row[0].customer_id,
                     lambda customer: customer.id,
@@ -84,9 +86,9 @@ class TestJoinedStreamContext:
         # given
         async with DataR() as first, DataR() as second:
             stream = JoinedStream(
-                first.stream(SQLQuery(entity=JoinCustomer))
+                first.stream(SQLQuery(entity=JoinCustomerEntity))
             ).join(
-                second.stream(SQLQuery(entity=JoinCustomer)),
+                second.stream(SQLQuery(entity=JoinCustomerEntity)),
                 on=(lambda row: row[0].id, lambda customer: customer.id),
             )
             # then
@@ -99,31 +101,31 @@ class TestJoinedStreamContext:
         self,
     ):
         # given
-        signpost = JoinCustomer.__signpost__
+        signpost = JoinCustomerEntity.__signpost__
         factory = signpost.factory
         async with DataR() as first, DataR() as second:
             # when
             first_rows = await first.stream(
-                SQLQuery(entity=JoinCustomer)
+                SQLQuery(entity=JoinCustomerEntity)
             ).to_list()
             repeated = await first.stream(
-                SQLQuery(entity=JoinCustomer)
+                SQLQuery(entity=JoinCustomerEntity)
             ).to_list()
             second_rows = await second.stream(
-                SQLQuery(entity=JoinCustomer)
+                SQLQuery(entity=JoinCustomerEntity)
             ).to_list()
             # then
             assert first_rows[0] is repeated[0]
             assert first_rows[0] is not second_rows[0]
-            assert JoinCustomer.__signpost__ is signpost
+            assert JoinCustomerEntity.__signpost__ is signpost
             assert signpost.factory == factory
 
     @pytest.mark.parametrize("empty_side", ["left", "right"])
     async def test_empty_sources_do_not_hide_mixed_contexts(self, empty_side):
         # given
         async with DataR() as first, DataR() as second:
-            left = first.stream(SQLQuery(entity=JoinOrder))
-            right = second.stream(SQLQuery(entity=JoinCustomer))
+            left = first.stream(SQLQuery(entity=JoinOrderEntity))
+            right = second.stream(SQLQuery(entity=JoinCustomerEntity))
             stream = JoinedStream(
                 left.take(0) if empty_side == "left" else left
             ).join(
@@ -140,12 +142,12 @@ class TestJoinedStreamContext:
         # given
         async with DataR() as first, DataR() as second:
             stream = JoinedStream(
-                first.stream(SQLQuery(entity=JoinOrder)).to_values(
-                    JoinOrder.customer_id
+                first.stream(SQLQuery(entity=JoinOrderEntity)).to_values(
+                    JoinOrderEntity.customer_id
                 )
             ).join(
-                second.stream(SQLQuery(entity=JoinCustomer)).to_values(
-                    JoinCustomer.id
+                second.stream(SQLQuery(entity=JoinCustomerEntity)).to_values(
+                    JoinCustomerEntity.id
                 ),
                 on=(lambda row: row[0], lambda identifier: identifier),
             )
@@ -159,18 +161,22 @@ class TestJoinedStreamContext:
     async def test_started_iterators_preserve_context(self, values):
         # given
         async with DataR() as first, DataR() as second:
-            left = first.stream(SQLQuery(entity=JoinOrder))
-            right = second.stream(SQLQuery(entity=JoinCustomer))
+            left = first.stream(SQLQuery(entity=JoinOrderEntity))
+            right = second.stream(SQLQuery(entity=JoinCustomerEntity))
             async with (
                 aclosing(
                     aiter(
-                        left.to_values(JoinOrder.customer_id)
+                        left.to_values(JoinOrderEntity.customer_id)
                         if values
                         else left
                     )
                 ) as left_iterator,
                 aclosing(
-                    aiter(right.to_values(JoinCustomer.id) if values else right)
+                    aiter(
+                        right.to_values(JoinCustomerEntity.id)
+                        if values
+                        else right
+                    )
                 ) as right_iterator,
             ):
                 await anext(left_iterator)
@@ -188,13 +194,13 @@ class TestJoinedStreamContext:
         # given
         async with DataR() as first, DataR() as second:
             stream = (
-                JoinedStream(first.stream(SQLQuery(entity=JoinOrder)))
+                JoinedStream(first.stream(SQLQuery(entity=JoinOrderEntity)))
                 .join(
                     SimpleAsyncValueStream([10, 11]),
                     on=(lambda row: row[0].customer_id, lambda item: item),
                 )
                 .join(
-                    second.stream(SQLQuery(entity=JoinCustomer)),
+                    second.stream(SQLQuery(entity=JoinCustomerEntity)),
                     on=(lambda row: row[1], lambda customer: customer.id),
                 )
             )
@@ -207,8 +213,10 @@ class TestJoinedStreamContext:
     async def test_separate_joins_can_run_concurrently(self):
         # given
         async with DataR() as first, DataR() as second:
-            left = JoinedStream(first.stream(SQLQuery(entity=JoinOrder)))
-            right = JoinedStream(second.stream(SQLQuery(entity=JoinCustomer)))
+            left = JoinedStream(first.stream(SQLQuery(entity=JoinOrderEntity)))
+            right = JoinedStream(
+                second.stream(SQLQuery(entity=JoinCustomerEntity))
+            )
             # when
             orders, customers = await asyncio.gather(
                 left.to_list(), right.to_list()
@@ -220,8 +228,10 @@ class TestJoinedStreamContext:
     async def test_iteration_does_not_leak_context_to_its_consumer(self):
         # given
         async with DataR() as first, DataR() as second:
-            left = JoinedStream(first.stream(SQLQuery(entity=JoinOrder)))
-            right = JoinedStream(second.stream(SQLQuery(entity=JoinCustomer)))
+            left = JoinedStream(first.stream(SQLQuery(entity=JoinOrderEntity)))
+            right = JoinedStream(
+                second.stream(SQLQuery(entity=JoinCustomerEntity))
+            )
             # then
             async with aclosing(aiter(left)) as iterator:
                 await anext(iterator)
@@ -233,7 +243,7 @@ class TestJoinedStreamContext:
         # given
         data = DataR()
         async with data:
-            stream = JoinedStream(data.stream(SQLQuery(entity=JoinOrder)))
+            stream = JoinedStream(data.stream(SQLQuery(entity=JoinOrderEntity)))
         # then
         if reenter:
             async with data:
@@ -246,7 +256,7 @@ class TestJoinedStreamContext:
     async def test_started_join_cannot_resume_after_its_context_closes(self):
         # given
         async with DataR() as data:
-            iterator = aiter(data.join(SQLQuery(entity=JoinOrder)))
+            iterator = aiter(data.join(SQLQuery(entity=JoinOrderEntity)))
             await anext(iterator)
         # then
         async with aclosing(iterator):

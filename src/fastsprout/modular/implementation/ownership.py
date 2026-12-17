@@ -26,6 +26,8 @@ read_annotations: Callable[
     [type[object] | Callable[..., object]], Mapping[str, object]
 ] = get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
+    # annotationlib is available starting with Python 3.14.
+    # pylint: disable-next=local-import
     import annotationlib
 
     read_annotations = partial(
@@ -48,6 +50,8 @@ __all__ = [
 def facade_annotations(
     owner: type[object] | Callable[..., object],
 ) -> Mapping[str, object]:
+    if isinstance(owner, type) and "__annotations__" in vars(owner):
+        return get_annotations(owner)
     return read_annotations(owner)
 
 

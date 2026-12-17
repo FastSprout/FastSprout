@@ -7,8 +7,8 @@ typed pytest phases as the container examples, without requiring Docker.
 
 from asyncio import Queue
 from typing import AsyncIterator
-from uuid import UUID
 
+from fastsprout.core import UUID
 from fastsprout.events import Event, EventBus, EventResult, sub
 from fastsprout.events.backend.async_queue import AsyncQueueBroker
 from fastsprout.testing.core import given, then, when

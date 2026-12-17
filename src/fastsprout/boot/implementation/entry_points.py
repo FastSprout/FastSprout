@@ -294,11 +294,7 @@ def requirements(
 def provided_extras(
     distribution: metadata.Distribution, requested: set[str]
 ) -> list[str]:
-    if not requested:
-        return []
-    declared = distribution.metadata.get_all("Provides-Extra") or ()
-    return sorted(
-        set(map(canonicalize_name, declared)).intersection(
-            map(canonicalize_name, requested)
-        )
-    )
+    field = "Provides-Extra"
+    values = distribution.metadata.get_all(field) if requested else None
+    declared = {canonicalize_name(extra) for extra in values or ()}
+    return sorted(declared.intersection(map(canonicalize_name, requested)))

@@ -5,10 +5,10 @@ DTO constructors check field names at runtime; validate input values at the
 application boundary.
 """
 
-from datetime import UTC, datetime
 from typing import assert_type
 
 from fastsprout.core import (
+    UTC,
     BaseSchema,
     Field,
     InternalField,
@@ -17,6 +17,7 @@ from fastsprout.core import (
     ReadWriteDTO,
     WriteDTO,
     WriteField,
+    datetime,
 )
 
 

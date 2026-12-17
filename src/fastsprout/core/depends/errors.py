@@ -2,7 +2,15 @@
 
 from fastsprout.core.exceptions import FastSproutError
 
-__all__ = ["DependencyScopeError", "DependencyTypeError"]
+__all__ = [
+    "CircularDependencyError",
+    "DependencyScopeError",
+    "DependencyTypeError",
+]
+
+
+class CircularDependencyError(FastSproutError, RuntimeError):
+    """A dependency provider recursively requires itself."""
 
 
 class DependencyTypeError(FastSproutError, TypeError):

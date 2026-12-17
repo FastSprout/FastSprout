@@ -1,5 +1,7 @@
 """Dependencies declared inside the same action group."""
 
+# Exercise dependency binding to methods wrapped by the group.
+
 from collections.abc import AsyncIterator
 from gc import collect
 from weakref import ReferenceType, ref
@@ -15,9 +17,11 @@ from .test_group_method_dependency import Settings
 
 @action
 class ReaderService:
+    # pylint: disable-next=missing-action-decorator
     async def identify(self, settings: Settings = Depends()) -> tuple[int, str]:
         return id(self), settings.value
 
+    # pylint: disable-next=missing-action-decorator
     async def read(
         self, value: tuple[int, str] = Depends(identify)
     ) -> tuple[int, str]:
@@ -54,6 +58,7 @@ async def test_local_method_dependency_preserves_resource_cleanup() -> None:
 
     @action
     class ResourcesService:
+        # pylint: disable-next=missing-action-decorator
         async def resource(self) -> AsyncIterator[int]:
             events.append("open")
             try:
@@ -61,6 +66,7 @@ async def test_local_method_dependency_preserves_resource_cleanup() -> None:
             finally:
                 events.append("close")
 
+        # pylint: disable-next=missing-action-decorator
         async def read(self, value: int = Depends(resource)) -> int:
             return value
 
@@ -124,9 +130,11 @@ async def test_local_method_invocation_does_not_keep_its_class_alive() -> None:
     async def create() -> ReferenceType[type[object]]:
         @action
         class TemporaryService:
+            # pylint: disable-next=missing-action-decorator
             async def value(self) -> int:
                 return 1
 
+            # pylint: disable-next=missing-action-decorator
             async def read(self, value: int = Depends(value)) -> int:
                 return value
 
@@ -161,6 +169,7 @@ async def test_local_decorated_method_as_dependency() -> None:
         async def identify(self) -> int:
             return id(self)
 
+        # pylint: disable-next=missing-action-decorator
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
@@ -177,12 +186,15 @@ async def test_local_dependency_skips_other_group_methods() -> None:
     # given
     @action
     class GroupService:
+        # pylint: disable-next=missing-action-decorator
         async def unrelated(self) -> int:
             raise AssertionError("Unexpected dependency")
 
+        # pylint: disable-next=missing-action-decorator
         async def identify(self) -> int:
             return id(self)
 
+        # pylint: disable-next=missing-action-decorator
         async def read(self, value: int = Depends(identify)) -> int:
             return value
 
@@ -202,6 +214,7 @@ async def test_original_method_remains_usable_as_independent_provider() -> None:
 
     @action
     class GroupService(Other):
+        # pylint: disable-next=missing-action-decorator
         async def identify(self: Other = Depends(Other)) -> type:
             return type(self)
 
@@ -235,6 +248,7 @@ async def test_decorated_local_method_resolves_arguments_and_caches() -> None:
             calls.append(2)
             return id(self), value
 
+        # pylint: disable-next=missing-action-decorator
         async def read(
             self,
             first: tuple[int, int] = Depends(identify),
@@ -265,12 +279,14 @@ async def test_local_generator_dependency_closes_after_failure() -> None:
 
     @action
     class ResourcesService:
+        # pylint: disable-next=missing-action-decorator
         async def resource(self) -> AsyncIterator[int]:
             try:
                 yield 7
             finally:
                 events.append("closed")
 
+        # pylint: disable-next=missing-action-decorator
         async def fail(self, value: int = Depends(resource)) -> None:
             raise ValueError(value)
 

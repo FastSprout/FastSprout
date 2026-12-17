@@ -125,3 +125,39 @@ async def test_static_sync_generator_cannot_be_reexported(name: str) -> None:
         with pytest.raises(FastSproutError, match="already owned"):
             async with Module(Consumer):
                 pass
+
+
+@pytest.mark.asyncio
+async def test_facade_static_generators_use_module_settings() -> None:
+    class Settings(BaseSettings):
+        value: int
+
+    @rest
+    class StreamsService:
+        @rest.query
+        @staticmethod
+        def first(settings: Settings = Depends()) -> Iterator[NumberSchema]:
+            yield NumberSchema(value=settings.value)
+
+        @staticmethod
+        @rest.query
+        def second(settings: Settings = Depends()) -> Iterator[NumberSchema]:
+            yield NumberSchema(value=settings.value + 1)
+
+    class Public(Facade):
+        streams: StreamsService
+
+    api = Rest()
+    api.include(Module(Public, Settings(value=5)))
+    app = api.asgi(Boot(api))
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        first = await client.get("/api/public/v0/streams/first")
+        second = await client.get("/api/public/v0/streams/second")
+
+    assert first.content == b'{"value":5}\n'
+    assert second.content == b'{"value":6}\n'

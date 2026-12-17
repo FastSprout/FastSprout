@@ -1,6 +1,6 @@
 import pytest
 
-from fastsprout.actions import DataS
+from fastsprout.actions import DataS, action
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.capabilities.query import BaseQuery
@@ -9,6 +9,7 @@ from ..common import Record
 
 
 class FixedCountService(DataS[Record]):
+    @action
     async def count[Statement](
         self,
         query: BaseQuery[Record, Statement] | None = None,

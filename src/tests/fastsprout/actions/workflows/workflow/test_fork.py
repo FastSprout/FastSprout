@@ -8,7 +8,7 @@ import pytest
 from fastsprout.actions import ForkResult, Workflow, action
 from fastsprout.core import Context, Depends
 
-from ..types.common import Amount, Computed
+from ..types.common import AmountSchema, ComputedSchema
 
 
 class TestWorkflowFork:
@@ -39,45 +39,54 @@ class TestWorkflowFork:
 
         @action
         async def first(
-            value: Amount, request_id: str = Context(lambda: next(request_ids))
-        ) -> Amount:
+            value: AmountSchema,
+            request_id: str = Context(lambda: next(request_ids)),
+        ) -> AmountSchema:
             assert request_id == "request-1"
             return value
 
         @action
-        async def left(value: Amount, request_id: str = Context()) -> Computed:
+        async def left(
+            value: AmountSchema, request_id: str = Context()
+        ) -> ComputedSchema:
             left_started.set()
             await right_started.wait()
-            return Computed(value=value.value * 2, request_id=request_id)
+            return ComputedSchema(value=value.value * 2, request_id=request_id)
 
         @action
-        async def right(value: Amount, request_id: str = Context()) -> Computed:
+        async def right(
+            value: AmountSchema, request_id: str = Context()
+        ) -> ComputedSchema:
             right_started.set()
             await left_started.wait()
-            return Computed(value=value.value * 4, request_id=request_id)
+            return ComputedSchema(value=value.value * 4, request_id=request_id)
 
         @action
-        async def join(results: ForkResult[Computed, Computed]) -> Amount:
+        async def join(
+            results: ForkResult[ComputedSchema, ComputedSchema],
+        ) -> AmountSchema:
             assert (
                 results.left.request_id
                 == results.right.request_id
                 == "request-1"
             )
-            return Amount(value=results.left.value + results.right.value)
+            return AmountSchema(value=results.left.value + results.right.value)
 
         workflow = Workflow(first).fork(left, right).join(join)
 
         # when
         async with asyncio.timeout(1):
-            results = [item async for item in workflow(Amount(value=3))]
+            results = [item async for item in workflow(AmountSchema(value=3))]
 
         # then
         assert len(results) == 1
         result = results[0]
-        assert_type(result, Amount)
+        assert_type(result, AmountSchema)
         assert result.value == 18
         assert next(request_ids) == "request-2"
-        assert Amount.model_validate_json(result.model_dump_json()) == result
+        assert (
+            AmountSchema.model_validate_json(result.model_dump_json()) == result
+        )
 
     @pytest.mark.parametrize("fail", [False, True], ids=["success", "failure"])
     async def test_fork_result_keeps_concrete_schema_fields(
@@ -88,14 +97,14 @@ class TestWorkflowFork:
     ) -> None:
         # given
         @action(dependencies=[Depends(resource)])
-        async def first(value: Amount) -> Amount:
+        async def first(value: AmountSchema) -> AmountSchema:
             return value
 
-        async def compute(value: Amount) -> Computed:
+        async def compute(value: AmountSchema) -> ComputedSchema:
             assert calls == ["open"]
             if fail:
                 raise ValueError("Fork failed")
-            return Computed(value=value.value, request_id="request-1")
+            return ComputedSchema(value=value.value, request_id="request-1")
 
         workflow = Workflow(first).fork(first, compute)
 
@@ -105,9 +114,9 @@ class TestWorkflowFork:
             if fail
             else nullcontext()
         ):
-            results = [item async for item in workflow(Amount(value=3))]
+            results = [item async for item in workflow(AmountSchema(value=3))]
             result = results[0]
-            assert_type(result, ForkResult[Amount, Computed])
+            assert_type(result, ForkResult[AmountSchema, ComputedSchema])
             assert result.left.value == 3
             assert result.right.value == 3
             assert result.right.request_id == "request-1"

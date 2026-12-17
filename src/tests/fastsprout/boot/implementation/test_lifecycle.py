@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from importlib import import_module
 from pathlib import Path
 from typing import Literal
 
@@ -15,6 +14,8 @@ from fastsprout.boot.implementation import Boot
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.modular import Facade, Facadeable, Module, Moduleable
+
+from .conftest import load_installed_module
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
 type ExitMode = Literal["normal", "failure", "cancel", "peer_cancel"]
@@ -97,7 +98,7 @@ async def test_adapters_stop_before_shared_resources_close(
     exit_mode: ExitMode,
 ) -> None:
     # given
-    package = import_module("example_a")
+    package = load_installed_module("example_a")
     started = asyncio.Event()
     release = asyncio.Event()
     ready = asyncio.Event()

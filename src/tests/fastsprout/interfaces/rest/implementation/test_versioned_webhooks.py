@@ -1,6 +1,5 @@
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import Any
 
 import pytest
 from fastapi import APIRouter, FastAPI
@@ -25,7 +24,7 @@ def versions(app: FastAPI) -> dict[str, FastAPI]:
     }
 
 
-def openapi(app: FastAPI) -> dict[str, Any]:
+def openapi(app: FastAPI) -> dict[str, object]:
     if app.version == "2":
         app.webhooks.add_api_route("/local", event, methods=["POST"])
     return get_openapi(

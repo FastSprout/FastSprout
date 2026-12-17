@@ -1,10 +1,9 @@
 """Module configuration; application bootstrap creates the settings instance."""
 
-from decimal import Decimal
 from typing import ClassVar
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from fastsprout.core import Decimal, PydanticField
+from fastsprout.modular import BaseSettings, SettingsConfigDict
 
 __all__ = ["ServiceASettings"]
 
@@ -20,9 +19,9 @@ class ServiceASettings(BaseSettings):
         frozen=True,
     )
 
-    unit_price: Decimal = Field(
+    unit_price: Decimal = PydanticField(
         default=Decimal("12.50"), gt=0, description="Price per item."
     )
-    max_quantity: int = Field(
+    max_quantity: int = PydanticField(
         default=100, gt=0, description="Maximum quantity per pricing request."
     )

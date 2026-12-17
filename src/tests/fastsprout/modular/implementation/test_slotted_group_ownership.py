@@ -16,6 +16,7 @@ async def test_slotted_group_uses_module_settings() -> None:
     class LabelsService:
         __slots__ = ()
 
+        @action
         async def read(self, settings: Settings = Depends()) -> str:
             return settings.label
 

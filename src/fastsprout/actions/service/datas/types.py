@@ -55,6 +55,8 @@ type WriteOperation = Literal[
 type SchemaSetting[S] = type[S] | UndefinedType | None
 
 
+# Keep the public pagination model name used in generated OpenAPI schemas.
+# pylint: disable-next=schema-class-name
 class Page[R](BaseSchema):
     # Build schemas when item types are concrete, not unresolved CRUD type variables.
     model_config: ClassVar[ConfigDict] = ConfigDict(defer_build=True)

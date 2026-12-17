@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
 @action
 class ReadsService:
+    @action
     async def read(
         self, public: "Public" = Depends(), settings: Settings = Depends()
     ) -> tuple[int, str]:
@@ -101,11 +102,13 @@ async def test_uncached_resources_can_open_concurrently() -> None:
 
     @action
     class ConcurrentActionsService:
+        @action
         async def read(
             self, value: tuple[int, str] = Depends(resource, use_cache=False)
         ) -> tuple[int, str]:
             return value
 
+        @action
         async def both(self) -> list[tuple[int, str]]:
             return list(await asyncio.gather(self.read(), self.read()))
 
@@ -196,6 +199,7 @@ async def test_unhashable_provider_uses_own_module_settings() -> None:
 
     @action
     class ActionsService:
+        @action
         async def read(self, value: int = Depends(provider)) -> int:
             return value
 

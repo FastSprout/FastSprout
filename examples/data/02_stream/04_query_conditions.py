@@ -9,12 +9,16 @@ it must be finite, and its values occupy memory until the condition is freed.
 import asyncio
 from typing import AsyncIterator
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Field as SQLField
-
 from fastsprout.core import Field, ReadField
 from fastsprout.data import DataR
-from fastsprout.data.backend.sql import SQLEntity, SQLQuery, SQLSignpost
+from fastsprout.data.backend.sql import (
+    SQLEntity,
+    SQLField,
+    SQLQuery,
+    SQLSignpost,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 
 class CRM(SQLSignpost): ...
@@ -25,7 +29,7 @@ factory = async_sessionmaker(engine, expire_on_commit=False)
 backend = CRM(factory)
 
 
-class Hero(SQLEntity[int, CRM]):
+class HeroEntity(SQLEntity[int, CRM]):
     __signpost__ = backend
 
     id: ReadField[int] = SQLField(primary_key=True)
@@ -42,37 +46,41 @@ async def selected_powers() -> AsyncIterator[int]:
 async def main() -> None:
     try:
         async with engine.begin() as connection:
-            await connection.run_sync(Hero.__table__.create)
+            await connection.run_sync(HeroEntity.__table__.create)
         async with factory() as session:
             session.add_all(
                 [
-                    Hero(id=1, name="Batman", power=80, active=True),
-                    Hero(id=2, name="Robin", power=20, active=False),
-                    Hero(id=3, name="Batgirl", power=60, active=True),
+                    HeroEntity(id=1, name="Batman", power=80, active=True),
+                    HeroEntity(id=2, name="Robin", power=20, active=False),
+                    HeroEntity(id=3, name="Batgirl", power=60, active=True),
                 ]
             )
             await session.commit()
 
-        selected = Hero.power.in_(selected_powers())
-        query = SQLQuery(Hero)
+        selected = HeroEntity.power.in_(selected_powers())
+        query = SQLQuery(HeroEntity)
         query.where(
             query.Or(
-                Hero.name.eq("Batman"),
-                Hero.power.gte(50),
+                HeroEntity.name.eq("Batman"),
+                HeroEntity.power.gte(50),
                 selected,
-                Hero.power.between(50, 50),
+                HeroEntity.power.between(50, 50),
             ),
             lambda hero: hero.active,
-        ).order_by(Hero.id)
+        ).order_by(HeroEntity.id)
 
         async with DataR() as data:
             found = await data.stream(query).to_list()
             reused = (
-                await data.stream(SQLQuery(Hero)).filter(selected).to_list()
+                await data.stream(SQLQuery(HeroEntity))
+                .filter(selected)
+                .to_list()
             )
             exclusive = await data.stream(
-                SQLQuery(Hero).where(
-                    query.Xor(Hero.name.eq("Batman"), Hero.power.gte(50))
+                SQLQuery(HeroEntity).where(
+                    query.Xor(
+                        HeroEntity.name.eq("Batman"), HeroEntity.power.gte(50)
+                    )
                 )
             ).to_list()
             print("Query:", [hero.name for hero in found])

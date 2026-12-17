@@ -22,6 +22,8 @@ async def test_group_dependencies_follow_the_receiver_name() -> None:
 
     @action(dependencies=[Depends(check)])
     class GroupService:
+        # Exercise implicit wrapping at the action-group boundary.
+        # pylint: disable-next=missing-action-decorator
         async def execute(this: Self) -> int:  # noqa: N805  # Python allows other receiver names.
             return 7
 
@@ -99,6 +101,7 @@ class TestActionGroup:
     async def executed(self, check: Callable[[], None]) -> Value:
         @action(dependencies=[Depends(check)])
         class GroupService:
+            # pylint: disable-next=missing-action-decorator
             async def execute(self, payload: Value) -> Value:
                 return payload
 
@@ -164,6 +167,7 @@ async def test_nested_service_resolves_attributes_and_method_dependencies() -> (
     class ChildService(Service):
         value: int = Depends(provide)
 
+        # pylint: disable-next=missing-action-decorator
         async def read(self, increment: int = Depends(provide)) -> int:
             return self.value + increment
 
@@ -200,6 +204,7 @@ async def test_group_method_can_be_called_through_its_class() -> None:
     # given
     @action
     class GroupService:
+        # pylint: disable-next=missing-action-decorator
         async def greet(self, value: str) -> str:
             return value
 
@@ -222,6 +227,7 @@ async def test_static_group_stream_resolves_dependencies() -> None:
     @action
     class GroupService:
         @staticmethod
+        # pylint: disable=missing-action-decorator
         async def values(value: int = Depends(provide)) -> AsyncIterator[int]:
             yield value
 

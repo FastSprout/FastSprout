@@ -171,6 +171,8 @@ async def test_group_declaration_wraps_a_generator_without_method_decorator() ->
 ):
     @rest
     class ValuesService:
+        # Exercise stream action discovery through the class declaration.
+        # pylint: disable-next=missing-action-decorator
         async def list(
             self, value: int = Depends(lambda: 3)
         ) -> AsyncIterator[NumberSchema]:

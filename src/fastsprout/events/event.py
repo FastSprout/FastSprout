@@ -42,6 +42,8 @@ class Eventable(Protocol):
     def __event_id__(self) -> UUID: ...
 
 
+# The public event base name is part of the broker topic identity.
+# pylint: disable-next=schema-class-name
 class Event(BaseSchema):
     model_config: ClassVar[ConfigDict] = ConfigDict(
         arbitrary_types_allowed=True

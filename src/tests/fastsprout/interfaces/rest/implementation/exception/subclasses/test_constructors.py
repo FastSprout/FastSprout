@@ -1,8 +1,7 @@
-from importlib import import_module
-
 import pytest
 from fastapi import HTTPException
 
+import fastsprout.interfaces.rest.implementation.exception.constructor as constructor
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -18,11 +17,8 @@ from .fixtures import (
 def test_invalid_constructor_source_does_not_invent_a_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = import_module(
-        "fastsprout.interfaces.rest.implementation.exception.constructor"
-    )
     monkeypatch.setattr(
-        module,
+        constructor,
         "function_source",
         lambda function: "def __init__(self): super().__init__(",
     )

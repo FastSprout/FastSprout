@@ -5,6 +5,7 @@ from functools import cached_property
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.core import Context, Depends, Schema, dataclass, inject_depends
 from fastsprout.modular import Facade, Module
 
@@ -50,6 +51,7 @@ class TestModuleContextIsolation:
             def __init__(self, initial_name: str) -> None:
                 self.initial_name = initial_name
 
+            @action
             async def read(
                 self, settings: Settings = Depends()
             ) -> tuple[str, str]:
@@ -66,6 +68,8 @@ class TestModuleContextIsolation:
         async def activate_module() -> tuple[str, str]:
             async with Module(Configured, Settings(name="inner")) as module:
                 return await module.group.read()
+
+        assert isinstance(activate_module, FunctionAction)
 
         class Caller(Facade):
             activate = activate_module

@@ -1,13 +1,72 @@
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Annotated
 
 import pytest
-from fastapi import APIRouter, FastAPI, WebSocket
+from fastapi import APIRouter, FastAPI, Query, WebSocket
 
 from fastsprout.boot import Boot
-from fastsprout.core import FastSproutError
+from fastsprout.core import BaseSchema, FastSproutError
+from fastsprout.interfaces.common import BoundAction, bindings
 from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest.implementation.mount import mount_actions
 from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("bad/name", "Invalid REST module name"),
+        ("ProductItems", "Duplicate REST module mount /api/product-items/v1"),
+    ],
+)
+def test_module_mount_rejects_an_invalid_or_shared_name(
+    name: str, message: str
+) -> None:
+    @rest.query
+    async def list_items() -> None:
+        pass
+
+    def installed_version() -> int:
+        return 1
+
+    def other_version() -> int:
+        return 1
+
+    selected = BoundAction(
+        list_items,
+        "list_items",
+        (),
+        tuple(bindings(list_items)),
+        read_module_major=installed_version,
+        module_name="product-items",
+    )
+    other = selected._replace(read_module_major=other_version, module_name=name)
+
+    with pytest.raises(FastSproutError, match=message):
+        mount_actions(FastAPI(), (selected, other), "/api", [])
+
+
+async def test_annotated_query_uses_kebab_case_and_retains_validation() -> None:
+    class PriceSchema(BaseSchema):
+        amount: int
+
+    @rest.get("/price")
+    async def price(price_limit: Annotated[int, Query(gt=0)]) -> PriceSchema:
+        return PriceSchema(amount=price_limit)
+
+    class Catalog(Facade):
+        quote = staticmethod(price)
+
+    api = Rest()
+    api.include(Module(Catalog))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        url = "/api/catalog/v0/price"
+        accepted = await client.get(url, params={"price-limit": 12})
+        rejected = await client.get(url, params={"price-limit": 0})
+
+    assert accepted.json() == {"amount": 12}
+    assert rejected.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -103,7 +162,7 @@ async def test_missing_api_route_after_existing_route(
     original = APIRouter.add_api_route
 
     def omit_second(
-        router: APIRouter, path: str, *args: Any, **kwargs: Any
+        router: APIRouter, path: str, *args: object, **kwargs: object
     ) -> None:
         if path != "/two":
             original(router, path, *args, **kwargs)
@@ -141,7 +200,7 @@ async def test_missing_websocket_route_after_existing_route(
     original = FastAPI.add_api_websocket_route
 
     def omit_second(
-        application: FastAPI, path: str, *args: Any, **kwargs: Any
+        application: FastAPI, path: str, *args: object, **kwargs: object
     ) -> None:
         if path != "/two":
             original(application, path, *args, **kwargs)

@@ -47,6 +47,7 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
 
     @action
     class CatalogActionsService:
+        @action
         async def read(
             self,
             first: tuple[int, str] = dependency,
@@ -56,6 +57,7 @@ async def test_concurrent_facade_resource_acquisition(use_cache: bool) -> None:
             assert (first == second) is use_cache
             return first, second
 
+        @action
         async def both(self) -> list[tuple[tuple[int, str], tuple[int, str]]]:
             results = await asyncio.gather(self.read(), self.read())
             assert sorted(closed) == opened

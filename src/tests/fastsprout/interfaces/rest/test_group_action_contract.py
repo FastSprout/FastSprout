@@ -3,7 +3,7 @@ from typing import Annotated
 
 import pytest
 
-from fastsprout.actions import Action
+from fastsprout.actions import Action, action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.interfaces.rest import Rest, rest
@@ -11,11 +11,12 @@ from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
 
-def test_rest_group_rejects_method_that_is_not_an_action() -> None:
+def test_rest_group_rejects_scalar_action_input() -> None:
     with pytest.raises(FastSproutError, match=r"PricesService\.calculate"):
 
         @rest
         class PricesService:
+            @action
             async def calculate(self, quantity: int) -> int:
                 return quantity * 12
 
@@ -25,6 +26,7 @@ def test_rest_group_rejects_invalid_result() -> None:
 
         @rest
         class PricesService:
+            @action
             async def calculate(self, request: PriceRequestSchema) -> int:
                 return request.quantity * 12
 
@@ -40,6 +42,7 @@ class PriceSchema(BaseSchema):
 def test_rest_group_accepts_annotated_input_and_nullable_result() -> None:
     @rest
     class PricesService:
+        @action
         async def calculate(
             self, request: Annotated[PriceRequestSchema, "price request"]
         ) -> PriceSchema | None:
@@ -55,6 +58,7 @@ def test_rest_group_rejects_multiple_schema_inputs() -> None:
 
         @rest
         class PricesService:
+            @action
             async def calculate(
                 self, first: PriceRequestSchema, second: PriceRequestSchema
             ) -> PriceSchema:
@@ -105,7 +109,7 @@ async def test_rest_checks_resolved_alias(
     result = "AsyncIterator[PriceSchema]" if stream else "PriceSchema"
     statement = "yield" if stream else "return"
     exec(
-        "type FuturePrice = Later\n"
+        "type FuturePrice = LaterSchema\n"
         "@rest\n"
         "class PricesService:\n"
         + decorator
@@ -113,7 +117,7 @@ async def test_rest_checks_resolved_alias(
         + receiver
         + f"request: FuturePrice) -> {result}:\n"
         + f"        {statement} PriceSchema(amount=request.amount)\n"
-        + ("Later = PriceSchema\n" if valid else "Later = int\n"),
+        + ("LaterSchema = PriceSchema\n" if valid else "LaterSchema = int\n"),
         namespace,
     )
     service = namespace["PricesService"]
@@ -180,25 +184,31 @@ def test_rest_group_checks_known_input_with_unresolved_result() -> None:
 
         @rest
         class PricesService:
-            async def calculate(self, quantity: "int") -> "Later":
-                return Later(amount=quantity)
+            @action
+            async def calculate(self, quantity: "int") -> "LaterSchema":
+                return LaterSchema(amount=quantity)
 
-    class Later(BaseSchema):
+    class LaterSchema(BaseSchema):
         amount: int
 
 
-def test_rest_group_reports_invalid_annotation_as_fastsprout_error() -> None:
-    with pytest.raises(FastSproutError, match=r"PricesService\.calculate"):
+@pytest.mark.parametrize("input_hint", ["PriceRequestSchema", "MissingSchema"])
+def test_rest_group_reports_invalid_annotation_as_fastsprout_error(
+    input_hint: str,
+) -> None:
+    async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
+        return PriceSchema(amount=request.quantity)
 
-        @rest
-        class PricesService:
-            async def calculate(self, request: "int | 1") -> PriceSchema:  # pyright: ignore[reportGeneralTypeIssues]
-                return PriceSchema(amount=1)
+    calculate.__annotations__ = {"request": input_hint, "return": "int | 1"}
+    group = type("PricesService", (), {"calculate": action(calculate)})
+    with pytest.raises(FastSproutError, match=r"PricesService\.calculate"):
+        rest(group)
 
 
 async def test_rest_group_accepts_schema_and_dependencies() -> None:
     @rest
     class PricesService:
+        @action
         async def calculate(
             self, request: PriceRequestSchema, factor: int = Depends()
         ) -> PriceSchema:
@@ -212,6 +222,7 @@ async def test_rest_group_accepts_schema_and_dependencies() -> None:
 def test_rest_group_accepts_schema_aliases() -> None:
     @rest
     class PricesService:
+        @action
         async def calculate(self, request: PriceRequest) -> Price:
             return PriceSchema(amount=request.quantity)
 
@@ -219,6 +230,7 @@ def test_rest_group_accepts_schema_aliases() -> None:
 def test_rest_group_accepts_generic_schema_aliases() -> None:
     @rest
     class PricesService:
+        @action
         async def calculate(
             self, request: Identity[PriceRequestSchema]
         ) -> ResultList[PriceSchema]:
@@ -232,6 +244,7 @@ def test_rest_group_rejects_generic_alias_to_non_schema() -> None:
 
         @rest
         class PricesService:
+            @action
             async def calculate(self, request: Identity[int]) -> PriceSchema:
                 return PriceSchema(amount=request)
 
@@ -243,6 +256,7 @@ def test_rest_group_rejects_generic_alias_to_invalid_result() -> None:
 
         @rest
         class PricesService:
+            @action
             async def calculate(self) -> ResultList[int]:
                 return [1]
 
@@ -264,7 +278,9 @@ def test_rest_group_rejects_invalid_static_method() -> None:
 
         @rest
         class PricesService:
+            # The undecorated method is the invalid declaration under test.
             @staticmethod
+            # pylint: disable=missing-action-decorator
             async def calculate(quantity: int) -> PriceSchema:
                 return PriceSchema(amount=quantity)
 

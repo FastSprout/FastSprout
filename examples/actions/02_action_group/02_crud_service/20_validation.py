@@ -3,17 +3,16 @@ Configure DataS with .dependency or Depends(action).
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS, WriteOperation, action
-from fastsprout.core import Depends, Field, ReadField
+from fastsprout.core import UUID, Depends, Field, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -21,13 +20,13 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int] = Field(default=100)
 
 
-async def check_power(entity: Hero) -> None:
+async def check_power(entity: HeroEntity) -> None:
     if entity.power < 0:
         raise ValueError("Power must be non-negative")
 
 
 @action(dependencies=[Depends(check_power)])
-async def normalize_hero(entity: Hero) -> None:
+async def normalize_hero(entity: HeroEntity) -> None:
     entity.name = entity.name.strip()
 
 
@@ -36,8 +35,8 @@ async def protect_delete(operation: WriteOperation) -> None:
         raise PermissionError("Deleting heroes is forbidden")
 
 
-heroes = DataS(Hero, dependencies=[Depends(protect_delete)])
-creator = DataS(Hero, dependencies=[normalize_hero.dependency])
+heroes = DataS(HeroEntity, dependencies=[Depends(protect_delete)])
+creator = DataS(HeroEntity, dependencies=[normalize_hero.dependency])
 
 
 async def main() -> None:

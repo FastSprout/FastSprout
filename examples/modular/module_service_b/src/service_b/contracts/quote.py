@@ -1,9 +1,8 @@
 """Quote requests and results exposed through the public facade."""
 
-from decimal import Decimal
 from typing import Self
 
-from fastsprout.core import Schema, dataclass
+from fastsprout.core import Decimal, Schema, dataclass
 from fastsprout.events import Event
 from service_a.facade import InvocationID, Price
 

@@ -31,17 +31,17 @@ class SearchField[T](Field[T]): ...
 class SortField[T](Field[T]): ...
 
 
-class CustomSQLBase(SQLEntity[UUID], table=False):
+class CustomSQLBaseEntity(SQLEntity[UUID], table=False):
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     code: SearchField[str]
     inherited: SearchField[str]
 
 
-class CustomSQLMiddle(CustomSQLBase, table=False):
+class CustomSQLMiddleEntity(CustomSQLBaseEntity, table=False):
     sort_key: SortField[str]
 
 
-class CustomSQLRecord(CustomSQLMiddle):
+class CustomSQLRecordEntity(CustomSQLMiddleEntity):
     name: SearchField[str]
 
 
@@ -52,14 +52,16 @@ class DefaultSQLEntity(SQLEntity[UUID], table=False):
     )
 
 
-class VisibilitySQLUser(DefaultSQLEntity):
+class VisibilitySQLUserEntity(DefaultSQLEntity):
     email: Field[str]
     password: WriteField[str]
     password_hash: InternalField[str]
     created_at: ReadField[datetime]
 
 
-class Hero(SQLEntity[int]):
+class HeroEntity(SQLEntity[int]):
+    __tablename__ = TableName("hero")
+
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str] = Field(default="")
     age: Field[int] = Field(default=0)
@@ -78,7 +80,7 @@ class NamedColumnEntity(SQLEntity[int, SQLSignpost]):
 def sql_session_factory() -> Iterator[sessionmaker[Session]]:
     engine = create_engine("sqlite://")
     try:
-        for entity in (CustomSQLRecord, VisibilitySQLUser):
+        for entity in (CustomSQLRecordEntity, VisibilitySQLUserEntity):
             entity.__table__.create(engine)
         yield sessionmaker(engine, class_=Session)
     finally:
@@ -87,9 +89,11 @@ def sql_session_factory() -> Iterator[sessionmaker[Session]]:
 
 @given("a SQL session containing ten heroes")
 async def sql_session() -> AsyncIterator[AsyncSession]:
-    async with TestSQLite(Hero) as database:
+    async with TestSQLite(HeroEntity) as database:
         async with database.session() as session:
-            session.add_all(Hero(id=i, name=f"h{i}", age=i) for i in range(10))
+            session.add_all(
+                HeroEntity(id=i, name=f"h{i}", age=i) for i in range(10)
+            )
             await session.flush()
             yield session
 
@@ -107,35 +111,35 @@ def sql_signpost(
 
 
 @given("SQL abilities using the shared session signpost")
-def sql_ability(sql_signpost: SQLSignpost) -> SQLAbilitable[Hero]:
+def sql_ability(sql_signpost: SQLSignpost) -> SQLAbilitable[HeroEntity]:
     return SQLAbilitable(sql_signpost)
 
 
 @given("a query selecting heroes")
-def query() -> SQLQuery[Hero]:
-    return SQLQuery(entity=Hero)
+def query() -> SQLQuery[HeroEntity]:
+    return SQLQuery(entity=HeroEntity)
 
 
-async def matching_hero(hero: Hero) -> bool:
+async def matching_hero(hero: HeroEntity) -> bool:
     return hero.age >= 5
 
 
 @pytest.fixture(params=["native", "lambda", "async"])
-def selected_query(request: pytest.FixtureRequest) -> SQLQuery[Hero]:
-    query = SQLQuery(Hero)
+def selected_query(request: pytest.FixtureRequest) -> SQLQuery[HeroEntity]:
+    query = SQLQuery(HeroEntity)
     if request.param == "native":
-        query.where(where(Hero.age, Gte(5)))
+        query.where(where(HeroEntity.age, Gte(5)))
     elif request.param == "lambda":
         query.where(lambda hero: hero.age >= 5)
     else:
         query.where(matching_hero)
-    return query.order_by(Hero.id).offset(1).limit(2)
+    return query.order_by(HeroEntity.id).offset(1).limit(2)
 
 
 @given("an SQL entity stream using the selected query")
 def entity_stream(
-    sql_ability: SQLAbilitable[Hero], query: SQLQuery[Hero]
-) -> SQLEntityStream[Hero]:
+    sql_ability: SQLAbilitable[HeroEntity], query: SQLQuery[HeroEntity]
+) -> SQLEntityStream[HeroEntity]:
     stream = sql_ability.stream(query)
     assert isinstance(stream, SQLEntityStream)
     return stream

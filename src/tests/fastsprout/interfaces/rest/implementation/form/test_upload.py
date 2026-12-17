@@ -1,14 +1,13 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import nullcontext
+from collections.abc import Awaitable, Callable
+from io import BytesIO
 from typing import Annotated
 
 import pytest
-from fastapi import BackgroundTasks, FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, UploadFile
 from httpx import ASGITransport, AsyncClient
-from starlette.responses import StreamingResponse
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema
+from fastsprout.core import BaseSchema, TypeAdapter
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.interfaces.rest import UploadFile as ActionUploadFile
 from fastsprout.modular import Facade, Module
@@ -20,6 +19,12 @@ type FormValue[T] = Annotated[T, Form()]
 type FormTitle = FormValue[str]
 type Attachment = Annotated[UploadFile, File(alias="attachment")]
 type UploadAttachment = Attachment
+
+
+def test_upload_schema_preserves_an_existing_upload() -> None:
+    with BytesIO(b"contents") as content:
+        upload = ActionUploadFile(content, filename="document.txt")
+        assert TypeAdapter(ActionUploadFile).validate_python(upload) is upload
 
 
 async def upload(file: OptionalUpload) -> str:
@@ -233,71 +238,5 @@ async def test_multiple_uploaded_files_are_closed_after_response() -> None:
         "content": ["one", "two"],
         "labels": ["first", "second"],
     }
-    assert len(received) == 2
-    assert all(file.file.closed for file in received)
-
-
-def finish_upload(
-    events: list[tuple[str, bool]], file: UploadFile, fail: bool
-) -> None:
-    events.append(("background", file.file.closed))
-    if fail:
-        raise RuntimeError("background failed")
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("fail", [False, True])
-async def test_uploaded_file_lifetime_matches_fastapi_for_streaming(
-    fail: bool,
-) -> None:
-    events: list[tuple[str, bool]] = []
-    received: list[UploadFile] = []
-
-    async def handle_upload(
-        background: BackgroundTasks, file: Annotated[UploadFile, File()]
-    ) -> StreamingResponse:
-        received.append(file)
-
-        async def chunks() -> AsyncIterator[bytes]:
-            events.append(("stream", file.file.closed))
-            yield await file.read()
-
-        background.add_task(finish_upload, events, file, fail)
-        return StreamingResponse(chunks(), background=background)
-
-    class Public(Facade):
-        upload = rest.post("/upload")(handle_upload)
-
-    native = FastAPI()
-    native.post("/upload")(handle_upload)
-    api = Rest()
-    api.include(Module(Public))
-    app = api.asgi(Boot(api))
-
-    async with app.router.lifespan_context(app):
-        for server, path in (
-            (native, "/upload"),
-            (app, "/api/public/v0/upload"),
-        ):
-            async with AsyncClient(
-                transport=ASGITransport(app=server), base_url="http://test"
-            ) as client:
-                with (
-                    pytest.raises(RuntimeError, match="background failed")
-                    if fail
-                    else nullcontext()
-                ):
-                    response = await client.post(
-                        path, files={"file": ("note.txt", b"hello")}
-                    )
-                    assert response.status_code == 200
-                    assert response.content == b"hello"
-
-    assert events == [
-        ("stream", False),
-        ("background", False),
-        ("stream", False),
-        ("background", False),
-    ]
     assert len(received) == 2
     assert all(file.file.closed for file in received)

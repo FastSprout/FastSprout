@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from copy import copy, deepcopy
 from threading import local
-from typing import Any, cast
+from typing import Never, cast
 
 from fastapi import FastAPI, Request, Response
 from fastapi.routing import APIRouter
@@ -22,7 +22,8 @@ __all__ = [
 ]
 
 type ExceptionHandlers = dict[
-    Any, Callable[[Request, Any], Response | Awaitable[Response]]
+    int | type[Exception],
+    Callable[[Request, Never], Response | Awaitable[Response]],
 ]
 
 OPENAPI_METADATA = (
@@ -126,7 +127,7 @@ class RootFastAPI(FastAPI):
         )
         return super().build_middleware_stack()
 
-    def __getattribute__(self, name: str) -> Any:
+    def __getattribute__(self, name: str) -> object:
         if name in OPENAPI_ATTRIBUTES:
             selected = object.__getattribute__(self, "selected_version")()
             if selected is not None:
@@ -160,12 +161,12 @@ class RootFastAPI(FastAPI):
         )
         return selected[1] if selected and selected[0] is self else None
 
-    def openapi(self) -> dict[str, Any]:
+    def openapi(self) -> dict[str, object]:
         selected = self.selected_version()
         return FastAPI.openapi(selected if selected is not None else self)
 
 
-def versioned_openapi(parent: FastAPI, child: FastAPI) -> dict[str, Any]:
+def versioned_openapi(parent: FastAPI, child: FastAPI) -> dict[str, object]:
     previous = getattr(version_context, "selected", None)
     copies: SwaggerCopies = {}
     version_context.selected = (parent, child, copies)

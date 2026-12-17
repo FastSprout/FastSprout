@@ -4,9 +4,8 @@ from collections.abc import Awaitable, Callable, Container
 from functools import wraps
 from inspect import Parameter, isawaitable, ismethod, signature
 from types import FunctionType
-from typing import Annotated, get_type_hints
+from typing import Annotated, cast, get_type_hints
 
-from fastapi.exceptions import RequestValidationError
 from fastapi.params import Depends
 from starlette.concurrency import run_in_threadpool
 
@@ -23,7 +22,7 @@ from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 
 from ..crud_schema import CrudBodyError
-from ..exceptions import HTTPException
+from ..exceptions import HTTPException, RestRequestValidationError
 from .path_validation import infrastructure, parameter_parts, prepare_parameter
 
 __all__ = ["crud_endpoint", "invoke_action", "prepare_route_parameter"]
@@ -89,7 +88,7 @@ def crud_endpoint(
         except FastSproutLookupError as error:
             raise HTTPException(404) from error
         except CrudBodyError as error:
-            raise RequestValidationError(
+            raise RestRequestValidationError(
                 [
                     {**item, "loc": ("body", *item["loc"])}
                     for item in error.details
@@ -110,7 +109,10 @@ def native_request_dependency(
     try:
         hints = get_type_hints(target)
         path_input = any(
-            name in path_names for name in signature(provider).parameters
+            name in path_names
+            for name in signature(
+                cast(Callable[..., object], provider)
+            ).parameters
         )
     except (TypeError, NameError, ValueError):
         return parameter

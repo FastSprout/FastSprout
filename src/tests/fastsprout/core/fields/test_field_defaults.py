@@ -36,42 +36,42 @@ class TestRequiredSpecifier:
         assert created.__dataclass_fields__["value"].default is MISSING
 
 
-class Hero(BaseSchema):
+class HeroSchema(BaseSchema):
     name: Field[str] = Field()
     age: Field[int] = Field(default=0)
     uid: Field[UUID] = Field(default_factory=uuid4)
 
 
 def test_default_value_applied() -> None:
-    assert Hero(name="SuperMan").age == 0
+    assert HeroSchema(name="SuperMan").age == 0
 
 
 def test_default_value_overridden() -> None:
-    assert Hero(name="Batman", age=42).age == 42
+    assert HeroSchema(name="Batman", age=42).age == 42
 
 
 def test_default_factory_applied_per_instance() -> None:
-    first, second = Hero(name="A"), Hero(name="B")
+    first, second = HeroSchema(name="A"), HeroSchema(name="B")
     assert isinstance(first.uid, UUID)
     assert first.uid != second.uid
 
 
 def test_factory_used_not_literal() -> None:
-    assert Hero(name="A", uid=uuid4()).uid != uuid4()
+    assert HeroSchema(name="A", uid=uuid4()).uid != uuid4()
 
 
 def test_required_field_has_no_default() -> None:
     with pytest.raises(Exception):  # noqa: B017
-        Hero()
+        HeroSchema()
 
 
 def test_dump_uses_defaults() -> None:
-    payload = Hero(name="SuperMan").model_dump(by_alias=True)
+    payload = HeroSchema(name="SuperMan").model_dump(by_alias=True)
     assert payload["age"] == 0
     assert "uid" in payload
 
 
-class Villain(BaseSchema):
+class VillainSchema(BaseSchema):
     name: Field[str]
     level: Field[int] = (
         0  # raw literal - works at runtime too  # pyright: ignore[reportAssignmentType]
@@ -79,8 +79,8 @@ class Villain(BaseSchema):
 
 
 def test_raw_literal_default() -> None:
-    assert Villain(name="Joker").level == 0
-    assert Villain(name="Joker", level=9).level == 9
+    assert VillainSchema(name="Joker").level == 0
+    assert VillainSchema(name="Joker", level=9).level == 9
 
 
 def test_typed_dataclass_defaults_keep_required_fields() -> None:
@@ -200,7 +200,9 @@ def test_typed_fields_required_value_still_raises() -> None:
     class Required:
         value: Field[str]
 
-    with pytest.raises(AttributeError, match="has no attribute 'value'") as error:
+    with pytest.raises(
+        AttributeError, match="has no attribute 'value'"
+    ) as error:
         _ = Required().value
     assert isinstance(error.value, FastSproutError)
 
@@ -213,11 +215,11 @@ def test_read_dto_blocks_internal_default_before_factory_runs() -> None:
         calls += 1
         return "private"
 
-    class User(BaseSchema):
+    class UserSchema(BaseSchema):
         name: Field[str]
         secret: InternalField[str] = InternalField(default_factory=factory)
 
-    class UserRead(ReadDTO, User): ...
+    class UserRead(ReadDTO, UserSchema): ...
 
     read = UserRead(name="Ada")
     with pytest.raises(AttributeError, match="not accessible") as error:

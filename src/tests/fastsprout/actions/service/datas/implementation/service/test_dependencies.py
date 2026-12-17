@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 
 from fastsprout.actions import DataS, action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service.datas import DataSOperation
 from fastsprout.core import Depends, IdentificatorType
 from fastsprout.data import DataR
@@ -240,6 +241,8 @@ class TestDependencyValidation:
         @action
         async def reject() -> None:
             raise PermissionError("Cannot delete")
+
+        assert isinstance(check_key, FunctionAction)
 
         service = DataS(
             Record, dependencies=[check_key.dependency, Depends(reject)]

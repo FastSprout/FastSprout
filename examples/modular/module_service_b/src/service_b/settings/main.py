@@ -1,10 +1,9 @@
 """Module configuration; application bootstrap creates the settings instance."""
 
-from decimal import Decimal
 from typing import ClassVar
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from fastsprout.core import Decimal, PydanticField
+from fastsprout.modular import BaseSettings, SettingsConfigDict
 
 __all__ = ["ServiceBSettings"]
 
@@ -20,14 +19,14 @@ class ServiceBSettings(BaseSettings):
         frozen=True,
     )
 
-    timeout_seconds: float = Field(
+    timeout_seconds: float = PydanticField(
         default=10.0,
         gt=0,
         le=300,
         description="Maximum time allowed for an operation, in seconds.",
     )
 
-    max_total: Decimal = Field(
+    max_total: Decimal = PydanticField(
         default=Decimal("1000.00"),
         gt=0,
         description="Maximum total accepted for a quote.",

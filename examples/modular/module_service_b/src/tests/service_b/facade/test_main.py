@@ -1,9 +1,9 @@
 """The public API is inspectable without activating module services."""
 
-from decimal import Decimal
 from importlib.metadata import requires
 from importlib.resources import files
 
+from fastsprout.core import Decimal
 from fastsprout.testing.core import then, when
 from packaging.requirements import Requirement
 from service_a.facade import MIN_QUANTITY, calculate_total

@@ -1,12 +1,12 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from numbers import Number
 from types import UnionType
 from typing import (
     TYPE_CHECKING,
     Annotated,
-    Any,
     Protocol,
     Self,
+    cast,
     dataclass_transform,
     get_args,
     get_origin,
@@ -43,26 +43,28 @@ class FieldDescriptorable(Protocol):
     def __set_name__(self, owner: type, name: str) -> None: ...
 
 
-def read_annotations(namespace: dict[str, Any]) -> dict[str, Any]:
+def read_annotations(namespace: dict[str, object]) -> dict[str, object]:
     """Read class annotations from a metaclass `namespace` dict.
 
     On Python 3.12-3.13 they live under ``__annotations__``.
     On Python 3.14+ (PEP 749) they may only be available via
     ``__annotate_func__`` / ``__annotate__`` (lazy evaluation).
     """
-    anns = namespace.get("__annotations__")
+    anns = cast(dict[str, object] | None, namespace.get("__annotations__"))
     if anns:
         return anns
     ann_fn = namespace.get("__annotate_func__") or namespace.get("__annotate__")
-    if ann_fn is not None:
+    if callable(ann_fn):
         try:
-            return ann_fn(1) or {}  # 1 == annotationlib.Format.VALUE
+            return cast(
+                dict[str, object], ann_fn(1) or {}
+            )  # 1 == annotationlib.Format.VALUE
         except Exception:
             pass
     return anns if anns is not None else {}
 
 
-def resolve_origin(ann: Any) -> type[FieldDescriptorable] | None:
+def resolve_origin(ann: object) -> type[FieldDescriptorable] | None:
     """Resolve annotation to the underlying Field subclass (or None)."""
     origin = getattr(ann, "__origin__", None)
     if origin is None:
@@ -77,12 +79,12 @@ def resolve_origin(ann: Any) -> type[FieldDescriptorable] | None:
     return None
 
 
-def is_field_annotation(ann: Any) -> bool:
+def is_field_annotation(ann: object) -> bool:
     """Check if annotation is `Field[T]` or any Field subclass."""
     return resolve_origin(ann) is not None
 
 
-def collect_field_names(annotations: dict[str, Any]) -> list[str]:
+def collect_field_names(annotations: dict[str, object]) -> list[str]:
     """Return names of attributes annotated as a Field (any subclass)."""
     return [
         name for name, ann in annotations.items() if is_field_annotation(ann)
@@ -90,7 +92,7 @@ def collect_field_names(annotations: dict[str, Any]) -> list[str]:
 
 
 def collect_field_descriptors(
-    annotations: dict[str, Any],
+    annotations: dict[str, object],
 ) -> dict[str, type[FieldDescriptorable]]:
     """Map field name -> exact Field subclass extracted from annotation."""
     out: dict[str, type[FieldDescriptorable]] = {}
@@ -101,7 +103,7 @@ def collect_field_descriptors(
     return out
 
 
-def validate_numeric_type(name: str, annotation: Any) -> None:  # noqa: C901
+def validate_numeric_type(name: str, annotation: object) -> None:  # noqa: C901
     origin = get_origin(annotation)
     if origin is Annotated:
         validate_numeric_type(name, get_args(annotation)[0])
@@ -130,10 +132,10 @@ def pydantic_field[T, Owner, Orm](
 
 
 def convert_field_specifiers(
-    namespace: dict[str, Any], field_names: list[str]
+    namespace: dict[str, object], field_names: list[str]
 ) -> None:
     """Convert FastSprout field specifiers to Pydantic field metadata."""
-    annotations = namespace.get("__annotations__", {})
+    annotations = cast(dict[str, object], namespace.get("__annotations__", {}))
     for name in annotations:
         value = namespace.get(name)
         if not isinstance(value, Field):
@@ -142,15 +144,15 @@ def convert_field_specifiers(
 
 
 def unwrap_field_annotations(
-    annotations: dict[str, Any],
-    namespace: dict[str, Any] | None = None,
+    annotations: dict[str, object],
+    namespace: dict[str, object] | None = None,
 ) -> list[str]:
     """Rewrite Field[T, ...] -> T in annotations in-place.
 
     Returns names of fields that were unwrapped.
     """
     field_names: list[str] = []
-    rewritten: dict[str, Any] = {}
+    rewritten: dict[str, object] = {}
     for name, ann in annotations.items():
         if is_field_annotation(ann):
             field_names.append(name)
@@ -196,7 +198,7 @@ class TypedModelMeta(ModelMetaclass):
 
     if not TYPE_CHECKING:
 
-        def __getattr__(cls, name: str) -> Any:  # noqa: N805, RUF100
+        def __getattr__(cls, name: str) -> object:  # noqa: N805, RUF100
             check_field_visibility(cls, name)
             return super().__getattr__(name)
 
@@ -204,8 +206,8 @@ class TypedModelMeta(ModelMetaclass):
         mcs,
         name: str,
         bases: tuple[type, ...],
-        namespace: dict[str, Any],
-        **kwargs: Any,
+        namespace: dict[str, object],
+        **kwargs: object,
     ) -> type:
         if any(issubclass(base, DTOVisibility) for base in bases):
             return type.__new__(
@@ -215,16 +217,16 @@ class TypedModelMeta(ModelMetaclass):
         numeric_fields = [
             field_name
             for field_name in annotations
-            if isinstance(namespace.get(field_name), Field)
-            and namespace[field_name].constraints.keys()
-            & {"gt", "ge", "lt", "le"}
+            if isinstance(field := namespace.get(field_name), Field)
+            and field.constraints.keys() & {"gt", "ge", "lt", "le"}
         ]
         field_descriptors = collect_field_descriptors(annotations)
         field_names = unwrap_field_annotations(annotations, namespace)
         convert_field_specifiers(namespace, field_names)
         token = model_building_context_var.set(True)
         try:
-            cls = super().__new__(mcs, name, bases, namespace, **kwargs)
+            build_model = cast(Callable[..., type], super().__new__)
+            cls = build_model(mcs, name, bases, namespace, **kwargs)
         finally:
             model_building_context_var.reset(token)
         for field_name in numeric_fields:

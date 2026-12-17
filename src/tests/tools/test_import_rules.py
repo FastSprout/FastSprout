@@ -49,6 +49,16 @@ def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
     assert lint(path, "--disable=all", "--enable=disallowed-import") == []
 
 
+def test_sibling_example_import_is_allowed(tmp_path: Path) -> None:
+    (tmp_path / "common.py").write_text("value = 1\n")
+    path = tmp_path / "sample.py"
+    path.write_text("from common import value\nimport other\n")
+
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 2)
+    ]
+
+
 def test_native_rest_dependency_is_allowed_only_in_its_layer(
     tmp_path: Path,
 ) -> None:
@@ -58,9 +68,12 @@ def test_native_rest_dependency_is_allowed_only_in_its_layer(
         package.mkdir()
         (package / "__init__.py").touch()
     path = package / "route.py"
-    path.write_text("from fastapi import APIRouter\nimport requests\n")
+    path.write_text(
+        "from fastapi import APIRouter\nfrom inspect import signature\n"
+        "import requests\n"
+    )
     assert lint(path, "--disable=all", "--enable=disallowed-import") == [
-        ("disallowed-import", 2)
+        ("disallowed-import", 3)
     ]
 
 
@@ -77,6 +90,7 @@ def test_native_rest_dependency_is_allowed_only_in_its_layer(
             "import typing_extensions\nx: typing_extensions.Any\n",
             [("explicit-any", 2)],
         ),
+        ("import typing\nis_untyped = object is typing.Any\n", []),
         ("class Example:\n    Any = object\nx: Example.Any\n", []),
     ],
 )
@@ -113,3 +127,16 @@ def test_local_and_lazy_imports_are_rejected(
         symbol
         for symbol, _ in lint(path, "--disable=all", f"--enable={message}")
     ] == [message]
+
+
+def test_type_import_is_allowed_at_module_level(tmp_path: Path) -> None:
+    path = tmp_path / "sample.py"
+    path.write_text(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n    from fastsprout.core import Schema\n"
+        "else:\n    from fastsprout.core import Depends\n"
+    )
+
+    assert lint(path, "--disable=all", "--enable=local-import") == [
+        ("local-import", 5)
+    ]

@@ -5,6 +5,7 @@ from typing import Annotated
 import pytest
 from fastapi import Depends, HTTPException, Request
 
+from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import Query, Rest, rest
@@ -24,6 +25,7 @@ async def test_group_query_and_method_override(
 
     @rest.query
     class PricesService:
+        @action
         async def calculate(
             self, request: Annotated[PriceRequestSchema, Query()]
         ) -> PriceSchema:

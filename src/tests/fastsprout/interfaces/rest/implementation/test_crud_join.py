@@ -8,6 +8,7 @@ from fastsprout.core import (
     UUID,
     BaseSchema,
     DependencyInjector,
+    FastSproutError,
     Field,
     InternalField,
     ReadField,
@@ -16,7 +17,8 @@ from fastsprout.data import DataR, Relationship, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import Rest, rest
-from fastsprout.modular import Module
+from fastsprout.interfaces.rest.crud_schema import CrudRead
+from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
 from fastsprout.testing.interfaces import TestRest
 
@@ -51,6 +53,54 @@ class PublicationPageSchema(Page[PublicationEntity]):
     ),
 )
 class PublicationsService: ...
+
+
+@pytest.mark.parametrize(
+    ("join", "message"),
+    [
+        (
+            Join(PublicationEntity.publisher_id, PublisherEntity, name="title"),
+            "Invalid REST CRUD join 'title'",
+        ),
+        (
+            Join(
+                PublicationEntity.publisher_id, PublisherEntity, name="bad-name"
+            ),
+            "Invalid or duplicate DataS join name 'bad-name'",
+        ),
+        (
+            Join(PublisherEntity.id, PublisherEntity, name="foreign"),
+            "DataS join 'foreign' requires a readable field on PublicationEntity",
+        ),
+    ],
+)
+async def test_crud_join_rejects_invalid_declarations(
+    join: Join[PublicationEntity, UUID] | Join[PublisherEntity, UUID],
+    message: str,
+) -> None:
+    @rest.datas(PublicationEntity, joins=(join,))
+    class ConflictingService: ...
+
+    class Catalog(Facade):
+        publications: ConflictingService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    app = api.asgi(Boot(api))
+    with pytest.raises(FastSproutError, match=message):
+        async with app.router.lifespan_context(app):
+            pass
+
+
+async def test_crud_join_requires_a_data_router() -> None:
+    joins = (
+        Join(PublicationEntity.publisher_id, PublisherEntity, name="publisher"),
+    )
+    reader = CrudRead(PublicationEntity, joins)
+    with pytest.raises(FastSproutError, match="REST CRUD join requires DataR"):
+        await reader.serialize(
+            PublicationEntity(title="Book"), PublicationEntity, None
+        )
 
 
 def configure(injector: DependencyInjector) -> None:

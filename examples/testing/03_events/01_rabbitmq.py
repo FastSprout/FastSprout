@@ -9,11 +9,9 @@ results. A published transport message cannot be retracted.
 
 from typing import AsyncIterator
 
-import pytest
-
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.rabbitmq import RabbitMQBroker
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.events import TestRabbitMQ
 
 

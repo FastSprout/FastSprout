@@ -15,5 +15,5 @@ Expose a service with the default POST method.
 ## Result
 
 ```text
-24
+{'amount': 24}
 ```

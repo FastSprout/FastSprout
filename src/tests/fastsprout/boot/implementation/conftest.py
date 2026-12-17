@@ -1,9 +1,16 @@
 """Installed module fixtures for Boot tests."""
 
 import sys
+from importlib import import_module
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+
+
+def load_installed_module(name: str) -> ModuleType:
+    # These modules are written to the fixture's sys.path during each test.
+    return import_module(name)  # pylint: disable=lazy-import
 
 
 @pytest.fixture

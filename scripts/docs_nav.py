@@ -244,6 +244,7 @@ def example_command(source: Path, root: Path) -> list[str]:
             "not integration",
             "-qq",
             "--no-header",
+            "--disable-warnings",
             "-o",
             "addopts=",
             "-o",

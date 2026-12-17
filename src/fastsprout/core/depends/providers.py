@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from functools import partial
 from inspect import unwrap
 from types import TracebackType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from weakref import ReferenceType, ref
 
 from fastsprout.core.exceptions import FastSproutError
@@ -39,7 +39,7 @@ __all__ = [
     "uses_receiver",
 ]
 
-type ProviderMap = dict[Callable[..., Any], Callable[..., Any]]
+type ProviderMap = dict[Callable[..., object], Callable[..., object]]
 type Resolution = tuple[int, Callable[[], "DependencyInjector"] | None]
 type GroupBinding = tuple[
     ReferenceType[object], ReferenceType[Callable[[], "DependencyInjector"]]
@@ -282,9 +282,10 @@ def is_hashable(value: object) -> bool:
     return True
 
 
-def registered_provider[**P, R](
-    dependency: Callable[P, R], injectors: tuple["DependencyInjector", ...]
-) -> Callable[P, R]:
+def registered_provider(
+    dependency: Callable[..., object],
+    injectors: tuple["DependencyInjector", ...],
+) -> Callable[..., object]:
     for injector in injectors:
         for providers in (
             injector.dependency_overrides,

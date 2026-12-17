@@ -7,9 +7,9 @@ from fastsprout.data.entity import BaseEntity, Entitieable
 
 __all__ = [
     "RANGE_START_END",
-    "TestEntityInt",
-    "TestEntityStr",
-    "TestEntityUUID",
+    "TestEntityIntEntity",
+    "TestEntityStrEntity",
+    "TestEntityUUIDEntity",
     "build_test_entity_int",
     "build_test_entity_str",
     "build_test_entity_uuid",
@@ -42,28 +42,28 @@ def make_async_range[T, R](
     return wrapper()
 
 
-class TestEntityInt(BaseEntity[int]):
+class TestEntityIntEntity(BaseEntity[int]):
     __test__ = False
 
 
-class TestEntityStr(BaseEntity[str]):
+class TestEntityStrEntity(BaseEntity[str]):
     __test__ = False
 
 
-class TestEntityUUID(BaseEntity[IdentificatorType]):
+class TestEntityUUIDEntity(BaseEntity[IdentificatorType]):
     __test__ = False
 
 
-def build_test_entity_int() -> TestEntityInt:
-    return TestEntityInt(id=random.randint(1, 1_000_000))
+def build_test_entity_int() -> TestEntityIntEntity:
+    return TestEntityIntEntity(id=random.randint(1, 1_000_000))
 
 
-def build_test_entity_str() -> TestEntityStr:
-    return TestEntityStr(id=str(random.randint(1, 1_000_000)))
+def build_test_entity_str() -> TestEntityStrEntity:
+    return TestEntityStrEntity(id=str(random.randint(1, 1_000_000)))
 
 
-def build_test_entity_uuid() -> TestEntityUUID:
-    return TestEntityUUID(id=uuid4())
+def build_test_entity_uuid() -> TestEntityUUIDEntity:
+    return TestEntityUUIDEntity(id=uuid4())
 
 
 def make_entity_range[E: Entitieable](

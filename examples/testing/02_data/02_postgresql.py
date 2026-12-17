@@ -8,39 +8,40 @@ configuration; the default image is the public postgres image.
 
 from typing import AsyncIterator
 
-import pytest
-from sqlmodel import Field as SQLField
-
 from fastsprout.core import Field, ReadField
 from fastsprout.data import DataR
-from fastsprout.data.backend.sql import SQLEntity, SQLSignpost
-from fastsprout.testing.core import given, then, when
+from fastsprout.data.backend.sql import SQLEntity, SQLField, SQLSignpost
+from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.data import TestPostgreSQL, TestSQLDatabase
 
 
-class Hero(SQLEntity[int]):
+class HeroEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
 
 
 @given("an isolated PostgreSQL database for heroes")
 async def database() -> AsyncIterator[TestSQLDatabase[SQLSignpost]]:
-    async with TestPostgreSQL(Hero) as database:
+    async with TestPostgreSQL(HeroEntity) as database:
         yield database
 
 
 @when("a hero is created and its transaction is committed")
-async def created_hero(database: TestSQLDatabase[SQLSignpost]) -> Hero:
+async def created_hero(database: TestSQLDatabase[SQLSignpost]) -> HeroEntity:
     async with DataR() as datar:
-        hero = await datar.ability(Hero).create(Hero(id=1, name="Batman"))
+        hero = await datar.ability(HeroEntity).create(
+            HeroEntity(id=1, name="Batman")
+        )
     return hero
 
 
 @pytest.mark.integration
 @then("the committed hero is visible in a new transaction")
-async def test_get(created_hero: Hero) -> None:
+async def test_get(created_hero: HeroEntity) -> None:
     async with DataR() as datar:
-        hero = await datar.ability(Hero).find_exactly_one(
-            datar.ability(Hero).query_for().where(Hero.id.eq(created_hero.id))
+        hero = await datar.ability(HeroEntity).find_exactly_one(
+            datar.ability(HeroEntity)
+            .query_for()
+            .where(HeroEntity.id.eq(created_hero.id))
         )
         assert hero.name == "Batman"

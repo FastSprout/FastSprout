@@ -1,45 +1,59 @@
 from collections.abc import AsyncIterator, Iterator
 from typing import assert_type
 
+from fastsprout.core import BaseSchema
 from fastsprout.core.action import IteratorActionable
 from fastsprout.core.types.schema import Schema
 from fastsprout.interfaces.rest import rest
 from fastsprout.modular import Facade
 
 
-@rest.query
-async def values(count: int) -> AsyncIterator[int]:
-    yield count
+class CountSchema(BaseSchema):
+    count: int
+
+
+class ItemSchema(BaseSchema):
+    item_id: int
+    prefix: str = "Item"
+
+
+class ItemLabelSchema(BaseSchema):
+    label: str
 
 
 @rest.query
-async def item(item_id: int, *, prefix: str = "Item") -> str:
-    return f"{prefix} {item_id}"
+async def values(request: CountSchema) -> AsyncIterator[CountSchema]:
+    yield request
+
+
+@rest.query
+async def item(request: ItemSchema) -> ItemLabelSchema:
+    return ItemLabelSchema(label=f"{request.prefix} {request.item_id}")
 
 
 @rest
 class Values:
     @rest.query
-    async def items(this, count: int) -> AsyncIterator[int]:
-        yield count
+    async def items(this, request: CountSchema) -> AsyncIterator[CountSchema]:
+        yield request
 
 
 @rest
 class Streams:
     @rest.query
     @classmethod
-    async def class_stream(cls, count: int) -> AsyncIterator[int]:
-        yield count
+    async def class_stream(cls, request: CountSchema) -> AsyncIterator[CountSchema]:
+        yield request
 
     @classmethod
     @rest.query
-    def count_stream(cls, count: int) -> Iterator[int]:
-        yield count
+    def count_stream(cls, request: CountSchema) -> Iterator[CountSchema]:
+        yield request
 
 
     @rest.query
-    async def items(self, count: int) -> AsyncIterator[int]:
-        yield count
+    async def items(self, request: CountSchema) -> AsyncIterator[CountSchema]:
+        yield request
 
 
 class Public(Facade):
@@ -49,13 +63,13 @@ class Public(Facade):
 
 
 def use(public: Public) -> None:
-    assert_type(values(2), AsyncIterator[int])
-    assert_type(public.streams.items(2), AsyncIterator[int])
-    assert_type(public.values.items(2), AsyncIterator[int])
-    assert_type(Streams.class_stream(2), AsyncIterator[int])
-    assert_type(public.streams.class_stream(2), AsyncIterator[int])
-    assert_type(Streams.count_stream(2), Iterator[int])
-    assert_type(public.streams.count_stream(2), Iterator[int])
+    assert_type(values(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(public.streams.items(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(public.values.items(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(Streams.class_stream(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(public.streams.class_stream(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(Streams.count_stream(CountSchema(count=2)), Iterator[CountSchema])
+    assert_type(public.streams.count_stream(CountSchema(count=2)), Iterator[CountSchema])
     public.streams.items("wrong")  # error: reportArgumentType; mypy: arg-type
     Streams.class_stream("wrong")  # error: reportArgumentType; mypy: arg-type
     public.streams.count_stream("wrong")  # error: reportArgumentType; mypy: arg-type
@@ -67,7 +81,7 @@ def publish(stream: IteratorActionable[Schema, Schema]) -> None:
 
 
 async def use_function(public: Public) -> None:
-    assert_type(await public.items(7), str)
-    assert_type(await public.items(item_id=7, prefix="Book"), str)
-    assert_type(await Public.items(item_id=7), str)
-    await public.items(item_id="wrong")  # error: reportArgumentType; mypy: arg-type
+    assert_type(await public.items(ItemSchema(item_id=7)), ItemLabelSchema)
+    assert_type(await public.items(ItemSchema(item_id=7, prefix="Book")), ItemLabelSchema)
+    assert_type(await Public.items(ItemSchema(item_id=7)), ItemLabelSchema)
+    await public.items("wrong")  # error: reportArgumentType; mypy: arg-type

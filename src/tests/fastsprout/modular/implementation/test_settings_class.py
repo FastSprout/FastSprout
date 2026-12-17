@@ -21,6 +21,7 @@ class PricesService:
     def __init__(self, settings: Settings = Depends()) -> None:
         self.settings = settings
 
+    @action
     async def read(self, settings: Settings = Depends()) -> Settings:
         return settings
 

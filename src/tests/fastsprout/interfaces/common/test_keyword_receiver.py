@@ -100,7 +100,7 @@ def test_reused_generator_keeps_its_receiver() -> None:
 
 
 @runtime_checkable
-class ReceiverGroup(Protocol):
+class ReceiverGroupable(Protocol):
     def sync(self) -> str: ...
 
     async def asynchronous(self) -> str: ...
@@ -153,10 +153,10 @@ async def test_group_methods_use_module_settings_with_any_receiver_name(
         group = action(group)
     declare_action(group, Binding())
     instance: object = group()
-    assert isinstance(instance, ReceiverGroup)
+    assert isinstance(instance, ReceiverGroupable)
 
     class Public(Facade):
-        group: ReceiverGroup = instance
+        group: ReceiverGroupable = instance
 
     async def collect(values: AsyncIterator[str]) -> list[str]:
         return [item async for item in values]

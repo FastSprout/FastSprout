@@ -18,6 +18,10 @@ class RenderedDocumentSchema(BaseSchema):
     content: Field[bytes]
 
 
+class VerificationSchema(BaseSchema):
+    valid: bool
+
+
 class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[str]
@@ -39,8 +43,13 @@ class SignDocument(Action[RenderedDocumentSchema, SignedDocumentSchema]):
 
 
 class DocumentVerifierService(Service):
-    async def verify(self, document: SignedDocumentSchema) -> bool:
-        return document.signature == f"signed:{len(document.content)}"
+    @action
+    async def verify(
+        self, document: SignedDocumentSchema
+    ) -> VerificationSchema:
+        return VerificationSchema(
+            valid=document.signature == f"signed:{len(document.content)}"
+        )
 
 
 class DocumentService(Service):
@@ -48,6 +57,7 @@ class DocumentService(Service):
     sign: SignDocument = Depends()
     verifier: DocumentVerifierService = Depends()
 
+    @action
     async def prepare(self, document: DocumentSchema) -> SignedDocumentSchema:
         content = await self.render(document)
         return await self.sign(content)
@@ -64,12 +74,12 @@ async def main() -> None:
     assert_type(signed, SignedDocumentSchema)
 
     verified = await documents.verifier.verify(signed)
-    assert_type(verified, bool)
+    assert_type(verified, VerificationSchema)
 
     prepared = await documents.prepare(document)
     assert_type(prepared, SignedDocumentSchema)
     print(prepared)
-    print("Verified:", verified)
+    print("Verified:", verified.valid)
 
 
 if __name__ == "__main__":

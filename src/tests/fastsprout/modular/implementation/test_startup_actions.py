@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 class StartupGroupService:
     __slots__ = ()
 
+    @action
     async def read(self, settings: Settings = Depends()) -> str:
         await asyncio.sleep(0)
         return settings.value

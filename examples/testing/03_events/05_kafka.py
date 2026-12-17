@@ -9,11 +9,9 @@ for handlers registered in another process.
 
 from typing import AsyncIterator
 
-import pytest
-
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.kafka import KafkaBroker
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.events import TestKafka
 
 

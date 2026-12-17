@@ -1,4 +1,14 @@
-__all__ = ["FieldAssignment"]
+from typing import Protocol
+
+__all__ = ["FieldAssignment", "FieldAssignmentable"]
+
+
+class FieldAssignmentable(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def value(self) -> object: ...
 
 
 class FieldAssignment[T]:

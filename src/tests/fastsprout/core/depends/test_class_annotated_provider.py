@@ -266,6 +266,6 @@ async def test_resolved_class_annotations_are_evaluated_once(
 
     # then
     if nested:
-        value = value.child
-    assert value.values == ("value", 1)
+        value = vars(value)["child"]
+    assert vars(value)["values"] == ("value", 1)
     assert namespace["seen"] == ["evaluated"]

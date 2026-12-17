@@ -58,6 +58,7 @@ async def test_shared_action_uses_settings_of_each_facade() -> None:
 
 @action
 class LabelsService:
+    @action
     async def read(self, settings: Settings = Depends()) -> str:
         return settings.label
 

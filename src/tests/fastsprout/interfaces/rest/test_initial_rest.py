@@ -27,6 +27,7 @@ class PricesService:
     ) -> int:
         return quantity * settings.multiplier
 
+    @rest.post()
     async def reset(self) -> str:
         return "reset"
 
@@ -111,7 +112,7 @@ def test_invalid_prefix_fails_before_start() -> None:
         Rest(prefix="invalid")
 
 
-def test_duplicate_routes_are_rejected() -> None:
+def test_module_namespaces_allow_the_same_service_routes() -> None:
     # given
     class AnotherCatalog(Facade):
         prices: PricesService
@@ -119,10 +120,13 @@ def test_duplicate_routes_are_rejected() -> None:
     api = Rest()
     api.include(Module(Catalog), Module(AnotherCatalog))
 
+    # when
+    with TestClient(api.asgi(Boot(api))) as client:
+        catalog = client.get("/api/catalog/v0/prices/2/calculate")
+        another = client.get("/api/another-catalog/v0/prices/2/calculate")
+
     # then
-    with pytest.raises(FastSproutError, match="Duplicate REST route"):
-        with TestClient(api.asgi(Boot(api))):
-            pytest.fail("Duplicate route was accepted")
+    assert catalog.json() == another.json() == 24
 
 
 def test_positional_only_input_is_passed_to_the_native_action() -> None:

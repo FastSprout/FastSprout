@@ -5,11 +5,12 @@ from importlib.util import module_from_spec, spec_from_file_location
 
 import pytest
 
+import fastsprout.data as data
 import fastsprout.data.router.implementation.datar as datar
 from fastsprout.data.router.exceptions import NoBackendError
 from fastsprout.testing.core import given, then, when
 
-from .conftest import Item
+from .conftest import ItemEntity
 
 
 class TestOptionalSQLDependencies:
@@ -69,6 +70,34 @@ else:
         assert imported.stdout.strip() == "missing_transitive_dependency"
 
 
+@pytest.mark.parametrize("dependency", ["sqlalchemy", "sqlmodel", "transitive"])
+def test_optional_sql_exports(
+    monkeypatch: pytest.MonkeyPatch, dependency: str
+) -> None:
+    load = builtins.__import__
+
+    def without_dependency(name: str, *args, **kwargs):
+        if name == "fastsprout.data.backend.sql":
+            raise ModuleNotFoundError(name=dependency)
+        # pylint: disable-next=lazy-import
+        return load(name, *args, **kwargs)
+
+    assert data.__file__ is not None
+    spec = spec_from_file_location(data.__name__, data.__file__)
+    assert spec is not None and spec.loader is not None
+    module = module_from_spec(spec)
+    with monkeypatch.context() as environment:
+        environment.setattr(builtins, "__import__", without_dependency)
+        if dependency == "transitive":
+            with pytest.raises(ModuleNotFoundError) as error:
+                spec.loader.exec_module(module)
+            assert error.value.name == dependency
+        else:
+            spec.loader.exec_module(module)
+            assert module.DataR is datar.DataR
+            assert {"sql", "Relationship"}.isdisjoint(module.__all__)
+
+
 def test_data_router_imports_without_optional_sql(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -77,6 +106,8 @@ def test_data_router_imports_without_optional_sql(
     def without_sql(name: str, *args, **kwargs):
         if name == "fastsprout.data.backend.sql":
             raise ModuleNotFoundError("SQL is not installed", name="sqlalchemy")
+        # Delegate to the original hook for every installed dependency.
+        # pylint: disable-next=lazy-import
         return load(name, *args, **kwargs)
 
     spec = spec_from_file_location(
@@ -89,4 +120,4 @@ def test_data_router_imports_without_optional_sql(
         spec.loader.exec_module(module)
 
     with pytest.raises(NoBackendError, match="Not found backend"):
-        module.backend_of(Item)
+        module.backend_of(ItemEntity)

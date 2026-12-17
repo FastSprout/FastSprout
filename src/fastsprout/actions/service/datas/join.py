@@ -10,7 +10,7 @@ from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
-__all__ = ["Join"]
+__all__ = ["Join", "declared_joins"]
 
 
 class Join[E: Entitieable, Key: IdentificatorType]:

@@ -27,6 +27,7 @@ async def test_unrelated_typing_only_field_does_not_block_group() -> None:
         unrelated: TypeOnly
         value: Value = Depends()
 
+        @action
         async def read(self) -> int:
             return self.value.amount
 
@@ -42,6 +43,7 @@ async def test_explicit_provider_ignores_typing_only_field() -> None:
         unrelated: TypeOnly
         value: int = Depends(provider)
 
+        @action
         async def read(self) -> int:
             return self.value
 
@@ -57,6 +59,7 @@ async def test_implicit_provider_can_use_inherited_annotation() -> None:
         unrelated: TypeOnly
         value = Depends()
 
+        @action
         async def read(self) -> int:
             return self.value.amount
 
@@ -94,6 +97,7 @@ async def test_implicit_provider_unwraps_annotated() -> None:
     class GroupService:
         value: Annotated[Value, "metadata"] = Depends()
 
+        @action
         async def read(self) -> int:
             return self.value.amount
 
@@ -180,6 +184,7 @@ async def test_explicit_provider_does_not_require_field_annotation() -> None:
     class GroupService:
         value = Depends(provider)
 
+        @action
         async def read(self) -> int:
             return self.value
 
@@ -203,6 +208,7 @@ async def test_falsy_explicit_provider_does_not_require_annotation() -> None:
     class GroupService:
         value = Depends(Provider())
 
+        @action
         async def read(self) -> int:
             return self.value
 

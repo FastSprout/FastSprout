@@ -2,26 +2,26 @@ import asyncio
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any, Unpack, cast, overload
+from typing import TYPE_CHECKING, Unpack, cast, overload
 from uuid import UUID
 
 from typing_extensions import TypeVarTuple
 
 try:
+    # Broker imports remain available without the optional bubus package.
+    # pylint: disable-next=local-import
     from bubus import BaseEvent
+
+    # pylint: disable-next=local-import
     from bubus import EventBus as NativeBubusEventBus
 except ImportError:
     BaseEvent = None
     NativeBubusEventBus = None
 
 if TYPE_CHECKING:
+    from bubus import BaseEvent as BubusBaseEvent
     from bubus import EventBus as BubusEventBus
 
-from fastsprout.core.action import (
-    Actionable,
-    NullableActionable,
-    SequenceActionable,
-)
 from fastsprout.core.exceptions import (
     FastSproutError,
     FastSproutLookupError,
@@ -29,6 +29,7 @@ from fastsprout.core.exceptions import (
     FastSproutValueError,
 )
 from fastsprout.events.backend.protocols import Brokerable
+from fastsprout.events.backend.protocols.brokerable import EventHandler
 from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import (
     Event,
@@ -62,8 +63,8 @@ class InMemoryBroker(Brokerable):
         self.handlers: list[
             tuple[type[Event], Callable[[Event], Awaitable[object]]]
         ] = []
-        self.states: dict[UUID, EventState[Any]] = {}
-        self.tasks: dict[UUID, list[asyncio.Task[Any]]] = {}
+        self.states: dict[UUID, EventState[Eventable]] = {}
+        self.tasks: dict[UUID, list[asyncio.Task[object]]] = {}
         self.processing: dict[UUID, asyncio.Task[None]] = {}
         self.starts: dict[UUID, asyncio.Future[None]] = {}
         self.started: set[UUID] = set()
@@ -83,9 +84,7 @@ class InMemoryBroker(Brokerable):
     def subscribe[E: Event](
         self,
         event_type: type[E],
-        handler: NullableActionable[E, Any]
-        | Actionable[E, Any]
-        | SequenceActionable[E, Any],
+        handler: EventHandler[E],
     ) -> None:
         self.handlers.append(
             (event_type, cast(Callable[[Event], Awaitable[object]], handler))
@@ -107,8 +106,8 @@ class InMemoryBroker(Brokerable):
             raise FastSproutValueError(f"Event already dispatched: {event_id}")
 
         start: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        tasks: list[asyncio.Task[Any]] = []
-        self.states[event_id] = event_state
+        tasks: list[asyncio.Task[object]] = []
+        self.states[event_id] = cast(EventState[Eventable], event_state)
         self.starts[event_id] = start
         self.tasks[event_id] = tasks
 
@@ -163,7 +162,7 @@ class InMemoryBroker(Brokerable):
                 task.cancel()
             raise
 
-    async def process(self, envelope: Any) -> None:
+    async def process(self, envelope: "BubusBaseEvent[None]") -> None:
         await self.deliver(UUID(envelope.event_id))
 
     async def deliver(
@@ -204,7 +203,7 @@ class InMemoryBroker(Brokerable):
     @overload
     async def get(self, /, *events: *ETs) -> EventStatesGroup[*ETs]: ...
 
-    async def get(self, *items: Any) -> Any:  # noqa: C901
+    async def get(self, *items: object) -> object:  # noqa: C901
         if len(items) == 1 and isinstance(items[0], type):
             event_type = items[0]
 
@@ -214,11 +213,12 @@ class InMemoryBroker(Brokerable):
                         yield state
 
             return matches()
-        if len(items) == 1:
-            return self.states.get(items[0].__event_id__)
+        events = cast(tuple[Eventable, ...], items)
+        if len(events) == 1:
+            return self.states.get(events[0].__event_id__)
 
         states = []
-        for event in items:
+        for event in events:
             state = self.states.get(event.__event_id__)
             if state is None:
                 raise FastSproutLookupError(

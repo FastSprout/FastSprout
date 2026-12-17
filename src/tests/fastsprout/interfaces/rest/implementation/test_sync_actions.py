@@ -84,6 +84,8 @@ async def test_sync_service_method_is_exposed_without_method_decorator() -> (
 
     @rest
     class CatalogService:
+        # Exercise the implicit synchronous action wrapper.
+        # pylint: disable-next=missing-action-decorator
         def list(self) -> builtins.list[ItemSchema]:
             return [ItemSchema(value=1), ItemSchema(value=2)]
 

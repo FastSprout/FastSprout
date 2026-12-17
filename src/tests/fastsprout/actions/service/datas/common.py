@@ -27,6 +27,7 @@ from fastsprout.core import (
 from fastsprout.core.dto.conversion import supplied_names
 from fastsprout.core.types import AnyIterable
 from fastsprout.data import DataR, Relationship, SimpleAsyncEntityStream, sql
+from fastsprout.data.backend.sql.helpers import TableName
 from fastsprout.data.capabilities.query import (
     And,
     BaseQuery,
@@ -73,7 +74,9 @@ class Status(StrEnum):
     ARCHIVED = "archived"
 
 
-class Record(sql.SQLEntity[UUID]):
+class RecordEntity(sql.SQLEntity[UUID]):
+    __tablename__ = TableName("record")
+
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
     score: Field[int] = Field(default=10)
@@ -83,20 +86,23 @@ class Record(sql.SQLEntity[UUID]):
     system_key: InternalField[str] = InternalField(default="system")
 
 
-class RecordRead(ReadDTO, Record):
+Record = RecordEntity
+
+
+class RecordRead(ReadDTO, RecordEntity):
     def label(self) -> str:
         return self.name.upper()
 
 
-class RecordWrite(WriteDTO, Record): ...
+class RecordWrite(WriteDTO, RecordEntity): ...
 
 
-class RecordCreate(BaseSchema):
+class RecordCreateSchema(BaseSchema):
     name: str
     score: int = 10
 
 
-class RecordUpdate(BaseSchema):
+class RecordUpdateSchema(BaseSchema):
     name: str
     score: int
     note: str | None = "replacement default"
@@ -104,10 +110,15 @@ class RecordUpdate(BaseSchema):
     password: str = "changed"
 
 
-class RecordPatch(BaseSchema):
+class RecordPatchSchema(BaseSchema):
     name: str | None = None
     score: int = 999
     note: str | None = None
+
+
+RecordCreate = RecordCreateSchema
+RecordUpdate = RecordUpdateSchema
+RecordPatch = RecordPatchSchema
 
 
 class RecordValidation:
@@ -141,7 +152,7 @@ class RecordValidation:
 
 
 @dataclass(kw_only=True)
-class MemoryRecord(Entitieable[UUID, None]):
+class MemoryRecordEntity(Entitieable[UUID, None]):
     id: ReadField[UUID] = ReadField(default_factory=uuid4)
     name: Field[str]
     score: Field[int] = Field(default=10)
@@ -159,28 +170,30 @@ class MemoryPatch(Schema):
     score: int
 
 
-class MemoryQuery(BaseQuery[MemoryRecord, str]):
+class MemoryQuery(BaseQuery[MemoryRecordEntity, str]):
     def build(self) -> str:
         return self.statement or ""
 
 
 class MemoryAbility:
-    entity: type[MemoryRecord] = MemoryRecord
+    entity: type[MemoryRecordEntity] = MemoryRecordEntity
 
     def __init__(self) -> None:
-        self.items: dict[UUID, MemoryRecord] = {}
+        self.items: dict[UUID, MemoryRecordEntity] = {}
         self.contexts: list[DataR] = []
 
     def query_for(
-        self, entity: type[MemoryRecord] | UndefinedType = Undefined
+        self, entity: type[MemoryRecordEntity] | UndefinedType = Undefined
     ) -> MemoryQuery:
         source = self.entity if isinstance(entity, UndefinedType) else entity
         assert source is self.entity
         return MemoryQuery(source)
 
-    def stream(self, query: MemoryQuery) -> AsyncEntityStreamable[MemoryRecord]:
+    def stream(
+        self, query: MemoryQuery
+    ) -> AsyncEntityStreamable[MemoryRecordEntity]:
         assert query.entity is self.entity
-        condition: Expression[MemoryRecord] = And(*query.conditions)
+        condition: Expression[MemoryRecordEntity] = And(*query.conditions)
         stream = SimpleAsyncEntityStream(
             [
                 entity
@@ -197,52 +210,54 @@ class MemoryAbility:
             else stream
         )
 
-    async def find_first(self, query: MemoryQuery) -> MemoryRecord | None:
+    async def find_first(self, query: MemoryQuery) -> MemoryRecordEntity | None:
         return await self.stream(query).first()
 
-    async def create(self, entity: MemoryRecord) -> MemoryRecord:
+    async def create(self, entity: MemoryRecordEntity) -> MemoryRecordEntity:
         self.items[entity.id] = entity
         return entity
 
     async def bulk_create(
-        self, entities: AnyIterable[MemoryRecord]
-    ) -> list[MemoryRecord]:
+        self, entities: AnyIterable[MemoryRecordEntity]
+    ) -> list[MemoryRecordEntity]:
         return [await self.create(entity) async for entity in achain(entities)]
 
-    async def update(self, entity: MemoryRecord) -> MemoryRecord:
+    async def update(self, entity: MemoryRecordEntity) -> MemoryRecordEntity:
         self.items[entity.id] = entity
         return entity
 
     async def bulk_update(
-        self, entities: AnyIterable[MemoryRecord]
-    ) -> list[MemoryRecord]:
+        self, entities: AnyIterable[MemoryRecordEntity]
+    ) -> list[MemoryRecordEntity]:
         return [await self.update(entity) async for entity in achain(entities)]
 
-    async def delete(self, entity: MemoryRecord) -> int:
+    async def delete(self, entity: MemoryRecordEntity) -> int:
         return int(self.items.pop(entity.id, None) is not None)
 
-    async def bulk_delete(self, entities: AnyIterable[MemoryRecord]) -> int:
+    async def bulk_delete(
+        self, entities: AnyIterable[MemoryRecordEntity]
+    ) -> int:
         deleted = 0
         async for entity in achain(entities):
             deleted += await self.delete(entity)
         return deleted
 
 
-class League(sql.SQLEntity[UUID]):
+class LeagueEntity(sql.SQLEntity[UUID]):
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
 
 
-class Team(sql.SQLEntity[UUID]):
+class TeamEntity(sql.SQLEntity[UUID]):
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
-    league: Field[League | None] = Relationship()
+    league: Field[LeagueEntity | None] = Relationship()
 
 
-class TeamRecord(sql.SQLEntity[UUID]):
+class TeamRecordEntity(sql.SQLEntity[UUID]):
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
-    team: Field[Team | None] = Relationship()
+    team: Field[TeamEntity | None] = Relationship()
 
 
 def loaded_query[E: sql.SQLEntity](

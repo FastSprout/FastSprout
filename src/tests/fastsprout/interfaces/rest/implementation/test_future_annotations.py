@@ -15,6 +15,8 @@ class ItemSchema(BaseSchema):
 
 @rest
 class CatalogService:
+    # Exercise late annotation resolution for implicitly exposed actions.
+    # pylint: disable-next=missing-action-decorator
     def list(self) -> list[ItemSchema]:
         return [ItemSchema(value=1), ItemSchema(value=2)]
 

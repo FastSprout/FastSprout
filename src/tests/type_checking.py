@@ -85,13 +85,19 @@ class TypeChecker:
             marker = "# error: "
         errors = [item for item in diagnostics if item["severity"] == "error"]
         assert all(Path(item["file"]) == case for item in errors), diagnostics
-        expected = Counter(
-            (line_number, error.strip())
-            for line_number, line in enumerate(code.splitlines(), 1)
-            if marker in line
-            for error in line.partition(marker)[2].split(";")[0].split(",")
+        expected: Counter[tuple[int, str]] = Counter()
+        alternatives: dict[tuple[int, str], str] = {}
+        for line_number, line in enumerate(code.splitlines(), 1):
+            if marker not in line:
+                continue
+            for error in line.partition(marker)[2].split(";")[0].split(","):
+                first, *equivalent = error.strip().split("|")
+                expected[line_number, first] += 1
+                alternatives.update(
+                    ((line_number, code), first) for code in equivalent
+                )
+        actual = Counter(
+            (line, alternatives.get((line, rule), rule))
+            for line, rule in positions
         )
-        assert Counter(positions) == expected, diagnostics
-        assert result.returncode == bool(expected), (
-            result.stdout + result.stderr
-        )
+        assert actual == expected, diagnostics

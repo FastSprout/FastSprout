@@ -8,6 +8,7 @@ import pytest
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions import action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import Depends, FastSproutError
@@ -25,6 +26,7 @@ def module_label(settings: Settings = Depends()) -> str:
 
 @action
 class PricingService:
+    @action
     async def price(self, label: str = Depends(module_label)) -> str:
         await asyncio.sleep(0)
         return label
@@ -36,6 +38,7 @@ class Catalog(Facade):
 
 @action
 class QuotingService:
+    @action
     async def quote(
         self, catalog: Catalog, settings: Settings = Depends()
     ) -> tuple[str, str]:
@@ -143,6 +146,8 @@ async def test_bound_facade_method_can_be_injected_in_another_module(
         ) -> tuple[str, str]:
             return own_label, label
 
+        assert isinstance(quote_action, FunctionAction)
+
         class Consumer(Facade):
             quote = quote_action
 
@@ -166,6 +171,8 @@ async def test_structural_facade_uses_activation_without_inheriting_facade(
         ) -> tuple[str, str]:
             return own, upstream
 
+        assert isinstance(build_action, FunctionAction)
+
         class Quote(Facade):
             build = build_action
 
@@ -183,6 +190,7 @@ async def test_slotted_structural_facade_exposes_an_action_group() -> None:
 
     @action
     class SlottedPricingService:
+        @action
         async def price(self, settings: SlottedSettings = Depends()) -> str:
             return settings.label
 

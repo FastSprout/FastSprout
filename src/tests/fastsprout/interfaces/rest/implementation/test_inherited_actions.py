@@ -7,6 +7,7 @@ import pytest
 from fastapi import Depends, HTTPException
 from httpx import ASGITransport, AsyncClient
 
+from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import Rest, rest
@@ -32,6 +33,7 @@ async def test_subclass_rest_options_preserve_parent_defaults() -> None:
         status_code="HTTP_201_CREATED",
     )
     class BaseCatalogService:
+        @action
         async def items(self) -> list[ItemSchema]:
             return [ItemSchema(value=1), ItemSchema(value=2)]
 

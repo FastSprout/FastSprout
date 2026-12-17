@@ -22,15 +22,19 @@ class Settings(BaseSettings):
 
 @action
 class LabelsService:
+    @action
     async def read(self, settings: Settings = Depends()) -> str:
         return settings.label
 
+    # Exercise the native descriptors before an interface explicitly decorates them.
+    # pylint: disable-next=missing-action-decorator
     async def stream(
         self, settings: Settings = Depends()
     ) -> AsyncGenerator[str, None]:
         yield settings.label
 
     @sync_dependencies
+    # pylint: disable=missing-action-decorator
     def read_sync(self, settings: Settings = Depends()) -> str:
         return settings.label
 
@@ -166,6 +170,7 @@ async def test_group_data_is_not_inspected_as_an_action() -> None:
         def __init__(self) -> None:
             self.data = Data()
 
+        @action
         async def read(self) -> str:
             return "ok"
 

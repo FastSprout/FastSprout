@@ -3,7 +3,6 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import (
     TYPE_CHECKING,
-    Any,
     ClassVar,
     Generic,
     Self,
@@ -38,7 +37,12 @@ if TYPE_CHECKING:
         Writable,
     )
 
-__all__ = ["Field", "check_field_visibility", "model_building_context_var"]
+__all__ = [
+    "Field",
+    "FieldConstraints",
+    "check_field_visibility",
+    "model_building_context_var",
+]
 
 model_building_context_var: contextvars.ContextVar[bool] = (
     contextvars.ContextVar("fastsprout_model_building", default=False)
@@ -201,7 +205,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self: "Field[T, object, FieldOrm]",
         instance: None,
         owner: type[HasOrm[OrmCtor]],
-    ) -> FieldRef[Any, T, OrmCtor]: ...
+    ) -> FieldRef[HasOrm[OrmCtor], T, OrmCtor]: ...
     @overload
     def __get__[E](
         self: "Field[T, object, FieldOrm]", instance: None, owner: type[E]
@@ -212,9 +216,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
     ) -> FieldRef[FieldOwner, T, FieldOrm | None]: ...
     @overload
     def __get__(self, instance: FieldOwner, owner: type[FieldOwner]) -> T: ...
-    def __get__(
-        self, instance: object | None, owner: type
-    ) -> FieldRef[Any, T, Any] | T:
+    def __get__(self, instance: object | None, owner: type) -> object:
         if model_building_context_var.get() and instance is None:
             raise FastSproutAttributeError(self.name)
         self.check_visibility(owner)

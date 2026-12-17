@@ -1,7 +1,6 @@
 """Verify independent Boot activation lifetimes."""
 
 import asyncio
-from importlib import import_module
 from pathlib import Path
 from typing import Protocol
 
@@ -20,6 +19,7 @@ from fastsprout.core import (
 )
 from fastsprout.modular import Facade, Facadeable, Module
 
+from .conftest import load_installed_module
 from .test_runtime import Adapter, Declaration
 
 
@@ -32,7 +32,7 @@ async def test_independent_hosts_and_restarts_have_separate_activations(
     installed_modules: Path,
 ) -> None:
     # given
-    example = import_module("example_b")
+    example = load_installed_module("example_b")
     barrier = asyncio.Barrier(4)
 
     class TrackingAdapter(Adapter):
@@ -74,15 +74,15 @@ async def test_independent_hosts_and_restarts_have_separate_activations(
         len({id(facade) for adapter in (a, c) for facade in adapter.facades})
         == 4
     )
-    events = import_module("example_a").events
+    events = load_installed_module("example_a").events
     assert events == (["open", "init"] * 2 + ["close"] * 2) * 2
 
 
 async def test_cancelling_one_host_keeps_the_other_active(
     installed_modules: Path,
 ) -> None:
-    example = import_module("example_b")
-    events = import_module("example_a").events
+    example = load_installed_module("example_b")
+    events = load_installed_module("example_a").events
 
     @dataclass
     class Extra:
@@ -200,8 +200,8 @@ async def test_nested_hosts_resolve_request_context_independently() -> None:
 async def test_failed_startup_does_not_close_an_independent_host(
     installed_modules: Path,
 ) -> None:
-    example = import_module("example_b")
-    events = import_module("example_a").events
+    example = load_installed_module("example_b")
+    events = load_installed_module("example_a").events
     failure = FastSproutError("consumer startup failed")
 
     def fail(injector: DependencyInjector) -> None:

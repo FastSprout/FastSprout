@@ -18,6 +18,7 @@ from .test_group_method_dependency import (
 
 @action
 class ConsumerService:
+    @action
     async def read(
         self, result: tuple[int, str] = Depends(ReaderService.read)
     ) -> tuple[int, str]:
@@ -121,6 +122,7 @@ async def test_cross_group_dependencies_stay_in_their_module() -> None:
 
 @action
 class ItemConsumerService:
+    @action
     async def read(
         self,
         first: tuple[int, int] = Depends(ItemsService.read),

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterable
 from collections.abc import Generator as Generatorable
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 __all__ = [
     "ACloseable",
@@ -49,8 +49,7 @@ class AsyncIterableResolvable[T](Protocol):
     async def resolve(self) -> AsyncIterable[T]: ...
 
 
-# Python leaves scheduler yield/send values unconstrained; T is the resolved result.
-type AwaitGenerator[T] = Generatorable[Any, Any, T]
+type AwaitGenerator[T] = Generatorable[object, None, T]
 
 
 class Awaitable[T](Protocol):

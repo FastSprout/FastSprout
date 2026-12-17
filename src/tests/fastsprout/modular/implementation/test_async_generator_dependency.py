@@ -34,12 +34,14 @@ declare_action(ResourceGroup, Binding())
 
 @action
 class ConsumerService:
+    @action
     async def read(
         self, value: tuple[int, str] = Depends(ResourceGroup.resource)
     ) -> tuple[int, str]:
         events.append("consume")
         return value
 
+    @action
     async def fail(
         self, value: tuple[int, str] = Depends(ResourceGroup.resource)
     ) -> None:
@@ -95,6 +97,7 @@ async def test_async_generator_dependency_closes_after_cancellation() -> None:
 
     @action
     class WaitingConsumerService:
+        @action
         async def wait(
             self, value: tuple[int, str] = Depends(ResourceGroup.resource)
         ) -> None:
@@ -124,6 +127,7 @@ async def test_async_generator_dependency_cache(use_cache: bool) -> None:
 
     @action
     class DoubleConsumerService:
+        @action
         async def read(
             self,
             first: tuple[int, str] = Depends(

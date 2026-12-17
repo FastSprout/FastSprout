@@ -38,6 +38,7 @@ check_content = CheckContent()
 class DocumentsService(Service):
     dependencies = (checks.access.dependency, Depends(check_content))
 
+    @action
     async def publish(self, document: DocumentSchema) -> DocumentSchema:
         print("Published:", document.content)
         return document

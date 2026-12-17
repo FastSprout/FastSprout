@@ -1,5 +1,3 @@
-from typing import Any
-
 import pytest
 
 from fastsprout.core import FastSproutError
@@ -13,7 +11,7 @@ from tests.fastsprout.data.conftest import ANY_ITERABLES
     "iterable",
     ANY_ITERABLES,
 )
-async def test_resolve_any_iterable(iterable: AnyIterable[Any]):
+async def test_resolve_any_iterable(iterable: AnyIterable[object]):
     # given
     # when
     aiterable = resolve_any_iterable(iterable)

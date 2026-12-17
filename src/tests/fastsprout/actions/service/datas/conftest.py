@@ -13,7 +13,7 @@ from fastsprout.data import DataR, provide_datar
 from fastsprout.testing.core import given, when
 from fastsprout.testing.data import TestSQLite
 
-from .common import League, Record, Team, TeamRecord
+from .common import LeagueEntity, Record, TeamEntity, TeamRecordEntity
 
 
 @pytest.fixture(autouse=True)
@@ -57,6 +57,8 @@ async def scored_records(
 @given("a SQL-backed data service with related entities")
 async def team_records(
     sql_engine: AsyncEngine,
-) -> AsyncIterator[DataS[TeamRecord]]:
-    async with TestSQLite(League, Team, TeamRecord, engine=sql_engine):
-        yield DataS(TeamRecord)
+) -> AsyncIterator[DataS[TeamRecordEntity]]:
+    async with TestSQLite(
+        LeagueEntity, TeamEntity, TeamRecordEntity, engine=sql_engine
+    ):
+        yield DataS(TeamRecordEntity)

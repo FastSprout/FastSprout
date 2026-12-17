@@ -122,13 +122,14 @@ class TestRestVersioning:
             assert custom.status_code == 404
 
         api = Rest(serve=serve)
-        api.include(Module(CatalogVersion, configure=configure))
+        module = Module(CatalogVersion, configure=configure)
+        api.include(module)
 
         # when
         await Boot(api).run()
 
         # then
-        assert api.modules[0].facade is CatalogVersion
+        assert api.modules[0] is module
 
     @pytest.mark.asyncio
     async def test_installed_module_majors_have_independent_routes_and_docs(

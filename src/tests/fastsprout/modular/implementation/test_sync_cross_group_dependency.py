@@ -26,6 +26,7 @@ declare_action(SyncReader, Binding())
 
 @action
 class SyncConsumerService:
+    @action
     async def read(
         self, result: tuple[int, str] = Depends(SyncReader.read)
     ) -> tuple[int, str]:
@@ -74,6 +75,7 @@ async def test_sync_method_dependency_reuses_invocation_cache() -> None:
     # given
     @action
     class DoubleConsumerService:
+        @action
         async def read(
             self,
             first: tuple[int, str] = Depends(SyncReader.read),
@@ -161,6 +163,7 @@ async def test_sync_method_metadata_does_not_replace_another_function() -> None:
 
     @action
     class ConsumerWithAlternateService:
+        @action
         async def read(
             self, result: tuple[int, str] = Depends(alternate)
         ) -> tuple[int, str]:

@@ -6,12 +6,7 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from fastsprout.core import BaseSchema
-from fastsprout.core.action import (
-    Actionable,
-    NullableActionable,
-    SequenceActionable,
-)
-from fastsprout.core.schema import Schema
+from fastsprout.events.backend.protocols.brokerable import EventHandler
 from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import (
     Event,
@@ -25,10 +20,13 @@ from .in_memory_broker import InMemoryBroker
 __all__ = ["EventMessage", "TransportBroker", "event_route", "event_types"]
 
 
-class EventMessage(BaseSchema):
+class EventMessageSchema(BaseSchema):
     event_id: UUID
     payload: str
     event_types: tuple[str, ...] = ()
+
+
+EventMessage = EventMessageSchema
 
 
 def event_route(event_type: type[Eventable]) -> str:
@@ -94,9 +92,7 @@ class TransportBroker(InMemoryBroker, ABC):
     def subscribe[E: Event](
         self,
         event_type: type[E],
-        handler: Actionable[E, Schema]
-        | NullableActionable[E, Schema | None]
-        | SequenceActionable[E, Schema],
+        handler: EventHandler[E],
     ) -> None:
         super().subscribe(event_type, handler)
         if event_type in self.registered_events:

@@ -8,7 +8,7 @@ pip install 'fastsprout[rest]'
 gunicorn -k asgi --asgi-lifespan on quote_api:app
 ```
 
-Swagger UI is at `http://127.0.0.1:8000/api/01-validate-request/v0/docs`.
+Swagger UI for `quote_api.py` is at `http://127.0.0.1:8000/api/quote-api/v0/docs`.
 """
 
 import asyncio
@@ -42,11 +42,15 @@ if __name__ == "__main__":
 
     async def main() -> None:
         async with TestRest(app) as client:
-            quote = await client.post("/api/01-validate-request/v0/quote", json={"quantity": 3})
+            quote = await client.post(
+                "/api/01-validate-request/v0/quote", json={"quantity": 3}
+            )
             quote.raise_for_status()
             print(quote.json())
 
-            rejected = await client.post("/api/01-validate-request/v0/quote", json={"quantity": 0})
+            rejected = await client.post(
+                "/api/01-validate-request/v0/quote", json={"quantity": 0}
+            )
             assert rejected.status_code == 422
             print(rejected.status_code)
 

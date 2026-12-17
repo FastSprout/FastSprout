@@ -45,6 +45,8 @@ async def test_action_fields_and_static_methods_stay_unbound(
     async def lookup(value: str) -> str:
         return value
 
+    assert isinstance(lookup, FunctionAction)
+
     class Catalog:
         read = lookup
 

@@ -1,7 +1,6 @@
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
 
 import pytest
 
@@ -17,7 +16,7 @@ from tests.fastsprout.data.conftest import ANY_CALLABLES, ANY_EMPTY_CALLABLES
     "callable",
     ANY_CALLABLES,
 )
-async def test_resolve_any_callable(callable: AnyCallable[..., Any]):
+async def test_resolve_any_callable(callable: AnyCallable[..., object]):
     # given
     # when
     resolved_callable = resolve_any_callable(callable)
@@ -30,13 +29,11 @@ async def test_resolve_any_callable(callable: AnyCallable[..., Any]):
     ANY_EMPTY_CALLABLES,
 )
 async def test_resolve_any_callable_empty(
-    callable: AnyCallable[..., Any],
+    callable: AnyCallable[..., object],
 ):
     # given
     # when
-    resolved_callable: Callable[..., Awaitable[Awaitable[Any]]] = (
-        resolve_any_callable(callable)
-    )
+    resolved_callable = resolve_any_callable(callable)
     # then
     await resolved_callable()
 
@@ -45,7 +42,7 @@ async def test_resolve_any_callable_empty(
     "callable",
     ANY_CALLABLES,
 )
-async def test_resolve_callable_to_sync(callable: AnyCallable[..., Any]):
+async def test_resolve_callable_to_sync(callable: AnyCallable[..., object]):
     # given
     # when
     resolved_callable = resolve_callable_to_sync(callable)
@@ -58,11 +55,13 @@ async def test_resolve_callable_to_sync(callable: AnyCallable[..., Any]):
     ANY_EMPTY_CALLABLES,
 )
 async def test_resolve_callable_to_sync_empty(
-    callable: AnyCallable[..., Any],
+    callable: AnyCallable[..., object],
 ):
     # given
     # when
-    resolved_callable: Callable[..., Any] = resolve_callable_to_sync(callable)
+    resolved_callable: Callable[..., object] = resolve_callable_to_sync(
+        callable
+    )
     # then
     resolved_callable()
 

@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -9,6 +8,8 @@ from fastsprout.boot.implementation import Boot
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade, Facadeable, Module, Moduleable
+
+from .conftest import load_installed_module
 
 
 class Adapter:
@@ -49,8 +50,8 @@ async def test_boot_cannot_reopen_an_installed_dependency(
     installed_modules: Path,
 ) -> None:
     # given
-    first = import_module("example_a")
-    second = import_module("example_b")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
     started: list[bool] = []
 
     class Independent(Facade):

@@ -10,9 +10,9 @@ from fastsprout.testing.core import then, when
 
 from .common import (
     HeroesService,
-    OptionalTeamHero,
     OptionalTeamHeroCreate,
-    SecretHero,
+    OptionalTeamHeroEntity,
+    SecretHeroEntity,
     SelectedHeroActionsService,
 )
 
@@ -29,7 +29,7 @@ async def custom_actions(
     heroes = factory()
     async with DataR() as datar:
         created = await heroes.create(
-            SecretHero(name="Robin", secret="private"), datar=datar
+            SecretHeroEntity(name="Robin", secret="private"), datar=datar
         )
         found = await heroes.get(created.id, datar=datar) is not None
         strengthened = await heroes.strengthen(10)
@@ -63,7 +63,7 @@ async def aborted_action(
     @action
     async def create_then_fail(datar: DataR = dependency) -> None:
         created = await heroes.create(
-            SecretHero(name="Robin", secret="private")
+            SecretHeroEntity(name="Robin", secret="private")
         )
         created_ids.append(created.id)
         confirmed.append(await heroes.get(created.id, datar=datar) is not None)
@@ -89,18 +89,22 @@ async def test_nested_crud_rolls_back_shared_transaction(
 
 
 @when("an entity is created from an explicit write DTO")
-async def created_from_dto(prepared_tables: AsyncEngine) -> OptionalTeamHero:
-    return await DataS(OptionalTeamHero).create(
+async def created_from_dto(
+    prepared_tables: AsyncEngine,
+) -> OptionalTeamHeroEntity:
+    return await DataS(OptionalTeamHeroEntity).create(
         OptionalTeamHeroCreate(name="Batman", team=None)
     )
 
 
 @then("create accepts write dto")
 async def test_create_accepts_write_dto(
-    created_from_dto: OptionalTeamHero,
+    created_from_dto: OptionalTeamHeroEntity,
 ) -> None:
     with pytest.raises(AttributeError, match="not accessible"):
         OptionalTeamHeroCreate(id=uuid4(), name="Batman")
     assert created_from_dto.name == "Batman"
     assert created_from_dto.team is None
-    assert await DataS(OptionalTeamHero).get(created_from_dto.id) is not None
+    assert (
+        await DataS(OptionalTeamHeroEntity).get(created_from_dto.id) is not None
+    )

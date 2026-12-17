@@ -6,7 +6,7 @@ from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.data import DataR, sql
 
-from ...common import Record, Team
+from ...common import Record, TeamEntity
 
 
 class TestQueryWrites:
@@ -205,7 +205,11 @@ class TestQueryWrites:
     @pytest.mark.parametrize(
         "predicate, error, message",
         [
-            (Team.name.eq("Batman"), TypeError, "belong to the service entity"),
+            (
+                TeamEntity.name.eq("Batman"),
+                TypeError,
+                "belong to the service entity",
+            ),
             (
                 Record.system_key.eq("system"),
                 AttributeError,
@@ -219,7 +223,7 @@ class TestQueryWrites:
         self,
         records: DataS[Record],
         operation: str,
-        predicate: FieldPredicate[Record] | FieldPredicate[Team],
+        predicate: FieldPredicate[Record] | FieldPredicate[TeamEntity],
         error: type[Exception],
         message: str,
         additional: bool,

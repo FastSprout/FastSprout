@@ -35,6 +35,7 @@ def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
     class PricesService:
         @operation(Operation.QUERY)
         @operation(Operation.QUERY)
+        @action
         async def read(self) -> int:
             return 12
 

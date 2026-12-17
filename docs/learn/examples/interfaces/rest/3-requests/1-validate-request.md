@@ -12,7 +12,7 @@ pip install 'fastsprout[rest]'
 gunicorn -k asgi --asgi-lifespan on quote_api:app
 ```
 
-Swagger UI is at `http://127.0.0.1:8000/api/01-validate-request/v0/docs`.
+Swagger UI for `quote_api.py` is at `http://127.0.0.1:8000/api/quote-api/v0/docs`.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
