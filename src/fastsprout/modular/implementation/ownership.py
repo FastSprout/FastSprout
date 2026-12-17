@@ -17,7 +17,9 @@ from fastsprout.core.depends.providers import (
     check_group_owner,
 )
 
-read_annotations = get_annotations
+read_annotations: Callable[
+    [type[object] | Callable[..., object]], Mapping[str, object]
+] = get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
     import annotationlib
 
