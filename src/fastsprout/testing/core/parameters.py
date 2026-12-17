@@ -1,13 +1,14 @@
 """Turn matched step texts into pytest parameter sets."""
 
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import Signature
 from string import Formatter
 
 import pytest
 
 from fastsprout.core import dataclass
+from fastsprout.core.exceptions import FastSproutValueError
 from fastsprout.core.types.protocols.ables import Hashable
 
 from .contracts import FIXTURE_CONTRACTS, checked_signature
@@ -35,6 +36,15 @@ CONVERTERS: dict[str, tuple[str, Callable[[str], StepValue]]] = {
 }
 
 
+def parse_step(
+    description: str,
+) -> Iterator[tuple[str, str | None, str | None, str | None]]:
+    try:
+        yield from Formatter().parse(description)
+    except ValueError as error:
+        raise FastSproutValueError(str(error)) from error
+
+
 @dataclass(frozen=True)
 class StepPattern:
     expression: re.Pattern[str]
@@ -44,18 +54,16 @@ class StepPattern:
     def compile(cls, description: str, signature: Signature) -> "StepPattern":
         parts: list[str] = []
         converters: dict[str, Callable[[str], StepValue]] = {}
-        for literal, name, specification, conversion in Formatter().parse(
-            description
-        ):
+        for literal, name, specification, conversion in parse_step(description):
             parts.append(re.escape(literal))
             if name is None:
                 continue
             if name not in signature.parameters or name in converters:
-                raise ValueError(
+                raise FastSproutValueError(
                     f"Step field {name!r} must name a distinct function parameter"
                 )
             if conversion or specification not in CONVERTERS:
-                raise ValueError(
+                raise FastSproutValueError(
                     f"Unsupported step format for {name!r}: {specification!r}"
                 )
             expression, converters[name] = CONVERTERS[specification]
@@ -104,12 +112,14 @@ def matched_case(
             if (fields := pattern.match(text)) is not None
         ]
         if len(matches) != 1:
-            raise ValueError(
+            raise FastSproutValueError(
                 f"Step {text!r} must match exactly one declared phase"
             )
         for name, value in matches[0].items():
             if name in values and values[name] != value:
-                raise ValueError(f"Conflicting step values for {name!r}")
+                raise FastSproutValueError(
+                    f"Conflicting step values for {name!r}"
+                )
             values[name] = value
     return values
 
@@ -123,10 +133,12 @@ def parameterize(
         patterns = patterns_for(metafunc, functions)
         rows = [matched_case(texts, patterns) for texts in marker.args]
         if not rows:
-            raise ValueError("steps requires at least one case")
+            raise FastSproutValueError("steps requires at least one case")
         names = tuple(rows[0])
         if any(row.keys() != rows[0].keys() for row in rows):
-            raise ValueError("Step cases must provide the same named fields")
+            raise FastSproutValueError(
+                "Step cases must provide the same named fields"
+            )
         metafunc.parametrize(
             names,
             [tuple(row[name] for name in names) for row in rows],
@@ -136,4 +148,4 @@ def parameterize(
             parameter_key(metafunc.definition)
         ] = frozenset(names)
     except ValueError as error:
-        raise pytest.UsageError(str(error)) from error
+        raise pytest.UsageError(str(error)) from error  # pylint: disable=non-fastsprout-exception

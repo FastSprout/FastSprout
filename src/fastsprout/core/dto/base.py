@@ -5,12 +5,15 @@ from copy import deepcopy
 from dataclasses import MISSING, fields, is_dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Never
 
+from ..exceptions import FastSproutAttributeError, FastSproutTypeError
 from ..fields.field import Field
 from ..fields.visibility import DTOVisibility
 from ..types.schema import Schema
 from ..types.undefined import Undefined
 
 __all__ = ["DTO", "ReadDTO", "ReadWriteDTO", "WriteDTO", "dto", "is_dto_base"]
+
+VALIDATION_ERROR = "DTOs use their constructor; validate at the boundary"
 
 
 if TYPE_CHECKING:
@@ -42,11 +45,9 @@ class DTO(Schema, DTOVisibility, metaclass=DTOMeta):
         cls, *, init: Literal[False] = False, **kwargs: Any
     ) -> None:
         if init:
-            raise TypeError("DTO classes require init=False")
+            raise FastSproutTypeError("DTO classes require init=False")
         super().__init_subclass__(**kwargs)
-        # The visibility bases themselves are declared before dto() below.
-        # Concrete DTOs are created after module initialization, when their
-        # source entity and its descriptors are already complete.
+        # Concrete DTOs are declared after dto() and their entity descriptors.
         if DTO not in cls.__bases__:
             dto(cls)
 
@@ -56,7 +57,9 @@ class DTO(Schema, DTOVisibility, metaclass=DTOMeta):
             check_name(type(self), name, definition)
         missing = definition.required - values.keys()
         if missing:
-            raise TypeError(f"Missing DTO fields: {', '.join(sorted(missing))}")
+            raise FastSproutTypeError(
+                f"Missing DTO fields: {', '.join(sorted(missing))}"
+            )
         data = values.copy()
         for name, factory in definition.defaults.items():
             if name not in data:
@@ -67,7 +70,9 @@ class DTO(Schema, DTOVisibility, metaclass=DTOMeta):
 
         def __getattr__(self, name: str) -> Never:
             check_name(type(self), name, get_definition(type(self)))
-            raise AttributeError(f"DTO field {name!r} has not been set")
+            raise FastSproutAttributeError(
+                f"DTO field {name!r} has not been set"
+            )
 
     def __setattr__(self, name: str, value: Any) -> None:
         check_name(type(self), name, get_definition(type(self)))
@@ -78,7 +83,7 @@ class DTO(Schema, DTOVisibility, metaclass=DTOMeta):
         try:
             del vars(self)[name]
         except KeyError:
-            raise AttributeError(name) from None
+            raise FastSproutAttributeError(name) from None
 
     def __repr__(self) -> str:
         definition = get_definition(type(self))
@@ -91,19 +96,19 @@ class DTO(Schema, DTOVisibility, metaclass=DTOMeta):
 
     @classmethod
     def model_validate(cls, *args: Any, **kwargs: Any) -> Never:
-        raise TypeError("DTOs use their constructor; validate at the boundary")
+        raise FastSproutTypeError(VALIDATION_ERROR)
 
     @classmethod
     def model_validate_json(cls, *args: Any, **kwargs: Any) -> Never:
-        raise TypeError("DTOs use their constructor; validate at the boundary")
+        raise FastSproutTypeError(VALIDATION_ERROR)
 
     @classmethod
     def model_validate_strings(cls, *args: Any, **kwargs: Any) -> Never:
-        raise TypeError("DTOs use their constructor; validate at the boundary")
+        raise FastSproutTypeError(VALIDATION_ERROR)
 
     @classmethod
     def model_construct(cls, *args: Any, **kwargs: Any) -> Never:
-        raise TypeError("DTOs use their constructor")
+        raise FastSproutTypeError("DTOs use their constructor")
 
 
 class ReadDTO(DTO):
@@ -146,7 +151,7 @@ def is_dto_base(base: type) -> bool:
 def get_definition(cls: type[DTO]) -> DTODefinition:
     definition = vars(cls).get("__fastsprout_definition__")
     if not isinstance(definition, DTODefinition):
-        raise TypeError(
+        raise FastSproutTypeError(
             "Use a DTO class derived from a visibility base and an entity"
         )
     return definition
@@ -154,12 +159,12 @@ def get_definition(cls: type[DTO]) -> DTODefinition:
 
 def check_name(cls: type[DTO], name: str, definition: DTODefinition) -> None:
     if name in cls.__fastsprout_forbidden__:
-        raise AttributeError(
+        raise FastSproutAttributeError(
             f"Field {name!r} not accessible in DTO "
             f"(operations: {sorted(cls.__fastsprout_operations__)})"
         )
     if name not in definition.allowed:
-        raise AttributeError(f"Unknown DTO field {name!r}")
+        raise FastSproutAttributeError(f"Unknown DTO field {name!r}")
 
 
 def copy_default(value: Any) -> Callable[[dict[str, Any]], Any]:
@@ -240,29 +245,27 @@ def inherit_definition(cls: type[DTO]) -> bool:
 
 def derivation_bases(cls: type[DTO]) -> tuple[type[DTO], type]:
     if len(cls.__bases__) != 2 or not is_dto_base(cls.__bases__[0]):
-        raise TypeError("Declare class Name(VisibilityDTO, Entity)")
+        raise FastSproutTypeError("Declare class Name(VisibilityDTO, Entity)")
     mode, source = cls.__bases__
     if DTO not in mode.__bases__ or is_dto_base(source):
-        raise TypeError(
+        raise FastSproutTypeError(
             "Derive each DTO directly from a visibility base and its entity"
         )
     return mode, source
 
 
 def dto[C: DTO](cls: type[C]) -> type[C]:
-    """Prepare a visibility-restricted DTO without copying field declarations.
+    """Prepare a visibility-restricted DTO without copying fields.
 
-    Called automatically when a DTO class is declared. Applying ``@dto``
-    explicitly remains supported, but is unnecessary.
+    DTO classes prepare automatically; explicit ``@dto`` remains supported.
+    Subclasses inherit fields, defaults, and visibility. Constructors check
+    required, unknown, and forbidden names without validating values.
 
     Usage::
 
         class UserRead(ReadDTO, User): ...
         class SpecializedRead(UserRead): ...
 
-    DTOs always use their own constructor. It checks required, unknown, and
-    forbidden names at runtime, but does not validate values. Subclasses
-    inherit the same fields, defaults, and visibility as their parent DTO.
     """
     if inherit_definition(cls):
         return cls

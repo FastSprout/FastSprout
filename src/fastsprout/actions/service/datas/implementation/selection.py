@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator, Hashable
 from fastsprout.core import Depends, Schema
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.conversion import field_names, project_read
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.capabilities.query import BaseQuery
@@ -63,7 +64,7 @@ async def join[
     if left_field.name not in field_names(
         read_source(self.read_schema, self.entity), "read"
     ):
-        raise AttributeError("Join field is not a public field")
+        raise FastSproutAttributeError("Join field is not a public field")
     if any(
         name not in field_names(read, "read")
         for name in (
@@ -71,7 +72,7 @@ async def join[
             *(name for name, _ in other.orderings),
         )
     ):
-        raise AttributeError("Join field is not a public field")
+        raise FastSproutAttributeError("Join field is not a public field")
     other = other.copy()
     other.conditions = tuple(
         public_condition(other.entity, read, condition)

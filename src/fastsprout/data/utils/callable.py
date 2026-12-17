@@ -50,8 +50,8 @@ def resolve_callable_to_sync[**S, R](
                 return local_loop.run_in_executor(
                     None, callable, *args, **kwargs
                 )
-            raise RuntimeError
         except RuntimeError:
             return asyncio.run(callable(*args, **kwargs))
+        return asyncio.run(callable(*args, **kwargs))
 
     return cast(Callable[S, R], sync_call)

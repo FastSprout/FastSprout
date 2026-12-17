@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastsprout.actions import DataS
 from fastsprout.actions.service.datas import DataSOperation
-from fastsprout.core import Undefined
+from fastsprout.core import FastSproutError, Undefined
 from fastsprout.testing.core import then, when
 
 from ..common import (
@@ -28,6 +28,7 @@ class TestReadSchema:
     @then("unbound services require an explicit entity")
     def test_unbound(self, unbound: TypeError | None) -> None:
         assert isinstance(unbound, TypeError)
+        assert isinstance(unbound, FastSproutError)
         assert "Pass an entity or use DataS[Entity]" in str(unbound)
 
     @when("a write-only DTO is configured as the read schema")
@@ -41,6 +42,7 @@ class TestReadSchema:
     @then("read schemas must permit reading and derive from the entity")
     def test_write_only_read_schema(self, rejected: TypeError | None) -> None:
         assert isinstance(rejected, TypeError)
+        assert isinstance(rejected, FastSproutError)
         assert "read DTO derived from it" in str(rejected)
 
 

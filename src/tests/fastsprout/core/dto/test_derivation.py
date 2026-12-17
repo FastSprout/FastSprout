@@ -19,6 +19,7 @@ from fastsprout.core.dto.conversion import (
     project_read,
     supplied_names,
 )
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import given, then, when
 
 
@@ -56,6 +57,7 @@ class TestConversion:
         message: str,
     ) -> None:
         assert isinstance(rejected, error)
+        assert isinstance(rejected, FastSproutError)
         assert message in str(rejected)
 
     @when("the supplied fields of a read DTO are inspected")
@@ -111,6 +113,7 @@ class TestPlainDefaults:
     @then("a corrupted cache cannot return a DTO of another source")
     def test_corrupted_cache(self, corrupted_cache: TypeError | None) -> None:
         assert isinstance(corrupted_cache, TypeError)
+        assert isinstance(corrupted_cache, FastSproutError)
         assert "must derive from its source" in str(corrupted_cache)
 
 

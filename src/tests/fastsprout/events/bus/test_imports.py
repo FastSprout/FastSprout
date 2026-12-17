@@ -86,6 +86,7 @@ class WithoutDependency(MetaPathFinder):
 
 sys.meta_path.insert(0, WithoutDependency())
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.events import Event, EventBus, EventState
 from fastsprout.events.backend.implementation import InMemoryBroker
 
@@ -103,6 +104,7 @@ async def main() -> None:
             try:
                 broker.native_bus()
             except ModuleNotFoundError as error:
+                assert isinstance(error, FastSproutError)
                 assert 'bubus' in str(error)
             else:
                 raise AssertionError('Missing Bubus must be reported')
@@ -111,6 +113,7 @@ async def main() -> None:
             try:
                 await broker.dispatch(state)
             except ModuleNotFoundError as error:
+                assert isinstance(error, FastSproutError)
                 assert 'bubus' in str(error)
             else:
                 raise AssertionError('Dispatch must report missing Bubus')
@@ -122,6 +125,7 @@ async def main() -> None:
             try:
                 bus.schedule('* * * * *', action)
             except ModuleNotFoundError as error:
+                assert isinstance(error, FastSproutError)
                 assert 'cron' in str(error)
             else:
                 raise AssertionError('Missing cron support must be reported')

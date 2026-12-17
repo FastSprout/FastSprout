@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from functools import wraps
 from typing import Protocol
 
+from fastsprout.core import FastSproutError
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.data.backend.implementation.bound_signpost import BoundSignpost
 from fastsprout.data.backend.protocols import DataAbilitable, Finalizable
@@ -24,6 +25,10 @@ from fastsprout.data.streams.protocols import AsyncEntityStreamable
 from fastsprout.events import EventBus
 
 __all__ = ["AbilityDependencies", "AsyncOperationable", "guard_ability"]
+
+
+class RouterStreamTypeError(FastSproutError, TypeError):
+    """The router stream was not created with its bound signpost."""
 
 
 class AsyncOperationable[**P, R](Protocol):
@@ -111,7 +116,9 @@ class AbilityDependencies:
                 yield product
 
         if not isinstance(signpost, BoundSignpost):
-            raise TypeError("A router stream requires its bound signpost")
+            raise RouterStreamTypeError(
+                "A router stream requires its bound signpost"
+            )
         return BoundSignpost(
             factory, signpost.context, priority=signpost.priority
         )

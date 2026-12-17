@@ -1,4 +1,4 @@
-from asyncio import current_task
+from asyncio import Task, current_task
 from collections.abc import (
     AsyncGenerator,
     AsyncIterator,
@@ -62,7 +62,7 @@ class InvocationResources(AsyncExitStack):
 
     def __init__(self, parent: "InvocationResources | None" = None) -> None:
         super().__init__()
-        self.owner = current_task()
+        self.owner: Task[object] | None = current_task()
         self.parent = parent
 
     def enter_context[T](self, cm: AbstractContextManager[T]) -> T:

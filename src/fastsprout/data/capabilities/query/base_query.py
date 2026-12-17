@@ -7,6 +7,7 @@ from annotated_types import Ge
 from typing_extensions import TypeVar
 
 from fastsprout.core import Undefined, UndefinedType, dataclass
+from fastsprout.core.exceptions import FastSproutTypeError, FastSproutValueError
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import OrderedValue
 from fastsprout.data.entity import Entitieable, Signpostable
@@ -58,13 +59,15 @@ class BaseQuery(ABC, Generic[E, StatementT, RowT]):
         self, field: FieldRef[E, T, Orm], *, reverse: bool = False
     ) -> Self:
         if field.entity_cls is not self.entity:
-            raise TypeError("Sort field must belong to the query entity")
+            raise FastSproutTypeError(
+                "Sort field must belong to the query entity"
+            )
         self.orderings += ((field.name, reverse),)
         return self
 
     def after(self, cursor: E) -> Self:
         if not isinstance(cursor, self.entity):
-            raise TypeError("Cursor must belong to the query entity")
+            raise FastSproutTypeError("Cursor must belong to the query entity")
         self.orderings = self.effective_orderings or (("id", False),)
         prefix: list[Expression[E]] = []
         alternatives: list[Expression[E]] = []
@@ -87,13 +90,13 @@ class BaseQuery(ABC, Generic[E, StatementT, RowT]):
 
     def limit(self, max_n: Annotated[int, Ge(0)] | None = 1) -> Self:
         if max_n is not None and max_n < 0:
-            raise ValueError("limit must be non-negative")
+            raise FastSproutValueError("limit must be non-negative")
         self.limit_value = max_n
         return self
 
     def offset(self, to: Annotated[int, Ge(0)] = 0) -> Self:
         if to < 0:
-            raise ValueError("offset must be non-negative")
+            raise FastSproutValueError("offset must be non-negative")
         self.offset_value = to
         return self
 

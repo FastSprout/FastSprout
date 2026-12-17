@@ -79,7 +79,7 @@ class ContextResource[T]:
     ) -> None:
         self.manager = manager
         self.forget = forget
-        self.context = task_context()
+        self.context: Context | None = task_context()
 
     def __enter__(self) -> T:
         return self.manager.__enter__()
@@ -109,7 +109,7 @@ class ContextAsyncResource[T]:
     ) -> None:
         self.manager = manager
         self.forget = forget
-        self.context = task_context()
+        self.context: Context | None = task_context()
 
     async def __aenter__(self) -> T:
         return await self.manager.__aenter__()
