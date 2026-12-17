@@ -1,6 +1,7 @@
 """Declare and load related entities for DataS reads."""
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Final, Protocol, cast
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.conditions import In
@@ -13,23 +14,35 @@ from fastsprout.data.entity import Entitieable
 __all__ = ["Join", "declared_joins"]
 
 
+class JoinFieldReadable[E, Key](Protocol):
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def entity_cls(self) -> type[E]: ...
+
+    def __call__(self, entity: E, /) -> Key | None: ...
+
+
 class Join[E: Entitieable, Key: IdentificatorType]:
     """Load entities referenced by a DataS field."""
 
-    def __init__(
+    def __init__[Orm, Resource](
         self,
-        field: FieldRef[E, Key, Any] | FieldRef[E, Key | None, Any],
-        target: type[Entitieable[Key, Any]],
+        field: FieldRef[E, Key, Orm] | FieldRef[E, Key | None, Orm],
+        target: type[Entitieable[Key, Resource]],
         *,
         name: str,
     ) -> None:
         self.name = name
-        self.field = field
-        self.target = target
+        self.field: Final[JoinFieldReadable[E, Key]] = field
+        self.target: Final[type[Entitieable[IdentificatorType, object]]] = cast(
+            type[Entitieable[IdentificatorType, object]], target
+        )
 
     async def load(
-        self, rows: list[E], datar: DataR
-    ) -> dict[Key, Entitieable[Key, Any]]:
+        self, rows: Sequence[E], datar: DataR
+    ) -> dict[IdentificatorType, Entitieable[IdentificatorType, object]]:
         keys = {key for row in rows if (key := self.field(row)) is not None}
         if not keys:
             return {}
@@ -41,8 +54,10 @@ class Join[E: Entitieable, Key: IdentificatorType]:
 
 
 def declared_joins[E: Entitieable](
-    joins: tuple[Join[E, Any], ...], entity: type[E], readable: frozenset[str]
-) -> tuple[Join[E, Any], ...]:
+    joins: tuple[Join[E, IdentificatorType], ...],
+    entity: type[E],
+    readable: frozenset[str],
+) -> tuple[Join[E, IdentificatorType], ...]:
     names: set[str] = set()
     for join in joins:
         name = join.name

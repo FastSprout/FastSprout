@@ -1,6 +1,6 @@
 from collections.abc import Hashable
 from contextlib import AbstractAsyncContextManager
-from typing import Annotated, Any, Generic, Never, Self
+from typing import Annotated, Generic, Never, Self
 
 from annotated_types import Ge
 from sqlalchemy import select
@@ -11,6 +11,7 @@ from typing_extensions import TypeVar
 from fastsprout.core import Undefined, UndefinedType, dataclass
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field_ref import FieldComparison
+from fastsprout.core.types import IdentificatorType
 from fastsprout.data.capabilities.query import (
     And,
     BaseQuery,
@@ -23,12 +24,18 @@ from fastsprout.data.streams.implementation import JoinedStream
 from fastsprout.data.types import PredicateCallable
 
 from .data_backend import SQLDataBackend
-from .entity import SQLEntity, SQLEntityClassable, SQLSource, validate_source
+from .entity import (
+    SQLEntity,
+    SQLEntityClassable,
+    SQLRecord,
+    SQLSource,
+    validate_source,
+)
 from .predicates import compile_predicate, native_conditions, row_filter
 
 __all__ = ["SQLJoinedQuery", "SQLQuery", "compile_predicate"]
 
-E = TypeVar("E", bound=SQLEntity[Any])
+E = TypeVar("E", bound=SQLRecord)
 SourceT = TypeVar("SourceT", bound=SQLSource, default=SQLSource)
 
 
@@ -71,9 +78,9 @@ class SQLQuery(BaseQuery[E, Select[tuple[E]]], Generic[E, SourceT]):
         )
         return apply_query(self, statement)
 
-    def join[F: SQLEntity[Any], L: SQLEntity[Any], Key: Hashable, LO, RO](
+    def join[F: SQLRecord, L: SQLRecord, Key: Hashable, LO, RO](
         self,
-        entity: type[SQLEntity[Any, SourceT]],
+        entity: type[SQLEntity[IdentificatorType, SourceT]],
         condition: FieldComparison[L, F, Key, LO, RO],
     ) -> "SQLJoinedQuery[SourceT, FieldPredicate[F], E, F]":
         row_conditions: tuple[Filter[Never], ...] = ()
@@ -87,12 +94,12 @@ class SQLQuery(BaseQuery[E, Select[tuple[E]]], Generic[E, SourceT]):
 
 
 @dataclass
-class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLEntity[Any], *Ts](
+class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLRecord, *Ts](
     BaseQuery[E, Select[tuple[E, *Ts]], tuple[E, *Ts]]
 ):
     """Filter fields from joined entities; Python callbacks receive the root."""
 
-    sources: tuple[type[SQLEntity[Any]], ...] = ()
+    sources: tuple[type[SQLRecord], ...] = ()
     source: S | None = None
     row_conditions: tuple[Filter[P | PredicateCallable[E]], ...] = ()
 
@@ -147,9 +154,9 @@ class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLEntity[Any], *Ts](
             )
         return apply_query(self, self.statement.where(joined))
 
-    def join[F: SQLEntity[Any], L: SQLEntity[Any], Key: Hashable, LO, RO](
+    def join[F: SQLRecord, L: SQLRecord, Key: Hashable, LO, RO](
         self,
-        entity: type[SQLEntity[Any, S]],
+        entity: type[SQLEntity[IdentificatorType, S]],
         condition: FieldComparison[L, F, Key, LO, RO],
     ) -> "SQLJoinedQuery[S, P | FieldPredicate[F], E, *Ts, F]":
         return join_query(
@@ -162,9 +169,9 @@ class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLEntity[Any], *Ts](
 
 
 def join_query[
-    E: SQLEntity[Any],
-    F: SQLEntity[Any],
-    L: SQLEntity[Any],
+    E: SQLRecord,
+    F: SQLRecord,
+    L: SQLRecord,
     Key: Hashable,
     LO,
     RO,
@@ -174,7 +181,7 @@ def join_query[
     *Ts,
 ](
     query: BaseQuery[E, Select[tuple[E, *Ts]], R],
-    entity: type[SQLEntity[Any, S]],
+    entity: type[SQLEntity[IdentificatorType, S]],
     condition: FieldComparison[L, F, Key, LO, RO],
     *,
     source: S | None,
@@ -220,7 +227,7 @@ def join_query[
     )
 
 
-def apply_query[E: SQLEntity[Any], R, *Ts](
+def apply_query[E: SQLRecord, R, *Ts](
     query: BaseQuery[E, Select[tuple[*Ts]], R],
     statement: Select[tuple[*Ts]],
 ) -> Select[tuple[*Ts]]:

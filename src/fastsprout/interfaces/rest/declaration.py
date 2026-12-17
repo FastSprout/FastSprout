@@ -75,10 +75,10 @@ class RestDeclaration(RouteBinding):
     delete: RouteMethod = RouteMethod(HTTPMethod.DELETE)
 
     @staticmethod
-    def datas[T, ID: IdentificatableType, Resource](
-        entity: type[Entitieable[ID, Resource]],
+    def datas[T, E: Entitieable, R](
+        entity: type[E],
         /,
-        **options: Unpack[DataSOptions],
+        **options: Unpack[DataSOptions[E, R]],
     ) -> Callable[[type[T]], type[T]]:
         """Expose the enabled standard operations of a DataS service."""
         if not isinstance(entity, type) or not issubclass(entity, Entitieable):
@@ -91,7 +91,10 @@ class RestDeclaration(RouteBinding):
                 f"Unknown DataS options: {', '.join(sorted(unknown))}"
             )
 
-        return partial(expose_datas, entity=entity, options=options)
+        def expose(service: type[T]) -> type[T]:
+            return expose_datas(service, entity=entity, options=options)
+
+        return expose
 
     @staticmethod
     def websocket(
@@ -123,11 +126,11 @@ def datas_service[T, ID: IdentificatableType, Resource](
     return service
 
 
-def expose_datas[T, ID: IdentificatableType, Resource](
+def expose_datas[T, E: Entitieable, R](
     service: type[T],
     *,
-    entity: type[Entitieable[ID, Resource]],
-    options: DataSOptions,
+    entity: type[E],
+    options: DataSOptions[E, R],
 ) -> type[T]:
     service = datas_service(service, entity)
     for name, value in options.items():

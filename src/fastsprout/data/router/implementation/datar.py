@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from types import TracebackType
-from typing import Any, Self, cast, overload
+from typing import Self, cast, overload
 
 from fastsprout.core.depends import DependsClass
 from fastsprout.data.backend.protocols import (
@@ -21,7 +21,7 @@ from fastsprout.data.streams.protocols import (
 )
 from fastsprout.events import EventBus
 
-from .bindinger import Bindinger
+from .bindinger import Bindinger, ResourceManager
 from .dependencies import AbilityDependencies, guard_ability
 from .routed_join import RoutedJoin
 
@@ -48,7 +48,7 @@ __all__ = ["DataR"]
 
 def backend_of[E: Entitieable](
     entity: type[E],
-) -> type[Backendable[Any, Finalizable]]:
+) -> type[Backendable[ResourceManager, Finalizable]]:
     match entity:
         case entity if SQL_SUPPORT is not None and issubclass(
             entity, SQL_SUPPORT[0]
@@ -60,12 +60,21 @@ def backend_of[E: Entitieable](
 
 def ability_of[E: Entitieable](
     entity: type[E],
-) -> type[DataAbilitable[E, Any, BaseQuery[E, Any], Finalizable]]:
+) -> type[
+    DataAbilitable[E, ResourceManager, BaseQuery[E, object], Finalizable]
+]:
     match entity:
         case entity if SQL_SUPPORT is not None and issubclass(
             entity, SQL_SUPPORT[0]
         ):
-            return SQL_SUPPORT[2]
+            return cast(
+                type[
+                    DataAbilitable[
+                        E, ResourceManager, BaseQuery[E, object], Finalizable
+                    ]
+                ],
+                SQL_SUPPORT[2],
+            )
         case _:
             raise NoBackendError(f"Not found backend for entity: {entity}")
 
@@ -124,7 +133,7 @@ class DataR(Routerable):
 
     def ability[E: Entitieable](
         self, entity: type[E]
-    ) -> DataAbilitable[E, Any, BaseQuery[E, Any], Finalizable]:
+    ) -> DataAbilitable[E, ResourceManager, BaseQuery[E, object], Finalizable]:
         signpost = self.__init_bindings__.add(entity)
         ability = ability_of(entity)(signpost, bus=self.bus)
         ability.entity = entity

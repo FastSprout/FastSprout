@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from enum import Enum
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from fastapi.params import Depends
@@ -16,21 +16,23 @@ if TYPE_CHECKING:
     from fastsprout.actions.service.datas.types import DataSOperation, Page
     from fastsprout.core.depends import DependsClass
     from fastsprout.core.fields.visibility import EntityVisibility
+    from fastsprout.core.types import IdentificatorType
     from fastsprout.core.types.schema import Schema
+    from fastsprout.data.entity import Entitieable
 
 __all__ = ["DataSOptions", "FormLimits", "RouteOptions", "WebSocketOptions"]
 
 
-class DataSOptions(TypedDict, total=False):
+class DataSOptions[E: Entitieable, R](TypedDict, total=False):
     read_schema: type[Schema | EntityVisibility] | None
     create_schema: type[Schema | EntityVisibility] | None
     update_schema: type[Schema | EntityVisibility] | None
     patch_schema: type[Schema | EntityVisibility] | None
-    page: type[Page[Any]] | None
+    page: type[Page[R]] | None
     dependencies: Sequence[DependsClass] | None
     operations: frozenset[DataSOperation] | None
     chunk_size: int | None
-    joins: tuple[Join[Any, Any], ...]
+    joins: tuple[Join[E, IdentificatorType], ...]
 
 
 class WebSocketOptions(TypedDict, total=False):

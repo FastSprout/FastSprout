@@ -1,6 +1,6 @@
 """One-declaration SQL relationships for entity graphs."""
 
-from typing import Any, get_args
+from typing import cast, get_args
 
 from pydantic_core import PydanticUndefined
 from sqlmodel import Field as SQLPydField
@@ -15,11 +15,11 @@ from fastsprout.core.types.undefined import Undefined
 __all__ = ["Relationship", "inject_relationship_keys"]
 
 
-def Relationship() -> Any:  # noqa: N802
+def Relationship[T]() -> Field[T]:  # noqa: N802
     """Declare an entity relation; SQL entities derive its foreign key."""
     relation = SQLRelationship()
     relation.__fastsprout_auto__ = True
-    return relation
+    return cast(Field[T], relation)
 
 
 def inject_relationship_keys(

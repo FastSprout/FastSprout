@@ -1,5 +1,6 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import Select
 from sqlmodel import Field as SQLField
 
 from fastsprout.core import FastSproutError, Field, ReadField
@@ -113,7 +114,9 @@ class TestSQLSource:
         pinned = SQLQuery(entity, source=crm)
         assert pinned.build().column_descriptions[0]["entity"] is entity
         monkeypatch.setattr(entity, "__signpost__", CRM(crm.factory))
-        assert query.build().column_descriptions[0]["entity"] is entity
+        statement = query.build()
+        assert isinstance(statement, Select)
+        assert statement.column_descriptions[0]["entity"] is entity
         with pytest.raises(TypeError, match="their declared signpost"):
             pinned.build()
         monkeypatch.setattr(entity, "__signpost__", ERP(crm.factory))

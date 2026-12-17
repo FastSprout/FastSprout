@@ -15,7 +15,7 @@ from fastsprout.data.backend.protocols import Finalizable
 from fastsprout.data.entity import Entitieable, Signpostable
 from fastsprout.data.streams.context import StreamContext
 
-__all__ = ["Bindinger"]
+__all__ = ["Bindinger", "ResourceManager"]
 
 
 type ResourceManager = AbstractAsyncContextManager[object]

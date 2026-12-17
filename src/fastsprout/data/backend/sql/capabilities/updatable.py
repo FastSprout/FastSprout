@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator, Sequence
-from typing import Any, cast
+from typing import cast
 from uuid import uuid4
 
 from sqlalchemy import and_, column, select, update, values
@@ -11,7 +11,7 @@ from fastsprout.core.exceptions import FastSproutLookupError
 from fastsprout.core.fields.field_assigment import FieldAssignmentable
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.helpers import get_primary_key
 from fastsprout.data.backend.sql.predicates import native_conditions
 from fastsprout.data.backend.sql.streams import SQLEntityStream
@@ -29,7 +29,7 @@ from fastsprout.data.utils.iterable import resolve_any_iterable
 __all__ = ["SQLUpdatable", "SQLUpdatableByQuery"]
 
 
-class SQLUpdatable[E: SQLEntity[Any]](Updatable[E], SQLDataBackend):
+class SQLUpdatable[E: SQLRecord](Updatable[E], SQLDataBackend):
     async def update(self, entity: E, /) -> E:
         """Update an existing entity with its configured ORM cascades."""
         async with self.transaction() as session:
@@ -120,7 +120,7 @@ class SQLUpdatable[E: SQLEntity[Any]](Updatable[E], SQLDataBackend):
             )
 
 
-class SQLUpdatableByQuery[E: SQLEntity[Any]](
+class SQLUpdatableByQuery[E: SQLRecord](
     UpdatableByQueryable[E, BaseQuery[E, Select[tuple[E]]]], SQLDataBackend
 ):
     async def update_by_query(

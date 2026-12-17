@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable, Hashable
 from contextlib import AbstractAsyncContextManager
 from functools import partial
-from typing import Any
+from typing import Never
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,7 @@ from fastsprout.data.backend.sql.data_backend import (
     SQLDataBackend,
     prepare_query,
 )
-from fastsprout.data.backend.sql.entity import SQLEntity, SQLSignpost
+from fastsprout.data.backend.sql.entity import SQLRecord, SQLSignpost
 from fastsprout.data.capabilities.query import (
     And,
     BaseQuery,
@@ -60,7 +60,7 @@ def get_column[E, T](
     return None
 
 
-class SQLEntityStream[E: SQLEntity[Any]](
+class SQLEntityStream[E: SQLRecord](
     SimpleAsyncEntityStream[E], AsyncEntityStreamable[E], SQLDataBackend
 ):
     """Entity stream backed by a SQLAlchemy `Select`.
@@ -168,7 +168,7 @@ class SQLEntityStream[E: SQLEntity[Any]](
                 return self.clone(self.statement.where(condition))
         return SimpleAsyncEntityStream(self).filter(predicate)
 
-    def sort[R: RichComparisonable[Any]](  # pyright: ignore[reportIncompatibleMethodOverride]
+    def sort[R: RichComparisonable[Never]](  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         key: GetterCallable[E, R],
         reverse: bool = False,

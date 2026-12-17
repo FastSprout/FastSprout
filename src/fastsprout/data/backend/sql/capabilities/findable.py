@@ -1,12 +1,11 @@
 from collections.abc import Sequence
-from typing import Any
 
 from sqlalchemy.exc import MultipleResultsFound, NoResultFound
 from sqlalchemy.sql import Select
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.streams import SQLEntityStream
 from fastsprout.data.capabilities.protocols import Findable
 from fastsprout.data.capabilities.query import BaseQuery
@@ -23,7 +22,7 @@ class SQLMultipleResultsError(FastSproutError, MultipleResultsFound):
     """The query returned multiple records."""
 
 
-class SQLFindable[E: SQLEntity[Any]](
+class SQLFindable[E: SQLRecord](
     Findable[E, BaseQuery[E, Select[tuple[E]]]], SQLDataBackend
 ):
     async def find_first(
