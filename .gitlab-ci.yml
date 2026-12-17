@@ -145,7 +145,7 @@ mysql-tests:
   variables:
     TEST_SERVICE_URL: mysql+asyncmy://tester:testing@backend:3306/heroes
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/mysql:8.4
+    - name: harbor.3dcra.net/dockerhub-proxy/library/mysql:26.10
       alias: backend
       variables:
         MYSQL_ROOT_PASSWORD: testing_root
