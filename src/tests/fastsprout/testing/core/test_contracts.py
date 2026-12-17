@@ -2,8 +2,21 @@ from textwrap import indent
 
 import pytest
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core.contracts import require_type
 from fastsprout.testing.core.properties import given, strategies
+
+
+@pytest.mark.parametrize("annotation", [object, list])
+def test_invalid_annotations_raise_framework_type_errors(
+    annotation: type,
+) -> None:
+    # when
+    with pytest.raises(TypeError) as error:
+        require_type(annotation)
+
+    # then
+    assert isinstance(error.value, FastSproutError)
 
 
 class TestContracts:
@@ -123,7 +136,7 @@ class TestContracts:
         result = pytester.runpytest("--no-cov")
         # then
         result.assert_outcomes(errors=1)
-        assert "TypeError" in result.stdout.str()
+        assert "FastSproutTypeError" in result.stdout.str()
 
     @pytest.mark.parametrize(
         "provider, consumer",

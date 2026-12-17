@@ -3,6 +3,7 @@ from uuid import UUID
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.identificable import IdentificatableType
 from fastsprout.testing.core import given, then, when
 
@@ -39,6 +40,9 @@ class TestIdentifiers:
     ) -> None:
         assert isinstance(validated, ValidationError)
         assert "Identificatable protocol" in str(validated)
+        assert isinstance(
+            validated.errors()[0].get("ctx", {}).get("error"), FastSproutError
+        )
 
     @when("a JSON schema is generated for identifiers")
     def json_schema(

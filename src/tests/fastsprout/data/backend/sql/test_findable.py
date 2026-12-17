@@ -3,6 +3,7 @@ from collections.abc import Sequence
 import pytest
 from sqlalchemy.exc import MultipleResultsFound, NoResultFound
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
 from fastsprout.data.backend.sql.capabilities import SQLAbilitable, SQLFindable
 from fastsprout.data.capabilities.protocols import Findable
@@ -60,8 +61,10 @@ class TestSQLFindable:
     ) -> None:
         if row_limit == 0:
             assert isinstance(exactly_one, NoResultFound)
+            assert isinstance(exactly_one, FastSproutError)
         elif row_limit == 2:
             assert isinstance(exactly_one, MultipleResultsFound)
+            assert isinstance(exactly_one, FastSproutError)
         else:
             assert isinstance(exactly_one, Hero)
             assert exactly_one.id == 6

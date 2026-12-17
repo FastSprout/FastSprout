@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator, Sequence
 
 import pytest
 
-from fastsprout.core import Depends
+from fastsprout.core import Depends, FastSproutError
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
 from fastsprout.data.router import DataR
 from fastsprout.data.router.implementation.dependencies import (
@@ -32,6 +32,7 @@ class TestDependencies:
     @then("stream dependencies require the router's transaction binding")
     def test_unbound_stream(self, unbound_stream: TypeError | None) -> None:
         assert isinstance(unbound_stream, TypeError)
+        assert isinstance(unbound_stream, FastSproutError)
         assert str(unbound_stream) == (
             "A router stream requires its bound signpost"
         )

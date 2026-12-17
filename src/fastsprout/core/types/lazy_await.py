@@ -9,6 +9,7 @@ from typing import overload
 
 from typing_extensions import TypeIs
 
+from ..exceptions import FastSproutAttributeError
 from .iterable import stream_source
 from .protocols.ables import AsyncIterableResolvable, AwaitGenerator
 
@@ -34,7 +35,7 @@ class LazyAwait[R](Awaitable[R]):
     def __init__(self, factory: Callable[[], Awaitable[R] | R]) -> None:
         self.factory: Callable[[], Awaitable[R] | R] = factory
         self.result: tuple[R] | None = None
-        self.resolution_lock = Lock()
+        self.resolution_lock: Lock = Lock()
 
     async def resolve(self) -> R:
         async with self.resolution_lock:
@@ -45,12 +46,12 @@ class LazyAwait[R](Awaitable[R]):
                 )
             return self.result[0]
 
-    def __getattr__(self, name: str) -> Callable[..., "LazyAwait"]:
+    def __getattr__(self, name: str) -> Callable[..., "LazyAwait[object]"]:
         if name.startswith("__") and name.endswith("__"):
-            raise AttributeError(name)
+            raise FastSproutAttributeError(name)
 
-        def call(*args, **kwargs) -> LazyAwait:
-            async def step():
+        def call(*args: object, **kwargs: object) -> LazyAwait[object]:
+            async def step() -> object:
                 target = await self.resolve()
                 result = getattr(target, name)(*args, **kwargs)
                 if isinstance(result, LazyAwait) or inspect.isawaitable(result):

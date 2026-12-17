@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import Column, Uuid
 from sqlmodel.main import FieldInfo
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.sql.helpers import PrimaryKey, get_primary_key
 from fastsprout.testing.core import given, then, when
 
@@ -42,6 +43,7 @@ class TestPrimaryKey:
             assert names == ("id",)
         else:
             assert isinstance(names, ValueError)
+            assert isinstance(names, FastSproutError)
             assert "not a valid SQLModel model" in str(names)
 
     @given("an optional custom primary key column")

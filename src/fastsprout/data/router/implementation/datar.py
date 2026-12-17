@@ -189,7 +189,7 @@ class DataR(Routerable):
         dependencies: Sequence[DependsClass] | None = None,
     ) -> None:
         self.bindings: Bindinger | None = None
-        self.closing = False
+        self.closing: bool = False
         self.bus: EventBus | None = bus
         if dependencies is not None:
             self.dependencies = dependencies

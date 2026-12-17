@@ -7,6 +7,10 @@ from fastsprout.core.dto.conversion import (
     prepare_update,
     writable_names,
 )
+from fastsprout.core.exceptions import (
+    FastSproutLookupError,
+    FastSproutValueError,
+)
 from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
@@ -64,7 +68,7 @@ async def require_entity[E: Entitieable](
 ) -> E:
     entity = await find_entity(source, key, datar)
     if entity is None:
-        raise LookupError(f"No {source.__name__} with id {key}")
+        raise FastSproutLookupError(f"No {source.__name__} with id {key}")
     return entity
 
 
@@ -79,7 +83,7 @@ async def materialize[E: Entitieable](
     relations: dict[int, EntityVisibility] | None = None,
 ) -> E:
     if id(entity) in ancestors:
-        raise ValueError("Cyclic CRUD payload")
+        raise FastSproutValueError("Cyclic CRUD payload")
     ancestors = (*ancestors, id(entity))
     relations = {} if relations is None else relations
     if creating:

@@ -2,6 +2,8 @@ from inspect import Signature
 
 import pytest
 
+import fastsprout.testing.core.parameters as parameters
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import given, then, when
 from fastsprout.testing.core.contracts import checked_signature
 from fastsprout.testing.core.parameters import StepPattern
@@ -20,6 +22,15 @@ def step_project(pytester: pytest.Pytester) -> pytest.Pytester:
     pytester.makeini("[pytest]\nasyncio_default_fixture_loop_scope = function")
     pytester.makeconftest('pytest_plugins = ["fastsprout.testing.core.plugin"]')
     return pytester
+
+
+def test_unmatched_step_raises_framework_value_error() -> None:
+    # when
+    with pytest.raises(ValueError) as error:
+        parameters.matched_case(["missing"], [])
+
+    # then
+    assert isinstance(error.value, FastSproutError)
 
 
 class TestParameters:
@@ -92,6 +103,7 @@ class TestParameters:
         self, compilation_error: ValueError | None
     ) -> None:
         assert isinstance(compilation_error, ValueError)
+        assert isinstance(compilation_error, FastSproutError)
 
     @when("a project containing invalid step cases is collected")
     def invalid_run(
@@ -129,6 +141,7 @@ class TestParameters:
                 "same named fields",
             ),
             ((), "contains {count:d}", "at least one case"),
+            ((("contains 1",),), "contains {count", "expected '}'"),
             (
                 (("contains 1",),),
                 "contains {count:x}",

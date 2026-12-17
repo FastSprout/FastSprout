@@ -4,6 +4,7 @@ import pytest
 
 from fastsprout.actions import DataS
 from fastsprout.core.depends.scope import dependency_resources
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.data import sql
 from fastsprout.testing.core import then, when
@@ -36,6 +37,7 @@ class TestReadGuards:
     @then("joins cannot expose an internal field through their keys")
     def test_join_keys(self, rejected_join: AttributeError | None) -> None:
         assert isinstance(rejected_join, AttributeError)
+        assert isinstance(rejected_join, FastSproutError)
         assert "Join field is not a public field" in str(rejected_join)
         assert dependency_resources.get() is None
 
@@ -77,6 +79,7 @@ class TestReadGuards:
         rejected_stream: AttributeError | TypeError | None,
     ) -> None:
         assert isinstance(rejected_stream, error)
+        assert isinstance(rejected_stream, FastSproutError)
         assert message in str(rejected_stream)
         assert dependency_resources.get() is None
 
@@ -99,6 +102,9 @@ class TestReadGuards:
         self, rejected_reads: list[TypeError]
     ) -> None:
         assert len(rejected_reads) == 2
+        assert all(
+            isinstance(error, FastSproutError) for error in rejected_reads
+        )
         assert all(
             "query or field predicates" in str(error)
             for error in rejected_reads

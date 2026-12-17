@@ -5,13 +5,14 @@ from asyncio import (
     CancelledError,
     Future,
     Queue,
+    Task,
     create_task,
     get_running_loop,
     wait,
 )
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
-from contextvars import copy_context
+from contextvars import Context, copy_context
 from functools import partial, wraps
 
 from fastsprout.core.exceptions import FastSproutError
@@ -24,10 +25,12 @@ __all__ = ["InvocationStream", "isolate_stream"]
 class InvocationStream[T]:
     def __init__(self, iterator: AsyncGenerator[T, None]) -> None:
         self.iterator = iterator
-        self.context = copy_context()
-        self.closed = False
+        self.context: Context = copy_context()
+        self.closed: bool = False
         self.commands: Queue[Callable[[], Awaitable[bool]] | None] = Queue(1)
-        self.task = create_task(self.consume(), context=self.context)
+        self.task: Task[None] = create_task(
+            self.consume(), context=self.context
+        )
 
     async def consume(self) -> None:
         try:

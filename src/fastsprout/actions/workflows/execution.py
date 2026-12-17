@@ -3,6 +3,10 @@ from contextlib import aclosing
 
 from fastsprout.core.decorators.lazy_await import lazy_await
 from fastsprout.core.depends.scope import async_invocation_scope
+from fastsprout.core.exceptions import (
+    FastSproutLookupError,
+    FastSproutTypeError,
+)
 from fastsprout.core.types.schema import Schema
 from fastsprout.data.utils.iterable import resolve_any_iterable
 
@@ -29,7 +33,7 @@ async def execute[I: Schema, O: Schema](
     action: WorkflowAction[I, O], payload: I
 ) -> AsyncGenerator[O, None]:
     if not isinstance(payload, Schema):
-        raise TypeError("Workflow input must be a Schema")
+        raise FastSproutTypeError("Workflow input must be a Schema")
     async with async_invocation_scope():
         async with aclosing(resolve_result(action(payload))) as results:
             async for result in results:
@@ -45,7 +49,7 @@ def routed[Input: Schema, Output: Schema, Source: Schema | None](
             async for value in values:
                 handler = match(value)
                 if handler is None:
-                    raise LookupError(
+                    raise FastSproutLookupError(
                         f"No workflow branch for {type(value).__name__}"
                     )
                 async with aclosing(resolve_result(handler())) as results:

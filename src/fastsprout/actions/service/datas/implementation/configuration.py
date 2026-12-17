@@ -6,6 +6,7 @@ from functools import wraps
 from typing import TYPE_CHECKING, get_args, get_origin
 
 from fastsprout.core import Schema, UndefinedType
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
@@ -37,7 +38,9 @@ def guard_action[**Args, Result](
     @wraps(handler)
     def call(*args: Args.args, **kwargs: Args.kwargs) -> Result:
         if not enabled():
-            raise AttributeError(f"CRUD operation {name!r} is disabled")
+            raise FastSproutAttributeError(
+                f"CRUD operation {name!r} is disabled"
+            )
         return handler(*args, **kwargs)
 
     return call

@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastsprout.core import Depends
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLJoinedQuery, SQLQuery, SQLSignpost
 from fastsprout.data.backend.sql.entity import SQLSource
@@ -57,6 +58,7 @@ class TestSQLJoinedQuery(BaseTestSQLJoinedQuery):
         self, invalid_join: TypeError | None, message: str
     ) -> None:
         assert isinstance(invalid_join, TypeError)
+        assert isinstance(invalid_join, FastSproutError)
         assert str(invalid_join) == message
 
     @when("a chained join is opened as a lazy stream")

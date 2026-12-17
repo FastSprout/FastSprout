@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data.backend.sql import SQLEntity, SQLSignpost
 from fastsprout.data.backend.sql.entity import SQLSource
 from fastsprout.testing.core import given, then, when
@@ -153,6 +154,7 @@ class TestSQLiteContext(BaseTestSQLDatabase):
         reentry_error: RuntimeError | None,
     ) -> None:
         assert isinstance(reentry_error, RuntimeError)
+        assert isinstance(reentry_error, FastSproutError)
         assert "already entered" in str(reentry_error)
         assert ContextRecord.__signpost__ is database.signpost
 

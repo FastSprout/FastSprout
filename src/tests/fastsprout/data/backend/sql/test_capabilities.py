@@ -3,6 +3,7 @@ from collections.abc import Callable, Sequence
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
 from fastsprout.data.backend.sql.capabilities import (
     SQLAbilitable,
@@ -189,6 +190,7 @@ class TestSQLAbilitable:
         sql_session: AsyncSession,
     ) -> None:
         assert isinstance(missing_update, LookupError)
+        assert isinstance(missing_update, FastSproutError)
         assert "No Hero" in str(missing_update)
         assert await sql_session.get(Hero, 100) is None
 

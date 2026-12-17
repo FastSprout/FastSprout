@@ -25,18 +25,17 @@ include:
   - component: $CI_SERVER_FQDN/opensource/templates/python-quality@0.1.10
     inputs:
       internal_ca: false
-      index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
+      index_url: https://pypi.org/simple
       checks:
-        - uv run --all-extras --all-groups --all-packages ruff check
-        - uv run --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
-        - uv run --all-extras --all-groups --all-packages pylint ./src ./examples
+        - uv run --frozen --all-extras --all-groups --all-packages ruff check
+        - uv run --frozen --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
+        - uv run --frozen --all-extras --all-groups --all-packages pylint ./src ./examples
 
   - component: $CI_SERVER_FQDN/opensource/templates/pytest@0.1.10
     inputs:
       internal_ca: false
-      index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
+      index_url: https://pypi.org/simple
+      uv_args: --frozen --all-extras --all-groups --all-packages
 
   # -> Nexus pypi-hosted-public
   - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.10
@@ -107,6 +106,9 @@ python-quality:
   parallel: *python_matrix
   resource_group: integration-services
   interruptible: true
+  variables:
+    KUBERNETES_CPU_REQUEST: "500m"
+    KUBERNETES_MEMORY_REQUEST: "512Mi"
   dependencies: []
   image: harbor.3dcra.net/github-proxy/astral-sh/uv:python$UV_PYTHON-bookworm-slim
   script:
@@ -157,7 +159,7 @@ mariadb-tests:
   variables:
     TEST_SERVICE_URL: mysql+asyncmy://tester:testing@backend:3306/heroes
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/mariadb:11.4
+    - name: harbor.3dcra.net/dockerhub-proxy/library/mariadb:11.8
       alias: backend
       variables:
         MARIADB_ROOT_PASSWORD: testing_root
@@ -170,6 +172,7 @@ oracle-tests:
   extends: .database-tests
   variables:
     TEST_SERVICE_URL: oracle+oracledb://tester:testing@backend:1521/?service_name=FREEPDB1
+    TEST_SERVICE_STARTUP_TIMEOUT: "300"
   services:
     - name: harbor.3dcra.net/dockerhub-proxy/gvenzl/oracle-free:23-slim-faststart
       alias: backend
@@ -198,6 +201,7 @@ kafka-tests:
         KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
         KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+        KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: "1"
         KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
         KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
         KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
@@ -221,7 +225,7 @@ rabbitmq-tests:
     TEST_SERVICE_CASE: src/tests/fastsprout/events/backend/test_services.py::TestRabbitMQService
     TEST_SERVICE_URL: amqp://tester:testing@backend:5672/
   services:
-    - name: harbor.3dcra.net/dockerhub-proxy/library/rabbitmq:4.1.0-alpine
+    - name: harbor.3dcra.net/dockerhub-proxy/library/rabbitmq:4.4.1-alpine
       alias: backend
       variables:
         RABBITMQ_DEFAULT_USER: tester

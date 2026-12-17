@@ -6,6 +6,7 @@ import pytest
 
 import fastsprout.events.bus as bus_module
 from fastsprout.core import Depends, inject_depends
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.events import EventBus, EventState, pub, sub
 from fastsprout.events.bus import IN_MEMORY_EVENT_BUS
 from fastsprout.testing.core import given, then, when
@@ -217,6 +218,7 @@ class TestScheduler:
         self, rejected_schedule: ValueError | None
     ) -> None:
         assert isinstance(rejected_schedule, ValueError)
+        assert isinstance(rejected_schedule, FastSproutError)
 
     @when("cron scheduling is configured without its optional dependency")
     def missing_cron(
@@ -237,6 +239,7 @@ class TestScheduler:
         self, missing_cron: ModuleNotFoundError | None
     ) -> None:
         assert isinstance(missing_cron, ModuleNotFoundError)
+        assert isinstance(missing_cron, FastSproutError)
         assert "fastsprout[events]" in str(missing_cron)
 
     @when("a real per-second cron schedule runs once")
