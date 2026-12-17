@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
@@ -78,3 +79,32 @@ async def test_resolve_callable_to_sync_runtime_error():
     # then
     with pytest.raises(RuntimeError):
         resolved_callable()
+
+
+def test_resolve_callable_to_sync_with_stopped_loop() -> None:
+    # given
+    async def double(value: int) -> int:
+        return value * 2
+
+    loop = asyncio.new_event_loop()
+    try:
+        # when
+        result = resolve_callable_to_sync(double, loop=loop)(21)
+
+        # then
+        assert result == 42
+    finally:
+        loop.close()
+
+
+def test_resolve_callable_to_sync_without_event_loop() -> None:
+    # given
+    async def double(value: int) -> int:
+        return value * 2
+
+    # when
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(resolve_callable_to_sync(double), 21).result()
+
+    # then
+    assert result == 42

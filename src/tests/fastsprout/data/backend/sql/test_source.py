@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Field as SQLField
 
-from fastsprout.core import Field, ReadField
+from fastsprout.core import FastSproutError, Field, ReadField
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLEntity, SQLQuery, SQLSignpost
 from fastsprout.data.backend.sql.entity import SQL_ENTITY_REGISTRY, SQLSource
@@ -34,6 +34,7 @@ class TestSQLSource:
     @then("type inference anchors cannot construct runtime signposts")
     def test_source_anchor(self, source_factory: TypeError | None) -> None:
         assert isinstance(source_factory, TypeError)
+        assert isinstance(source_factory, FastSproutError)
         assert "not runtime factories" in str(source_factory)
 
     @given("a CRM source sharing the prepared SQL session")
@@ -68,6 +69,7 @@ class TestSQLSource:
             assert bound is candidate
         else:
             assert isinstance(failure, TypeError)
+            assert isinstance(failure, FastSproutError)
             assert "__signpost__ must be an instance of CRM" in str(failure)
             assert bound is crm
 

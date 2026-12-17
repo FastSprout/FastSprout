@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import Never
 
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field_predicate import FieldPredicate, matches
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import FilterValue
@@ -48,7 +49,9 @@ async def evaluate_filter[T: Callable[[Never], bool | Awaitable[bool]]](
     if isinstance(expression, And | Or):
         return await evaluate_group(expression, check)
     if isinstance(expression, Comparison | In):
-        raise TypeError("Entity filters require field conditions or predicates")
+        raise FastSproutTypeError(
+            "Entity filters require field conditions or predicates"
+        )
     return await check(expression)
 
 

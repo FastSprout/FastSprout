@@ -11,6 +11,7 @@ from fastsprout.core import (
     UndefinedType,
 )
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.consts import DEFAULT_ITERATION_CHUNK_SIZE
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
@@ -130,7 +131,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
 
     def source(self, entity: type[E] | None) -> type[E]:
         if entity is None and not hasattr(self, configuration.ENTITY_ATTRIBUTE):
-            raise TypeError("Pass an entity or use DataS[Entity]")
+            raise FastSproutTypeError("Pass an entity or use DataS[Entity]")
         return self.entity_type if entity is None else entity
 
     def __init_subclass__(cls) -> None:

@@ -1,7 +1,7 @@
 import pytest
 
 from fastsprout.actions import DataS
-from fastsprout.core import Depends
+from fastsprout.core import Depends, FastSproutError
 from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.data import DataR, sql
@@ -81,11 +81,12 @@ class TestQueryWrites:
         created = await records.create(Record(name="Batman"))
         query = sql.SQLQuery(Record)
         # then
-        with pytest.raises(AttributeError, match="not writable"):
+        with pytest.raises(AttributeError, match="not writable") as error:
             await records.update_by_query(
                 query.where(Record.score.gte(0)),
                 FieldAssignment(name, "invalid"),
             )
+        assert isinstance(error.value, FastSproutError)
         stored = await records.get(created.id)
         assert stored is not None
         assert stored.name == "Batman"

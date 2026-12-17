@@ -23,6 +23,7 @@ from typing_extensions import TypeVar
 
 from fastsprout.core import Field, InternalField, ReadField, Schema
 from fastsprout.core.dto import is_dto_base
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field import (
     check_field_visibility,
     model_building_context_var,
@@ -94,12 +95,12 @@ def inject_relationship_keys(
         table = getattr(target, "__table__", None)
         model_fields = getattr(target, "model_fields", {})
         if table is None or "id" not in model_fields:
-            raise TypeError(
+            raise FastSproutTypeError(
                 f"Relationship {name}.{fname} requires a mapped entity"
             )
         fk_name = f"{fname}_id"
         if fk_name in annotations or fk_name in namespace:
-            raise TypeError(
+            raise FastSproutTypeError(
                 f"Relationship {name}.{fname} already has {fk_name}"
             )
         id_type = model_fields["id"].annotation
@@ -253,7 +254,9 @@ class SQLEntity(
     @classmethod
     def __sql_source__(cls) -> type[SourceT]:
         """Expose the source type for inference without constructing a source."""
-        raise TypeError("SQL source type anchors are not runtime factories")
+        raise FastSproutTypeError(
+            "SQL source type anchors are not runtime factories"
+        )
 
     def __init_subclass__(cls) -> None:
         super().__init_subclass__()
@@ -271,7 +274,7 @@ def validate_source(
 ) -> None:
     """Check the current signpost against the entity's declared source type."""
     if source is not None and entity.__signpost__ is not source:
-        raise TypeError("SQL queries require their declared signpost")
+        raise FastSproutTypeError("SQL queries require their declared signpost")
     if hasattr(entity, "__signpost__"):
         validate_source_type(entity, entity.__signpost__)
 
@@ -288,6 +291,6 @@ def validate_source_type(entity: type[SQLModel], source: SQLSource) -> None:
                 and isinstance(source_type, type)
                 and not isinstance(source, source_type)
             ):
-                raise TypeError(
+                raise FastSproutTypeError(
                     f"{entity.__name__}.__signpost__ must be an instance of {source_type.__name__}"
                 )

@@ -3,10 +3,11 @@
 import importlib.metadata as metadata
 import os
 import re
+from contextlib import suppress
 from csv import reader
 from io import StringIO
 from pathlib import PurePosixPath
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
@@ -16,6 +17,9 @@ from fastsprout.boot.constants import (
     MODULE_ENTRY_POINT,
 )
 from fastsprout.core import FastSproutError
+
+if TYPE_CHECKING:
+    from importlib.metadata._meta import SimplePath
 
 __all__ = [
     "EntryPointError",
@@ -46,7 +50,7 @@ class FilteredEntryPoints(metadata.Distribution):
             return self.text
         return self.source.read_text(filename)
 
-    def locate_file(self, path: str | os.PathLike[str]):
+    def locate_file(self, path: str | os.PathLike[str]) -> "SimplePath":
         return self.source.locate_file(path)
 
 
@@ -151,7 +155,8 @@ def check_recorded_entry_points(
                 and path.name == ENTRY_POINTS_FILE
             ):
                 # importlib.metadata can report a failed read as no entries.
-                distribution.locate_file(path).read_bytes()
+                with suppress(UnicodeDecodeError):
+                    distribution.locate_file(path).read_text()
     except OSError as error:
         raise FastSproutError(
             f"Invalid module entry-point metadata in {name}"

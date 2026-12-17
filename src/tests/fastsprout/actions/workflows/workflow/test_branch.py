@@ -4,6 +4,7 @@ import pytest
 
 from fastsprout.actions import Workflow, action
 from fastsprout.core import BaseSchema
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import given, then, when
 
 
@@ -91,4 +92,5 @@ class TestBranchExtension:
     @then("the original workflow still rejects unmatched decisions")
     def test_unmatched(self, unmatched: LookupError | None) -> None:
         assert isinstance(unmatched, LookupError)
+        assert isinstance(unmatched, FastSproutError)
         assert str(unmatched) == "No workflow branch for Rejected"

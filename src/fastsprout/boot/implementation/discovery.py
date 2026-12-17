@@ -133,6 +133,9 @@ def load_implementation(
 
 class ModuleGraph:
     def __init__(self, selected: Sequence[Module]) -> None:
+        self.packages: dict[str, list[Package]]
+        self.unnamed: list[Package]
+        self.unreadable: dict[str, EntryPointError]
         self.packages, self.unnamed, self.unreadable = (
             module_packages() if selected else ({}, [], {})
         )

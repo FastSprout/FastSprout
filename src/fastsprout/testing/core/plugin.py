@@ -93,7 +93,7 @@ def fixture_names(item: pytest.Function) -> set[str]:
 def fixture_functions(item: pytest.Function) -> Iterator[Hashable]:
     resolver = item.config.pluginmanager.get_plugin("funcmanage")
     if not isinstance(resolver, FixtureResolvable):
-        raise pytest.UsageError("Pytest fixture resolver is unavailable")
+        raise pytest.UsageError("Pytest fixture resolver is unavailable")  # pylint: disable=non-fastsprout-exception
     for name in fixture_names(item):
         for definition in reversed(resolver.getfixturedefs(name, item) or ()):
             yield fixture_identity(definition.func)
@@ -124,7 +124,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
                     else checked(inner)
                 )
             except TypeError as error:
-                raise pytest.UsageError(str(error)) from error
+                raise pytest.UsageError(str(error)) from error  # pylint: disable=non-fastsprout-exception
 
 
 @pytest.hookimpl(wrapper=True)

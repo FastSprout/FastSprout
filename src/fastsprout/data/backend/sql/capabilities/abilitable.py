@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
 from fastsprout.core import Undefined, UndefinedType
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.backend.protocols import DataAbilitable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 from fastsprout.data.backend.sql.entity import SQLEntity
@@ -60,7 +61,7 @@ class SQLAbilitable[E: SQLEntity[Any]](
     ) -> SQLQuery[E]:
         source = self.entity if isinstance(entity, UndefinedType) else entity
         if isinstance(source, UndefinedType):
-            raise TypeError(
+            raise FastSproutTypeError(
                 "query_for() requires an entity on an unbound ability"
             )
         return SQLQuery(source)

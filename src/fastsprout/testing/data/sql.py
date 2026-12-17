@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlmodel import SQLModel
 from testcontainers.core.container import DockerContainer
 
+from fastsprout.core.exceptions import FastSproutRuntimeError
 from fastsprout.data.backend.sql import SQLSignpost
 from fastsprout.data.backend.sql.entity import (
     SQL_ENTITY_REGISTRY,
@@ -87,7 +88,7 @@ class TestSQLDatabase[S: SQLSignpost]:
 
     async def __aenter__(self) -> Self:
         if self.active:
-            raise RuntimeError("Database context is already entered")
+            raise FastSproutRuntimeError("Database context is already entered")
         self.active = True
         try:
             if self.dispose:

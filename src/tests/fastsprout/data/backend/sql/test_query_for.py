@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from fastsprout.core import Undefined
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
@@ -49,6 +50,7 @@ class TestQueryFor:
         self, mismatched_owner: TypeError | None, message: str
     ) -> None:
         assert isinstance(mismatched_owner, TypeError)
+        assert isinstance(mismatched_owner, FastSproutError)
         assert str(mismatched_owner) == message
 
     @given("an ability bound to Hero")
@@ -107,6 +109,7 @@ class TestQueryFor:
         explicit, failure = unbound_queries
         assert explicit.entity is Hero
         assert isinstance(failure, TypeError)
+        assert isinstance(failure, FastSproutError)
         assert "unbound ability" in str(failure)
 
     @when("DataR constructs an ability and its query")

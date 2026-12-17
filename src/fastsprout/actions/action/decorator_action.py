@@ -16,7 +16,9 @@ from fastsprout.core.types.schema import Schema
 from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 
-read_annotations = inspect.get_annotations
+read_annotations: Callable[[type], Mapping[str, object]] = (
+    inspect.get_annotations
+)
 if sys.version_info >= (3, 14):  # pragma: no cover
     from annotationlib import Format, get_annotations
 

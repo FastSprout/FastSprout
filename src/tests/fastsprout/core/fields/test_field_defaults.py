@@ -12,6 +12,7 @@ from fastsprout.core import (
     typed_dataclass,
     typed_fields,
 )
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import given, then, when
 
 
@@ -199,8 +200,11 @@ def test_typed_fields_required_value_still_raises() -> None:
     class Required:
         value: Field[str]
 
-    with pytest.raises(AttributeError, match="has no attribute 'value'"):
+    with pytest.raises(
+        AttributeError, match="has no attribute 'value'"
+    ) as error:
         _ = Required().value
+    assert isinstance(error.value, FastSproutError)
 
 
 def test_read_dto_blocks_internal_default_before_factory_runs() -> None:
@@ -218,6 +222,7 @@ def test_read_dto_blocks_internal_default_before_factory_runs() -> None:
     class UserRead(ReadDTO, User): ...
 
     read = UserRead(name="Ada")
-    with pytest.raises(AttributeError, match="not accessible"):
+    with pytest.raises(AttributeError, match="not accessible") as error:
         read.__getattribute__("secret")
+    assert isinstance(error.value, FastSproutError)
     assert calls == 0
