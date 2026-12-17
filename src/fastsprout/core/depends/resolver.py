@@ -1,16 +1,17 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from typing import Protocol, runtime_checkable
 
+from typing_extensions import TypeVar
+
 from fastsprout.core.types.schema import Schema
 
 __all__ = ["DependencyResolvable", "SchemaProvider"]
 
-type SchemaProvider = Callable[
+S = TypeVar("S", bound=Schema, default=Schema, covariant=True)
+
+SchemaProvider = Callable[
     ...,
-    Schema
-    | Awaitable[Schema]
-    | Generator[Schema, None, object]
-    | AsyncGenerator[Schema, None],
+    S | Awaitable[S] | Generator[S, None, object] | AsyncGenerator[S, None],
 ]
 
 
