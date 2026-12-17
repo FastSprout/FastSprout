@@ -39,7 +39,8 @@ async def main() -> None:
         print(rejected.status_code, rejected.json())
 
         accepted = await client.get(
-            "/api/02-request-check/v0/items", headers={"X-Request-ID": "example-1"}
+            "/api/02-request-check/v0/items",
+            headers={"X-Request-ID": "example-1"},
         )
         accepted.raise_for_status()
         print(accepted.status_code, accepted.json())

@@ -25,7 +25,8 @@ async def main() -> None:
     api.include(Module.from_namespace(__name__))
     async with TestRest(api.asgi(Boot(api))) as client:
         response = await client.post(
-            "/api/04-upload/v0/documents", files={"file": ("note.txt", b"Hello!")}
+            "/api/04-upload/v0/documents",
+            files={"file": ("note.txt", b"Hello!")},
         )
         response.raise_for_status()
         print(response.json())

@@ -22,7 +22,9 @@ async def main() -> None:
     api = Rest()
     api.include(Module.from_namespace(__name__))
     async with TestRest(api.asgi(Boot(api))) as client:
-        response = await client.post("/api/01-action/v0/items", json={"name": "Notebook"})
+        response = await client.post(
+            "/api/01-action/v0/items", json={"name": "Notebook"}
+        )
         response.raise_for_status()
         print(response.status_code, response.json())
 

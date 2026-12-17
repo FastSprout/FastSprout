@@ -51,16 +51,20 @@ async def main() -> None:
     api.include(Module.from_namespace(__name__))
     async with TestRest(api.asgi(Boot(api))) as client:
         forbidden = await client.get(
-            "/api/01-errors-and-dependencies/v0/warehouses?warehouse_id=1", headers={"X-Region": "us"}
+            "/api/01-errors-and-dependencies/v0/warehouses?warehouse_id=1",
+            headers={"X-Region": "us"},
         )
         missing = await client.get(
-            "/api/01-errors-and-dependencies/v0/warehouses?warehouse_id=2", headers={"X-Region": "eu"}
+            "/api/01-errors-and-dependencies/v0/warehouses?warehouse_id=2",
+            headers={"X-Region": "eu"},
         )
         assert forbidden.status_code == 403
         assert missing.status_code == 404
         print(forbidden.status_code, missing.status_code)
 
-        schema = await client.get("/api/01-errors-and-dependencies/v0/openapi.json")
+        schema = await client.get(
+            "/api/01-errors-and-dependencies/v0/openapi.json"
+        )
         schema.raise_for_status()
         operation = schema.json()["paths"]["/warehouses"]["get"]
         print("OpenAPI responses:", sorted(operation["responses"]))

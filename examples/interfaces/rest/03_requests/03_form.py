@@ -29,10 +29,14 @@ async def main() -> None:
     api = Rest()
     api.include(Module.from_namespace(__name__))
     async with TestRest(api.asgi(Boot(api))) as client:
-        response = await client.post("/api/03-form/v0/greeting", data={"name": "Ada"})
+        response = await client.post(
+            "/api/03-form/v0/greeting", data={"name": "Ada"}
+        )
         response.raise_for_status()
         print(response.json())
-        invalid = await client.post("/api/03-form/v0/greeting", data={"name": ""})
+        invalid = await client.post(
+            "/api/03-form/v0/greeting", data={"name": ""}
+        )
         assert invalid.status_code == 422
 
 

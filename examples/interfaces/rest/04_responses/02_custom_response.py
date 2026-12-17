@@ -44,12 +44,14 @@ async def main() -> None:
     async with TestRest(api.asgi(Boot(api))) as client:
         request_id = "00000000-0000-4000-8000-000000000001"
         response = await client.get(
-            "/api/02-custom-response/v0/inventory.csv", headers={"X-Request-ID": request_id}
+            "/api/02-custom-response/v0/inventory.csv",
+            headers={"X-Request-ID": request_id},
         )
         response.raise_for_status()
         assert response.headers["x-request-id"] == request_id
         invalid = await client.get(
-            "/api/02-custom-response/v0/inventory.csv", headers={"X-Request-ID": "invalid"}
+            "/api/02-custom-response/v0/inventory.csv",
+            headers={"X-Request-ID": "invalid"},
         )
         assert invalid.status_code == 422
         print(response.headers["content-type"])
@@ -57,7 +59,9 @@ async def main() -> None:
         print(response.headers["x-request-id"])
         print(response.text, end="")
 
-        schema = (await client.get("/api/02-custom-response/v0/openapi.json")).json()
+        schema = (
+            await client.get("/api/02-custom-response/v0/openapi.json")
+        ).json()
         route = schema["paths"]["/inventory.csv"]["get"]
         assert "text/csv" in route["responses"]["200"]["content"]
 

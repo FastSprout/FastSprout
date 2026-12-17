@@ -40,7 +40,8 @@ async def main() -> None:
     api.include(Module.from_namespace(__name__))
     async with TestRest(api.asgi(Boot(api))) as client:
         response = await client.get(
-            "/api/01-bearer/v0/account", headers={"Authorization": "Bearer demo-token"}
+            "/api/01-bearer/v0/account",
+            headers={"Authorization": "Bearer demo-token"},
         )
         response.raise_for_status()
         print(response.json())
