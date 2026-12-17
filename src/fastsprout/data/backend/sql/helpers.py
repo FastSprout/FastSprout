@@ -10,6 +10,7 @@ from sqlmodel import Field as SQLModField
 from sqlmodel import SQLModel
 
 from fastsprout.core import Field
+from fastsprout.core.exceptions import FastSproutValueError
 from fastsprout.core.types.identificable import IdentificatableType
 
 from .entity import SQLEntityClassable, SQLSource
@@ -28,7 +29,9 @@ def get_primary_key(
     """
     model = entity.__sql_entity__()
     if not hasattr(model, "__table__"):
-        raise ValueError(f"{model.__name__} is not a valid SQLModel model.")
+        raise FastSproutValueError(
+            f"{model.__name__} is not a valid SQLModel model."
+        )
 
     mapper = sa_inspect(model)
     return tuple(

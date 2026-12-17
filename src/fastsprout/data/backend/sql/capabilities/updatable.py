@@ -7,6 +7,7 @@ from sqlalchemy.orm import class_mapper
 from sqlalchemy.orm.base import Mapped
 from sqlalchemy.sql import Select
 
+from fastsprout.core.exceptions import FastSproutLookupError
 from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
@@ -36,7 +37,9 @@ class SQLUpdatable[E: SQLEntity[Any]](Updatable[E], SQLDataBackend):
                 getattr(entity, key) for key in get_primary_key(type(entity))
             )
             if await session.get(type(entity), keys) is None:
-                raise LookupError(f"No {type(entity).__name__} with key {keys}")
+                raise FastSproutLookupError(
+                    f"No {type(entity).__name__} with key {keys}"
+                )
             updated = await session.merge(entity)
             await session.flush()
             await self.publish_update(updated)

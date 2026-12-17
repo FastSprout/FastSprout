@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, overload
 
 from typing_extensions import TypeVar
 
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.core.types.undefined import Undefined, UndefinedType
 
 from .field_assigment import FieldAssignment
@@ -38,7 +39,7 @@ model_building_context_var: contextvars.ContextVar[bool] = (
 def check_field_visibility(owner: type, name: str) -> None:
     if name in vars(owner).get("__fastsprout_forbidden__", ()):
         operations = sorted(owner.__fastsprout_operations__)
-        raise AttributeError(
+        raise FastSproutAttributeError(
             f"Field {name!r} not accessible in DTO (operations: {operations})"
         )
 
@@ -172,7 +173,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self, instance: object | None, owner: type
     ) -> FieldRef[Any, T, Any] | T:
         if model_building_context_var.get() and instance is None:
-            raise AttributeError(self.name)
+            raise FastSproutAttributeError(self.name)
         self.check_visibility(owner)
         if instance is None:
             return FieldRef(self.name, owner, self.orm)
@@ -188,7 +189,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
             return self.default_factory()
         if not isinstance(self.default, UndefinedType):
             return deepcopy(self.default)
-        raise AttributeError(
+        raise FastSproutAttributeError(
             f"{owner_name!r} object has no attribute {self.name!r}"
         )
 

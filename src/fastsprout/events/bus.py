@@ -18,6 +18,11 @@ from fastsprout.core.action import (
     SequenceActionable,
 )
 from fastsprout.core.depends import inject_depends
+from fastsprout.core.exceptions import (
+    FastSproutModuleNotFoundError,
+    FastSproutRuntimeError,
+    FastSproutValueError,
+)
 from fastsprout.events.backend.implementation import InMemoryBroker
 from fastsprout.events.backend.protocols import Brokerable
 from fastsprout.events.event import (
@@ -68,7 +73,7 @@ class EventGroupInBus[*ETs]:
 
     async def as_completed(self) -> AsyncIterator[EventState[Any]]:
         if self.states is None:
-            raise RuntimeError("Event group is not entered")
+            raise FastSproutRuntimeError("Event group is not entered")
         group = cast(EventStatesGroup[*tuple[Eventable, ...]], self.states)
         async for state in self.bus.as_completed(group):
             yield state
@@ -125,7 +130,7 @@ class EventBus:
 
     async def publish(self, *events: *ETs) -> EventStatesGroup | EventState:
         if not events:
-            raise RuntimeError("Not provided events to publish")
+            raise FastSproutRuntimeError("Not provided events to publish")
         event_states: list[EventState[Eventable]] = []
         for event in events:
             event_state = EventState(cast(Eventable, event))
@@ -166,12 +171,14 @@ class EventBus:
     ) -> None:
         if isinstance(on, timedelta):
             if on.total_seconds() <= 0:
-                raise ValueError("Schedule interval must be positive")
+                raise FastSproutValueError("Schedule interval must be positive")
         else:
             if croniter is None:
-                raise ModuleNotFoundError("Install fastsprout[events] for cron")
+                raise FastSproutModuleNotFoundError(
+                    "Install fastsprout[events] for cron"
+                )
             if not croniter.is_valid(on):
-                raise ValueError(f"Invalid cron expression: {on!r}")
+                raise FastSproutValueError(f"Invalid cron expression: {on!r}")
 
         self.schedules.append(partial(self.run_schedule, on, action))
 
@@ -184,7 +191,7 @@ class EventBus:
                 delay = on.total_seconds()
             else:
                 if croniter is None:
-                    raise ModuleNotFoundError(
+                    raise FastSproutModuleNotFoundError(
                         "Install fastsprout[events] for cron"
                     )
                 now = datetime.now(UTC)

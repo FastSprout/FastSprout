@@ -1,3 +1,4 @@
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.events import EventBus, EventState
 from fastsprout.events.event import Eventable
 from fastsprout.testing.core import given, then, when
@@ -123,6 +124,7 @@ class TestEventStates:
     @then("an unopened event group rejects iteration")
     def test_unopened_group(self, unopened_group: RuntimeError | None) -> None:
         assert isinstance(unopened_group, RuntimeError)
+        assert isinstance(unopened_group, FastSproutError)
         assert "not entered" in str(unopened_group)
 
     @when("publish is called without events")
@@ -138,6 +140,7 @@ class TestEventStates:
         self, empty_publication: RuntimeError | None
     ) -> None:
         assert isinstance(empty_publication, RuntimeError)
+        assert isinstance(empty_publication, FastSproutError)
         assert "Not provided" in str(empty_publication)
 
     @when("the same event identity is published a second time")
@@ -155,6 +158,7 @@ class TestEventStates:
     @then("duplicate event identities are rejected")
     def test_duplicate(self, duplicate: ValueError | None) -> None:
         assert isinstance(duplicate, ValueError)
+        assert isinstance(duplicate, FastSproutError)
         assert "already dispatched" in str(duplicate)
 
     @when("a group containing unpublished messages is requested")
@@ -170,4 +174,5 @@ class TestEventStates:
     @then("missing group members are reported instead of silently omitted")
     def test_missing_group(self, missing_group: LookupError | None) -> None:
         assert isinstance(missing_group, LookupError)
+        assert isinstance(missing_group, FastSproutError)
         assert "not published" in str(missing_group)

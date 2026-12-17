@@ -13,6 +13,10 @@ from fastsprout.core import (
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names, project_read
+from fastsprout.core.exceptions import (
+    FastSproutAttributeError,
+    FastSproutTypeError,
+)
 from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.capabilities.query import (
     And,
@@ -65,9 +69,9 @@ def validated[
     *predicates: FieldPredicate[E],
 ) -> BaseQuery[E, Statement]:
     if isinstance(query, BaseQuery) and predicates:
-        raise TypeError("Use a query or field predicates, not both")
+        raise FastSproutTypeError("Use a query or field predicates, not both")
     if isinstance(query, BaseQuery) and query.entity is not self.entity:
-        raise TypeError("Query must select the CRUD entity")
+        raise FastSproutTypeError("Query must select the CRUD entity")
     ability = datar.ability(self.entity)
     if isinstance(query, FieldPredicate):
         query = ability.query_for(self.entity).where(query)
@@ -76,7 +80,7 @@ def validated[
     if any(
         name not in field_names(read, "read") for name, _ in query.orderings
     ):
-        raise AttributeError("Sort field is not a public field")
+        raise FastSproutAttributeError("Sort field is not a public field")
     query = query.copy().where(*predicates)
     query.conditions = tuple(
         public_condition(self.entity, read, condition)
@@ -268,11 +272,15 @@ def public_leaf[E: Entitieable](
         async def visible(entity: E) -> bool:
             public = project_read(entity, read)
             if not isinstance(public, source):
-                raise TypeError("Read DTO must derive from the query entity")
+                raise FastSproutTypeError(
+                    "Read DTO must derive from the query entity"
+                )
             return await predicate(public)
 
         return visible
-    raise TypeError("Query conditions require field comparisons or predicates")
+    raise FastSproutTypeError(
+        "Query conditions require field comparisons or predicates"
+    )
 
 
 def public_field[E: Entitieable](
@@ -281,7 +289,11 @@ def public_field[E: Entitieable](
     condition: FieldPredicate[E],
 ) -> FieldPredicate[E]:
     if condition.source is not source:
-        raise TypeError("Query field must belong to the service entity")
+        raise FastSproutTypeError(
+            "Query field must belong to the service entity"
+        )
     if condition.name not in field_names(read, "read"):
-        raise AttributeError(f"Field {condition.name!r} is not a public field")
+        raise FastSproutAttributeError(
+            f"Field {condition.name!r} is not a public field"
+        )
     return condition

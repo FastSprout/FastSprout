@@ -6,6 +6,7 @@ from fastsprout.core import (
     UndefinedType,
 )
 from fastsprout.core.dto.base import DTO
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
@@ -96,4 +97,6 @@ def read_source[R: Valuable | Entitieable, E: Entitieable](
         and read.__fastsprout_source__ is source
     ):
         return read
-    raise TypeError("read must be the entity or a read DTO derived from it")
+    raise FastSproutTypeError(
+        "read must be the entity or a read DTO derived from it"
+    )

@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from fastsprout.actions import DataS, Page
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR, sql
 from fastsprout.data.capabilities.query import Eq, Gte, Not, where
 from fastsprout.testing.core import given, then, when
@@ -214,10 +215,16 @@ def configured_page() -> LimitedPage[RecordCreate]:
 async def test_query_checks_entity_and_pagination(
     configured_page: LimitedPage[RecordCreate],
 ) -> None:
-    with pytest.raises(ValueError, match="limit must be non-negative"):
+    with pytest.raises(
+        ValueError, match="limit must be non-negative"
+    ) as limit_error:
         sql.SQLQuery(Record).limit(-1)
-    with pytest.raises(ValueError, match="offset must be non-negative"):
+    with pytest.raises(
+        ValueError, match="offset must be non-negative"
+    ) as offset_error:
         sql.SQLQuery(Record).offset(-1)
+    assert isinstance(limit_error.value, FastSproutError)
+    assert isinstance(offset_error.value, FastSproutError)
     with pytest.raises(ValidationError, match="greater than or equal to 0"):
         Page[RecordCreate](items=[], total=-1)
     page = configured_page

@@ -6,19 +6,8 @@ from functools import wraps
 from typing import Any, cast
 from uuid import UUID
 
-from .bindings import (
-    AsyncProviderCall,
-    MarkerReader,
-    SyncProviderCall,
-    bind_forwarded,
-    cache_key,
-    call_async,
-    call_sync,
-    dependency_key,
-    enter_provider,
-    forwarded_values,
-    prepare_arguments,
-)
+import fastsprout.core.depends.bindings as bindings
+
 from .errors import DependencyTypeError
 from .marker import Depends, DependsClass, dependency_marker
 from .providers import (
@@ -73,7 +62,7 @@ class DependencyInjector:
         supplied: inspect.BoundArguments | None = None,
     ) -> UUID | None:
         with resolution_scope(provider, self, inject_depends) as injector:
-            enter_provider(
+            bindings.enter_provider(
                 (id(provider), current_provider.get()),
                 seen := set(active),
                 detail=provider,
@@ -81,7 +70,7 @@ class DependencyInjector:
             bound, dependencies = self.arguments(
                 provider, (), {}, supplied, cache=cache
             )
-            key = dependency_key(bound.signature, provider)
+            key = bindings.dependency_key(bound.signature, provider)
             for _, marker, annotation in dependencies:
                 if isinstance(marker, DependsClass):
                     nested = injector.dependency_key(
@@ -93,9 +82,9 @@ class DependencyInjector:
                     key = key or nested
             return key
 
-    marker: MarkerReader = staticmethod(dependency_marker)
-    call_sync: SyncProviderCall = staticmethod(call_sync)
-    call_async: AsyncProviderCall = staticmethod(call_async)
+    marker: bindings.MarkerReader = staticmethod(dependency_marker)
+    call_sync: bindings.SyncProviderCall = staticmethod(bindings.call_sync)
+    call_async: bindings.AsyncProviderCall = staticmethod(bindings.call_async)
 
     def arguments(
         self,
@@ -106,7 +95,7 @@ class DependencyInjector:
         *,
         cache: dict[object, Any] | None = None,
     ) -> tuple[inspect.BoundArguments, list[tuple[str, Any, Any]]]:
-        return prepare_arguments(
+        return bindings.prepare_arguments(
             function,
             args,
             kwargs,
@@ -121,14 +110,14 @@ class DependencyInjector:
         bound: inspect.BoundArguments,
         supplied: inspect.BoundArguments | None,
     ) -> None:
-        self.bind_forwarded(bound, forwarded_values(supplied))
+        self.bind_forwarded(bound, bindings.forwarded_values(supplied))
 
     def bind_forwarded(
         self,
         bound: inspect.BoundArguments,
         forwarded: dict[str, object],
     ) -> None:
-        bind_forwarded(bound, forwarded, self.marker)
+        bindings.bind_forwarded(bound, forwarded, self.marker)
 
     def resolve_dependency(
         self,
@@ -147,7 +136,7 @@ class DependencyInjector:
         provider = self.provider(marker, annotation)
         with resolution_scope(provider, self, inject_depends) as injector:
             bound, dependencies = self.arguments(provider, (), {}, cache=cache)
-            key = cache_key(
+            key = bindings.cache_key(
                 (injector, current_provider.get()),
                 provider,
                 injector.dependency_key(provider, cache=cache),
@@ -155,7 +144,7 @@ class DependencyInjector:
             if (hit := cache_hit(cache, key, marker.use_cache)) is not None:
                 return read_cached(hit, key)
             identity = (id(provider), current_provider.get())
-            enter_provider(identity, active, detail=provider)
+            bindings.enter_provider(identity, active, detail=provider)
             try:
                 with resource_resolution(
                     cache, key, cache_value=marker.use_cache
@@ -196,7 +185,7 @@ class DependencyInjector:
             bound, dependencies = self.arguments(
                 provider, (), {}, supplied, cache=cache
             )
-            key = cache_key(
+            key = bindings.cache_key(
                 (injector, current_provider.get()),
                 provider,
                 injector.dependency_key(
@@ -204,7 +193,7 @@ class DependencyInjector:
                 ),
             )
             identity = (id(provider), current_provider.get())
-            enter_provider(identity, active, detail=provider)
+            bindings.enter_provider(identity, active, detail=provider)
             try:
                 async with (
                     cache_owner(cache, key).setdefault((key, "lock"), Lock())

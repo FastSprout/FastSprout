@@ -9,6 +9,7 @@ from sqlalchemy.sql.selectable import Select
 from typing_extensions import TypeVar
 
 from fastsprout.core import Undefined, UndefinedType, dataclass
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.field_ref import FieldComparison
 from fastsprout.data.capabilities.query import (
     And,
@@ -129,9 +130,11 @@ class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLEntity[Any], *Ts](
         for source in self.sources:
             validate_source(source)
             if source.__signpost__ is not self.entity.__signpost__:
-                raise TypeError("SQL joins require one shared signpost")
+                raise FastSproutTypeError(
+                    "SQL joins require one shared signpost"
+                )
         if self.statement is None:
-            raise TypeError("A joined query requires a SQL statement")
+            raise FastSproutTypeError("A joined query requires a SQL statement")
         condition: Filter[P | PredicateCallable[E]] = And(*self.row_conditions)
         joined = compile_predicate(
             condition,
@@ -139,7 +142,7 @@ class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLEntity[Any], *Ts](
             lambda name: self.entity.__table__.c[name],
         )
         if joined is None:
-            raise TypeError(
+            raise FastSproutTypeError(
                 "Python predicates require query execution through stream()"
             )
         return apply_query(self, self.statement.where(joined))
@@ -181,16 +184,22 @@ def join_query[
         query.sources if isinstance(query, SQLJoinedQuery) else (query.entity,)
     )
     if not isinstance(condition, FieldComparison):
-        raise TypeError("A SQL join requires a field equality expression")
+        raise FastSproutTypeError(
+            "A SQL join requires a field equality expression"
+        )
     left, right = condition.left, condition.right
     fields_match = left.entity_cls in sources and right.entity_cls is entity
     if not fields_match:
-        raise TypeError("Join fields must belong to the joined entities")
+        raise FastSproutTypeError(
+            "Join fields must belong to the joined entities"
+        )
     if entity in sources:
-        raise TypeError("Use SQLAlchemy aliases to join the same entity twice")
+        raise FastSproutTypeError(
+            "Use SQLAlchemy aliases to join the same entity twice"
+        )
     validate_source(entity)
     if entity.__signpost__ is not query.entity.__signpost__:
-        raise TypeError("SQL joins require one shared signpost")
+        raise FastSproutTypeError("SQL joins require one shared signpost")
     clause = (
         left.entity_cls.__table__.c[left.name] == entity.__table__.c[right.name]
     )
@@ -222,7 +231,7 @@ def apply_query[E: SQLEntity[Any], R, *Ts](
         lambda name: statement.selected_columns[name],
     )
     if predicate is None:
-        raise TypeError(
+        raise FastSproutTypeError(
             "Python predicates require query execution through stream()"
         )
     statement = statement.where(predicate)

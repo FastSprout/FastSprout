@@ -5,6 +5,7 @@ from typing_extensions import TypeVar
 
 from fastsprout.core import Depends, IdentificatorType, Schema
 from fastsprout.core.dto.conversion import project_read
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.core.types import AnyIterable
 from fastsprout.core.types.protocols.identificable import Identificatable
@@ -95,7 +96,9 @@ async def update(
             self.entity, entity, data, self.update_schema, datar
         )
     else:
-        raise TypeError("Use update(entity) or update(identifier, payload)")
+        raise FastSproutTypeError(
+            "Use update(entity) or update(identifier, payload)"
+        )
     updated = await datar.ability(self.entity).update(prepared)
     return project_read(updated, self.read_schema)
 

@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types import LazyAwait
 
 
@@ -49,8 +50,10 @@ async def test_lazy_await_magic_attrs_error():
     lazy_await = LazyAwait(func)
     # then
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(AttributeError) as error:
         _ = lazy_await.__magic__
+    assert isinstance(error.value, FastSproutError)
+    assert not hasattr(lazy_await, "__magic__")
 
 
 async def test_lazy_await_magic_attrs_sync():

@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
 from fastsprout.data.capabilities.query import Expression, FieldPredicate
@@ -34,6 +35,7 @@ class TestJoinedConditions(BaseTestSQLJoinedQuery):
     @then("runtime field checks reject an entity outside the join")
     def test_unjoined_field(self, foreign_condition: TypeError | None) -> None:
         assert isinstance(foreign_condition, TypeError)
+        assert isinstance(foreign_condition, FastSproutError)
         assert "joined entities" in str(foreign_condition)
 
     @when("a field group is attached before or after another join")
