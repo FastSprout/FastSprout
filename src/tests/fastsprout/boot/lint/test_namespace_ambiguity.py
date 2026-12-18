@@ -141,6 +141,35 @@ def test_parent_namespace_and_child_module_ownership(
     )
 
 
+@pytest.mark.parametrize("complete", [False, True])
+def test_custom_module_protocol_ownership(
+    package: Path, complete: bool
+) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n"
+        "class CatalogFacade(Facade): pass\n"
+        "class OrdersFacade(Facade): pass\n"
+        "class CustomModule:\n"
+        "    settings = None\n"
+        "    configure = None\n"
+        "    @property\n"
+        "    def facade(self): return OrdersFacade\n"
+        + ("    def __help__(self): return ''\n" if complete else "")
+        + "catalog = Module(CatalogFacade)\n"
+        + "orders = CustomModule()\n"
+    )
+
+    expected = [("ambiguous-module-action", 4)] if complete else []
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action")
+        == expected
+    )
+
+
 @pytest.mark.parametrize(
     ("declarations", "facade", "expected"),
     [

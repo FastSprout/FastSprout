@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import astroid.nodes as nodes
+from astroid.bases import Instance
 from astroid.exceptions import AstroidError
 from astroid.manager import AstroidManager
 from astroid.util import safe_infer
@@ -26,17 +27,36 @@ def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
         if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
             continue
         value = statement.value
-        if not isinstance(value, nodes.Call) or not value.args:
+        if not isinstance(value, nodes.Call):
             continue
-        constructor = safe_infer(value.func)
-        facade = safe_infer(value.args[0])
-        if (
-            isinstance(constructor, nodes.ClassDef)
-            and constructor.qname() == MODULE_CLASS
-            and isinstance(facade, nodes.ClassDef)
-        ):
+        if isinstance(facade := call_facade(value), nodes.ClassDef):
             facades.add(facade)
     return facades
+
+
+def call_facade(call: nodes.Call) -> nodes.ClassDef | None:
+    constructor = safe_infer(call.func)
+    facade = safe_infer(call.args[0]) if call.args else None
+    if (
+        isinstance(constructor, nodes.ClassDef)
+        and constructor.qname() == MODULE_CLASS
+        and isinstance(facade, nodes.ClassDef)
+    ):
+        return facade
+    return custom_facade(call)
+
+
+def custom_facade(call: nodes.Call) -> nodes.ClassDef | None:
+    value = safe_infer(call)
+    if not isinstance(value, Instance):
+        return None
+    try:
+        for field in ("facade", "settings", "configure", "__help__"):
+            value.getattr(field)
+        facade = next(value.igetattr("facade"), None)
+    except AstroidError:
+        return None
+    return facade if isinstance(facade, nodes.ClassDef) else None
 
 
 def declared_namespaces(module: nodes.Module) -> int:
