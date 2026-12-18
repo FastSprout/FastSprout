@@ -8,6 +8,7 @@ from typing import Annotated, ForwardRef, no_type_check
 
 import pytest
 
+from fastsprout.core import DependencyInjector
 from fastsprout.core.depends import inject_depends
 from fastsprout.core.depends.annotations import signature_hints
 
@@ -18,6 +19,31 @@ def broken_metadata() -> object:
 
 def example_metadata() -> str:
     return "metadata"
+
+
+class TestConditionalSuppliedType:
+    @pytest.mark.parametrize("enabled", [False, True])
+    def test_missing_qualified_type_in_conditional(
+        self, enabled: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        monkeypatch.setitem(globals(), "condition_enabled", enabled)
+        monkeypatch.setitem(globals(), "types_ns", ModuleType("types_ns"))
+
+        class Provider:
+            def __init__(self, value: object) -> None:
+                self.value = value
+
+        annotation = "types_ns.Missing if condition_enabled else int"
+        Provider.__init__.__annotations__["value"] = annotation
+
+        # when
+        bound = DependencyInjector().inject(Provider, (object(),), {})
+
+        # then
+        assert bound.signature.parameters["value"].annotation == (
+            annotation if enabled else int
+        )
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
