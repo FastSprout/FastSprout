@@ -173,6 +173,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a flat action's first required scalar input becomes the path key with its declared name, and its other scalar inputs remain in the query
 - **AND** action query names use kebab-case by default, with explicit FastAPI `Query` aliases taking precedence
 - **AND** fields of a schema passed through `Query()` use kebab-case by default without requiring explicit field aliases, while explicitly configured aliases remain valid
+- **AND** the schema's existing input aliases also remain accepted, OpenAPI shows the kebab-case names, and before validators receive the schema's existing input names
+- **AND** these names and validation errors remain consistent when FastAPI rebuilds overridden dependencies
 - **AND** an explicit route template keeps its declared spelling
 - **AND** generic aliases of models and collections use the request body, including nullable aliases, while scalar aliases follow scalar routing
 - **AND** nested services add name segments without inserting path keys

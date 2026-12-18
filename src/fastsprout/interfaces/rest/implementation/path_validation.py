@@ -42,6 +42,7 @@ from fastsprout.core.types.aliases import (
     resolve_type_parameters,
 )
 
+from .query_models import prepare_query_fields, prepare_query_model
 from .stream import response_resources
 
 __all__ = [
@@ -51,8 +52,8 @@ __all__ = [
     "native_registration",
     "parameter_parts",
     "prepare_parameter",
+    "prepare_route",
     "query_alias",
-    "validate_path",
 ]
 
 
@@ -207,6 +208,9 @@ def prepare_parameter(parameter: Parameter) -> Parameter:
             f"Parameter {parameter.name!r} cannot combine a dependency or field default with an Annotated FastAPI marker"
         )
     parameter = prepare_upload(prepare_query(parameter, marker), marker)
+    location = marker if marker is not None else parameter.default
+    model = resolve_type_parameters(value, generics)
+    parameter = prepare_query_model(parameter, location, model, metadata)
     annotation, visible = parameter_parts(parameter)
     if (
         isinstance(marker, Param | Depends | Body)
@@ -282,15 +286,15 @@ def has_connection(dependant: Dependant) -> bool:
     )
 
 
-def validate_path(route: BaseRoute) -> None:
+def prepare_route(route: BaseRoute) -> None:
     if not isinstance(route, APIRoute | APIWebSocketRoute):
         raise FastSproutError("REST registration did not create an API route")
     names = set(signature(route.endpoint).parameters) | dependency_paths(
         route.dependant
     )
-    if (
-        missing := route.param_convertors.keys() - names
-    ) and not has_connection(route.dependant):
+    missing = route.param_convertors.keys() - names
+    if missing and not has_connection(route.dependant):
         raise FastSproutError(
             f"REST route {route.path!r} for {route.name} has unknown parameters: {', '.join(sorted(missing))}"
         )
+    prepare_query_fields(route.dependant)

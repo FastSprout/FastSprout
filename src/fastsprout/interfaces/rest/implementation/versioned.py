@@ -21,6 +21,12 @@ from .openapi import (
     snapshot_openapi_metadata,
     versioned_openapi,
 )
+from .query_overrides import (
+    VALIDATION_ERRORS,
+    QueryOverrides,
+    query_markers,
+    validation_handlers,
+)
 from .refresh_docs import refresh_documentation
 from .request_scope import (
     ParentFallbackError,
@@ -46,12 +52,15 @@ class MissingApplicationAttributeError(FastSproutError, AttributeError):
 
 class VersionedRouter(APIRouter):
     def __init__(self, app: FastAPI, parent: FastAPI) -> None:
+        provider = parent.router.dependency_overrides_provider
         super().__init__(
             routes=app.routes,
             tags=parent.router.tags,
             route_class=parent.router.route_class,
             default=delegated_fallback(parent),
-            dependency_overrides_provider=parent.router.dependency_overrides_provider,
+            dependency_overrides_provider=QueryOverrides(provider)
+            if provider
+            else None,
             dependencies=[
                 Depends(response_resources),
                 *parent.router.dependencies,
@@ -102,9 +111,17 @@ class VersionedFastAPI(FastAPI):
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
-        await serve_mounted(
-            super().__call__, scope, receive, send, self.lifespan_state or {}
-        )
+        token = query_markers.set({})
+        try:
+            await serve_mounted(
+                super().__call__,
+                scope,
+                receive,
+                send,
+                self.lifespan_state or {},
+            )
+        finally:
+            query_markers.reset(token)
 
     def __getattr__(self, name: str) -> object:
         if (
@@ -223,10 +240,23 @@ class VersionedFastAPI(FastAPI):
         self.sync_configuration()
         self.sync_documentation()
         self.exception_handlers[ParentFallbackError] = relay_fallback_error
+        original_handlers: ExceptionHandlers = {
+            error: self.exception_handlers[error]
+            for error in VALIDATION_ERRORS
+            if error in self.exception_handlers
+        }
+        self.exception_handlers.update(
+            validation_handlers(self.exception_handlers)
+        )
         try:
             stack = super().build_middleware_stack()
         finally:
             del self.exception_handlers[ParentFallbackError]
+            for error in VALIDATION_ERRORS:
+                if error in original_handlers:
+                    self.exception_handlers[error] = original_handlers[error]
+                else:
+                    self.exception_handlers.pop(error, None)
         root = self.parent_app.middleware_stack
         # Leave inherited server errors to the parent after its user middleware.
         if (

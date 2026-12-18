@@ -38,7 +38,7 @@ from .configuration import (
 )
 from .execution import crud_endpoint
 from .handler_docs import handler_errors
-from .path_validation import native_registration, validate_path
+from .path_validation import native_registration, prepare_route
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
 from .routes import RouteSpec, endpoint, route_for
@@ -68,7 +68,7 @@ def last_api_route(app: FastAPI, previous: int) -> APIRoute:
         route := app.routes[-1], APIRoute
     ):
         raise FastSproutError("REST registration did not create an API route")
-    validate_path(route)
+    prepare_route(route)
     return route
 
 
@@ -190,7 +190,7 @@ def versioned_app(
                 raise FastSproutError(
                     "REST registration did not create an API route"
                 )
-            validate_path(app.routes[-1])
+            prepare_route(app.routes[-1])
             continue
         register_route(
             app,
