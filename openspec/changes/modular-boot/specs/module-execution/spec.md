@@ -120,6 +120,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** those actions use the selected module's settings, name and version
 - **AND** discovery does not import unreferenced files or include files outside the package directories
 - **AND** another module declaration in that package, or overlapping selected namespaces, raises a FastSprout error instead of exposing an action twice
+- **AND** an imported module object retained by its external declaring namespace does not create an ambiguity
 
 #### Scenario: Facades and actions are declared in separate files
 - **WHEN** installed package files each declare a module facade and its own interface actions

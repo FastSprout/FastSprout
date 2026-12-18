@@ -57,27 +57,46 @@ def namespace_conflict(
     sources: tuple[ModuleType, ...], selected: object, facades: frozenset[str]
 ) -> bool:
     return any(
-        source.__name__ in facades or competing_module(source, selected)
+        source.__name__ in facades
+        or competing_module(source, selected, sources[0].__name__)
         for source in sources
     )
 
 
-def competing_module(namespace: ModuleType, selected: object) -> bool:
+def competing_module(
+    namespace: ModuleType, selected: object, root: str
+) -> bool:
     missing = object()
     for value in vars(namespace).values():
         if isinstance(value, type) or value is selected:
             continue
+        facade = getattr_static(value, "facade", missing)
+        origin = getattr_static(facade, "__module__", None)
         if all(
             getattr_static(value, field, missing) is not missing
             for field in ("facade", "settings", "configure", "__help__")
-        ):
+        ) and not imported_module(value, origin, root):
             return True
+        origin = getattr_static(value, "namespace", missing)
         if all(
             getattr_static(value, field, missing) is not missing
             for field in ("namespace", "settings", "configure")
-        ):
+        ) and not imported_module(value, origin, root):
             return True
     return False
+
+
+def imported_module(value: object, origin: object, root: str) -> bool:
+    if (
+        not isinstance(origin, str)
+        or origin == root
+        or origin.startswith(f"{root}.")
+    ):
+        return False
+    owner = modules.get(origin)
+    return isinstance(owner, ModuleType) and any(
+        declaration is value for declaration in vars(owner).values()
+    )
 
 
 def owned_namespaces(
