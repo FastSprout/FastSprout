@@ -169,6 +169,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c1c Preserve cached synchronous methods and their module dependencies when declaring the whole group or decorating the method explicitly.
 - [x] 7.1c1d Preserve module settings for individually declared synchronous methods and generators with any receiver name, including cached methods and keyword receivers.
 - [ ] 7.1c2 Support Python 3.14 action-group annotations that reference a type declared later in the module. Avoid evaluating annotation expressions more than once, and reconcile error timing with the existing declaration contract.
+  Catch invalid declarations with the project's static checks before execution; do not require a separate runtime validation step for errors those checks can detect.
   Also preserve methods with a quoted local receiver type: an already supplied receiver currently fails injection when its local class name is unavailable to `get_type_hints`.
   Resolvable annotations on supplied arguments remain visible in the binding result; skip unresolved supplied types without evaluating other annotations twice or removing their resolved types.
   Distinguish an unavailable type from an exception raised by annotation code; do not suppress user-code errors.
@@ -182,6 +183,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2h Apply ordered group annotation resolution to explicitly supplied method signatures, preserving metadata errors, custom annotations on `no_type_check` functions, and REST invocation once the type is available.
 - [x] 7.1c2i Resolve conditional type annotations in group signatures without repeating earlier metadata, and preserve condition errors when the missing condition name is distinct from unavailable type names.
 - [x] 7.1c2j Preserve a missing condition name when it also appears as an unavailable type in a conditional annotation, without rejecting a type reference reached after a short-circuited condition.
+- [x] 7.1c2k Preserve genuinely deferred Python 3.14 annotations on positional `@action` functions and methods until invocation, including a result type declared later and metadata evaluated once.
 - [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.

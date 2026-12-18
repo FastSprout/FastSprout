@@ -23,6 +23,7 @@ from fastsprout.core.depends.invocation import (
     stream_dependencies,
 )
 from fastsprout.core.depends.providers import use_group_provider
+from fastsprout.core.depends.signature import first_parameter
 from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
@@ -291,7 +292,7 @@ class ActionDecorator:
     def function(self, target: object) -> Callable[..., Awaitable[object]]:
         if not inspect.iscoroutinefunction(target):
             raise ActionTypeError("@action requires an async function or class")
-        if next(iter(inspect.signature(target).parameters), None) == "self":
+        if first_parameter(target) == "self":
             return MethodAction(target, dependencies=self.dependencies)
         return FunctionAction(target, dependencies=self.dependencies)
 

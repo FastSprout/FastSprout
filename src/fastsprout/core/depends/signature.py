@@ -6,7 +6,9 @@ import dis
 import inspect
 import typing
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import AbstractContextManager
 from functools import partial
+from threading import Lock
 from types import CodeType, FunctionType
 from typing import cast, get_args, get_origin, get_type_hints
 
@@ -20,12 +22,38 @@ from .hint_shapes import (
 from .providers import partial_target
 
 __all__ = [
+    "LazySignature",
+    "first_parameter",
     "missing_condition_name",
     "missing_type_name",
     "resolve_signature_in_order",
     "signature_hints",
     "type_names",
 ]
+
+
+class LazySignature:
+    def __init__(self, function: Callable[..., object]) -> None:
+        self.function = function
+        self.lock: AbstractContextManager[object] = Lock()
+        self.value: inspect.Signature | None = None
+
+    def __call__(self) -> inspect.Signature:
+        with self.lock:
+            if self.value is None:
+                self.value = inspect.signature(self.function)
+            return self.value
+
+
+def first_parameter(function: Callable[..., object]) -> str | None:
+    if (
+        isinstance(function, FunctionType)
+        and function.__code__.co_argcount
+        and not {"__signature__", "__text_signature__", "__wrapped__"}
+        & vars(function).keys()
+    ):
+        return function.__code__.co_varnames[0]
+    return next(iter(inspect.signature(function).parameters), None)
 
 
 def annotation_expressions(annotation: str) -> Iterator[ast.Expression]:

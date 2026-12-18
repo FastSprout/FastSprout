@@ -33,6 +33,7 @@ from .method import has_invocation_receiver
 from .protocols import DependencyOwnable
 from .providers import current_provider, use_group_provider, uses_receiver
 from .scope import async_invocation_scope, stream_invocation_scope
+from .signature import LazySignature
 from .stream import prepare_stream_source
 from .stream.sync import SyncInvocationStream
 from .stream.worker import (
@@ -176,17 +177,14 @@ class InvocationBindings:
     def replace_chunk[T](
         self, replacement: Chunk[T], bound: BoundArguments
     ) -> None:
-        names = [
-            name
-            for name, value in bound.arguments.items()
-            if isinstance(value, Chunk)
-        ]
+        args = bound.arguments
+        names = [name for name, arg in args.items() if isinstance(arg, Chunk)]
         if len(names) != 1:
             raise DependencyTypeError(
                 "A Chunk result requires exactly one Chunk argument"
             )
         name = names[0]
-        bound.arguments[name] = replacement
+        args[name] = replacement
         self.arguments.arguments[name] = replacement
         self.token = uuid4()
 
@@ -197,11 +195,12 @@ def with_dependencies[**P, R](
     *,
     method: bool = False,
 ) -> Callable[P, Awaitable[R]]:
-    sig = signature(function)
-    name = next(iter(sig.parameters), "self") if method else "self"
+    get_signature = LazySignature(function)
 
     @wraps(function)
     async def call(*args: P.args, **kwargs: P.kwargs) -> R:
+        sig = get_signature()
+        name = next(iter(sig.parameters), "self") if method else "self"
         ctx = InvocationBindings(sig.bind_partial(*args, **kwargs), function)
         owner = ctx.arguments.arguments.get(name)
         ctx.receiver = owner if method else ctx.receiver
