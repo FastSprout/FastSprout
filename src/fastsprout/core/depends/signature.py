@@ -1,11 +1,13 @@
 """Resolve effective callable signature annotations."""
 
 import ast
+import copy
+import dis
 import inspect
 import typing
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from functools import partial
-from types import FunctionType
+from types import CodeType, FunctionType
 from typing import cast, get_args, get_origin, get_type_hints
 
 from .hint_shapes import (
@@ -18,11 +20,85 @@ from .hint_shapes import (
 from .providers import partial_target
 
 __all__ = [
+    "missing_condition_name",
     "missing_type_name",
     "resolve_signature_in_order",
     "signature_hints",
     "type_names",
 ]
+
+
+def annotation_expressions(annotation: str) -> Iterator[ast.Expression]:
+    expressions = [ast.parse(annotation, mode="eval")]
+    for candidate in expressions:
+        yield candidate
+        for node in ast.walk(candidate):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                try:
+                    expressions.append(ast.parse(node.value, mode="eval"))
+                except SyntaxError:
+                    continue
+
+
+def mark_conditions(
+    expression: ast.Expression, name: str, marker: str
+) -> ast.Expression:
+    marked = copy.deepcopy(expression)
+    for node in ast.walk(marked):
+        if isinstance(node, ast.IfExp):
+            for value in ast.walk(node.test):
+                if isinstance(value, ast.Name) and value.id == name:
+                    value.id = marker
+    return marked
+
+
+def condition_instruction(
+    expression: ast.Expression, name: str, code: CodeType, offset: int
+) -> bool:
+    marker = "__fastsprout_condition__"
+    while marker in code.co_names:
+        marker += "_"
+    marked = mark_conditions(expression, name, marker)
+    original = [
+        instruction
+        for instruction in dis.get_instructions(code)
+        if instruction.opname != "EXTENDED_ARG"
+    ]
+    changed = [
+        instruction
+        for instruction in dis.get_instructions(
+            compile(marked, "<string>", "eval")
+        )
+        if instruction.opname != "EXTENDED_ARG"
+    ]
+    return any(
+        instruction.offset == offset and changed[index].argval == marker
+        for index, instruction in enumerate(original)
+    )
+
+
+def missing_condition_name(
+    annotation: str | typing.ForwardRef, error: NameError
+) -> bool:
+    if isinstance(annotation, typing.ForwardRef):
+        annotation = annotation.__forward_arg__
+    trace = error.__traceback__
+    evaluated = None
+    while trace is not None:
+        if trace.tb_frame.f_code.co_filename == "<string>":
+            evaluated = trace
+        trace = trace.tb_next
+    assert evaluated is not None
+    return any(
+        condition_instruction(
+            candidate,
+            error.name or "",
+            evaluated.tb_frame.f_code,
+            evaluated.tb_lasti,
+        )
+        for candidate in annotation_expressions(annotation)
+        if compile(candidate, "<string>", "eval") == evaluated.tb_frame.f_code
+    )
 
 
 def missing_type_name(

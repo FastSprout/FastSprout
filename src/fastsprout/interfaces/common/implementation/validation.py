@@ -14,6 +14,7 @@ from fastsprout.core.depends.hint_shapes import (
 )
 from fastsprout.core.depends.marker import dependency_marker
 from fastsprout.core.depends.signature import (
+    missing_condition_name,
     missing_type_name,
     resolve_signature_in_order,
     type_names,
@@ -72,7 +73,12 @@ def ordered_group_hints(
     supplied = dict.fromkeys(declared)
     has_condition = any(
         isinstance(node, ast.IfExp)
-        for annotation in declared.values()
+        for value in declared.values()
+        for annotation in (
+            value.__forward_arg__
+            if isinstance(value, typing.ForwardRef)
+            else value,
+        )
         if isinstance(annotation, str)
         for node in ast.walk(ast.parse(annotation, mode="eval"))
     )
@@ -97,6 +103,10 @@ def ordered_group_hints(
         return (
             name is not None
             and unresolved_name_error(error)
+            and not (
+                isinstance(annotation, str | typing.ForwardRef)
+                and missing_condition_name(annotation, error)
+            )
             and without_unavailable_supplied(
                 source, {name: None}, localns, annotations={name: name}
             )
@@ -143,7 +153,7 @@ def check_annotation(
     try:
         valid = (
             None
-            if isinstance(annotation, str)
+            if isinstance(annotation, str | typing.ForwardRef)
             else schema_type(annotation, result=result)
         )
     except NameError as error:

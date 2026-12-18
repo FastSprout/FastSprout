@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from inspect import signature
-from typing import Annotated, no_type_check
+from typing import Annotated, ForwardRef, no_type_check
 
 import pytest
 
@@ -49,7 +49,7 @@ def invalid_condition() -> bool:
 
 def configured_action(
     request_annotation: str,
-    result_annotation: str,
+    result_annotation: object,
     *,
     skip_native_type_check: bool = False,
     explicit_signature: bool = True,
@@ -94,6 +94,27 @@ def test_unavailable_signature_type_does_not_repeat_metadata(
         )
 
     assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize("explicit_signature", [False, True])
+@pytest.mark.parametrize("short_circuit", [False, True])
+def test_missing_condition_in_forward_reference(
+    explicit_signature: bool, short_circuit: bool
+) -> None:
+    condition = "False and LaterSchema" if short_circuit else "LaterSchema"
+    result = f"Annotated[LaterSchema if {condition} else LaterSchema, 'a b']"
+    expectation = nullcontext() if short_circuit else pytest.raises(NameError)
+    with expectation:
+
+        @rest
+        class CatalogService:
+            calculate = action(
+                configured_action(
+                    "InputSchema",
+                    ForwardRef(result),
+                    explicit_signature=explicit_signature,
+                )
+            )
 
 
 def test_custom_signature_does_not_hide_metadata_errors() -> None:
@@ -157,6 +178,7 @@ def test_conditional_type_does_not_repeat_metadata(
     [
         ("invalid_condition()", "condition failed"),
         ("missing_condition", "missing_condition"),
+        ("LaterSchema or __fastsprout_condition__", "LaterSchema"),
     ],
 )
 @pytest.mark.parametrize("missing_branch", [False, True])
@@ -241,3 +263,35 @@ async def test_custom_signature_resolves_before_a_rest_request(
 
     assert response.status_code == 200
     assert response.json() == {"value": 3}
+
+
+@pytest.mark.parametrize("explicit_signature", [False, True])
+@pytest.mark.parametrize("short_circuit", [False, True])
+@pytest.mark.parametrize("quoted", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+def test_same_missing_name_in_condition_and_type(
+    explicit_signature: bool, short_circuit: bool, quoted: bool, nested: bool
+) -> None:
+    calls.clear()
+    condition = "False and LaterSchema" if short_circuit else "LaterSchema"
+    result = f"InputSchema if {condition} else LaterSchema"
+    result = repr(result) if quoted else result
+    result = f"list[{result}]" if nested else result
+    expectation = (
+        nullcontext()
+        if short_circuit
+        else pytest.raises(NameError, match="LaterSchema")
+    )
+    with expectation:
+
+        @rest
+        class CatalogService:
+            calculate = action(
+                configured_action(
+                    "Annotated[InputSchema, metadata()]",
+                    result,
+                    explicit_signature=explicit_signature,
+                )
+            )
+
+    assert calls == ["evaluated"]
