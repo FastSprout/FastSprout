@@ -36,7 +36,11 @@ from fastsprout.interfaces.common.implementation.callable import (
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
 from .ownership import action_sources, bind_public_member, facade_annotations
-from .package_discovery import module_facades, package_namespaces
+from .package_discovery import (
+    module_facades,
+    namespace_distribution,
+    package_namespaces,
+)
 
 __all__ = ["facade_namespace_actions", "namespace_actions"]
 
@@ -166,7 +170,7 @@ async def namespace_actions(
 
     @cache
     def major() -> int | None:
-        return module_major(namespace, None)
+        return module_major(namespace, namespace_distribution(namespace))
 
     module_name = namespace_module_name(namespace)
     return tuple(

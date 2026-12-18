@@ -207,6 +207,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] First FastAPI increment. Modular selects public actions, Boot passes the bound actions to REST, and `interfaces.common` provides declarations and signatures. Verify typed HTTP input and startup with the runnable modular example.
     A runnable REST example includes two modules in one interface and shows each action using its own module settings.
   - [x] Mount REST routes and FastAPI-generated documentation at `/api/{module}/v{major}` using the owning module name and package version. Document the behavior and verify multiple majors in one Boot run.
+  - [x] Read the installed distribution version for a facade-free namespace, including editable installs without a package index; ignore unrelated distributions and reject ambiguous ownership.
   - [x] Install Boot and Modular through the REST extra. Use Gunicorn's ASGI worker and FastAPI lifespan to activate and close modules in the worker.
   - [x] Use the shared testing extra with REST instead of a separate testing-rest extra. The installed `[rest,testing]` wheel runs the REST testing example on Python 3.12 and 3.14; `testing` includes HTTPX.
   - [x] Preserve configured OpenAPI servers and root-path insertion for versioned APIs without modifying the parent application's server list.

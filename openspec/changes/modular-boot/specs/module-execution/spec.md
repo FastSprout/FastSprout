@@ -109,6 +109,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** ambiguous ownership raises a FastSprout error
 - **AND** editable installations use their local project metadata when source files are absent from the distribution record
 
+#### Scenario: An installed module has no facade
+- **WHEN** REST starts a namespace selected without a facade
+- **THEN** the route prefix uses the version of the distribution owning its source, including editable installations
+- **AND** unrelated distributions do not determine the version
+- **AND** multiple distributions owning the same source produce a FastSprout error
+
 #### Scenario: Facades and actions are declared in separate files
 - **WHEN** installed package files each declare a module facade and its own interface actions
 - **THEN** each action belongs to the facade declared in its file

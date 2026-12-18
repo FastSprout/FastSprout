@@ -1,6 +1,10 @@
 """Find loaded Python modules owned by an installed distribution."""
 
-from importlib.metadata import Distribution
+from importlib.metadata import (
+    Distribution,
+    distributions,
+    packages_distributions,
+)
 from inspect import getattr_static
 from json import loads
 from pathlib import Path
@@ -16,7 +20,69 @@ from fastsprout.core import FastSproutError
 
 from ..protocols import Facadeable, Moduleable
 
-__all__ = ["module_facades", "package_namespaces"]
+__all__ = ["module_facades", "namespace_distribution", "package_namespaces"]
+
+
+def owns_source(candidate: Distribution, path: Path) -> bool:
+    try:
+        return any(
+            Path(str(candidate.locate_file(file))).resolve() == path
+            for file in candidate.files or ()
+        )
+    except UnicodeDecodeError:
+        return False
+
+
+def owns_editable_source(candidate: Distribution, path: Path) -> bool:
+    try:
+        root = editable_root(candidate)
+    except FastSproutError:
+        return False
+    return root is not None and path.is_relative_to(root)
+
+
+def indexed_distributions(
+    name: str, candidates: tuple[Distribution, ...]
+) -> tuple[Distribution, ...]:
+    try:
+        indexed = packages_distributions().get(name, ())
+        return tuple(
+            candidate for candidate in candidates if candidate.name in indexed
+        )
+    except UnicodeDecodeError:
+        return candidates
+
+
+def namespace_distribution(namespace: ModuleType) -> Distribution | None:
+    filename = vars(namespace).get("__file__")
+    if not isinstance(filename, str):
+        return None
+    path = Path(filename).resolve()
+    candidates = tuple(distributions())
+    spec = namespace.__spec__
+    name = (
+        spec.name
+        if namespace.__name__ == "__main__" and spec is not None
+        else namespace.__name__
+    )
+    matches = [
+        candidate
+        for candidate in indexed_distributions(
+            name.partition(".")[0], candidates
+        )
+        if owns_source(candidate, path)
+    ]
+    if not matches:
+        matches = [
+            candidate
+            for candidate in candidates
+            if owns_editable_source(candidate, path)
+        ]
+    if len(matches) > 1:
+        raise FastSproutError(
+            f"Ambiguous distribution for {namespace.__name__}"
+        )
+    return matches[0] if matches else None
 
 
 def editable_root(distribution: Distribution) -> Path | None:
