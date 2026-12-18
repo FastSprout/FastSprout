@@ -185,7 +185,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2j Preserve a missing condition name when it also appears as an unavailable type in a conditional annotation, without rejecting a type reference reached after a short-circuited condition.
 - [x] 7.1c2k Preserve genuinely deferred Python 3.14 annotations on positional `@action` functions and methods until invocation, including a result type declared later and metadata evaluated once.
 - [x] 7.1c2l Preserve genuinely deferred result annotations on zero-argument `@action` functions without evaluating their metadata before invocation.
-- [ ] 7.1c2m Check inherited public service methods statically, including Python overrides, before removing eager runtime annotation validation.
+- [x] 7.1c2m Check inherited public service methods statically, including Python overrides, before removing eager runtime annotation validation.
 - [x] 7.1c2m1 Allow the Pylint implementation to import the standard library, Astroid and Pylint while retaining the import restriction for application code.
 - [x] 7.1c2m2 Group interface decorator resolution separately from the checker so both remain within the module size limit and pass their own lint rules.
 - [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.

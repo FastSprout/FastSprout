@@ -71,6 +71,21 @@ def is_native_router(node: nodes.NodeNG) -> bool:
     )
 
 
+def needs_action(method: nodes.FunctionDef) -> bool:
+    return (
+        not method.name.startswith("_")
+        and not decorated_with_property(method)
+        and not service_decorated(method)
+    )
+
+
+def inherited_bases(node: nodes.ClassDef) -> list[nodes.ClassDef]:
+    try:
+        return node.mro()[1:]
+    except AstroidError:
+        return []
+
+
 class InterfaceOrderChecker(BaseChecker):
     name = "fastsprout-interface-order"
 
@@ -186,17 +201,33 @@ class InterfaceOrderChecker(BaseChecker):
 
     def check_methods(self, node: nodes.ClassDef) -> None:
         for method in node.mymethods():
-            if (
-                not method.name.startswith("_")
-                and not decorated_with_property(method)
-                and not service_decorated(method)
-            ):
+            if needs_action(method):
                 self.add_message(
                     "missing-action-decorator",
                     node=method,
                     line=method.fromlineno,
                     args=(method.name,),
                 )
+        self.check_inherited_methods(node)
+
+    def check_inherited_methods(self, node: nodes.ClassDef) -> None:
+        seen = set(node.locals)
+        for base in inherited_bases(node):
+            methods = [
+                method for method in base.mymethods() if method.name not in seen
+            ]
+            seen.update(base.locals)
+            if base.qname() in {"builtins.object", SERVICE_BASE, CRUD_BASE} or (
+                base.root() is node.root() and self.is_service(base)
+            ):
+                continue
+            for method in methods:
+                if needs_action(method):
+                    self.add_message(
+                        "missing-action-decorator",
+                        node=node,
+                        args=(method.name,),
+                    )
 
     def check_native_router(
         self, node: nodes.NodeNG, router: nodes.NodeNG
