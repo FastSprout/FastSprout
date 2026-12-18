@@ -8,6 +8,7 @@ from astroid.nodes import Module as AstroidModule
 from astroid.nodes import NodeNG
 
 import fastsprout.boot.lint.namespace as namespace
+import fastsprout.boot.lint.namespace_exposure as namespace_exposure
 import fastsprout.boot.lint.namespace_imports as namespace_imports
 from tests.tools.test_pylint import lint
 
@@ -267,7 +268,7 @@ def test_facade_ownership_is_followed_through_fields(
 def test_alias_traversal_stops_at_an_already_visited_expression() -> None:
     expression = extract_node("alias")
     assert isinstance(expression, NodeNG)
-    assert namespace.referenced(expression, {expression}) == set()
+    assert namespace_exposure.referenced(expression, {expression}) == set()
 
 
 def test_in_memory_module_has_no_parent_namespace() -> None:

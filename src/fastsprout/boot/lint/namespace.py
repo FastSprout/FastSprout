@@ -1,6 +1,7 @@
 """Check ownership of interface actions declared beside multiple modules."""
 
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 
 import astroid.nodes as nodes
@@ -9,14 +10,15 @@ from astroid.exceptions import AstroidError
 from astroid.manager import AstroidManager
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import decorated_with_property
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .modular_actions import interface_decorated
+from .namespace_exposure import exposed_actions
 from .namespace_imports import (
     attribute_calls,
     declared_values,
+    import_sources,
     imported_calls,
     imported_submodules,
     same_project,
@@ -167,82 +169,32 @@ def module_owners(module: nodes.Module) -> tuple[set[nodes.ClassDef], int]:
     return facades, owners
 
 
-def field_expressions(
-    statement: nodes.NodeNG,
-) -> tuple[nodes.NodeNG | None, ...]:
-    if isinstance(statement, nodes.Assign):
-        return (statement.value,)
-    if isinstance(statement, nodes.AnnAssign):
-        return (statement.annotation, statement.value)
-    if isinstance(statement, nodes.FunctionDef) and decorated_with_property(
-        statement
-    ):
-        return (statement.returns,)
-    return ()
+def interface_declarations(
+    module: nodes.Module,
+) -> Iterator[nodes.FunctionDef | nodes.ClassDef]:
+    return (
+        item
+        for item in module.body
+        if isinstance(item, nodes.FunctionDef | nodes.ClassDef)
+        and interface_decorated(item)
+    )
 
 
-def exposed_actions(facades: set[nodes.ClassDef]) -> set[nodes.NodeNG]:
-    result: set[nodes.NodeNG] = set()
-    pending = list(facades)
-    seen: set[nodes.ClassDef] = set()
-    while pending:
-        group = pending.pop()
-        if group in seen:
+def imported_declarations(
+    module: nodes.Module, facades: set[nodes.ClassDef]
+) -> Iterator[tuple[nodes.NodeNG, nodes.FunctionDef | nodes.ClassDef]]:
+    seen: set[str] = set()
+    for statement, source in import_sources(module):
+        if source.name in seen or source.name == module.name:
             continue
-        seen.add(group)
-        for item in referenced_fields(group):
-            result.add(item)
-            if isinstance(item, nodes.ClassDef) and item.root() is group.root():
-                pending.append(item)
-    return result
-
-
-def referenced_fields(group: nodes.ClassDef) -> Iterator[nodes.NodeNG]:
-    for statement in group.body:
-        for expression in field_expressions(statement):
-            if expression is not None:
-                yield from referenced(expression, set())
-
-
-def referenced(
-    expression: nodes.NodeNG, seen: set[nodes.NodeNG]
-) -> set[nodes.NodeNG]:
-    if expression in seen:
-        return set()
-    seen.add(expression)
-    result = references_in(expression, seen)
-    if isinstance(inferred := safe_infer(expression), nodes.NodeNG):
-        result.add(inferred)
-    return result
-
-
-def references_in(
-    expression: nodes.NodeNG, seen: set[nodes.NodeNG]
-) -> set[nodes.NodeNG]:
-    result: set[nodes.NodeNG] = set()
-    if isinstance(expression, nodes.Name):
-        result.update(referenced_name(expression, seen))
-    elif isinstance(expression, nodes.Call):
-        for argument in expression.args:
-            result.update(referenced(argument, seen))
-    return result
-
-
-def referenced_name(
-    name: nodes.Name, seen: set[nodes.NodeNG]
-) -> set[nodes.NodeNG]:
-    _, bindings = name.lookup(name.name)
-    result: set[nodes.NodeNG] = set()
-    for binding in bindings:
-        if isinstance(binding, nodes.ClassDef | nodes.FunctionDef):
-            result.add(binding)
-        elif isinstance(binding, nodes.AssignName) and isinstance(
-            binding.parent, nodes.Assign | nodes.AnnAssign
+        seen.add(source.name)
+        if module_owners(source)[1] or any(
+            facade.root().name == source.name for facade in facades
         ):
-            value = binding.parent.value
-            if value is not None:
-                result.update(referenced(value, seen))
-    return result
+            continue
+        yield from (
+            (statement, item) for item in interface_declarations(source)
+        )
 
 
 class NamespaceOwnershipChecker(BaseChecker):
@@ -259,14 +211,7 @@ class NamespaceOwnershipChecker(BaseChecker):
         }
 
     def visit_module(self, node: nodes.Module) -> None:
-        declarations = [
-            item
-            for item in node.body
-            if isinstance(item, nodes.FunctionDef | nodes.ClassDef)
-            and interface_decorated(item)
-        ]
-        if not declarations:
-            return
+        declarations = interface_declarations(node)
         facades, owners = module_owners(node)
         if owners < 2 and not (owners and ancestor_namespace(node)):
             return
@@ -276,10 +221,13 @@ class NamespaceOwnershipChecker(BaseChecker):
             for item in exposed
             if isinstance(item, nodes.ClassDef | nodes.FunctionDef)
         }
-        for declaration in declarations:
+        for statement, declaration in chain(
+            ((item, item) for item in declarations),
+            imported_declarations(node, facades),
+        ):
             if declaration.qname() not in exposed_names:
                 self.add_message(
                     "ambiguous-module-action",
-                    node=declaration,
+                    node=statement,
                     args=(declaration.name,),
                 )

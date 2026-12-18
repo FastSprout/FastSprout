@@ -11,6 +11,7 @@ from astroid.util import safe_infer
 __all__ = [
     "attribute_calls",
     "declared_values",
+    "import_sources",
     "imported_calls",
     "imported_submodules",
     "same_project",
@@ -101,6 +102,26 @@ def imported_submodules(module: nodes.Module) -> Iterator[nodes.Module]:
             yield from submodules_in_import(module, statement)
         elif isinstance(statement, nodes.Import):
             yield from absolute_submodules(module, statement)
+
+
+def import_sources(
+    module: nodes.Module,
+) -> Iterator[tuple[nodes.NodeNG, nodes.Module]]:
+    for statement in module.body:
+        for source in sources_in_statement(module, statement):
+            yield statement, source
+
+
+def sources_in_statement(
+    module: nodes.Module, statement: nodes.NodeNG
+) -> Iterator[nodes.Module]:
+    if isinstance(statement, nodes.ImportFrom):
+        parent = local_import(module, statement)
+        if parent is not None:
+            yield parent
+        yield from submodules_in_import(module, statement)
+    elif isinstance(statement, nodes.Import):
+        yield from absolute_submodules(module, statement)
 
 
 def absolute_submodules(
