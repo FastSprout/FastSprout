@@ -5,7 +5,6 @@ import inspect
 import sys
 import typing
 from collections.abc import Callable, Collection, Container, Mapping
-from functools import partial
 from typing import cast, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
@@ -14,12 +13,9 @@ from .hint_shapes import (
     annotated_parts,
     missing_type_member,
     optional_hint,
-    receiver_namespace,
-    signature_owner,
-    without_unavailable_supplied,
 )
 from .marker import DependsClass, dependency_marker
-from .providers import partial_target
+from .signature import signature_hints
 
 if sys.version_info >= (3, 14):
     # annotationlib is available starting with Python 3.14.
@@ -70,47 +66,6 @@ def provider_hints(
     if not inspect.isroutine(target):
         target = type(target).__call__
     return signature_hints(function, target, signature, supplied)
-
-
-def signature_hints(
-    source: Callable[..., object],
-    original: object,
-    signature: inspect.Signature,
-    supplied: Mapping[str, object] | None = None,
-) -> dict[str, object]:
-    localns = receiver_namespace(source, signature, supplied or {})
-    explicit = signature_owner(source)
-    if isinstance(original, partial):
-        original = inspect.unwrap(partial_target(original))
-    if getattr(explicit, "__signature__", None) is None:
-        filtered = without_unavailable_supplied(
-            original, supplied or {}, localns
-        )
-        if filtered is None:
-            return get_type_hints(
-                original, localns=localns, include_extras=True
-            )
-    else:
-        filtered = {
-            name: parameter.annotation
-            for name, parameter in signature.parameters.items()
-        } | {"return": signature.return_annotation}
-        available = without_unavailable_supplied(
-            original, supplied or {}, localns, annotations=filtered
-        )
-        filtered = available or filtered
-
-    def annotations() -> None:
-        """Hold the effective signature's annotations for type resolution."""
-
-    annotations.__type_params__ = getattr(original, "__type_params__", ())
-    annotations.__annotations__ = filtered
-    return get_type_hints(
-        annotations,
-        globalns=getattr(original, "__globals__", {}),
-        localns=localns,
-        include_extras=True,
-    )
 
 
 def constructor_source(

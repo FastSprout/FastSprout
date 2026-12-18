@@ -65,6 +65,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** dependency injection keeps the argument and resolves the remaining annotations once
 - **AND** an unavailable unsupplied type or an error in annotation metadata still raises
 - **AND** an explicitly supplied signature controls which annotations are resolved
+- **AND** annotations are resolved in declaration order, so an earlier annotation can make a later type available without repeated metadata evaluation
 
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`

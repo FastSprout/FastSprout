@@ -9,6 +9,7 @@ from typing import Annotated, no_type_check
 import pytest
 
 from fastsprout.core.depends import inject_depends
+from fastsprout.core.depends.annotations import signature_hints
 
 
 def broken_metadata() -> object:
@@ -162,6 +163,22 @@ def test_supplied_type_parameter_is_resolved() -> None:
         bound.signature.parameters["value"].annotation
         is provider.__type_params__[0]
     )
+
+
+def test_type_parameter_is_resolved_with_an_unavailable_supplied_type() -> None:
+    def provider[T](value: "T", other: object) -> "T":
+        return value
+
+    provider.__annotations__["other"] = "MissingType"
+    bound = inject_depends.inject(provider, (1, object()), {})
+    assert (
+        bound.signature.parameters["value"].annotation
+        is provider.__type_params__[0]
+    )
+    hints = signature_hints(
+        provider, provider, signature(provider), {"value": 1, "other": object()}
+    )
+    assert hints["return"] is provider.__type_params__[0]
 
 
 def test_supplied_none_annotation_is_resolved() -> None:

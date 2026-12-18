@@ -1,6 +1,6 @@
 from functools import partial
 from inspect import Parameter, Signature, signature
-from typing import Annotated
+from typing import Annotated, ForwardRef
 
 import pytest
 
@@ -175,3 +175,96 @@ def test_bound_receiver_does_not_override_a_global_annotation() -> None:
         SharedType().provider, (GlobalSharedType(),), {}
     )
     assert bound.signature.parameters["value"].annotation is GlobalSharedType
+
+
+def register_type() -> str:
+    return "metadata"
+
+
+def fail_alias() -> object:
+    raise NameError("alias failed")
+
+
+def remove_type() -> str:
+    return "metadata"
+
+
+@pytest.mark.parametrize("custom_signature", [False, True])
+def test_earlier_metadata_can_define_a_later_type(
+    custom_signature: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def register() -> str:
+        calls.append("evaluated")
+        monkeypatch.setitem(globals(), "LateType", int)
+        return "metadata"
+
+    monkeypatch.setitem(globals(), "register_type", register)
+
+    def provider(
+        number: "Annotated[int, register_type()]", value: object
+    ) -> int:
+        return number
+
+    if custom_signature:
+        native = signature(provider)
+        parameters = [
+            native.parameters["number"],
+            native.parameters["value"].replace(annotation="LateType"),
+        ]
+        vars(provider)["__signature__"] = native.replace(parameters=parameters)
+    else:
+        provider.__annotations__["value"] = "LateType"
+    bound = inject_depends.inject(provider, (1, object()), {})
+
+    assert bound.signature.parameters["value"].annotation is int
+    assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize("missing_name", ["LateType", "DifferentName"])
+def test_newly_defined_type_does_not_hide_its_error(
+    missing_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail() -> object:
+        raise NameError("alias failed", name=missing_name)
+
+    def register() -> str:
+        monkeypatch.setitem(globals(), "LateType", ForwardRef("fail_alias()"))
+        return "metadata"
+
+    monkeypatch.setitem(globals(), "fail_alias", fail)
+    monkeypatch.setitem(globals(), "register_type", register)
+
+    def provider(
+        number: "Annotated[int, register_type()]", value: object
+    ) -> int:
+        return number
+
+    provider.__annotations__["value"] = "LateType"
+    with pytest.raises(NameError, match="alias failed"):
+        inject_depends.inject(provider, (1, object()), {})
+
+
+def test_earlier_metadata_can_remove_a_later_supplied_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def remove() -> str:
+        calls.append("evaluated")
+        monkeypatch.delitem(globals(), "PresentType")
+        return "metadata"
+
+    monkeypatch.setitem(globals(), "PresentType", int)
+    monkeypatch.setitem(globals(), "remove_type", remove)
+
+    def provider(
+        number: "Annotated[int, remove_type()]", value: object, other: object
+    ) -> int:
+        return number
+
+    provider.__annotations__.update(value="PresentType", other="MissingType")
+    bound = inject_depends.inject(provider, (1, object(), object()), {})
+    assert bound.signature.parameters["value"].annotation == "PresentType"
+    assert calls == ["evaluated"]
