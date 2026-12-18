@@ -82,13 +82,15 @@ def test_annotation_error_is_not_retried_or_replaced() -> None:
         calls.append("evaluated")
         raise TypeError("annotation failed")
 
-    with pytest.raises(TypeError, match="annotation failed"):
+    @rest
+    class CatalogService:
+        @action
+        async def list(self, value: Annotated[int, invalid()]) -> list[int]:
+            return [value]
 
-        @rest
-        class CatalogService:
-            @action
-            async def list(self, value: Annotated[int, invalid()]) -> list[int]:
-                return [value]
+    assert calls == []
+    with pytest.raises(TypeError, match="annotation failed"):
+        inspect.signature(CatalogService.list)
 
     assert calls == ["evaluated"]
 

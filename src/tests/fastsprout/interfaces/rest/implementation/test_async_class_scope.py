@@ -43,10 +43,13 @@ def test_invalid_async_annotations_follow_python_class_scope(
     assert calls == [1]
     calls.clear()
 
-    with pytest.raises(TypeError) as declared:
-        rest(selected) if interface else declare_action(selected, Binding())
+    rest(selected) if interface else declare_action(selected, Binding())
+    assert calls == []
 
-    assert str(declared.value) == str(native.value)
+    with pytest.raises(TypeError, match="not subscriptable"):
+        inspect.signature(selected.list)
+
+    assert "not subscriptable" in str(native.value)
     assert calls == [1]
 
 

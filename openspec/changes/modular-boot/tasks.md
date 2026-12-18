@@ -193,6 +193,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2m4 Report missing result annotations on service actions in the linter, including inherited methods.
 - [x] 7.1c2m5 Remove separate REST group annotation validation at declaration and route registration; resolve annotations when mounting routes.
 - [x] 7.1c2m5a Verify errors from user-defined generic annotations retain their cause when mounting REST routes.
+- [x] Align Python 3.14 async group tests with deferred annotation resolution: declaration does not evaluate annotations, and inspecting the signature preserves the Python error without repeating metadata.
 - [x] 7.1c2m6 Resolve explicit-signature metadata once per action invocation without caching it across independent calls.
 - [x] 7.1c2m7 Remove annotation analysis that was used only by the removed declaration-time validator.
 - [x] 7.1c2m8 Defer Python 3.14 annotations for actions with only keyword or variadic parameters.
