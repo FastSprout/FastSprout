@@ -9,9 +9,6 @@ from itertools import chain
 from pathlib import Path
 from sys import modules
 from types import ModuleType
-from typing import cast
-
-from pydantic_settings import BaseSettings
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
@@ -36,9 +33,10 @@ from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
 
-from ..protocols import Facadeable, Moduleable
+from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
 from .ownership import action_sources, bind_public_member, facade_annotations
+from .package_discovery import module_facades, package_namespaces
 
 __all__ = ["facade_namespace_actions", "namespace_actions"]
 
@@ -220,24 +218,6 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
     return omit
 
 
-def module_facades(namespace: ModuleType) -> set[type[Facadeable]]:
-    facades: set[type[Facadeable]] = set()
-    missing = object()
-    for value in vars(namespace).values():
-        if not all(
-            getattr_static(value, name, missing) is not missing
-            for name in ("facade", "settings", "configure", "__help__")
-        ):
-            continue
-        candidate = cast(Moduleable[Facadeable, BaseSettings], value).facade
-        if (
-            isinstance(candidate, type)
-            and candidate.__module__ == namespace.__name__
-        ):
-            facades.add(candidate)
-    return facades
-
-
 async def facade_namespace_actions(
     facade: type[Facadeable],
     public: tuple[BoundAction, ...],
@@ -251,26 +231,33 @@ async def facade_namespace_actions(
     namespace = modules.get(facade.__module__)
     if namespace is None:
         return ()
-    facades = module_facades(namespace)
-    facades.update(
-        item for item in peers if item.__module__ == namespace.__name__
+    namespaces = package_namespaces(namespace, distribution)
+    owners = {item.__name__ for item in namespaces}
+    facades = set().union(
+        *(module_facades(item, owners) for item in namespaces)
     )
+    facades.update(item for item in peers if item.__module__ in owners)
     facades.add(facade)
     omit = facade_members(facades)
     omit.update(id(original_function(action.action)) for action in public)
     group_names = {group.name for action in public for group in action.groups}
     omit.update(
         id(value)
-        for value in vars(namespace).values()
+        for item in namespaces
+        for value in vars(item).values()
         if isinstance(value, type) and value.__name__ in group_names
     )
-    discovered = await namespace_actions(
-        namespace.__name__,
-        injector,
-        provider,
-        omit=frozenset(omit),
-        ambiguous=len(facades) > 1,
-    )
+    discovered = [
+        action
+        for item in namespaces
+        for action in await namespace_actions(
+            item.__name__,
+            injector,
+            provider,
+            omit=frozenset(omit),
+            ambiguous=len(facades) > 1,
+        )
+    ]
 
     @cache
     def major() -> int | None:

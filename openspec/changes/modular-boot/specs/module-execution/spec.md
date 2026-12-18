@@ -100,6 +100,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** startup raises a FastSprout error identifying the ambiguous action
 - **AND** the action is not silently registered for multiple modules
 
+#### Scenario: An installed module's action is defined in another file
+- **WHEN** an interface-declared action is already loaded from a Python file owned by the module's installed distribution
+- **THEN** the adapter registers it with the module's settings, independently of its public facade
+- **AND** discovery does not import unrelated files from the distribution
+- **AND** ambiguous ownership raises a FastSprout error
+
 #### Scenario: An existing action opts into REST
 - **WHEN** a public facade field holds a callable implementing a Core action contract with an explicit REST declaration
 - **THEN** REST registers the original action and preserves its signature and return type, including async iterators

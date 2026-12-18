@@ -465,6 +465,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and reject ambiguous ownership when several modules share that namespace.
   - [x] Ignore unrelated objects with dynamic attributes during discovery while recognizing module declarations that implement the protocol through properties.
   - [x] Ignore unrelated callable objects with dynamic attributes without invoking them while discovering actions.
+  - [x] Discover already loaded actions in other Python files owned by the installed distribution, share module settings, and reject ambiguous module ownership without importing unrelated package files.
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
