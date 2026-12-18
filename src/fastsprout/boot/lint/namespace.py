@@ -196,7 +196,7 @@ class NamespaceOwnershipChecker(BaseChecker):
             "E9517": (
                 "Interface declaration %r has multiple possible module owners",
                 "ambiguous-module-action",
-                "Expose the declaration through its owning module's facade or put it in a uniquely owned namespace.",
+                "Declare the action in a namespace owned by one module. Use a facade only for capabilities shared with other modules.",
             )
         }
 
