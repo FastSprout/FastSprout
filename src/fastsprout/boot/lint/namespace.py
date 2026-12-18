@@ -14,6 +14,7 @@ from .modular_actions import interface_decorated
 __all__ = ["NamespaceOwnershipChecker"]
 
 MODULE_CLASS = "fastsprout.modular.implementation.module.Module"
+NAMESPACE_METHOD = f"{MODULE_CLASS}.from_namespace"
 
 
 def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
@@ -33,6 +34,26 @@ def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
         ):
             facades.add(facade)
     return facades
+
+
+def declared_namespaces(module: nodes.Module) -> int:
+    count = 0
+    for statement in module.body:
+        if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
+            continue
+        value = statement.value
+        if not isinstance(value, nodes.Call) or not value.args:
+            continue
+        constructor = safe_infer(value.func)
+        name = value.args[0]
+        if (
+            isinstance(constructor, nodes.FunctionDef)
+            and constructor.qname() == NAMESPACE_METHOD
+            and isinstance(name, nodes.Name)
+            and name.name == "__name__"
+        ):
+            count += 1
+    return count
 
 
 def field_expressions(
@@ -128,7 +149,7 @@ class NamespaceOwnershipChecker(BaseChecker):
 
     def visit_module(self, node: nodes.Module) -> None:
         facades = declared_facades(node)
-        if len(facades) < 2:
+        if len(facades) + declared_namespaces(node) < 2:
             return
         exposed = exposed_actions(facades)
         for declaration in node.body:

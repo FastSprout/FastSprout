@@ -64,6 +64,45 @@ def test_one_module_has_an_unambiguous_action(package: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("declarations", "expected"),
+    [
+        ("catalog = Module.from_namespace(__name__)\n", []),
+        (
+            "catalog = Module.from_namespace(__name__)\n"
+            "orders = Module.from_namespace(__name__)\n",
+            [("ambiguous-module-action", 4)],
+        ),
+        (
+            "class CatalogFacade(Facade): pass\n"
+            "catalog = Module(CatalogFacade)\n"
+            "orders = Module.from_namespace(__name__)\n",
+            [("ambiguous-module-action", 4)],
+        ),
+        (
+            "catalog = Module.from_namespace('elsewhere')\n"
+            "orders = Module.from_namespace(__name__)\n",
+            [],
+        ),
+    ],
+)
+def test_namespace_module_ownership(
+    package: Path, declarations: str, expected: list[tuple[str, int]]
+) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n" + declarations
+    )
+
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action")
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
     ("declarations", "facade", "expected"),
     [
         ("@rest.query\nasync def stats() -> None: pass\n", "stats = stats", []),
