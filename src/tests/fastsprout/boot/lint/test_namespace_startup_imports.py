@@ -7,7 +7,9 @@ import pytest
 from tests.tools.test_pylint import lint
 
 
-@pytest.mark.parametrize("style", ["submodules", "members", "duplicate"])
+@pytest.mark.parametrize(
+    "style", ["submodules", "members", "duplicate", "reexport"]
+)
 @pytest.mark.parametrize("owner", ["none", "facade", "local"])
 def test_startup_imports_of_actions_and_modules(
     package: Path, monkeypatch: pytest.MonkeyPatch, style: str, owner: str
@@ -44,13 +46,23 @@ def test_startup_imports_of_actions_and_modules(
     )
     imports = (
         "from . import catalog, orders, actions\n"
-        if style != "members"
+        if style not in {"members", "reexport"}
         else "from .catalog import module as catalog\n"
         "from .orders import module as orders\n"
         "from .actions import stats\n"
     )
     if style == "duplicate":
         imports += "from . import actions, start\n"
+    if style == "reexport":
+        (package / "bundle.py").write_text(
+            "from .actions import stats as quote\n"
+        )
+        (package / "bridge.py").write_text(
+            "from .bundle import quote as stats\n"
+        )
+        imports = imports.replace(
+            ".actions import stats", ".bridge import stats"
+        )
     source = package / "start.py"
     source.write_text(imports)
 
@@ -58,7 +70,35 @@ def test_startup_imports_of_actions_and_modules(
     messages = lint(source, "--disable=all", "--enable=ambiguous-module-action")
 
     # then
-    line = 3 if style == "members" else 1
+    line = 3 if style in {"members", "reexport"} else 1
     assert messages == (
         [("ambiguous-module-action", line)] if owner == "none" else []
     )
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_unresolvable_reexport_does_not_raise_an_ownership_error(
+    package: Path, monkeypatch: pytest.MonkeyPatch, external: bool
+) -> None:
+    # given
+    monkeypatch.syspath_prepend(str(package.parent))
+    (package / "bundle.py").write_text(
+        "from foreign_package import stats\n"
+        if external
+        else "from .bridge import stats\n"
+    )
+    (package / "bridge.py").write_text("from .bundle import stats\n")
+    source = package / "start.py"
+    source.write_text(
+        "from fastsprout.modular import Facade, Module\n"
+        "from .bundle import stats\n"
+        "class A(Facade): pass\n"
+        "class B(Facade): pass\n"
+        "a, b = Module(A), Module(B)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=ambiguous-module-action")
+
+    # then
+    assert messages == []

@@ -119,9 +119,42 @@ def sources_in_statement(
         parent = local_import(module, statement)
         if parent is not None:
             yield parent
+            for name, _ in statement.names:
+                yield from reexport_origins(parent, name)
         yield from submodules_in_import(module, statement)
     elif isinstance(statement, nodes.Import):
         yield from absolute_submodules(module, statement)
+
+
+def reexport_origins(module: nodes.Module, name: str) -> Iterator[nodes.Module]:
+    seen: set[tuple[nodes.Module, str]] = set()
+    while (module, name) not in seen:
+        seen.add((module, name))
+        origin = imported_origin(module, name)
+        if origin is None:
+            return
+        module, name = origin
+        yield module
+
+
+def imported_origin(
+    module: nodes.Module, name: str
+) -> tuple[nodes.Module, str] | None:
+    binding = next(reversed(module.locals.get(name, ())), None)
+    if not isinstance(binding, nodes.ImportFrom):
+        return None
+    imported = local_import(module, binding)
+    if imported is None:
+        return None
+    original = next(
+        (
+            source
+            for source, alias in binding.names
+            if (alias or source) == name
+        ),
+        name,
+    )
+    return imported, original
 
 
 def absolute_submodules(
