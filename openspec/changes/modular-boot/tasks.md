@@ -493,6 +493,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Diagnose statically ambiguous interface declarations in Pylint when multiple modules share their Python file, while respecting explicit facade exports.
   - [x] Leave ambiguous interface declarations unregistered at runtime instead of raising an ownership error; report statically detectable cases through the linter.
   - [x] Diagnose ambiguous interface declarations shared by facade-free modules in the same Python file.
+  - [x] Recognize the current namespace by its explicit Python import name as well as `__name__`.
   - [x] Diagnose a conflicting module inside a parent namespace package before startup.
   - [ ] Extend the ownership linter to declarations spread across Python files.
   - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.

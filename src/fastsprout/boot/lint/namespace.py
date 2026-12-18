@@ -52,8 +52,10 @@ def declared_namespaces(module: nodes.Module) -> int:
         if (
             isinstance(constructor, nodes.FunctionDef)
             and constructor.qname() == NAMESPACE_METHOD
-            and isinstance(name, nodes.Name)
-            and name.name == "__name__"
+            and (
+                (isinstance(name, nodes.Name) and name.name == "__name__")
+                or (isinstance(name, nodes.Const) and name.value == module.name)
+            )
         ):
             count += 1
     return count

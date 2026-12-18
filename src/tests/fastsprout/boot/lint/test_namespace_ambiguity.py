@@ -84,6 +84,11 @@ def test_one_module_has_an_unambiguous_action(package: Path) -> None:
             "orders = Module.from_namespace(__name__)\n",
             [],
         ),
+        (
+            "catalog = Module.from_namespace('PACKAGE.catalog')\n"
+            "orders = Module.from_namespace(__name__)\n",
+            [("ambiguous-module-action", 4)],
+        ),
     ],
 )
 def test_namespace_module_ownership(
@@ -94,7 +99,8 @@ def test_namespace_module_ownership(
         "from fastsprout.interfaces.rest import rest\n"
         "from fastsprout.modular import Facade, Module\n"
         "@rest.query\n"
-        "async def stats() -> None: pass\n" + declarations
+        "async def stats() -> None: pass\n"
+        + declarations.replace("PACKAGE", package.name)
     )
 
     assert (
