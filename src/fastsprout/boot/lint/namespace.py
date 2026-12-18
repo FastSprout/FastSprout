@@ -43,6 +43,25 @@ def declared_calls(module: nodes.Module) -> Iterator[nodes.Call]:
         value = statement.value
         if isinstance(value, nodes.Call):
             yield value
+        elif (
+            isinstance(statement, nodes.Assign)
+            and len(statement.targets) == 1
+            and isinstance(statement.targets[0], nodes.Tuple | nodes.List)
+            and isinstance(value, nodes.Tuple | nodes.List)
+            and len(statement.targets[0].elts) == len(value.elts)
+        ):
+            assignments = {
+                target.name: item
+                for target, item in zip(
+                    statement.targets[0].elts, value.elts, strict=True
+                )
+                if isinstance(target, nodes.AssignName)
+            }
+            yield from (
+                call
+                for call in assignments.values()
+                if isinstance(call, nodes.Call)
+            )
 
 
 def call_facade(call: nodes.Call) -> nodes.ClassDef | None:
@@ -81,12 +100,7 @@ def custom_facade(call: nodes.Call) -> nodes.ClassDef | None:
 
 def declared_namespaces(module: nodes.Module) -> int:
     count = 0
-    for statement in module.body:
-        if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
-            continue
-        value = statement.value
-        if not isinstance(value, nodes.Call):
-            continue
+    for value in declared_calls(module):
         constructor = safe_infer(value.func)
         name = call_argument(value, "namespace")
         if (
