@@ -49,11 +49,21 @@ def unresolved_name_error(error: NameError) -> bool:
 
 
 def ordered_group_hints(
-    source: types.FunctionType, localns: Mapping[str, object]
+    source: types.FunctionType,
+    localns: Mapping[str, object],
+    signature: inspect.Signature | None = None,
 ) -> dict[str, object] | None:
-    if getattr(source, "__no_type_check__", False):
+    if signature is None and getattr(source, "__no_type_check__", False):
         return None
-    declared = source.__annotations__
+    declared = (
+        source.__annotations__
+        if signature is None
+        else {
+            name: parameter.annotation
+            for name, parameter in signature.parameters.items()
+        }
+        | {"return": signature.return_annotation}
+    )
     namespace = source.__globals__ | dict(localns)
     names = set().union(
         *(type_names(annotation, namespace) for annotation in declared.values())
@@ -185,10 +195,8 @@ def validate_group(  # noqa: C901
             if isinstance(value, type | typing.TypeAliasType)
         }
         try:
-            ordered = (
-                ordered_group_hints(source, localns)
-                if not custom_signature
-                else None
+            ordered = ordered_group_hints(
+                source, localns, signature if custom_signature else None
             )
         except (AttributeError, SyntaxError, TypeError) as error:
             raise FastSproutError(
@@ -196,10 +204,10 @@ def validate_group(  # noqa: C901
             ) from error
         try:
             hints = (
-                signature_hints(declared, source, signature)
-                if custom_signature
-                else ordered
+                ordered
                 if ordered is not None
+                else signature_hints(declared, source, signature)
+                if custom_signature
                 else typing.get_type_hints(
                     source, localns=localns, include_extras=True
                 )
