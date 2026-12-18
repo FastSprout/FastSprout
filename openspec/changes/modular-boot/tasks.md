@@ -155,7 +155,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.0e Separate REST exception-handler examples from their documentation tests within the module-size limit.
   The moved packages pass Ruff, Pylint, BasedPyright and all 14 import-linter contracts. The later full non-integration run passed 4,581 tests with 100% statement coverage; two known cases remained expected failures.
 
-- [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
+- [x] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
 - [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
 - [x] 7.1b Read shared wrapped action metadata once while preserving repeated explicit declarations, including repeated use of the same binding object.
 - [x] 7.1b1 Count each explicit Common declaration once across the source and bound callable, even when the callable was captured before a later declaration. Preserve two declarations of the same binding object.
