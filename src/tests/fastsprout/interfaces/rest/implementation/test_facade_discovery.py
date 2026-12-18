@@ -127,6 +127,39 @@ async def test_empty_facade_still_exposes_its_module_actions(
         assert (await client.get("/api/catalog/v0/status")).json() == 1
 
 
+async def test_discovery_ignores_unrelated_dynamic_attributes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "dynamic_example.py").write_text(
+        dedent("""
+            from fastsprout.interfaces.rest import rest
+            from fastsprout.modular import Facade, Module
+
+            class Unrelated:
+                def __getattr__(self, name):
+                    raise RuntimeError(f"unexpected lookup: {name}")
+
+            unrelated = Unrelated()
+
+            @rest.get("/status")
+            async def status() -> int:
+                return 1
+
+            class CatalogFacade(Facade): ...
+            catalog = Module(CatalogFacade)
+        """),
+        encoding="utf-8",
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    example = load_example(monkeypatch, tmp_path / "dynamic_example.py")
+    api = Rest()
+    api.include(example.catalog)
+    async with TestRest(api.asgi(Boot(api))) as client:
+        assert (await client.get("/api/catalog/v0/status")).json() == 1
+
+
 async def test_facade_from_an_unloaded_python_module_still_activates() -> None:
     facade = type("OrphanFacade", (Facade,), {"__module__": "missing_module"})
     api = Rest()
@@ -196,7 +229,19 @@ async def test_facade_module_rejects_an_ambiguous_action(
             class CatalogFacade(Facade): ...
             class OrdersFacade(Facade): ...
             catalog = Module(CatalogFacade)
-            orders = Module(OrdersFacade)
+
+            class CustomModule:
+                settings = None
+                configure = None
+
+                @property
+                def facade(self):
+                    return OrdersFacade
+
+                def __help__(self):
+                    return "Orders"
+
+            orders = CustomModule()
         """),
         encoding="utf-8",
     )

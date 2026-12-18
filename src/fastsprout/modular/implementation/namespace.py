@@ -4,11 +4,14 @@ from collections.abc import Callable, Iterator, Mapping
 from functools import cache
 from importlib import import_module
 from importlib.metadata import Distribution
-from inspect import get_annotations, isasyncgenfunction
+from inspect import get_annotations, getattr_static, isasyncgenfunction
 from itertools import chain
 from pathlib import Path
 from sys import modules
 from types import ModuleType
+from typing import cast
+
+from pydantic_settings import BaseSettings
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
@@ -32,7 +35,7 @@ from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
 
-from ..protocols import Facadeable
+from ..protocols import Facadeable, Moduleable
 from .exposure import action_bindings, actions, is_declared_action, module_major
 from .ownership import action_sources, bind_public_member, facade_annotations
 
@@ -83,7 +86,7 @@ async def namespace_group(
 def namespace_member(
     member: object, name: str, owner: ModuleType, omit: frozenset[int]
 ) -> type | BoundAction | None:
-    if id(member) in omit:
+    if id(member) in omit or not callable(member):
         return None
     if isinstance(member, type):
         if member.__module__ == name and getattr(
@@ -199,6 +202,24 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
     return omit
 
 
+def module_facades(namespace: ModuleType) -> set[type[Facadeable]]:
+    facades: set[type[Facadeable]] = set()
+    missing = object()
+    for value in vars(namespace).values():
+        if not all(
+            getattr_static(value, name, missing) is not missing
+            for name in ("facade", "settings", "configure", "__help__")
+        ):
+            continue
+        candidate = cast(Moduleable[Facadeable, BaseSettings], value).facade
+        if (
+            isinstance(candidate, type)
+            and candidate.__module__ == namespace.__name__
+        ):
+            facades.add(candidate)
+    return facades
+
+
 async def facade_namespace_actions(
     facade: type[Facadeable],
     public: tuple[BoundAction, ...],
@@ -212,12 +233,7 @@ async def facade_namespace_actions(
     namespace = modules.get(facade.__module__)
     if namespace is None:
         return ()
-    facades = {
-        candidate
-        for value in vars(namespace).values()
-        if isinstance((candidate := getattr(value, "facade", None)), type)
-        and candidate.__module__ == namespace.__name__
-    }
+    facades = module_facades(namespace)
     facades.update(
         item for item in peers if item.__module__ == namespace.__name__
     )
