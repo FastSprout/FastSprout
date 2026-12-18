@@ -178,6 +178,7 @@ async def test_inherited_static_async_generator_does_not_change_parent() -> (
     original = vars(BaseCatalog)["values"]
 
     @rest
+    # pylint: disable-next=missing-action-decorator
     class CatalogService(BaseCatalog):
         pass
 

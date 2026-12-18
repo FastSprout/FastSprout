@@ -191,6 +191,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2m2 Group interface decorator resolution separately from the checker so both remain within the module size limit and pass their own lint rules.
 - [x] 7.1c2m3 Verify mypy and Pyright report invalid decorated service action inputs, results and multiple payloads, while accepting injected dependencies.
 - [x] 7.1c2m4 Report missing result annotations on service actions in the linter, including inherited methods.
+- [x] Keep undecorated inherited methods only in explicit compatibility-test fixtures while retaining the linter rule for application code.
 - [x] 7.1c2m5 Remove separate REST group annotation validation at declaration and route registration; resolve annotations when mounting routes.
 - [x] 7.1c2m5a Verify errors from user-defined generic annotations retain their cause when mounting REST routes.
 - [x] Align Python 3.14 async group tests with deferred annotation resolution: declaration does not evaluate annotations, and inspecting the signature preserves the Python error without repeating metadata.
