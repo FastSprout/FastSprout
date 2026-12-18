@@ -244,6 +244,8 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
                     self.function, instance
                 )
                 bound_action = FunctionAction(bound)
+                # The bound method already resolves its dependencies.
+                bound_action.function = bound
                 bound_action.bound_owner = instance
                 self.bindings[key] = bound_action
             return bound_action

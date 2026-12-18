@@ -77,6 +77,12 @@ async def test_custom_signature_resolves_before_a_rest_request(
         response = await client.post(
             "/api/public/v0/catalog", json={"value": 3}
         )
+        assert calls == ["evaluated", "evaluated"]
+        repeated = await client.post(
+            "/api/public/v0/catalog", json={"value": 4}
+        )
 
     assert response.status_code == 200
     assert response.json() == {"value": 3}
+    assert repeated.json() == {"value": 4}
+    assert calls == ["evaluated", "evaluated", "evaluated"]
