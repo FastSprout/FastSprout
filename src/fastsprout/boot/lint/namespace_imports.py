@@ -5,9 +5,50 @@ from pathlib import Path
 
 import astroid.nodes as nodes
 from astroid.exceptions import AstroidError
+from astroid.manager import AstroidManager
 from astroid.util import safe_infer
 
-__all__ = ["attribute_calls", "imported_calls", "same_project"]
+__all__ = [
+    "attribute_calls",
+    "declared_values",
+    "imported_calls",
+    "imported_submodules",
+    "same_project",
+]
+
+
+def declared_values(module: nodes.Module) -> tuple[nodes.NodeNG, ...]:
+    bindings: dict[str, nodes.NodeNG] = {}
+    for statement in module.body:
+        if isinstance(statement, nodes.AnnAssign):
+            pairs = ((statement.target, statement.value),)
+        elif isinstance(statement, nodes.Assign):
+            value = statement.value
+            if (
+                len(statement.targets) == 1
+                and isinstance(statement.targets[0], nodes.Tuple | nodes.List)
+                and isinstance(value, nodes.Tuple | nodes.List)
+                and len(statement.targets[0].elts) == len(value.elts)
+            ):
+                pairs = zip(statement.targets[0].elts, value.elts, strict=True)
+            else:
+                pairs = ((target, value) for target in statement.targets)
+        else:
+            continue
+        bindings.update(
+            [
+                (
+                    target.name,
+                    bindings.get(value.name, value)
+                    if isinstance(value, nodes.Name)
+                    else value,
+                )
+                for target, value in pairs
+                if isinstance(target, nodes.AssignName)
+                and isinstance(value, nodes.NodeNG)
+            ]
+        )
+    return tuple(bindings.values())
 
 
 def attribute_calls(
@@ -52,6 +93,55 @@ def imported_calls(module: nodes.Module) -> Iterator[nodes.Call]:
             imported := local_import(module, statement)
         ):
             yield from imported_bindings(imported, statement.names, seen)
+
+
+def imported_submodules(module: nodes.Module) -> Iterator[nodes.Module]:
+    for statement in module.body:
+        if isinstance(statement, nodes.ImportFrom):
+            yield from submodules_in_import(module, statement)
+
+
+def submodules_in_import(
+    module: nodes.Module, statement: nodes.ImportFrom
+) -> Iterator[nodes.Module]:
+    imported = local_import(module, statement)
+    if imported is None or not imported.package:
+        return
+    for name, _ in statement.names:
+        child_name = submodule_name(imported, name)
+        if child_name is None:
+            continue
+        child = resolve_submodule(imported, child_name)
+        if child is not None and same_project(module, child):
+            yield child
+
+
+def submodule_name(package: nodes.Module, name: str) -> str | None:
+    if name == "*":
+        return None
+    bindings = package.locals.get(name, ())
+    if not bindings:
+        return name
+    binding = bindings[-1]
+    if isinstance(binding, nodes.ImportFrom) and (
+        binding.level == 1 and not binding.modname
+    ):
+        return next(
+            (
+                original
+                for original, alias in binding.names
+                if (alias or original) == name
+            ),
+            None,
+        )
+    return None
+
+
+def resolve_submodule(package: nodes.Module, name: str) -> nodes.Module | None:
+    try:
+        return AstroidManager().ast_from_module_name(f"{package.name}.{name}")
+    except AstroidError:
+        return None
 
 
 def local_import(

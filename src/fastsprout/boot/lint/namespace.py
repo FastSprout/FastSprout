@@ -14,7 +14,13 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .modular_actions import interface_decorated
-from .namespace_imports import attribute_calls, imported_calls, same_project
+from .namespace_imports import (
+    attribute_calls,
+    declared_values,
+    imported_calls,
+    imported_submodules,
+    same_project,
+)
 
 __all__ = ["NamespaceOwnershipChecker"]
 
@@ -23,6 +29,15 @@ NAMESPACE_METHOD = f"{MODULE_CLASS}.from_namespace"
 
 
 def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
+    return nested_facades(module, set())
+
+
+def nested_facades(
+    module: nodes.Module, seen: set[nodes.Module]
+) -> set[nodes.ClassDef]:
+    if module in seen:
+        return set()
+    seen.add(module)
     facades = {
         facade
         for call in declared_calls(module)
@@ -33,46 +48,21 @@ def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
             facade := call_facade(call), nodes.ClassDef
         ) and same_project(module, facade.root()):
             facades.add(facade)
+    for imported in imported_submodules(module):
+        facades.update(
+            facade
+            for facade in nested_facades(imported, seen)
+            if same_project(module, facade.root())
+        )
     return facades
 
 
 def declared_calls(module: nodes.Module) -> Iterator[nodes.Call]:
-    bindings: dict[str, nodes.NodeNG] = {}
-    for statement in module.body:
-        if isinstance(statement, nodes.AnnAssign):
-            pairs = ((statement.target, statement.value),)
-        elif isinstance(statement, nodes.Assign):
-            value = statement.value
-            if (
-                len(statement.targets) == 1
-                and isinstance(statement.targets[0], nodes.Tuple | nodes.List)
-                and isinstance(value, nodes.Tuple | nodes.List)
-                and len(statement.targets[0].elts) == len(value.elts)
-            ):
-                pairs = zip(statement.targets[0].elts, value.elts, strict=True)
-            else:
-                pairs = ((target, value) for target in statement.targets)
-        else:
-            continue
-        bindings.update(
-            [
-                (
-                    target.name,
-                    bindings.get(value.name, value)
-                    if isinstance(value, nodes.Name)
-                    else value,
-                )
-                for target, value in pairs
-                if isinstance(target, nodes.AssignName)
-                and isinstance(value, nodes.NodeNG)
-            ]
-        )
-    calls = [
-        value for value in bindings.values() if isinstance(value, nodes.Call)
-    ]
+    values = declared_values(module)
+    calls = [value for value in values if isinstance(value, nodes.Call)]
     calls.extend(
         call
-        for value in bindings.values()
+        for value in values
         for call in attribute_calls(module, value)
         if isinstance(facade := call_facade(call), nodes.ClassDef)
         and same_project(module, facade.root())
