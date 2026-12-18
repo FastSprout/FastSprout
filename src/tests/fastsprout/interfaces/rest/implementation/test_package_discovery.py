@@ -24,6 +24,12 @@ def load_fixture(name: str) -> ModuleType:
     return importlib.import_module(name)  # pylint: disable=lazy-import
 
 
+def clear_package(package: str) -> None:
+    for name in tuple(sys.modules):
+        if name == package or name.startswith(f"{package}."):
+            sys.modules.pop(name, None)
+
+
 @pytest.mark.parametrize(
     "metadata", [None, "null", '{"dir_info": {"editable": false}}']
 )
@@ -85,6 +91,84 @@ def test_editable_namespace_without_entry_point(
         facade,
         actions,
     }
+
+
+@pytest.mark.parametrize("shared_declaration", [False, True])
+@pytest.mark.parametrize("reexport", [False, True])
+async def test_facades_in_separate_files_keep_their_own_actions(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    shared_declaration: bool,
+    reexport: bool,
+) -> None:
+    package = tmp_path / "separate_owners"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (tmp_path / "external_owners.py").write_text(
+        "from fastsprout.modular import Facade\n"
+        "class CatalogFacade(Facade): ...\n"
+    )
+    for name in ("catalog", "orders"):
+        facade = (
+            "from external_owners import CatalogFacade"
+            if reexport and name == "catalog"
+            else f"class {name.title()}Facade(Facade): ..."
+        )
+        (package / f"{name}.py").write_text(
+            dedent(f"""
+                from fastsprout.core import BaseSchema
+                from fastsprout.interfaces.rest import rest
+                from fastsprout.modular import Facade, Module
+
+                class ResultSchema(BaseSchema):
+                    owner: str
+
+                @rest.get("/{name}")
+                async def {name}() -> ResultSchema:
+                    return ResultSchema(owner="{name}")
+
+                {facade}
+                module = Module({name.title()}Facade)
+            """)
+        )
+    if shared_declaration:
+        with (package / "catalog.py").open("a") as source:
+            source.write(
+                "\nfrom .orders import OrdersFacade\norders = Module(OrdersFacade)\n"
+            )
+    info = tmp_path / "separate_owners-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: separate-owners\nVersion: 1.0\n"
+    )
+    (info / "entry_points.txt").write_text(
+        "[fastsprout.modules]\ncatalog = separate_owners.catalog:CatalogFacade\n"
+        "[fastsprout.implementations]\ncatalog = separate_owners.catalog:module\n"
+    )
+    (info / "RECORD").write_text(
+        "separate_owners/__init__.py,,\n"
+        "separate_owners/catalog.py,,\nseparate_owners/orders.py,,\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        catalog = load_fixture("separate_owners.catalog").module
+        load_fixture("separate_owners.orders")
+        api = Rest()
+        api.include(catalog)
+        if shared_declaration:
+            app = api.asgi(Boot(api))
+            with pytest.raises(FastSproutError, match=r"ambiguous.*catalog"):
+                async with app.router.lifespan_context(app):
+                    pass
+            return
+        async with TestRest(api.asgi(Boot(api))) as client:
+            own = await client.get("/api/separate-owners/v1/catalog")
+            other = await client.get("/api/separate-owners/v1/orders")
+        assert own.json() == {"owner": "catalog"}
+        assert other.status_code == 404
+    finally:
+        clear_package("separate_owners")
+        sys.modules.pop("external_owners", None)
 
 
 @pytest.mark.parametrize(
@@ -213,8 +297,4 @@ async def test_installed_module_discovers_loaded_package_actions(
                 pass
     finally:
         sys.modules.pop("external_facade", None)
-        for name in tuple(sys.modules):
-            if name == "inventory_example" or name.startswith(
-                "inventory_example."
-            ):
-                sys.modules.pop(name, None)
+        clear_package("inventory_example")

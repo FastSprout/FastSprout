@@ -109,6 +109,11 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** ambiguous ownership raises a FastSprout error
 - **AND** editable installations use their local project metadata when source files are absent from the distribution record
 
+#### Scenario: Facades and actions are declared in separate files
+- **WHEN** installed package files each declare a module facade and its own interface actions
+- **THEN** each action belongs to the facade declared in its file
+- **AND** including one module does not publish the other module's actions
+
 #### Scenario: An existing action opts into REST
 - **WHEN** a public facade field holds a callable implementing a Core action contract with an explicit REST declaration
 - **THEN** REST registers the original action and preserves its signature and return type, including async iterators

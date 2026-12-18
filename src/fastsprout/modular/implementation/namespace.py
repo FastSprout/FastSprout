@@ -218,6 +218,23 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
     return omit
 
 
+def owned_namespaces(
+    declarations: dict[ModuleType, set[type[Facadeable]]],
+    facades: set[type[Facadeable]],
+    facade: type[Facadeable],
+) -> Iterator[tuple[ModuleType, bool]]:
+    for namespace, declared in declarations.items():
+        local = {
+            candidate
+            for candidate in facades
+            if candidate.__module__ == namespace.__name__
+        }
+        local.update(declared)
+        candidates = local or facades
+        if facade in candidates:
+            yield namespace, len(candidates) > 1
+
+
 async def facade_namespace_actions(
     facade: type[Facadeable],
     public: tuple[BoundAction, ...],
@@ -233,9 +250,11 @@ async def facade_namespace_actions(
         return ()
     namespaces = package_namespaces(namespace, distribution, facade)
     owners = {item.__name__ for item in namespaces}
-    facades = set().union(
-        *(module_facades(item, owners) for item in namespaces)
-    )
+    declarations = {
+        item: module_facades(item, owners | {facade.__module__})
+        for item in namespaces
+    }
+    facades = set().union(*declarations.values())
     facades.update(item for item in peers if item.__module__ in owners)
     facades.add(facade)
     omit = facade_members(facades)
@@ -249,13 +268,13 @@ async def facade_namespace_actions(
     )
     discovered = [
         action
-        for item in namespaces
+        for item, ambiguous in owned_namespaces(declarations, facades, facade)
         for action in await namespace_actions(
             item.__name__,
             injector,
             provider,
             omit=frozenset(omit),
-            ambiguous=len(facades) > 1,
+            ambiguous=ambiguous,
         )
     ]
 
