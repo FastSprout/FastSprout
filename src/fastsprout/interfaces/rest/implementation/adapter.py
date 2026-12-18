@@ -40,13 +40,18 @@ class Rest(ModuleSelection):
     """Expose actions and API docs under `/api/{module}/v{major}` by default."""
 
     def __init__(
-        self, *, prefix: str = "/api", serve: Serveable | None = None
+        self,
+        *,
+        prefix: str = "/api",
+        serve: Serveable | None = None,
+        configure: Callable[[FastAPI], None] | None = None,
     ) -> None:
         super().__init__()
         if prefix and not prefix.startswith("/"):
             raise FastSproutError(f"REST prefix must start with /: {prefix!r}")
         self.prefix: str = prefix.rstrip("/")
         self.serve_application = serve
+        self.configure = configure
         self.error_handlers: dict[
             type[Exception], Callable[[Request, Exception], Awaitable[Response]]
         ] = {}
@@ -71,6 +76,8 @@ class Rest(ModuleSelection):
         return register
 
     def configure_app(self, app: RootFastAPI) -> RootFastAPI:
+        if self.configure is not None:
+            self.configure(app)
         for error, handler in self.error_handlers.items():
             app.add_exception_handler(error, handler)
         return app

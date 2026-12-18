@@ -1,6 +1,7 @@
 """FastSprout's boot command line interface."""
 
 import asyncio
+import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -12,7 +13,7 @@ from packaging.utils import canonicalize_name
 from fastsprout.core import FastSproutError, ValidationError
 
 from .scaffold import Layer, ModuleDependency, generate_module
-from .startup import StartupSettings, select_mode
+from .startup import StartupSettings, current_startup, select_mode
 
 __all__ = ["boot", "new"]
 
@@ -46,12 +47,21 @@ def run(
         options["application"] = application
     if mode is not None:
         options["mode"] = mode
+    search_path = str(Path.cwd())
+    sys.path.insert(0, search_path)
     try:
-        settings = StartupSettings(**options)
-        selected = select_mode(settings)
-    except (FastSproutError, ValidationError) as error:
-        raise CommandArgumentError(str(error)) from error
-    asyncio.run(selected.run())
+        try:
+            settings = StartupSettings(**options)
+            selected = select_mode(settings)
+        except (FastSproutError, ValidationError) as error:
+            raise CommandArgumentError(str(error)) from error
+        token = current_startup.set(settings)
+        try:
+            asyncio.run(selected.run())
+        finally:
+            current_startup.reset(token)
+    finally:
+        sys.path.remove(search_path)
 
 
 @boot_commands.command()

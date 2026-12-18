@@ -11,6 +11,7 @@ __all__ = [
     "APIRouter",
     "BackgroundTasks",
     "CORSMiddleware",
+    "FastAPI",
     "Form",
     "HTTPAuthorizationCredentials",
     "HTTPBearer",
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from fastapi import (
         APIRouter,
         BackgroundTasks,
+        FastAPI,
         Form,
         Header,
         Query,
@@ -65,6 +67,7 @@ else:
             (
                 "APIRouter",
                 "BackgroundTasks",
+                "FastAPI",
                 "Form",
                 "Header",
                 "Query",

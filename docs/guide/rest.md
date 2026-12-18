@@ -9,12 +9,54 @@ pip install 'fastsprout[rest]'
 
 Put `@rest` on a service to expose its actions, or decorate an individual
 action. For actions defined in the current Python module, use
-`api.include(Module.from_namespace(__name__))` and export
-`app = api.asgi(Boot(api))`.
+`api.include(Module.from_namespace(__name__))`. Start the configured REST mode
+with Boot or export `app = api.asgi(Boot(api))` for an ASGI server.
 Gunicorn starts a FastAPI lifespan in each worker. Boot opens the selected
 modules at startup and closes them at shutdown. REST receives only the bound
 actions and their metadata. The [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
 shows how to run the same app with Gunicorn.
+
+## Run with Boot and Gunicorn
+
+Save this declaration as `server.py` in a project with a `[project]` version
+in `pyproject.toml`.
+
+```python
+from fastsprout.boot.server import RestBoot
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.modular import Module
+
+
+class GreetingSchema(BaseSchema):
+    message: str
+
+
+@rest.query
+async def greeting() -> GreetingSchema:
+    return GreetingSchema(message="Hello, FastSprout!")
+
+
+api = Rest()
+api.include(Module.from_namespace(__name__))
+modes = {"rest": RestBoot(api)}
+```
+
+Start the selected mode from the project directory.
+
+```bash
+fastsprout boot run --application server:modes --mode rest
+```
+
+`FASTSPROUT_REST_BIND` sets the listening address and defaults to
+`127.0.0.1:8000`. `FASTSPROUT_REST_WORKERS` sets the number of workers and
+defaults to one. Each worker opens and closes its own modules. Module settings
+remain on the module declaration.
+
+To add native routes or configure the FastAPI lifespan, pass a callback to
+`Rest(configure=...)`. The callback receives the application in each worker.
+For work that must run once before workers start, pass a synchronous callback
+to `RestBoot(api, before_start=...)`.
 
 ## Run an example
 

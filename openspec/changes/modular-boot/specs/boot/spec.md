@@ -286,6 +286,12 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **WHEN** the application exports a mapping of execution mode names to configured `Boot` instances
 - **THEN** the CLI selects the import path and mode from options or the `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE` environment variables
 
+#### Scenario: Configure the REST server
+- **WHEN** a mode contains `RestBoot(api)`
+- **THEN** the CLI starts Gunicorn using `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` or explicitly supplied server settings
+- **AND** an optional `before_start` callback runs once before Gunicorn starts
+- **AND** `Rest(configure=...)` can configure native routes and application lifespan in each worker
+
 #### Scenario: Business code receives only module settings
 - **WHEN** Boot loads settings for an execution mode and activates a module
 - **THEN** the module's business code receives its own settings through the module's dependencies

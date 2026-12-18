@@ -1,5 +1,6 @@
 """Load a project's named Boot configurations for the command line."""
 
+from contextvars import ContextVar
 from importlib import import_module
 from typing import ClassVar
 
@@ -9,7 +10,7 @@ from fastsprout.core import FastSproutError
 
 from .implementation import Boot
 
-__all__ = ["StartupSettings", "select_mode"]
+__all__ = ["StartupSettings", "current_startup", "select_mode"]
 
 
 class StartupSettings(BaseSettings):
@@ -21,6 +22,11 @@ class StartupSettings(BaseSettings):
 
     application: str
     mode: str
+
+
+current_startup: ContextVar[StartupSettings | None] = ContextVar(
+    "fastsprout_boot_startup", default=None
+)
 
 
 def load_application(application: str) -> object:

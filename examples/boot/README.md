@@ -125,4 +125,15 @@ The options can also be supplied through `FASTSPROUT_BOOT_APPLICATION` and
 
 ## Serve a module over HTTP
 
-See the [REST examples](../interfaces/rest/README.md) for running a module with Gunicorn.
+Run [rest.py](rest.py) with Boot and Gunicorn from the repository root:
+
+```bash
+uv run --extra rest fastsprout boot run --application examples.boot.rest:modes --mode rest
+```
+
+Set `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` to configure the
+server. `Rest(configure=...)` configures the native FastAPI application in
+each worker. `RestBoot(api, before_start=...)` runs an optional synchronous
+callback once before Gunicorn starts its workers.
+
+See the [REST examples](../interfaces/rest/README.md) for request and response examples.
