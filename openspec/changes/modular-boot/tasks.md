@@ -499,6 +499,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recognize module ownership when facade and namespace are passed by keyword.
   - [x] Guide users toward module-owned namespaces without requiring facade exports for private actions.
   - [x] Align the module execution specification with compile-time ownership diagnostics.
+  - [x] Diagnose an unowned action file when its package initializer declares multiple facade modules, while respecting local owners, explicit exports and separate project boundaries.
   - [ ] Extend the ownership linter to declarations spread across Python files.
   - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.
   - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and avoid assigning unowned actions when several modules share that namespace.

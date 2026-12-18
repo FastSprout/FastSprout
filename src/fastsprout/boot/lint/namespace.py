@@ -90,9 +90,11 @@ def declared_namespaces(module: nodes.Module) -> int:
     return count
 
 
-def ancestor_namespace(module: nodes.Module) -> bool:
+def ancestor_modules(
+    module: nodes.Module, *, stop_at_project: bool = False
+) -> Iterator[nodes.Module]:
     if not isinstance(module.file, str):
-        return False
+        return
     path = Path(module.file)
     directory = (
         path.parent.parent if path.name == "__init__.py" else path.parent
@@ -102,11 +104,36 @@ def ancestor_namespace(module: nodes.Module) -> bool:
         try:
             parent = manager.ast_from_file(str(initializer), source=True)
         except AstroidError:
-            return False
-        if declared_namespaces(parent):
-            return True
+            return
+        yield parent
+        if stop_at_project and (directory / "pyproject.toml").is_file():
+            return
         directory = directory.parent
-    return False
+
+
+def ancestor_namespace(module: nodes.Module) -> bool:
+    return any(
+        declared_namespaces(parent) for parent in ancestor_modules(module)
+    )
+
+
+def ancestor_facades(module: nodes.Module) -> set[nodes.ClassDef]:
+    return set().union(
+        *(
+            declared_facades(parent)
+            for parent in ancestor_modules(module, stop_at_project=True)
+        )
+    )
+
+
+def module_owners(module: nodes.Module) -> tuple[set[nodes.ClassDef], int]:
+    facades = declared_facades(module)
+    owners = len(facades) + declared_namespaces(module)
+    if owners == 0:
+        facades = ancestor_facades(module)
+        local = {item for item in facades if item.root().name == module.name}
+        owners = len(local or facades)
+    return facades, owners
 
 
 def field_expressions(
@@ -201,17 +228,25 @@ class NamespaceOwnershipChecker(BaseChecker):
         }
 
     def visit_module(self, node: nodes.Module) -> None:
-        facades = declared_facades(node)
-        owners = len(facades) + declared_namespaces(node)
+        declarations = [
+            item
+            for item in node.body
+            if isinstance(item, nodes.FunctionDef | nodes.ClassDef)
+            and interface_decorated(item)
+        ]
+        if not declarations:
+            return
+        facades, owners = module_owners(node)
         if owners < 2 and not (owners and ancestor_namespace(node)):
             return
         exposed = exposed_actions(facades)
-        for declaration in node.body:
-            if (
-                isinstance(declaration, nodes.FunctionDef | nodes.ClassDef)
-                and declaration not in exposed
-                and interface_decorated(declaration)
-            ):
+        exposed_names = {
+            item.qname()
+            for item in exposed
+            if isinstance(item, nodes.ClassDef | nodes.FunctionDef)
+        }
+        for declaration in declarations:
+            if declaration.qname() not in exposed_names:
                 self.add_message(
                     "ambiguous-module-action",
                     node=declaration,

@@ -64,6 +64,16 @@ def test_one_module_has_an_unambiguous_action(package: Path) -> None:
     )
 
 
+def test_file_without_interface_declarations_has_no_ownership_error(
+    package: Path,
+) -> None:
+    source = package / "catalog.py"
+    source.write_text("class Catalog: pass\n")
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action") == []
+    )
+
+
 @pytest.mark.parametrize(
     ("declarations", "expected"),
     [
