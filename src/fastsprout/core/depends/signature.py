@@ -17,43 +17,65 @@ from .hint_shapes import (
 )
 from .providers import partial_target
 
-__all__ = ["missing_type_name", "resolve_signature_in_order", "signature_hints"]
+__all__ = [
+    "missing_type_name",
+    "resolve_signature_in_order",
+    "signature_hints",
+    "type_names",
+]
 
 
 def missing_type_name(
     annotation: object, namespace: dict[str, object], name: str
 ) -> bool:
+    return name in type_names(annotation, namespace)
+
+
+def type_names(annotation: object, namespace: dict[str, object]) -> set[str]:
     if isinstance(annotation, typing.ForwardRef):
         if annotation.__forward_module__ is not None:
-            return False
+            return set()
         annotation = annotation.__forward_arg__
     if isinstance(annotation, str):
         expression = ast.parse(annotation, mode="eval").body
-        return expression_has_type_name(expression, namespace, name)
+        return expression_type_names(expression, namespace)
     origin = get_origin(annotation)
     if origin is typing.Literal:
-        return False
+        return set()
     args = get_args(annotation)
-    return any(
-        missing_type_name(part, namespace, name)
-        for part in (args[:1] if origin is typing.Annotated else args)
+    return set().union(
+        *(
+            type_names(part, namespace)
+            for part in (args[:1] if origin is typing.Annotated else args)
+        )
     )
 
 
-def expression_has_type_name(
-    expression: ast.expr, namespace: dict[str, object], name: str
-) -> bool:
+def expression_type_names(
+    expression: ast.expr, namespace: dict[str, object]
+) -> set[str]:
     match expression:
         case ast.Name(id=identifier):
-            return identifier == name
+            return {identifier}
         case ast.Constant(value=str(source)):
-            return missing_type_name(source, namespace, name)
-        case ast.Attribute(value=owner) | ast.Subscript(value=owner):
-            if expression_has_type_name(owner, namespace, name):
-                return True
-    return any(
-        expression_has_type_name(part, namespace, name)
-        for part in type_arguments(expression, namespace)
+            return type_names(source, namespace)
+        case (
+            ast.Attribute(value=owner)
+            | ast.Subscript(value=owner)
+            | ast.Starred(value=owner)
+        ):
+            names = expression_type_names(owner, namespace)
+        case ast.List(elts=items) | ast.Tuple(elts=items):
+            return set().union(
+                *(expression_type_names(item, namespace) for item in items)
+            )
+        case _:
+            names = set()
+    return names.union(
+        *(
+            expression_type_names(part, namespace)
+            for part in type_arguments(expression, namespace)
+        )
     )
 
 

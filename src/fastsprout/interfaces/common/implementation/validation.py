@@ -15,6 +15,7 @@ from fastsprout.core.depends.marker import dependency_marker
 from fastsprout.core.depends.signature import (
     missing_type_name,
     resolve_signature_in_order,
+    type_names,
 )
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError
@@ -28,16 +29,45 @@ from .method_annotations import group_members
 __all__ = ["validate_group"]
 
 
+def unresolved_name_error(error: NameError) -> bool:
+    trace = error.__traceback__
+    evaluated = False
+    while trace is not None:
+        frame = trace.tb_frame
+        if (
+            frame.f_code.co_filename == "<string>"
+            and frame.f_code.co_name == "<module>"
+        ):
+            evaluated = True
+        elif evaluated and frame.f_globals.get("__name__") not in {
+            "typing",
+            "annotationlib",
+        }:
+            return False
+        trace = trace.tb_next
+    return evaluated
+
+
 def ordered_group_hints(
     source: types.FunctionType, localns: Mapping[str, object]
 ) -> dict[str, object] | None:
+    if getattr(source, "__no_type_check__", False):
+        return None
     declared = source.__annotations__
-    supplied = {
-        name: None
-        for name, annotation in declared.items()
-        if isinstance(annotation, str)
-    }
-    if without_unavailable_supplied(source, supplied, localns) is None:
+    namespace = source.__globals__ | dict(localns)
+    names = set().union(
+        *(type_names(annotation, namespace) for annotation in declared.values())
+    )
+    supplied = dict.fromkeys(declared)
+    if (
+        without_unavailable_supplied(
+            source,
+            dict.fromkeys(names),
+            localns,
+            annotations={name: name for name in names},
+        )
+        is None
+    ):
         return None
 
     def annotations() -> None:
@@ -49,6 +79,7 @@ def ordered_group_hints(
         name = error.name
         return (
             name is not None
+            and unresolved_name_error(error)
             and without_unavailable_supplied(
                 source, {name: None}, localns, annotations={name: name}
             )

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from contextlib import nullcontext
+from inspect import signature
+from typing import TYPE_CHECKING, Annotated, no_type_check
 
 import pytest
 
@@ -63,12 +65,117 @@ def test_unresolved_later_type_does_not_repeat_metadata() -> None:
     assert calls == ["evaluated"]
 
 
-def test_unresolved_nested_type_remains_declarable() -> None:
+def test_unresolved_nested_type_does_not_repeat_metadata() -> None:
+    calls.clear()
+
     @rest
     class CatalogService:
         @action
-        async def calculate(self, request: InputSchema) -> list[LaterSchema]:
+        async def calculate(
+            self, request: Annotated[InputSchema, metadata()]
+        ) -> list[LaterSchema]:
             raise NotImplementedError
+
+    assert calls == ["evaluated"]
+
+
+def test_nested_type_can_be_introduced_by_earlier_metadata() -> None:
+    calls.clear()
+    try:
+        with pytest.raises(FastSproutError, match="requires a Schema result"):
+
+            @rest
+            class CatalogService:
+                @action
+                async def calculate(
+                    self, request: Annotated[InputSchema, define_later_type()]
+                ) -> list[LaterSchema]:
+                    raise NotImplementedError
+    finally:
+        globals().pop("LaterSchema", None)
+
+    assert calls == ["evaluated"]
+
+
+def test_nested_type_does_not_hide_metadata_name_error() -> None:
+    calls.clear()
+
+    with pytest.raises(NameError, match="metadata failed"):
+
+        @rest
+        class CatalogService:
+            @action
+            async def calculate(
+                self, request: Annotated[InputSchema, invalid_metadata()]
+            ) -> list[LaterSchema]:
+                raise NotImplementedError
+
+    assert calls == ["evaluated"]
+
+
+def test_no_type_check_does_not_evaluate_metadata() -> None:
+    calls.clear()
+
+    @rest
+    class CatalogService:
+        @action
+        @no_type_check
+        async def calculate(
+            self, request: Annotated[InputSchema, metadata()]
+        ) -> list[LaterSchema]:
+            raise NotImplementedError
+
+    assert calls == []
+
+
+def test_no_type_check_allows_unparseable_string_annotations() -> None:
+    @no_type_check
+    async def native_calculate(self: object) -> object:
+        raise NotImplementedError
+
+    native_calculate.__annotations__["return"] = "not valid!"
+
+    @rest
+    class CatalogService:
+        calculate = action(native_calculate)
+
+
+@pytest.mark.parametrize("invalid_metadata", [False, True])
+def test_custom_signature_with_unavailable_type(
+    invalid_metadata: bool,
+) -> None:
+    calls.clear()
+
+    async def native_calculate(
+        self: object, request: InputSchema
+    ) -> InputSchema:
+        return request
+
+    original = signature(native_calculate)
+    request = original.parameters["request"]
+    if invalid_metadata:
+        request = request.replace(annotation="LaterSchema")
+    vars(native_calculate)["__signature__"] = original.replace(
+        parameters=[original.parameters["self"], request],
+        return_annotation=(
+            "Annotated[InputSchema, invalid_metadata_type()]"
+            if invalid_metadata
+            else "LaterSchema"
+        ),
+    )
+
+    expectation = (
+        pytest.raises(FastSproutError, match="metadata failed")
+        if invalid_metadata
+        else nullcontext()
+    )
+    with expectation:
+
+        @rest
+        class CatalogService:
+            calculate = action(native_calculate)
+
+    assert calls == (["evaluated"] if invalid_metadata else [])
 
 
 def test_nested_type_before_another_unresolved_type_remains_declarable() -> (
