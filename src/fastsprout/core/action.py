@@ -50,9 +50,7 @@ class MethodActionable[Owner, **P, R](Protocol):
     def __code__(self) -> CodeType: ...
 
     @classmethod
-    def __call__(
-        cls, self: Owner, /, *args: P.args, **kwargs: P.kwargs
-    ) -> R: ...
+    def __call__(cls, self: Owner, *args: P.args, **kwargs: P.kwargs) -> R: ...
 
 
 class StaticActionOwnable(Protocol):

@@ -261,7 +261,7 @@ class ActionDecorator:
     @overload
     def __call__[Owner, I: Schema, R: Schema | Iterable[Schema] | None](
         self,
-        target: MethodActionable[Owner, [I], Coroutine[object, object, R]],
+        target: FunctionActionable[[Owner, I], Coroutine[object, object, R]],
         *,
         dependencies: Sequence[DependsClass] = (),
     ) -> MethodAction[Owner, [I], R]: ...
