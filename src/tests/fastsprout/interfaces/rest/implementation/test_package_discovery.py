@@ -157,9 +157,9 @@ async def test_facades_in_separate_files_keep_their_own_actions(
         api.include(catalog)
         if shared_declaration:
             app = api.asgi(Boot(api))
-            with pytest.raises(FastSproutError, match=r"ambiguous.*catalog"):
-                async with app.router.lifespan_context(app):
-                    pass
+            async with TestRest(app) as client:
+                response = await client.get("/api/separate-owners/v1/catalog")
+            assert response.status_code == 404
             return
         async with TestRest(api.asgi(Boot(api))) as client:
             own = await client.get("/api/separate-owners/v1/catalog")
@@ -292,9 +292,9 @@ async def test_installed_module_discovers_loaded_package_actions(
 
         load_fixture("inventory_example.orders")
         app = api.asgi(Boot(api))
-        with pytest.raises(FastSproutError, match=r"ambiguous.*stock"):
-            async with app.router.lifespan_context(app):
-                pass
+        async with TestRest(app) as client:
+            response = await client.get("/api/inventory-example/v1/stock")
+        assert response.status_code == 404
     finally:
         sys.modules.pop("external_facade", None)
         clear_package("inventory_example")

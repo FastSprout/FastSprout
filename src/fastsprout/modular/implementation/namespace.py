@@ -133,8 +133,7 @@ async def bind_namespace_member(
     ambiguous: bool,
 ) -> Iterator[BoundAction]:
     if ambiguous:
-        label = member.__qualname__ if isinstance(member, type) else member.name
-        raise FastSproutError(f"ambiguous module owner for {label}")
+        return iter(())
     if isinstance(member, type):
         return await namespace_group(member, injector, provider)
     return iter((member,))

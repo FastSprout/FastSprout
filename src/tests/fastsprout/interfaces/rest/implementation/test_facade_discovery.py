@@ -10,7 +10,6 @@ from types import ModuleType
 import pytest
 
 from fastsprout.boot import Boot
-from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
 from fastsprout.interfaces.rest import Rest
 from fastsprout.modular import Facade, Module
@@ -221,7 +220,7 @@ async def test_adapters_share_private_services_and_one_activation(
 
 
 @pytest.mark.parametrize("custom_module", [False, True])
-async def test_facade_module_rejects_an_ambiguous_action(
+async def test_facade_module_does_not_register_an_ambiguous_action(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, custom_module: bool
 ) -> None:
     (tmp_path / "ambiguous_example.py").write_text(
@@ -256,9 +255,9 @@ async def test_facade_module_rejects_an_ambiguous_action(
     api.include(example.catalog)
     app = api.asgi(Boot(api))
 
-    with pytest.raises(FastSproutError, match=r"ambiguous.*stats"):
-        async with app.router.lifespan_context(app):
-            pass
+    async with TestRest(app) as client:
+        response = await client.get("/api/catalog/v0/stats")
+    assert response.status_code == 404
 
 
 async def test_facade_module_does_not_expose_another_modules_action(

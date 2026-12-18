@@ -491,17 +491,18 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - [ ] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
   - [x] Diagnose statically ambiguous interface declarations in Pylint when multiple modules share their Python file, while respecting explicit facade exports.
-  - [ ] Leave ambiguous interface declarations unregistered at runtime instead of raising an ownership error; report statically detectable cases through the linter.
+  - [x] Leave ambiguous interface declarations unregistered at runtime instead of raising an ownership error; report statically detectable cases through the linter.
+  - [ ] Extend the ownership linter to facade-free namespace modules and declarations spread across Python files.
   - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.
-  - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and reject ambiguous ownership when several modules share that namespace.
-  - [ ] Detect an unowned interface action when two `Module` declarations share its Python file, including when only one is selected for startup, without a runtime ownership error.
+  - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and avoid assigning unowned actions when several modules share that namespace.
+  - [x] Detect an unowned interface action when two `Module` declarations share its Python file, including when only one is selected for startup, without a runtime ownership error.
   - [x] Ignore unrelated objects with dynamic attributes during discovery while recognizing module declarations that implement the protocol through properties.
   - [x] Ignore unrelated callable objects with dynamic attributes without invoking them while discovering actions.
-  - [x] Discover already loaded actions in other Python files owned by the installed distribution, share module settings, and reject ambiguous module ownership without importing unrelated package files.
+  - [x] Discover already loaded actions in other Python files owned by the installed distribution, share module settings, and avoid assigning ambiguous actions without importing unrelated package files.
   - [x] Discover loaded actions from editable installations using pip's local project metadata and the existing module entry point, including re-exported facades; report malformed metadata as a framework error.
   - [x] Associate actions with the facade declared in the same Python file when another facade belongs to a different file, without publishing the other module's actions.
-  - [x] Discover already loaded actions in a facade-free package's own submodules, keeping its settings and version while rejecting overlapping module declarations.
-  - [x] Ignore external module objects imported into the package when their declaring namespace retains the same object; still reject new local declarations of an external facade.
+  - [x] Discover already loaded actions in a facade-free package's own submodules, keeping its settings and version while avoiding ambiguous assignments.
+  - [x] Ignore external module objects imported into the package when their declaring namespace retains the same object; do not assign actions across competing local declarations.
   - [x] Recognize an external package's module declaration when its facade lives in a separate submodule.
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.

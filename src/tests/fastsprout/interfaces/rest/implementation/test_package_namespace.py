@@ -108,7 +108,7 @@ async def test_package_actions_use_module_settings_and_prefix(
         "module = Module.from_namespace(__name__)\n",
     ],
 )
-async def test_package_rejects_an_independent_child_module(
+async def test_package_does_not_expose_an_independent_child_module(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, declaration: str
 ) -> None:
     catalog_package(tmp_path, declaration)
@@ -117,9 +117,9 @@ async def test_package_rejects_an_independent_child_module(
     api.include(Module.from_namespace("catalog_namespace"))
     app = api.asgi(Boot(api))
 
-    with pytest.raises(FastSproutError, match="ambiguous module owner"):
-        async with app.router.lifespan_context(app):
-            pass
+    async with TestRest(app) as client:
+        response = await client.get("/api/catalog-namespace/v3/items")
+    assert response.status_code == 404
 
 
 async def test_package_rejects_overlapping_selected_namespaces(
@@ -139,7 +139,7 @@ async def test_package_rejects_overlapping_selected_namespaces(
             pass
 
 
-async def test_package_rejects_a_selected_facade_from_its_action_file(
+async def test_package_does_not_expose_a_selected_facades_action_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     catalog_package(
@@ -156,9 +156,9 @@ async def test_package_rejects_a_selected_facade_from_its_action_file(
     )
     app = api.asgi(Boot(api))
 
-    with pytest.raises(FastSproutError, match="ambiguous module owner"):
-        async with app.router.lifespan_context(app):
-            pass
+    async with TestRest(app) as client:
+        response = await client.get("/api/catalog-namespace/v3/items")
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize("namespace", [False, True])
@@ -188,7 +188,7 @@ async def test_package_allows_an_imported_module(
     assert response.json() == {"quantity": 1}
 
 
-async def test_package_rejects_a_locally_declared_external_facade(
+async def test_package_does_not_expose_a_locally_declared_external_facade(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     catalog_package(tmp_path)
@@ -208,9 +208,9 @@ async def test_package_rejects_a_locally_declared_external_facade(
     api.include(Module.from_namespace("catalog_namespace"))
     app = api.asgi(Boot(api))
 
-    with pytest.raises(FastSproutError, match="ambiguous module owner"):
-        async with app.router.lifespan_context(app):
-            pass
+    async with TestRest(app) as client:
+        response = await client.get("/api/catalog-namespace/v3/items")
+    assert response.status_code == 404
 
 
 async def test_package_allows_an_imported_module_with_a_separate_facade(
@@ -241,7 +241,7 @@ async def test_package_allows_an_imported_module_with_a_separate_facade(
     assert response.json() == {"quantity": 1}
 
 
-async def test_parent_reexport_does_not_hide_a_local_module(
+async def test_parent_reexport_does_not_expose_a_local_module(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     catalog_package(
@@ -262,9 +262,9 @@ async def test_parent_reexport_does_not_hide_a_local_module(
     api.include(Module.from_namespace("catalog_namespace.actions"))
     app = api.asgi(Boot(api))
 
-    with pytest.raises(FastSproutError, match="ambiguous module owner"):
-        async with app.router.lifespan_context(app):
-            pass
+    async with TestRest(app) as client:
+        response = await client.get("/api/catalog-namespace-actions/v3/items")
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
@@ -286,9 +286,9 @@ async def test_package_recognizes_its_own_declaration(
     app = api.asgi(Boot(api))
 
     if duplicate:
-        with pytest.raises(FastSproutError, match="ambiguous module owner"):
-            async with app.router.lifespan_context(app):
-                pass
+        async with TestRest(app) as client:
+            response = await client.get("/api/catalog-namespace/v3/items")
+        assert response.status_code == 404
         return
     async with TestRest(app) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
