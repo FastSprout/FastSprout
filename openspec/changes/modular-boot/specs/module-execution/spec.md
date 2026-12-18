@@ -44,6 +44,8 @@ Interface declarations SHALL support function actions, classes decorated with `@
 #### Scenario: A group annotation uses Python class scope
 - **WHEN** a deferred method annotation resolves a name in its class
 - **THEN** interface declaration preserves Python's resolution and its errors
+- **AND** an async method assigned from another class keeps its original class scope
+- **AND** annotation metadata is not evaluated again when the action is invoked or exposed through REST
 
 #### Scenario: A group uses another receiver name
 - **WHEN** a group method uses a receiver name other than `self`

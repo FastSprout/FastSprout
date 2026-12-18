@@ -179,7 +179,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c3c Preserve receiver binding for an explicit FunctionAction assigned after class creation.
 - [x] 7.1c3d Type-check a single-schema action method with any receiver name in mypy and Pyright, including REST declarations, without changing standalone action typing.
 - [x] 7.1c4 Preserve the receiver of assigned synchronous group methods and generators when Python 3.14 prepares deferred annotations, including receivers not named `self`. Verify direct invocation and REST with module settings.
-- [ ] 7.1c5 Handle async group methods whose deferred annotations resolve a name to the method itself, including methods assigned from another class. Reconcile this with Python's class-scope name resolution without repeating annotation side effects.
+- [x] 7.1c5 Handle async group methods whose deferred annotations resolve a name to the method itself, including methods assigned from another class. Reconcile this with Python's class-scope name resolution without repeating annotation side effects.
   Python 3.14 class-scope name resolution remains authoritative: an invalid annotation raises the same error as ordinary Python instead of changing its scope.
 - [x] 7.1d Resolve explicitly provided dependencies added by decorators around async stream actions, including inherited group methods, while retaining forwarding order, the public signature and distinct interface bindings.
 - [x] 7.1e Preserve explicit repeated interface bindings when a wrapped action gains declarations after its wrapper is created.
