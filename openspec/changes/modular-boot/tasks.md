@@ -469,6 +469,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 13. Unified startup, project settings and documentation — planned
 
 - [ ] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
+  - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.
   - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and reject ambiguous ownership when several modules share that namespace.
   - [x] Ignore unrelated objects with dynamic attributes during discovery while recognizing module declarations that implement the protocol through properties.
   - [x] Ignore unrelated callable objects with dynamic attributes without invoking them while discovering actions.

@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static
-from types import MemberDescriptorType
+from types import MemberDescriptorType, ModuleType
 
 from fastsprout.actions.action import Action, FunctionAction
 from fastsprout.actions.action.function_action import (
@@ -45,7 +45,58 @@ __all__ = [
     "is_native_group",
     "is_public_capability",
     "is_typed_property",
+    "namespace_conflict",
 ]
+
+
+def namespace_conflict(
+    sources: tuple[ModuleType, ...], selected: object, facades: frozenset[str]
+) -> bool:
+    return any(
+        source.__name__ in facades
+        or competing_module(source, selected, sources[0].__name__)
+        for source in sources
+    )
+
+
+def competing_module(
+    namespace: ModuleType, selected: object, root: str
+) -> bool:
+    missing = object()
+    for value in vars(namespace).values():
+        if isinstance(value, type) or value is selected:
+            continue
+        facade = getattr_static(value, "facade", missing)
+        origin = getattr_static(facade, "__module__", None)
+        if all(
+            getattr_static(value, field, missing) is not missing
+            for field in ("facade", "settings", "configure", "__help__")
+        ) and not imported_module(value, origin, root):
+            return True
+        origin = getattr_static(value, "namespace", missing)
+        if all(
+            getattr_static(value, field, missing) is not missing
+            for field in ("namespace", "settings", "configure")
+        ) and not imported_module(value, origin, root):
+            return True
+    return False
+
+
+def imported_module(value: object, origin: object, root: str) -> bool:
+    if (
+        not isinstance(origin, str)
+        or origin == root
+        or origin.startswith(f"{root}.")
+    ):
+        return False
+    while origin and not root.startswith(f"{origin}."):
+        owner = sys.modules.get(origin)
+        if isinstance(owner, ModuleType) and any(
+            declaration is value for declaration in vars(owner).values()
+        ):
+            return True
+        origin = origin.rpartition(".")[0]
+    return False
 
 
 def facade_annotations(

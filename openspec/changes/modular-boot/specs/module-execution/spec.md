@@ -123,6 +123,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** the route prefix uses the version of the distribution owning its source, including editable installations
 - **AND** unrelated distributions do not determine the version
 - **AND** multiple distributions owning the same source produce a FastSprout error
+- **AND** a Python namespace package without `__init__.py` uses its project or distribution version
+- **AND** multiple project or distribution owners of that namespace produce a FastSprout error
 
 #### Scenario: A facade-free package has loaded action files
 - **WHEN** a selected package has interface actions in already loaded submodules within its package directories

@@ -20,9 +20,9 @@ from pydantic_settings import BaseSettings
 from fastsprout.core import FastSproutError
 
 from ..protocols import Facadeable, Moduleable
+from .ownership import namespace_conflict
 
 __all__ = [
-    "competing_module",
     "loaded_children",
     "module_facades",
     "namespace_conflict",
@@ -51,56 +51,6 @@ def loaded_children(namespace: ModuleType) -> tuple[ModuleType, ...]:
         ):
             children.append(candidate)
     return tuple(sorted(children, key=lambda child: child.__name__))
-
-
-def namespace_conflict(
-    sources: tuple[ModuleType, ...], selected: object, facades: frozenset[str]
-) -> bool:
-    return any(
-        source.__name__ in facades
-        or competing_module(source, selected, sources[0].__name__)
-        for source in sources
-    )
-
-
-def competing_module(
-    namespace: ModuleType, selected: object, root: str
-) -> bool:
-    missing = object()
-    for value in vars(namespace).values():
-        if isinstance(value, type) or value is selected:
-            continue
-        facade = getattr_static(value, "facade", missing)
-        origin = getattr_static(facade, "__module__", None)
-        if all(
-            getattr_static(value, field, missing) is not missing
-            for field in ("facade", "settings", "configure", "__help__")
-        ) and not imported_module(value, origin, root):
-            return True
-        origin = getattr_static(value, "namespace", missing)
-        if all(
-            getattr_static(value, field, missing) is not missing
-            for field in ("namespace", "settings", "configure")
-        ) and not imported_module(value, origin, root):
-            return True
-    return False
-
-
-def imported_module(value: object, origin: object, root: str) -> bool:
-    if (
-        not isinstance(origin, str)
-        or origin == root
-        or origin.startswith(f"{root}.")
-    ):
-        return False
-    while origin and not root.startswith(f"{origin}."):
-        owner = modules.get(origin)
-        if isinstance(owner, ModuleType) and any(
-            declaration is value for declaration in vars(owner).values()
-        ):
-            return True
-        origin = origin.rpartition(".")[0]
-    return False
 
 
 def owned_namespaces(
@@ -153,7 +103,7 @@ def indexed_distributions(
 def namespace_distribution(namespace: ModuleType) -> Distribution | None:
     filename = vars(namespace).get("__file__")
     if not isinstance(filename, str):
-        return None
+        return namespace_package_distribution(namespace)
     path = Path(filename).resolve()
     candidates = tuple(distributions())
     spec = namespace.__spec__
@@ -180,6 +130,45 @@ def namespace_distribution(namespace: ModuleType) -> Distribution | None:
             f"Ambiguous distribution for {namespace.__name__}"
         )
     return matches[0] if matches else None
+
+
+def namespace_package_distribution(
+    namespace: ModuleType,
+) -> Distribution | None:
+    paths = vars(namespace).get("__path__")
+    if not isinstance(paths, Iterable):
+        return None
+    roots = tuple(
+        Path(path).resolve() for path in paths if isinstance(path, str)
+    )
+    matches = [
+        candidate
+        for candidate in distributions()
+        if owns_namespace(candidate, roots)
+    ]
+    if len(matches) > 1 or (
+        matches
+        and len(roots) > 1
+        and not all(owns_namespace(matches[0], (root,)) for root in roots)
+    ):
+        raise FastSproutError(
+            f"Ambiguous distribution for {namespace.__name__}"
+        )
+    return matches[0] if matches else None
+
+
+def owns_namespace(candidate: Distribution, roots: tuple[Path, ...]) -> bool:
+    try:
+        return any(
+            Path(str(candidate.locate_file(file)))
+            .resolve()
+            .is_relative_to(root)
+            for file in candidate.files or ()
+            for root in roots
+            if root.name in file.parts
+        ) or any(owns_editable_source(candidate, root) for root in roots)
+    except UnicodeDecodeError:
+        return False
 
 
 def editable_root(distribution: Distribution) -> Path | None:
