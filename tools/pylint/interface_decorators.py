@@ -1,7 +1,8 @@
 """Resolve FastSprout interface decorator names and aliases."""
 
 import astroid.nodes as nodes
-from astroid.exceptions import TooManyLevelsError
+from astroid.exceptions import AstroidError, TooManyLevelsError
+from pylint.checkers.utils import decorated_with_property
 
 from fastsprout.interfaces.rest.rules import REST_MODES
 
@@ -9,7 +10,10 @@ __all__ = [
     "RANK",
     "ROUTER_PATHS",
     "decorator_path",
+    "inherited_bases",
     "interface_name",
+    "missing_action_return",
+    "needs_action",
     "rest_mode",
     "service_decorated",
 ]
@@ -143,4 +147,31 @@ def service_decorated(node: nodes.ClassDef | nodes.FunctionDef) -> bool:
     return node.decorators is not None and any(
         service_decorator(*decorator_path(decorator))
         for decorator in node.decorators.nodes
+    )
+
+
+def needs_action(method: nodes.FunctionDef) -> bool:
+    return (
+        not method.name.startswith("_")
+        and not decorated_with_property(method)
+        and not service_decorated(method)
+    )
+
+
+def inherited_bases(node: nodes.ClassDef) -> list[nodes.ClassDef]:
+    try:
+        return node.mro()[1:]
+    except AstroidError:
+        return []
+
+
+def missing_action_return(method: nodes.FunctionDef) -> bool:
+    return (
+        method.returns is None
+        and method.decorators is not None
+        and any(
+            path[:2] == ("fastsprout", "actions") and path[-1] == "action"
+            for decorator in method.decorators.nodes
+            for path, _ in (decorator_path(decorator),)
+        )
     )

@@ -202,6 +202,7 @@ enable = [
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",
+    "missing-action-result",
     "missing-module-all",
     "import-outside-all",
     "foreign-module-action-group",

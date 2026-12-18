@@ -146,3 +146,25 @@ def test_inherited_actions_from_another_file(
     assert lint(path, "--disable=all", "--enable=missing-action-decorator") == [
         ("missing-action-decorator", 2)
     ]
+
+
+def test_service_actions_require_a_result_annotation(package: Path) -> None:
+    path = package / "result_annotations.py"
+    path.write_text(
+        "from fastsprout.actions import action as act\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class Base:\n"
+        "    @act\n"
+        "    async def inherited(self): pass\n"
+        "@rest\n"
+        "class PricesService(Base):\n"
+        "    @act\n"
+        "    async def missing(self): pass\n"
+        "    @act()\n"
+        "    async def present(self) -> None: pass\n"
+    )
+
+    assert lint(path, "--disable=all", "--enable=missing-action-result") == [
+        ("missing-action-result", 9),
+        ("missing-action-result", 7),
+    ]

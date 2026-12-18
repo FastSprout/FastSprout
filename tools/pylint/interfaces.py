@@ -5,10 +5,7 @@ from astroid.bases import Instance
 from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import (
-    decorated_with_property,
-    only_required_for_messages,
-)
+from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 
 from fastsprout.interfaces.rest.options import DataSOptions
@@ -18,7 +15,10 @@ from .interface_decorators import (
     RANK,
     ROUTER_PATHS,
     decorator_path,
+    inherited_bases,
     interface_name,
+    missing_action_return,
+    needs_action,
     rest_mode,
     service_decorated,
 )
@@ -71,21 +71,6 @@ def is_native_router(node: nodes.NodeNG) -> bool:
     )
 
 
-def needs_action(method: nodes.FunctionDef) -> bool:
-    return (
-        not method.name.startswith("_")
-        and not decorated_with_property(method)
-        and not service_decorated(method)
-    )
-
-
-def inherited_bases(node: nodes.ClassDef) -> list[nodes.ClassDef]:
-    try:
-        return node.mro()[1:]
-    except AstroidError:
-        return []
-
-
 class InterfaceOrderChecker(BaseChecker):
     name = "fastsprout-interface-order"
 
@@ -107,6 +92,11 @@ class InterfaceOrderChecker(BaseChecker):
                 "Decorate public method %r with @action or an interface decorator",
                 "missing-action-decorator",
                 "Type checkers need the decorator on the method to check its signature.",
+            ),
+            "E9516": (
+                "Annotate the result of action %r",
+                "missing-action-result",
+                "Actions need a result annotation for interface schema generation.",
             ),
             "C9514": (
                 "Service class %r must have a name ending in Service",
@@ -201,6 +191,7 @@ class InterfaceOrderChecker(BaseChecker):
 
     def check_methods(self, node: nodes.ClassDef) -> None:
         for method in node.mymethods():
+            self.check_result(method, method)
             if needs_action(method):
                 self.add_message(
                     "missing-action-decorator",
@@ -222,12 +213,21 @@ class InterfaceOrderChecker(BaseChecker):
             ):
                 continue
             for method in methods:
+                self.check_result(method, node)
                 if needs_action(method):
                     self.add_message(
                         "missing-action-decorator",
                         node=node,
                         args=(method.name,),
                     )
+
+    def check_result(
+        self, method: nodes.FunctionDef, node: nodes.NodeNG
+    ) -> None:
+        if missing_action_return(method):
+            self.add_message(
+                "missing-action-result", node=node, args=(method.name,)
+            )
 
     def check_native_router(
         self, node: nodes.NodeNG, router: nodes.NodeNG

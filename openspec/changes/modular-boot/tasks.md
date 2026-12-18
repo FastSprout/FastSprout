@@ -189,6 +189,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2m1 Allow the Pylint implementation to import the standard library, Astroid and Pylint while retaining the import restriction for application code.
 - [x] 7.1c2m2 Group interface decorator resolution separately from the checker so both remain within the module size limit and pass their own lint rules.
 - [x] 7.1c2m3 Verify mypy and Pyright report invalid decorated service action inputs, results and multiple payloads, while accepting injected dependencies.
+- [x] 7.1c2m4 Report missing result annotations on service actions in the linter, including inherited methods.
 - [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.
