@@ -7,6 +7,62 @@ import pytest
 from tests.tools.test_pylint import lint
 
 
+@pytest.mark.parametrize("aliases", [False, True])
+def test_module_objects_in_absolute_submodule_imports(
+    package: Path, monkeypatch: pytest.MonkeyPatch, aliases: bool
+) -> None:
+    monkeypatch.syspath_prepend(str(package.parent))
+    for name in ("catalog", "orders"):
+        (package / f"{name}.py").write_text(
+            "from fastsprout.modular import Facade, Module\n"
+            f"class {name.title()}(Facade): pass\n"
+            f"module = Module({name.title()})\n"
+        )
+    suffix = " as owner" if aliases else ""
+    source = package / "actions.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        f"import {package.name}.catalog{suffix}\n"
+        f"import {package.name}.orders{suffix}\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n"
+    )
+
+    assert lint(
+        source, "--disable=all", "--enable=ambiguous-module-action"
+    ) == [("ambiguous-module-action", 5)]
+
+
+def test_absolute_imports_ignore_missing_and_independent_projects(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(package.parent))
+    child = package / "independent"
+    child.mkdir()
+    (child / "pyproject.toml").write_text("[project]\nname = 'independent'\n")
+    (child / "__init__.py").write_text(
+        "from fastsprout.modular import Facade, Module\n"
+        "class B(Facade): pass\n"
+        "module = Module(B)\n"
+    )
+    source = package / "actions.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "import os\n"
+        f"import {package.name}.missing\n"
+        f"import {package.name}.independent\n"
+        "class A(Facade): pass\n"
+        "module = Module(A)\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n"
+    )
+
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action") == []
+    )
+
+
 def test_module_objects_imported_as_attributes(
     package: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

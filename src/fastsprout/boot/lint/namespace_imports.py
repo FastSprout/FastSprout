@@ -99,6 +99,22 @@ def imported_submodules(module: nodes.Module) -> Iterator[nodes.Module]:
     for statement in module.body:
         if isinstance(statement, nodes.ImportFrom):
             yield from submodules_in_import(module, statement)
+        elif isinstance(statement, nodes.Import):
+            yield from absolute_submodules(module, statement)
+
+
+def absolute_submodules(
+    module: nodes.Module, statement: nodes.Import
+) -> Iterator[nodes.Module]:
+    for name, _ in statement.names:
+        if name.partition(".")[0] != module.name.partition(".")[0]:
+            continue
+        try:
+            imported = AstroidManager().ast_from_module_name(name)
+        except AstroidError:
+            continue
+        if same_project(module, imported):
+            yield imported
 
 
 def submodules_in_import(

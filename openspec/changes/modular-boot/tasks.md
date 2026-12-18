@@ -507,6 +507,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Track reassigned module names and aliases without reporting replaced declarations as active owners.
   - [x] Follow module instances referenced through local package attributes, while respecting project and facade boundaries.
   - [x] Detect owners declared in imported local submodules, including cyclic imports, without crossing project boundaries.
+  - [x] Detect owners loaded through absolute submodule imports while ignoring missing imports and independent projects.
   - [ ] Extend the ownership linter to declarations spread across Python files.
   - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.
   - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and avoid assigning unowned actions when several modules share that namespace.
