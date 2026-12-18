@@ -16,6 +16,12 @@ from tests.tools.test_pylint import lint
         ("modules = [Module(A), Module(B)]", False),
         ("a, b = Module(A), None", False),
         ("a, a = Module(A), Module(B)", False),
+        ("a = Module(A)\na = Module(B)", False),
+        ("a = Module(A)\na = None", False),
+        ("a = b = Module(A)", False),
+        ("a = b = Module(A)\nb = Module(B)", True),
+        ("a = Module(A)\nold = a\na = Module(B)", True),
+        ("a, b = Module(A), Module(B)\na, b = b, a", True),
     ],
 )
 def test_module_declarations_in_assignments(
@@ -34,4 +40,8 @@ def test_module_declarations_in_assignments(
 
     assert lint(
         source, "--disable=all", "--enable=ambiguous-module-action"
-    ) == ([("ambiguous-module-action", 7)] if ambiguous else [])
+    ) == (
+        [("ambiguous-module-action", 7 + assignment.count("\n"))]
+        if ambiguous
+        else []
+    )

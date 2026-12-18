@@ -37,31 +37,39 @@ def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
 
 
 def declared_calls(module: nodes.Module) -> Iterator[nodes.Call]:
+    bindings: dict[str, nodes.NodeNG] = {}
     for statement in module.body:
-        if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
+        if isinstance(statement, nodes.AnnAssign):
+            pairs = ((statement.target, statement.value),)
+        elif isinstance(statement, nodes.Assign):
+            value = statement.value
+            if (
+                len(statement.targets) == 1
+                and isinstance(statement.targets[0], nodes.Tuple | nodes.List)
+                and isinstance(value, nodes.Tuple | nodes.List)
+                and len(statement.targets[0].elts) == len(value.elts)
+            ):
+                pairs = zip(statement.targets[0].elts, value.elts, strict=True)
+            else:
+                pairs = ((target, value) for target in statement.targets)
+        else:
             continue
-        value = statement.value
-        if isinstance(value, nodes.Call):
-            yield value
-        elif (
-            isinstance(statement, nodes.Assign)
-            and len(statement.targets) == 1
-            and isinstance(statement.targets[0], nodes.Tuple | nodes.List)
-            and isinstance(value, nodes.Tuple | nodes.List)
-            and len(statement.targets[0].elts) == len(value.elts)
-        ):
-            assignments = {
-                target.name: item
-                for target, item in zip(
-                    statement.targets[0].elts, value.elts, strict=True
+        bindings.update(
+            [
+                (
+                    target.name,
+                    bindings.get(value.name, value)
+                    if isinstance(value, nodes.Name)
+                    else value,
                 )
+                for target, value in pairs
                 if isinstance(target, nodes.AssignName)
-            }
-            yield from (
-                call
-                for call in assignments.values()
-                if isinstance(call, nodes.Call)
-            )
+                and isinstance(value, nodes.NodeNG)
+            ]
+        )
+    yield from dict.fromkeys(
+        value for value in bindings.values() if isinstance(value, nodes.Call)
+    )
 
 
 def call_facade(call: nodes.Call) -> nodes.ClassDef | None:
