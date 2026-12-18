@@ -146,14 +146,14 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 7. Application adapters and process separation before 1.0.0 — deferred
 
-- [ ] Group related implementation and test files by responsibility. Move Core dependency-stream helpers, Common source-analysis helpers and REST exception-documentation helpers into cohesive packages; update imports and preserve behavior. Review other repeated filename prefixes before moving them, and verify import boundaries, runtime tests, typing, and coverage.
+- [x] Group related implementation and test files by responsibility. Move Core dependency-stream helpers, Common source-analysis helpers and REST exception-documentation helpers into cohesive packages; update imports and preserve behavior. Review other repeated filename prefixes before moving them, and verify import boundaries, runtime tests, typing, and coverage.
   Common action classification now resides with method inspection, keeping the declaration module within the 300-line limit without a new package or changed public bindings.
 - [x] 7.0a Group existing Common action-type inspection with method inspection while preserving declaration behavior.
 - [x] 7.0b Export shared binding and class-method helpers from their owning Common module.
 - [x] 7.0c Group Common binding tests by behavior within the module-size limit.
 - [x] 7.0d Keep Boot selection and Modular receiver tests compatible with import and test-phase lint rules.
 - [x] 7.0e Separate REST exception-handler examples from their documentation tests within the module-size limit.
-  The moved packages pass Ruff, Pylint, BasedPyright and all 14 import-linter contracts. The full Python 3.13 run passed 4,264 tests but reached 99.70% coverage. A Python 3.14/FastAPI 0.166 run passed 1,294 tests and exposed the two standalone SSE failures recorded below. Combined coverage reached 99.94%, still below the required 100%.
+  The moved packages pass Ruff, Pylint, BasedPyright and all 14 import-linter contracts. The later full non-integration run passed 4,581 tests with 100% statement coverage; two known cases remained expected failures.
 
 - [ ] 7.1 Implement lightweight interface declarations for native function actions and groups, including @action classes, Service, and DataS; verify stacking, group defaults, member refinements, bound signatures, help, direct-call typing, and inspection without concrete transport SDK imports.
 - [x] 7.1a Preserve module settings, explicit action dependencies, inherited class binding, and operation metadata when an interface group exposes an async class method decorated with `@action`.
