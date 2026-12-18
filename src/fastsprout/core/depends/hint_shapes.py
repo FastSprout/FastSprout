@@ -67,7 +67,7 @@ def without_unavailable_supplied(
 
 def annotation_builtins(
     globalns: Mapping[str, object],
-) -> dict[str, object] | None:
+) -> Mapping[str, object] | None:
     namespace = (
         vars(builtins)
         if sys.version_info >= (3, 14)  # pragma: no cover

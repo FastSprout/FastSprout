@@ -197,6 +197,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] Align Python 3.14 async group tests with deferred annotation resolution: declaration does not evaluate annotations, and inspecting the signature preserves the Python error without repeating metadata.
 - [x] 7.1c2m6 Resolve explicit-signature metadata once per action invocation without caching it across independent calls.
 - [x] 7.1c2m7 Remove annotation analysis that was used only by the removed declaration-time validator.
+- [x] Type the builtins namespace as a mapping so Python 3.14 type checking accepts module namespaces without changing runtime behavior.
 - [x] 7.1c2m8 Defer Python 3.14 annotations for actions with only keyword or variadic parameters.
 - [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
