@@ -110,6 +110,19 @@ Installed modules expose lightweight facade entry points in `fastsprout.modules`
 and local declarations in `fastsprout.implementations`. Consumers import the
 public facade and contracts from `orders.facade`.
 
+## Select a mode from the CLI
+
+Declare named `Boot` instances in Python as shown in [modes.py](modes.py).
+Each adapter includes the modules it exposes. Boot starts their dependencies
+and shares module activation across the adapters in the selected mode.
+
+```bash
+fastsprout boot run --application examples.boot.modes:modes --mode console
+```
+
+The options can also be supplied through `FASTSPROUT_BOOT_APPLICATION` and
+`FASTSPROUT_BOOT_MODE`. Module settings stay with each module declaration.
+
 ## Serve a module over HTTP
 
 See the [REST examples](../interfaces/rest/README.md) for running a module with Gunicorn.
