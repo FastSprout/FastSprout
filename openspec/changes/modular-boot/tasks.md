@@ -182,7 +182,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2h Apply ordered group annotation resolution to explicitly supplied method signatures, preserving metadata errors, custom annotations on `no_type_check` functions, and REST invocation once the type is available.
 - [x] 7.1c2i Resolve conditional type annotations in group signatures without repeating earlier metadata, and preserve condition errors when the missing condition name is distinct from unavailable type names.
 - [x] 7.1c2j Preserve a missing condition name when it also appears as an unavailable type in a conditional annotation, without rejecting a type reference reached after a short-circuited condition.
-- [ ] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
+- [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.
 - [x] 7.1c3c Preserve receiver binding for an explicit FunctionAction assigned after class creation.
