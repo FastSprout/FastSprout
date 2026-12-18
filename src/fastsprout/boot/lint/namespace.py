@@ -14,6 +14,7 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .modular_actions import interface_decorated
+from .namespace_imports import imported_calls, same_project
 
 __all__ = ["NamespaceOwnershipChecker"]
 
@@ -22,16 +23,26 @@ NAMESPACE_METHOD = f"{MODULE_CLASS}.from_namespace"
 
 
 def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
-    facades: set[nodes.ClassDef] = set()
+    facades = {
+        facade
+        for call in declared_calls(module)
+        if isinstance(facade := call_facade(call), nodes.ClassDef)
+    }
+    for call in imported_calls(module):
+        if isinstance(
+            facade := call_facade(call), nodes.ClassDef
+        ) and same_project(module, facade.root()):
+            facades.add(facade)
+    return facades
+
+
+def declared_calls(module: nodes.Module) -> Iterator[nodes.Call]:
     for statement in module.body:
         if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
             continue
         value = statement.value
-        if not isinstance(value, nodes.Call):
-            continue
-        if isinstance(facade := call_facade(value), nodes.ClassDef):
-            facades.add(facade)
-    return facades
+        if isinstance(value, nodes.Call):
+            yield value
 
 
 def call_facade(call: nodes.Call) -> nodes.ClassDef | None:

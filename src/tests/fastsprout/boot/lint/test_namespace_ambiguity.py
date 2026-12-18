@@ -8,6 +8,7 @@ from astroid.nodes import Module as AstroidModule
 from astroid.nodes import NodeNG
 
 import fastsprout.boot.lint.namespace as namespace
+import fastsprout.boot.lint.namespace_imports as namespace_imports
 from tests.tools.test_pylint import lint
 
 
@@ -271,6 +272,12 @@ def test_alias_traversal_stops_at_an_already_visited_expression() -> None:
 
 def test_in_memory_module_has_no_parent_namespace() -> None:
     assert not namespace.ancestor_namespace(AstroidModule("example"))
+
+
+def test_in_memory_modules_have_no_shared_project() -> None:
+    assert not namespace_imports.same_project(
+        AstroidModule("first"), AstroidModule("second")
+    )
 
 
 def test_invalid_parent_does_not_crash_child_lint(package: Path) -> None:
