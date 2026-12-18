@@ -13,6 +13,17 @@ def annotation_failure() -> object:
     raise NameError("annotation failed")
 
 
+def local_receiver_metadata() -> str:
+    return "metadata"
+
+
+class SharedType:
+    pass
+
+
+GlobalSharedType = SharedType
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "binding", ["function", "partial", "partial_signature"]
@@ -121,3 +132,46 @@ def test_supplied_argument_does_not_hide_annotation_errors() -> None:
 
     # then
     assert str(error.value) == "annotation failed"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_supplied_local_receiver_resolves_without_repeating_metadata(
+    asynchronous: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def metadata() -> str:
+        calls.append("evaluated")
+        return "metadata"
+
+    monkeypatch.setitem(globals(), "local_receiver_metadata", metadata)
+
+    class LocalReceiver:
+        pass
+
+    def provider(
+        receiver: "LocalReceiver",
+        value: "Annotated[int, local_receiver_metadata()]",
+    ) -> int:
+        return value
+
+    receiver = LocalReceiver()
+    bound = (
+        await inject_depends.ainject(provider, (receiver, 1), {})
+        if asynchronous
+        else inject_depends.inject(provider, (receiver, 1), {})
+    )
+
+    assert bound.signature.parameters["receiver"].annotation is LocalReceiver
+    assert calls == ["evaluated"]
+
+
+def test_bound_receiver_does_not_override_a_global_annotation() -> None:
+    class SharedType:
+        def provider(this, value: "SharedType") -> int:  # noqa: N805
+            return 1
+
+    bound = inject_depends.inject(
+        SharedType().provider, (GlobalSharedType(),), {}
+    )
+    assert bound.signature.parameters["value"].annotation is GlobalSharedType

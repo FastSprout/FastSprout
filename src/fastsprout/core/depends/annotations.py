@@ -4,13 +4,19 @@ import ast
 import inspect
 import sys
 import typing
-from collections.abc import Callable, Collection, Container
+from collections.abc import Callable, Collection, Container, Mapping
 from functools import partial
 from typing import cast, get_type_hints
 
 from fastsprout.core.exceptions import FastSproutError
 
-from .hint_shapes import annotated_parts, missing_type_member, optional_hint
+from .hint_shapes import (
+    annotated_parts,
+    missing_type_member,
+    optional_hint,
+    receiver_namespace,
+    signature_owner,
+)
 from .marker import DependsClass, dependency_marker
 from .providers import partial_target
 
@@ -37,7 +43,7 @@ def provider_hints(
     function: Callable[..., object],
     target: object,
     signature: inspect.Signature,
-    supplied: Collection[str],
+    supplied: Mapping[str, object],
     cache: dict[object, object] | None = None,
     *,
     forwarded: Collection[str] = (),
@@ -62,34 +68,21 @@ def provider_hints(
         return cast(tuple[object, object, dict[str, object]], cache[key])[2]
     if not inspect.isroutine(target):
         target = type(target).__call__
-    return signature_hints(function, target, signature)
-
-
-def signature_owner(source: Callable[..., object]) -> Callable[..., object]:
-    explicit = source
-    while True:
-        explicit = inspect.unwrap(
-            explicit,
-            stop=lambda item: getattr(item, "__signature__", None) is not None,
-        )
-        if (
-            not isinstance(explicit, partial)
-            or getattr(explicit, "__signature__", None) is not None
-        ):
-            return explicit
-        explicit = explicit.func
+    return signature_hints(function, target, signature, supplied)
 
 
 def signature_hints(
     source: Callable[..., object],
     original: object,
     signature: inspect.Signature,
+    supplied: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
+    localns = receiver_namespace(source, signature, supplied or {})
     explicit = signature_owner(source)
     if isinstance(original, partial):
         original = inspect.unwrap(partial_target(original))
     if getattr(explicit, "__signature__", None) is None:
-        return get_type_hints(original, include_extras=True)
+        return get_type_hints(original, localns=localns, include_extras=True)
 
     def annotations() -> None:
         """Hold the effective signature's annotations for type resolution."""
@@ -105,6 +98,7 @@ def signature_hints(
     return get_type_hints(
         annotations,
         globalns=getattr(original, "__globals__", {}),
+        localns=localns,
         include_extras=True,
     )
 

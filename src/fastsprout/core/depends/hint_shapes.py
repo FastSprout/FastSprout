@@ -1,12 +1,68 @@
-"""Recognize annotation forms without evaluating unresolved type names."""
+"""Recognize annotation forms and the namespace of bound receivers."""
 
 import ast
 import inspect
 import typing
+from collections.abc import Callable, Mapping
+from functools import partial
 from types import UnionType
 from typing import get_args, get_origin
 
-__all__ = ["annotated_parts", "missing_type_member", "optional_hint"]
+__all__ = [
+    "annotated_parts",
+    "missing_type_member",
+    "optional_hint",
+    "receiver_namespace",
+    "signature_owner",
+]
+
+
+def receiver_namespace(
+    function: Callable[..., object],
+    signature: inspect.Signature,
+    supplied: Mapping[str, object],
+) -> dict[str, type]:
+    globalns = getattr(inspect.unwrap(function), "__globals__", {})
+    receiver = (
+        function.__self__
+        if inspect.ismethod(function)
+        else getattr(function, "binding_owner", None)
+    )
+    if receiver is not None:
+        owner = receiver if isinstance(receiver, type) else type(receiver)
+        return {
+            base.__name__: base
+            for base in owner.__mro__
+            if base.__module__ != "builtins" and base.__name__ not in globalns
+        }
+    parameter = next(iter(signature.parameters.values()), None)
+    if (
+        parameter is None
+        or parameter.name not in supplied
+        or not isinstance(parameter.annotation, str)
+    ):
+        return {}
+    return {
+        base.__name__: base
+        for base in type(supplied[parameter.name]).__mro__
+        if parameter.annotation == base.__name__
+        and base.__name__ not in globalns
+    }
+
+
+def signature_owner(source: Callable[..., object]) -> Callable[..., object]:
+    explicit = source
+    while True:
+        explicit = inspect.unwrap(
+            explicit,
+            stop=lambda item: getattr(item, "__signature__", None) is not None,
+        )
+        if (
+            not isinstance(explicit, partial)
+            or getattr(explicit, "__signature__", None) is not None
+        ):
+            return explicit
+        explicit = explicit.func
 
 
 def annotated_parts(

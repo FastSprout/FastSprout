@@ -172,6 +172,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   Also preserve methods with a quoted local receiver type: an already supplied receiver currently fails injection when its local class name is unavailable to `get_type_hints`.
   Resolvable annotations on supplied arguments remain visible in the binding result; skip unresolved supplied types without evaluating other annotations twice or removing their resolved types.
   Distinguish an unavailable type from an exception raised by annotation code; do not suppress user-code errors.
+- [x] 7.1c2a Resolve a quoted local receiver type from the supplied receiver for native and REST action-group calls, preserving module settings, resolved annotations and one evaluation of annotation metadata.
 - [ ] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.

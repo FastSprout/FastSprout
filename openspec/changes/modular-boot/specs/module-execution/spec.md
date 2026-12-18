@@ -53,6 +53,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** bound methods and streams use their module's settings even when called from a fresh task context
 - **AND** a static async generator resolves its dependencies
 
+#### Scenario: A local group quotes its receiver type
+- **WHEN** a bound group method annotates its receiver with its locally defined class name
+- **THEN** native and REST invocation resolve that type from the receiver and use the module's settings
+- **AND** other resolvable annotations are retained without evaluating their metadata twice
+
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
 - **THEN** Python binds the instance at runtime whether or not its class is an action group
