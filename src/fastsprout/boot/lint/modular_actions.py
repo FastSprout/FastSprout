@@ -154,7 +154,9 @@ def interface_import(target: nodes.NodeNG) -> bool:
     )
 
 
-def interface_decorated(definition: nodes.FunctionDef) -> bool:
+def interface_decorated(
+    definition: nodes.ClassDef | nodes.FunctionDef,
+) -> bool:
     if definition.decorators is None:
         return False
     for decorator in definition.decorators.nodes:

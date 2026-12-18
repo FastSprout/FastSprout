@@ -208,6 +208,7 @@ enable = [
     "foreign-module-action-group",
     "foreign-module-action",
     "module-boundary",
+    "ambiguous-module-action",
     "protocol-name",
     "schema-class-name",
     "entity-class-name",

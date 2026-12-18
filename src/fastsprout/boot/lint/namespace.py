@@ -1,0 +1,144 @@
+"""Check ownership of interface actions declared beside multiple modules."""
+
+from collections.abc import Iterator
+
+import astroid.nodes as nodes
+from astroid.util import safe_infer
+from pylint.checkers import BaseChecker
+from pylint.checkers.utils import decorated_with_property
+from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
+
+from .modular_actions import interface_decorated
+
+__all__ = ["NamespaceOwnershipChecker"]
+
+MODULE_CLASS = "fastsprout.modular.implementation.module.Module"
+
+
+def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
+    facades: set[nodes.ClassDef] = set()
+    for statement in module.body:
+        if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
+            continue
+        value = statement.value
+        if not isinstance(value, nodes.Call) or not value.args:
+            continue
+        constructor = safe_infer(value.func)
+        facade = safe_infer(value.args[0])
+        if (
+            isinstance(constructor, nodes.ClassDef)
+            and constructor.qname() == MODULE_CLASS
+            and isinstance(facade, nodes.ClassDef)
+        ):
+            facades.add(facade)
+    return facades
+
+
+def field_expressions(
+    statement: nodes.NodeNG,
+) -> tuple[nodes.NodeNG | None, ...]:
+    if isinstance(statement, nodes.Assign):
+        return (statement.value,)
+    if isinstance(statement, nodes.AnnAssign):
+        return (statement.annotation, statement.value)
+    if isinstance(statement, nodes.FunctionDef) and decorated_with_property(
+        statement
+    ):
+        return (statement.returns,)
+    return ()
+
+
+def exposed_actions(facades: set[nodes.ClassDef]) -> set[nodes.NodeNG]:
+    result: set[nodes.NodeNG] = set()
+    pending = list(facades)
+    seen: set[nodes.ClassDef] = set()
+    while pending:
+        group = pending.pop()
+        if group in seen:
+            continue
+        seen.add(group)
+        for item in referenced_fields(group):
+            result.add(item)
+            if isinstance(item, nodes.ClassDef) and item.root() is group.root():
+                pending.append(item)
+    return result
+
+
+def referenced_fields(group: nodes.ClassDef) -> Iterator[nodes.NodeNG]:
+    for statement in group.body:
+        for expression in field_expressions(statement):
+            if expression is not None:
+                yield from referenced(expression, set())
+
+
+def referenced(
+    expression: nodes.NodeNG, seen: set[nodes.NodeNG]
+) -> set[nodes.NodeNG]:
+    if expression in seen:
+        return set()
+    seen.add(expression)
+    result = references_in(expression, seen)
+    if isinstance(inferred := safe_infer(expression), nodes.NodeNG):
+        result.add(inferred)
+    return result
+
+
+def references_in(
+    expression: nodes.NodeNG, seen: set[nodes.NodeNG]
+) -> set[nodes.NodeNG]:
+    result: set[nodes.NodeNG] = set()
+    if isinstance(expression, nodes.Name):
+        result.update(referenced_name(expression, seen))
+    elif isinstance(expression, nodes.Call):
+        for argument in expression.args:
+            result.update(referenced(argument, seen))
+    return result
+
+
+def referenced_name(
+    name: nodes.Name, seen: set[nodes.NodeNG]
+) -> set[nodes.NodeNG]:
+    _, bindings = name.lookup(name.name)
+    result: set[nodes.NodeNG] = set()
+    for binding in bindings:
+        if isinstance(binding, nodes.ClassDef | nodes.FunctionDef):
+            result.add(binding)
+        elif isinstance(binding, nodes.AssignName) and isinstance(
+            binding.parent, nodes.Assign | nodes.AnnAssign
+        ):
+            value = binding.parent.value
+            if value is not None:
+                result.update(referenced(value, seen))
+    return result
+
+
+class NamespaceOwnershipChecker(BaseChecker):
+    name = "fastsprout-namespace-ownership"
+
+    def __init__(self, linter: PyLinter) -> None:
+        super().__init__(linter)
+        self.msgs: dict[str, MessageDefinitionTuple] = {
+            "E9517": (
+                "Interface declaration %r has multiple possible module owners",
+                "ambiguous-module-action",
+                "Expose the declaration through its owning module's facade or put it in a uniquely owned namespace.",
+            )
+        }
+
+    def visit_module(self, node: nodes.Module) -> None:
+        facades = declared_facades(node)
+        if len(facades) < 2:
+            return
+        exposed = exposed_actions(facades)
+        for declaration in node.body:
+            if (
+                isinstance(declaration, nodes.FunctionDef | nodes.ClassDef)
+                and declaration not in exposed
+                and interface_decorated(declaration)
+            ):
+                self.add_message(
+                    "ambiguous-module-action",
+                    node=declaration,
+                    args=(declaration.name,),
+                )
