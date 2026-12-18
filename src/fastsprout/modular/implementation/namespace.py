@@ -231,7 +231,7 @@ async def facade_namespace_actions(
     namespace = modules.get(facade.__module__)
     if namespace is None:
         return ()
-    namespaces = package_namespaces(namespace, distribution)
+    namespaces = package_namespaces(namespace, distribution, facade)
     owners = {item.__name__ for item in namespaces}
     facades = set().union(
         *(module_facades(item, owners) for item in namespaces)

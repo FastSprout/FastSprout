@@ -105,6 +105,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** the adapter registers it with the module's settings, independently of its public facade
 - **AND** discovery does not import unrelated files from the distribution
 - **AND** ambiguous ownership raises a FastSprout error
+- **AND** editable installations use their local project metadata when source files are absent from the distribution record
 
 #### Scenario: An existing action opts into REST
 - **WHEN** a public facade field holds a callable implementing a Core action contract with an explicit REST declaration
