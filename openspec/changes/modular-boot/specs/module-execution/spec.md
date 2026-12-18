@@ -66,6 +66,8 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** an unavailable unsupplied type or an error in annotation metadata still raises
 - **AND** an explicitly supplied signature controls which annotations are resolved
 - **AND** annotations are resolved in declaration order, so an earlier annotation can make a later type available without repeated metadata evaluation
+- **AND** a module-less `ForwardRef` to a simple type name follows the same rules
+- **AND** an explicitly module-owned `ForwardRef` resolves in its specified module
 
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`

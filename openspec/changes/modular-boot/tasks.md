@@ -176,6 +176,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2b Skip an unavailable simple type name in an already supplied function argument's string annotation, when the function uses its native signature, without repeating other annotation metadata; retain errors from unsupplied types and metadata.
 - [x] 7.1c2c Apply the same rule to explicitly supplied callable signatures, retaining their annotations and error behavior.
 - [x] 7.1c2d Resolve annotations in declaration order when a supplied type may be unavailable, including types introduced by earlier metadata and errors raised by those types.
+- [x] 7.1c2e Preserve an unavailable, supplied module-less `ForwardRef` in native and explicit signatures while resolving explicitly module-owned references normally.
 - [ ] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.

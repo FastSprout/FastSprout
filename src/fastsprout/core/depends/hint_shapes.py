@@ -77,7 +77,17 @@ def annotation_builtins(
     return namespace if isinstance(namespace, dict) else None
 
 
+def forward_ref_text(annotation: object) -> object:
+    if (
+        isinstance(annotation, typing.ForwardRef)
+        and annotation.__forward_module__ is None
+    ):
+        return annotation.__forward_arg__
+    return annotation
+
+
 def simple_annotation_name(annotation: object) -> str | None:
+    annotation = forward_ref_text(annotation)
     if not isinstance(annotation, str):
         return None
     if annotation.startswith(("'", '"')):
@@ -85,8 +95,12 @@ def simple_annotation_name(annotation: object) -> str | None:
             annotation = ast.literal_eval(annotation)
         except (SyntaxError, ValueError):
             return None
-    if isinstance(annotation, str) and annotation.isidentifier():
-        return None if keyword.iskeyword(annotation) else annotation
+    if (
+        isinstance(annotation, str)
+        and annotation.isidentifier()
+        and not keyword.iskeyword(annotation)
+    ):
+        return annotation
     return None
 
 

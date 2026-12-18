@@ -3,8 +3,8 @@
 import builtins
 import sys
 from inspect import signature
-from types import FunctionType
-from typing import Annotated, no_type_check
+from types import FunctionType, ModuleType
+from typing import Annotated, ForwardRef, no_type_check
 
 import pytest
 
@@ -88,6 +88,52 @@ async def test_custom_signature_accepts_an_unavailable_supplied_type(
     )
     assert bound.signature.parameters["value"].annotation == "MissingType"
     assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize("custom_signature", [False, True])
+def test_supplied_argument_can_have_an_unavailable_forward_ref(
+    custom_signature: bool,
+) -> None:
+    def provider(value: object) -> None:
+        pass
+
+    annotation = ForwardRef("MissingType")
+    if custom_signature:
+        native = signature(provider)
+        parameter = native.parameters["value"].replace(annotation=annotation)
+        vars(provider)["__signature__"] = native.replace(parameters=[parameter])
+    else:
+        provider.__annotations__["value"] = annotation
+
+    bound = inject_depends.inject(provider, (object(),), {})
+    assert bound.signature.parameters["value"].annotation is annotation
+
+
+def test_forward_ref_with_a_module_uses_that_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    external = ModuleType("external_annotation_contract")
+    vars(external)["ExternalType"] = int
+    monkeypatch.setitem(sys.modules, external.__name__, external)
+
+    def provider(value: object, other: object) -> None:
+        pass
+
+    provider.__annotations__["value"] = ForwardRef(
+        "ExternalType", module=external.__name__
+    )
+    provider.__annotations__["other"] = "MissingType"
+    bound = inject_depends.inject(provider, (object(), object()), {})
+    assert bound.signature.parameters["value"].annotation is int
+
+
+def test_forward_ref_to_none_is_resolved() -> None:
+    def provider(value: object) -> None:
+        pass
+
+    provider.__annotations__["value"] = ForwardRef("None")
+    bound = inject_depends.inject(provider, (None,), {})
+    assert bound.signature.parameters["value"].annotation is type(None)
 
 
 @pytest.mark.parametrize(
