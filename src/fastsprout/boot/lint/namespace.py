@@ -36,7 +36,8 @@ def declared_facades(module: nodes.Module) -> set[nodes.ClassDef]:
 
 def call_facade(call: nodes.Call) -> nodes.ClassDef | None:
     constructor = safe_infer(call.func)
-    facade = safe_infer(call.args[0]) if call.args else None
+    argument = call_argument(call, "facade")
+    facade = safe_infer(argument) if argument is not None else None
     if (
         isinstance(constructor, nodes.ClassDef)
         and constructor.qname() == MODULE_CLASS
@@ -44,6 +45,14 @@ def call_facade(call: nodes.Call) -> nodes.ClassDef | None:
     ):
         return facade
     return custom_facade(call)
+
+
+def call_argument(call: nodes.Call, name: str) -> nodes.NodeNG | None:
+    if call.args:
+        return call.args[0]
+    return next(
+        (item.value for item in call.keywords if item.arg == name), None
+    )
 
 
 def custom_facade(call: nodes.Call) -> nodes.ClassDef | None:
@@ -65,10 +74,10 @@ def declared_namespaces(module: nodes.Module) -> int:
         if not isinstance(statement, nodes.Assign | nodes.AnnAssign):
             continue
         value = statement.value
-        if not isinstance(value, nodes.Call) or not value.args:
+        if not isinstance(value, nodes.Call):
             continue
         constructor = safe_infer(value.func)
-        name = value.args[0]
+        name = call_argument(value, "namespace")
         if (
             isinstance(constructor, nodes.FunctionDef)
             and constructor.qname() == NAMESPACE_METHOD

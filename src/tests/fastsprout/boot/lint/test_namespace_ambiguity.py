@@ -80,6 +80,12 @@ def test_one_module_has_an_unambiguous_action(package: Path) -> None:
             [("ambiguous-module-action", 4)],
         ),
         (
+            "class CatalogFacade(Facade): pass\n"
+            "catalog = Module(facade=CatalogFacade)\n"
+            "orders = Module.from_namespace(namespace=__name__)\n",
+            [("ambiguous-module-action", 4)],
+        ),
+        (
             "catalog = Module.from_namespace('elsewhere')\n"
             "orders = Module.from_namespace(__name__)\n",
             [],

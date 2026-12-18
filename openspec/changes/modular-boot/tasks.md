@@ -496,6 +496,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recognize the current namespace by its explicit Python import name as well as `__name__`.
   - [x] Diagnose a conflicting module inside a parent namespace package before startup.
   - [x] Recognize statically resolvable module protocol implementations when checking action ownership.
+  - [x] Recognize module ownership when facade and namespace are passed by keyword.
   - [ ] Extend the ownership linter to declarations spread across Python files.
   - [x] Resolve local, installed and editable versions for facade-free Python namespace packages, and reject namespaces owned by multiple projects or distributions.
   - [x] Discover actions and services declared in the facade's Python module with the same activation and settings, deduplicate facade exports, and avoid assigning unowned actions when several modules share that namespace.
