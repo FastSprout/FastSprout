@@ -165,6 +165,10 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** nested services add name segments without inserting path keys
 - **AND** REST maps the common operation semantics to HTTP methods without inferring safe reads from arbitrary action names
 
+#### Scenario: An action receives native HTTP headers
+- **WHEN** a REST action declares FastAPI headers with default conversion, disabled underscore conversion, or explicit aliases
+- **THEN** requests, validation errors, and OpenAPI use the same header names as native FastAPI
+
 #### Scenario: REST generates routes for a DataS service
 - **WHEN** a selected service declares `@rest.datas(BookEntity, ...)`
 - **THEN** REST exposes its enabled list, create, get, update, and delete operations under the service path
