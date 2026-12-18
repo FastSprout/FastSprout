@@ -52,7 +52,9 @@ async def test_annotated_query_uses_kebab_case_and_retains_validation() -> None:
         amount: int
 
     @rest.get("/price")
-    async def price(price_limit: Annotated[int, Query(gt=0)]) -> PriceSchema:
+    async def price(
+        price_limit: Annotated[int, Query(gt=0, description="Max price")],
+    ) -> PriceSchema:
         return PriceSchema(amount=price_limit)
 
     class Catalog(Facade):
@@ -64,9 +66,13 @@ async def test_annotated_query_uses_kebab_case_and_retains_validation() -> None:
         url = "/api/catalog/v0/price"
         accepted = await client.get(url, params={"price-limit": 12})
         rejected = await client.get(url, params={"price-limit": 0})
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
 
     assert accepted.json() == {"amount": 12}
     assert rejected.status_code == 422
+    parameter = schema["paths"]["/price"]["get"]["parameters"][0]
+    assert parameter["name"] == "price-limit"
+    assert parameter["description"] == "Max price"
 
 
 @pytest.mark.asyncio

@@ -26,6 +26,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.params import Body, Depends, File, Param, Query
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from fastapi.security import SecurityScopes
+from pydantic import Field
 from pydantic.alias_generators import to_snake
 from pydantic.fields import FieldInfo
 from starlette.background import BackgroundTasks
@@ -98,7 +99,9 @@ def alias_query_marker(
         return parameter.replace(default=query)
     annotation, metadata = parameter_parts(parameter)
     items = tuple(query if item is marker else item for item in metadata)
-    return parameter.replace(annotation=Annotated[annotation, *items])
+    return parameter.replace(
+        annotation=Annotated[annotation, *items, Field(alias=alias)]
+    )
 
 
 def infrastructure(annotation: object) -> bool:
