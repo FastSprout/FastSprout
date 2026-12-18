@@ -17,7 +17,6 @@ from starlette.routing import compile_path
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import BoundAction, Operation
-from fastsprout.interfaces.common.binding import bindings
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
@@ -25,9 +24,6 @@ from fastsprout.interfaces.common.implementation.contract import (
     ActionContract,
     action_contract,
     publish_signature,
-)
-from fastsprout.interfaces.common.implementation.validation import (
-    validate_group,
 )
 
 from ..declaration import RouteBinding, RouteOptions
@@ -210,25 +206,10 @@ def status_number(name: HttpStatus | None) -> int | None:
     raise FastSproutError(f"Unknown REST HTTP status {name!r}")
 
 
-def validate_action_group(action: BoundAction) -> None:
-    owner = getattr(action.action, "binding_owner", None)
-    if owner is None:
-        owner = getattr(action.action, "__self__", None)
-    if (
-        owner is not None
-        and any(group.identity == id(owner) for group in action.groups)
-        and any(
-            isinstance(item, RouteBinding) for item in bindings(type(owner))
-        )
-    ):
-        validate_group(type(owner), native_binding=RouteBinding, strict=True)
-
-
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
     if binding is None:
         return None
-    validate_action_group(action)
     contract = action_contract(
         action,
         prepare=partial(

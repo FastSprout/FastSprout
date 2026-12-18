@@ -37,7 +37,6 @@ from ..common.declaration import (
     attach_binding,
     prepare_action,
 )
-from ..common.implementation.validation import validate_group
 from .options import RouteOptions, WebSocketOptions
 from .status import HttpStatus
 
@@ -226,7 +225,6 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 **(self.route_options | options),
             )
         if isinstance(target, type):
-            validate_group(target, native_binding=RouteBinding)
             dependencies = service_dependencies(target)
             if dependencies:
                 options["dependencies"] = (

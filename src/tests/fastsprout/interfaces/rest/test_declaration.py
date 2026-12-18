@@ -39,18 +39,6 @@ class PriceSchema(BaseSchema):
     amount: int
 
 
-def test_rest_group_rejects_missing_action_result_annotation() -> None:
-    async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
-        return PriceSchema(amount=request.quantity)
-
-    calculate.__annotations__.pop("return")
-    group = type("PricesService", (), {"calculate": action(calculate)})
-    with pytest.raises(
-        FastSproutError, match=r"PricesService\.calculate.*result"
-    ):
-        rest(group)
-
-
 async def test_rest_query_keeps_native_action_and_http_metadata() -> None:
     @rest.get("/prices", status_code="HTTP_200_OK")
     @rest.query
