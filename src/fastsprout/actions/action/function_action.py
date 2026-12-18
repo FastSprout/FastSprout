@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from copy import copy
 from inspect import Signature, isfunction, signature
 from types import MethodType
-from typing import Concatenate
+from typing import Concatenate, cast
 from weakref import WeakValueDictionary
 
 from fastsprout.core.depends import DependsClass, inject_depends
@@ -228,13 +228,13 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
         dependencies: Sequence[DependsClass] = (),
     ) -> None:
         super().__init__(function, dependencies=dependencies)
-        self.providers: dict[type[Owner], FunctionAction[P, R]] = {}
+        self.providers: dict[type[object], FunctionAction[P, R]] = {}
         self.bindings: WeakValueDictionary[int, FunctionAction[P, R]] = (
             WeakValueDictionary()
         )
 
     def __get__(
-        self, instance: Owner | None, owner: type[Owner]
+        self, instance: object | None, owner: type[object]
     ) -> FunctionAction[P, R]:
         if instance is not None:
             key = id(instance)
@@ -249,6 +249,6 @@ class MethodAction[Owner, **P, R](FunctionAction[Concatenate[Owner, P], R]):
             return bound_action
         if owner not in self.providers:
             self.providers[owner] = FunctionAction(
-                MethodProvider(self.function, owner)
+                MethodProvider(self.function, cast(type[Owner], owner))
             )
         return self.providers[owner]

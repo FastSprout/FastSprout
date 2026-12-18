@@ -1,0 +1,28 @@
+from typing import Self, assert_type
+
+from fastsprout.actions import action
+from fastsprout.core import BaseSchema
+
+
+class ValueSchema(BaseSchema):
+    value: int
+
+
+class Catalog:
+    @action()
+    async def price(this: Self, request: ValueSchema) -> ValueSchema:
+        return request
+
+
+@action
+async def independent(request: ValueSchema) -> ValueSchema:
+    return request
+
+
+async def test() -> None:
+    catalog = Catalog()
+    request = ValueSchema(value=1)
+    assert_type(await catalog.price(request), ValueSchema)
+    assert_type(await independent(request), ValueSchema)
+    await catalog.price("invalid")  # error: reportArgumentType; mypy: arg-type
+    await independent("invalid")  # error: reportArgumentType; mypy: arg-type

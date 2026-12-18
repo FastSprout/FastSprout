@@ -62,6 +62,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
 - **THEN** Python binds the instance at runtime whether or not its class is an action group
 - **AND** separately declared action fields and static methods remain unbound
+- **AND** mypy and Pyright accept a bound method with a schema input and reject an incompatible input, including when REST declares it
 
 #### Scenario: An async class method belongs to a module
 - **WHEN** an interface declares a group with an async class method

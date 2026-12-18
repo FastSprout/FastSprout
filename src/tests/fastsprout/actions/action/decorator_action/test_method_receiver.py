@@ -1,11 +1,19 @@
 """Individual actions follow Python method binding."""
 
+from pathlib import Path
 from types import ModuleType
 
 import pytest
 
 from fastsprout.actions import FunctionAction, action
 from fastsprout.core import Depends
+from tests.type_checking import TypeChecker
+
+
+def test_receiver_action_typing(type_checker: TypeChecker) -> None:
+    type_checker.check(
+        Path(__file__).with_name("receiver_action_typing.py.txt")
+    )
 
 
 @pytest.mark.parametrize("grouped", [False, True])
