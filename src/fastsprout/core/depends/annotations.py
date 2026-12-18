@@ -16,6 +16,7 @@ from .hint_shapes import (
     optional_hint,
     receiver_namespace,
     signature_owner,
+    without_unavailable_supplied,
 )
 from .marker import DependsClass, dependency_marker
 from .providers import partial_target
@@ -82,19 +83,27 @@ def signature_hints(
     if isinstance(original, partial):
         original = inspect.unwrap(partial_target(original))
     if getattr(explicit, "__signature__", None) is None:
-        return get_type_hints(original, localns=localns, include_extras=True)
+        filtered = without_unavailable_supplied(
+            original, supplied or {}, localns
+        )
+        if filtered is None:
+            return get_type_hints(
+                original, localns=localns, include_extras=True
+            )
+    else:
+        filtered = {
+            **{
+                name: parameter.annotation
+                for name, parameter in signature.parameters.items()
+            },
+            "return": signature.return_annotation,
+        }
 
     def annotations() -> None:
         """Hold the effective signature's annotations for type resolution."""
 
     annotations.__type_params__ = getattr(original, "__type_params__", ())
-    annotations.__annotations__ = {
-        **{
-            name: parameter.annotation
-            for name, parameter in signature.parameters.items()
-        },
-        "return": signature.return_annotation,
-    }
+    annotations.__annotations__ = filtered
     return get_type_hints(
         annotations,
         globalns=getattr(original, "__globals__", {}),

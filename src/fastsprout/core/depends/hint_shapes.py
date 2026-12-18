@@ -1,11 +1,14 @@
 """Recognize annotation forms and the namespace of bound receivers."""
 
 import ast
+import builtins
 import inspect
+import keyword
+import sys
 import typing
 from collections.abc import Callable, Mapping
 from functools import partial
-from types import UnionType
+from types import ModuleType, UnionType
 from typing import get_args, get_origin
 
 __all__ = [
@@ -14,7 +17,62 @@ __all__ = [
     "optional_hint",
     "receiver_namespace",
     "signature_owner",
+    "without_unavailable_supplied",
 ]
+
+
+def without_unavailable_supplied(
+    target: object,
+    supplied: Mapping[str, object],
+    localns: Mapping[str, object],
+) -> dict[str, object] | None:
+    if not supplied or getattr(target, "__no_type_check__", False):
+        return None
+    annotations = getattr(target, "__annotations__", {})
+    globalns = getattr(target, "__globals__", {})
+    builtins_namespace = (
+        vars(builtins)
+        if sys.version_info >= (3, 14)  # pragma: no cover
+        else globalns.get("__builtins__", builtins)
+    )
+    if isinstance(builtins_namespace, ModuleType):
+        builtins_namespace = vars(builtins_namespace)
+    if not isinstance(builtins_namespace, dict):
+        return None
+    type_parameters = {
+        getattr(parameter, "__name__", None)
+        for parameter in getattr(target, "__type_params__", ())
+    }
+    unavailable = {
+        name
+        for name, annotation in annotations.items()
+        if name in supplied
+        and (identifier := simple_annotation_name(annotation)) is not None
+        and identifier not in globalns
+        and identifier not in localns
+        and identifier not in builtins_namespace
+        and identifier not in type_parameters
+    }
+    if not unavailable:
+        return None
+    return {
+        name: value
+        for name, value in annotations.items()
+        if name not in unavailable
+    }
+
+
+def simple_annotation_name(annotation: object) -> str | None:
+    if not isinstance(annotation, str):
+        return None
+    if annotation.startswith(("'", '"')):
+        try:
+            annotation = ast.literal_eval(annotation)
+        except (SyntaxError, ValueError):
+            return None
+    if isinstance(annotation, str) and annotation.isidentifier():
+        return None if keyword.iskeyword(annotation) else annotation
+    return None
 
 
 def receiver_namespace(

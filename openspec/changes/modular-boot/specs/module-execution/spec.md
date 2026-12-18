@@ -60,6 +60,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** native and REST invocation resolve that type from the receiver and use the module's settings
 - **AND** other resolvable annotations are retained without evaluating their metadata twice
 
+#### Scenario: An already supplied argument has an unavailable type name
+- **WHEN** a function without a custom signature has an argument whose string annotation contains an unavailable simple type name and the caller supplies its value
+- **THEN** dependency injection keeps the argument and resolves the remaining annotations once
+- **AND** an unavailable unsupplied type or an error in annotation metadata still raises
+
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
 - **THEN** Python binds the instance at runtime whether or not its class is an action group
