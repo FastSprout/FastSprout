@@ -107,9 +107,22 @@ def imported_submodules(module: nodes.Module) -> Iterator[nodes.Module]:
 def import_sources(
     module: nodes.Module,
 ) -> Iterator[tuple[nodes.NodeNG, nodes.Module]]:
+    seen = {module.name}
     for statement in module.body:
         for source in sources_in_statement(module, statement):
-            yield statement, source
+            yield from transitive_sources(statement, source, seen)
+
+
+def transitive_sources(
+    statement: nodes.NodeNG, module: nodes.Module, seen: set[str]
+) -> Iterator[tuple[nodes.NodeNG, nodes.Module]]:
+    if module.name in seen:
+        return
+    seen.add(module.name)
+    yield statement, module
+    for child in module.body:
+        for source in sources_in_statement(module, child):
+            yield from transitive_sources(statement, source, seen)
 
 
 def sources_in_statement(

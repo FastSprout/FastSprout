@@ -183,11 +183,7 @@ def interface_declarations(
 def imported_declarations(
     module: nodes.Module, facades: set[nodes.ClassDef]
 ) -> Iterator[tuple[nodes.NodeNG, nodes.FunctionDef | nodes.ClassDef]]:
-    seen: set[str] = set()
     for statement, source in import_sources(module):
-        if source.name in seen or source.name == module.name:
-            continue
-        seen.add(source.name)
         if module_owners(source)[1] or any(
             facade.root().name == source.name for facade in facades
         ):

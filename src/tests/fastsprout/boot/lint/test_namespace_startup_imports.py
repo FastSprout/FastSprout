@@ -8,7 +8,7 @@ from tests.tools.test_pylint import lint
 
 
 @pytest.mark.parametrize(
-    "style", ["submodules", "members", "duplicate", "reexport"]
+    "style", ["submodules", "members", "duplicate", "reexport", "transitive"]
 )
 @pytest.mark.parametrize("owner", ["none", "facade", "local"])
 def test_startup_imports_of_actions_and_modules(
@@ -63,6 +63,12 @@ def test_startup_imports_of_actions_and_modules(
         imports = imports.replace(
             ".actions import stats", ".bridge import stats"
         )
+    if style == "transitive":
+        (package / "bundle.py").write_text("from .bridge import stats\n")
+        (package / "bridge.py").write_text(
+            "from .actions import stats\nfrom . import bundle\n"
+        )
+        imports = "from . import catalog, orders, bundle\n"
     source = package / "start.py"
     source.write_text(imports)
 
