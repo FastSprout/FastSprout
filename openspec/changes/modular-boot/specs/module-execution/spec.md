@@ -107,7 +107,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** an existing interface-declared generator retains its declaration
 
 ### Requirement: Ready adapters register declared capabilities automatically
-Modular SHALL discover interface-declared native actions in included modules independently of their facades. Boot SHALL pass bound actions and their declarations to interface adapters. Adapters SHALL register matching declarations using the shared action contract, without requiring forwarding implementations or facade registrations.
+Modular SHALL discover interface-declared native actions in included modules independently of their facades. Boot SHALL pass bound actions and their declarations to interface adapters. Adapters SHALL register matching declarations using the shared action contract, without requiring forwarding implementations or facade registrations. The linter SHALL diagnose statically identifiable ambiguous action ownership before startup.
 
 #### Scenario: A REST adapter registers an included module
 - **WHEN** REST includes catalog and Boot activates the configured adapter's modules
@@ -118,14 +118,16 @@ Modular SHALL discover interface-declared native actions in included modules ind
 #### Scenario: An action has no unambiguous module owner
 - **WHEN** more than one module is declared in the same Python module
 - **AND** an interface-declared action is not owned by any of their facades
-- **THEN** startup raises a FastSprout error identifying the ambiguous action
-- **AND** the action is not silently registered for multiple modules
+- **THEN** the linter reports the ambiguous action
+- **AND** startup does not raise an ownership error
+- **AND** the action is not registered for an arbitrary module
 
 #### Scenario: An installed module's action is defined in another file
 - **WHEN** an interface-declared action is already loaded from a Python file owned by the module's installed distribution
 - **THEN** the adapter registers it with the module's settings, independently of its public facade
 - **AND** discovery does not import unrelated files from the distribution
-- **AND** ambiguous ownership raises a FastSprout error
+- **AND** actions without a unique owner are not registered for an arbitrary module
+- **AND** statically identifiable ownership conflicts are reported by the linter
 - **AND** editable installations use their local project metadata when source files are absent from the distribution record
 
 #### Scenario: An installed module has no facade
@@ -140,7 +142,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **WHEN** a selected package has interface actions in already loaded submodules within its package directories
 - **THEN** those actions use the selected module's settings, name and version
 - **AND** discovery does not import unreferenced files or include files outside the package directories
-- **AND** another module declaration in that package, or overlapping selected namespaces, raises a FastSprout error instead of exposing an action twice
+- **AND** actions with competing module declarations are not assigned an arbitrary owner
+- **AND** overlapping selected namespaces raise a FastSprout error instead of exposing an action twice
 - **AND** an imported module object retained by its external facade's namespace or an external parent package does not create an ambiguity
 - **AND** a shared parent package re-exporting a locally declared module does not hide the ambiguity
 
