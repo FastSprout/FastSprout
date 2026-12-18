@@ -48,11 +48,17 @@ class LazySignature:
 def first_parameter(function: Callable[..., object]) -> str | None:
     if (
         isinstance(function, FunctionType)
-        and function.__code__.co_argcount
         and not {"__signature__", "__text_signature__", "__wrapped__"}
         & vars(function).keys()
     ):
-        return function.__code__.co_varnames[0]
+        code = function.__code__
+        if code.co_argcount:
+            return code.co_varnames[0]
+        if not (
+            code.co_kwonlyargcount
+            or code.co_flags & (inspect.CO_VARARGS | inspect.CO_VARKEYWORDS)
+        ):
+            return None
     return next(iter(inspect.signature(function).parameters), None)
 
 

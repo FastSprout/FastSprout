@@ -94,3 +94,45 @@ async def test_action_and_method_accept_a_later_type() -> None:
     assert vars(first)["value"] == vars(repeated)["value"] == 3
     assert vars(second)["value"] == 3
     assert calls == ["evaluated", "evaluated"]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="Deferred annotations")
+async def test_no_argument_action_accepts_a_later_result_type() -> None:
+    calls: list[str] = []
+
+    def metadata() -> str:
+        calls.append("evaluated")
+        return "result"
+
+    namespace = {
+        "action": action,
+        "BaseSchema": BaseSchema,
+        "Annotated": Annotated,
+        "metadata": metadata,
+    }
+    exec(
+        compile(
+            "@action\n"
+            "async def load() -> Annotated[LaterSchema, metadata()]:\n"
+            "    return LaterSchema(value=5)\n",
+            "<deferred result>",
+            "exec",
+            dont_inherit=True,
+        ),
+        namespace,
+    )
+    assert calls == []
+    exec(
+        compile(
+            "class LaterSchema(BaseSchema):\n    value: int\n",
+            "<later schema>",
+            "exec",
+            dont_inherit=True,
+        ),
+        namespace,
+    )
+    load = cast(
+        Callable[[], Coroutine[object, object, BaseSchema]], namespace["load"]
+    )
+    assert vars(await load())["value"] == 5
+    assert calls == ["evaluated"]
