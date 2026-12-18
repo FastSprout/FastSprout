@@ -69,6 +69,12 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** a module-less `ForwardRef` to a simple type name follows the same rules
 - **AND** an explicitly module-owned `ForwardRef` resolves in its specified module
 
+#### Scenario: An action group refers to a type declared later
+- **WHEN** a group method has string annotations and a later simple type name is unavailable at declaration
+- **THEN** earlier annotations are resolved in order without repeating their metadata
+- **AND** other unavailable nested type names remain declarable
+- **AND** a type introduced by earlier metadata is validated and metadata errors remain visible
+
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
 - **THEN** Python binds the instance at runtime whether or not its class is an action group

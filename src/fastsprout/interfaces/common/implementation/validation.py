@@ -4,10 +4,18 @@ import collections.abc as abc
 import inspect
 import types
 import typing
+from collections.abc import Mapping
 
 from fastsprout.actions.action import Action
 from fastsprout.core.depends.annotations import signature_hints
+from fastsprout.core.depends.hint_shapes import (
+    without_unavailable_supplied,
+)
 from fastsprout.core.depends.marker import dependency_marker
+from fastsprout.core.depends.signature import (
+    missing_type_name,
+    resolve_signature_in_order,
+)
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
@@ -18,6 +26,41 @@ from .callable import original_function
 from .method_annotations import group_members
 
 __all__ = ["validate_group"]
+
+
+def ordered_group_hints(
+    source: types.FunctionType, localns: Mapping[str, object]
+) -> dict[str, object] | None:
+    declared = source.__annotations__
+    supplied = {
+        name: None
+        for name, annotation in declared.items()
+        if isinstance(annotation, str)
+    }
+    if without_unavailable_supplied(source, supplied, localns) is None:
+        return None
+
+    def annotations() -> None:
+        """Hold one annotation at a time for Python's type resolution."""
+
+    annotations.__type_params__ = getattr(source, "__type_params__", ())
+
+    def unresolved(annotation: object, error: NameError) -> bool:
+        name = error.name
+        return (
+            name is not None
+            and without_unavailable_supplied(
+                source, {name: None}, localns, annotations={name: name}
+            )
+            is not None
+            and missing_type_name(
+                annotation, source.__globals__ | dict(localns), name
+            )
+        )
+
+    return resolve_signature_in_order(
+        source, annotations, declared, supplied, localns, unresolved=unresolved
+    )
 
 
 def schema_type(annotation: object, *, result: bool = False) -> bool:
@@ -111,9 +154,21 @@ def validate_group(  # noqa: C901
             if isinstance(value, type | typing.TypeAliasType)
         }
         try:
+            ordered = (
+                ordered_group_hints(source, localns)
+                if not custom_signature
+                else None
+            )
+        except (AttributeError, SyntaxError, TypeError) as error:
+            raise FastSproutError(
+                f"Invalid annotation for action {group.__qualname__}.{name}: {error}"
+            ) from error
+        try:
             hints = (
                 signature_hints(declared, source, signature)
                 if custom_signature
+                else ordered
+                if ordered is not None
                 else typing.get_type_hints(
                     source, localns=localns, include_extras=True
                 )

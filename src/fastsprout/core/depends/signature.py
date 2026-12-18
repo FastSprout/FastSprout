@@ -1,20 +1,60 @@
 """Resolve effective callable signature annotations."""
 
+import ast
 import inspect
+import typing
 from collections.abc import Callable, Mapping
 from functools import partial
 from types import FunctionType
-from typing import cast, get_type_hints
+from typing import cast, get_args, get_origin, get_type_hints
 
 from .hint_shapes import (
     receiver_namespace,
     signature_owner,
     simple_annotation_name,
+    type_arguments,
     without_unavailable_supplied,
 )
 from .providers import partial_target
 
-__all__ = ["signature_hints"]
+__all__ = ["missing_type_name", "resolve_signature_in_order", "signature_hints"]
+
+
+def missing_type_name(
+    annotation: object, namespace: dict[str, object], name: str
+) -> bool:
+    if isinstance(annotation, typing.ForwardRef):
+        if annotation.__forward_module__ is not None:
+            return False
+        annotation = annotation.__forward_arg__
+    if isinstance(annotation, str):
+        expression = ast.parse(annotation, mode="eval").body
+        return expression_has_type_name(expression, namespace, name)
+    origin = get_origin(annotation)
+    if origin is typing.Literal:
+        return False
+    args = get_args(annotation)
+    return any(
+        missing_type_name(part, namespace, name)
+        for part in (args[:1] if origin is typing.Annotated else args)
+    )
+
+
+def expression_has_type_name(
+    expression: ast.expr, namespace: dict[str, object], name: str
+) -> bool:
+    match expression:
+        case ast.Name(id=identifier):
+            return identifier == name
+        case ast.Constant(value=str(source)):
+            return missing_type_name(source, namespace, name)
+        case ast.Attribute(value=owner) | ast.Subscript(value=owner):
+            if expression_has_type_name(owner, namespace, name):
+                return True
+    return any(
+        expression_has_type_name(part, namespace, name)
+        for part in type_arguments(expression, namespace)
+    )
 
 
 def signature_hints(
@@ -85,7 +125,9 @@ def resolve_signature_in_order(
     annotations: FunctionType,
     declared: Mapping[str, object],
     supplied: Mapping[str, object],
-    localns: dict[str, type],
+    localns: Mapping[str, object],
+    *,
+    unresolved: Callable[[object, NameError], bool] | None = None,
 ) -> dict[str, object]:
     globalns = getattr(original, "__globals__", {})
     result: dict[str, object] = {}
@@ -101,6 +143,8 @@ def resolve_signature_in_order(
                 )
             )
         except NameError as error:
+            if unresolved is not None and unresolved(annotation, error):
+                continue
             if (
                 name not in supplied
                 or error.name != simple_annotation_name(annotation)

@@ -18,6 +18,7 @@ __all__ = [
     "receiver_namespace",
     "signature_owner",
     "simple_annotation_name",
+    "type_arguments",
     "without_unavailable_supplied",
 ]
 
