@@ -97,7 +97,12 @@ async def test_action_and_method_accept_a_later_type() -> None:
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="Deferred annotations")
-async def test_no_argument_action_accepts_a_later_result_type() -> None:
+@pytest.mark.parametrize(
+    "parameters", ["", "*, count: int = 5", "*args: object, **kwargs: object"]
+)
+async def test_action_without_positional_parameters_accepts_a_later_result_type(
+    parameters: str,
+) -> None:
     calls: list[str] = []
 
     def metadata() -> str:
@@ -113,7 +118,7 @@ async def test_no_argument_action_accepts_a_later_result_type() -> None:
     exec(
         compile(
             "@action\n"
-            "async def load() -> Annotated[LaterSchema, metadata()]:\n"
+            f"async def load({parameters}) -> Annotated[LaterSchema, metadata()]:\n"
             "    return LaterSchema(value=5)\n",
             "<deferred result>",
             "exec",
