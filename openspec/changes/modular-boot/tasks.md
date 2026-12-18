@@ -208,6 +208,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.
   - Broader FastAPI parity and remote GitLab artifact verification remain follow-ups. Keep verification runs off `development`, `main` and release tags.
 
+  - [x] Recheck the branch after the supplied-annotation fixes. The non-integration suite passed 4,521 tests with 100% statement coverage; 42 tests were skipped and two known cases remain expected failures. Ruff, Pylint, Pyright and the strict documentation build passed. All 25 REST examples and two-worker Gunicorn startup and shutdown passed with the installed wheel on Python 3.12–3.14. Common, REST and Core dependency tests also passed on installed Python 3.13 and 3.14 wheels.
+
   - [x] First FastAPI increment. Modular selects public actions, Boot passes the bound actions to REST, and `interfaces.common` provides declarations and signatures. Verify typed HTTP input and startup with the runnable modular example.
     A runnable REST example includes two modules in one interface and shows each action using its own module settings.
   - [x] Mount REST routes and FastAPI-generated documentation at `/api/{module}/v{major}` using the owning module name and package version. Document the behavior and verify multiple majors in one Boot run.
