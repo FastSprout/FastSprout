@@ -194,6 +194,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c2m5 Remove separate REST group annotation validation at declaration and route registration; resolve annotations when mounting routes.
 - [x] 7.1c2m5a Verify errors from user-defined generic annotations retain their cause when mounting REST routes.
 - [x] 7.1c2m6 Resolve explicit-signature metadata once per action invocation without caching it across independent calls.
+- [x] 7.1c2m7 Remove annotation analysis that was used only by the removed declaration-time validator.
 - [x] 7.1c3 Preserve Python receiver binding and typing for an individually decorated `@action` method whose receiver is not named `self`, without rebinding separately declared action fields or breaking static methods in either decorator order.
 - [x] 7.1c3a Bind an individually decorated method at runtime without rebinding separately declared action fields or static methods.
 - [x] 7.1c3b Bind an action assigned after class creation when the class is later prepared as an action group.
