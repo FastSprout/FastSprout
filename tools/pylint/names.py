@@ -7,7 +7,7 @@ from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 
-__all__ = ["NamesChecker", "register"]
+__all__ = ["NamesChecker", "inferred_bases", "register"]
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CLASS_SUFFIXES = {

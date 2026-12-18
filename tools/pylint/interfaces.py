@@ -2,7 +2,7 @@
 
 import astroid.nodes as nodes
 from astroid.bases import Instance
-from astroid.exceptions import AstroidError, TooManyLevelsError
+from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -14,13 +14,18 @@ from pylint.lint import PyLinter
 from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
 
+from .interface_decorators import (
+    RANK,
+    ROUTER_PATHS,
+    decorator_path,
+    interface_name,
+    rest_mode,
+    service_decorated,
+)
 from .names import inferred_bases
 
 __all__ = ["InterfaceOrderChecker", "register"]
 
-ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")
-RANK = {name: index for index, name in enumerate(ORDER)}
-NAMESPACE = ("fastsprout", "interfaces")
 SERVICE_BASE = "fastsprout.actions.service.simple_service.Service"
 CRUD_BASE = "fastsprout.actions.service.datas.implementation.service.DataS"
 ACTION_BASE = "fastsprout.actions.action.class_action.Action"
@@ -30,11 +35,6 @@ DATAS_ATTRIBUTES = {
     "entity",
     "entity_type",
     "page_schema",
-}
-ROUTER_PATHS = {
-    ("fastsprout", "interfaces", "rest", "APIRouter"),
-    ("fastapi", "APIRouter"),
-    ("fastapi", "routing", "APIRouter"),
 }
 ROUTER_METHODS = REST_MODES | {
     "add_api_route",
@@ -46,128 +46,6 @@ ROUTER_METHODS = REST_MODES | {
     "route",
     "websocket_route",
 }
-
-
-def import_from_path(
-    name: str, binding: nodes.ImportFrom
-) -> tuple[tuple[str, ...], bool]:
-    try:
-        parent = binding.root().relative_to_absolute_name(
-            binding.modname or "", binding.level
-        )
-    except TooManyLevelsError:
-        return (), False
-    module = tuple(parent.split("."))
-    for original, alias in binding.names:
-        if (alias or original) == name:
-            return ((*module, original), module == NAMESPACE)
-    return (), False
-
-
-def import_path(name: str, binding: nodes.Import) -> tuple[str, ...]:
-    for original, alias in binding.names:
-        root = original.split(".", 1)[0]
-        if (alias or root) == name:
-            return tuple(original.split(".")) if alias else (root,)
-    return ()
-
-
-def assigned_path(
-    binding: nodes.AssignName, seen: set[int]
-) -> tuple[tuple[str, ...], bool]:
-    if id(binding) in seen or not isinstance(
-        binding.parent, nodes.Assign | nodes.AnnAssign
-    ):
-        return (), False
-    seen.add(id(binding))
-    value = binding.parent.value
-    if isinstance(value, nodes.Name | nodes.Attribute):
-        return decorator_path(value, seen)
-    if isinstance(value, nodes.Call):
-        path, reexport = decorator_path(value.func, seen)
-        mode = rest_mode(path)
-        path_argument = (
-            mode != "query"
-            and len(value.args) == 1
-            and isinstance(value.args[0], nodes.Const)
-            and isinstance(value.args[0].value, str | type(None))
-        )
-        if (
-            path in ROUTER_PATHS
-            or (mode is not None and path_argument)
-            or (
-                not value.args
-                and (mode is not None or service_decorator(path, reexport))
-            )
-        ):
-            return path, reexport
-    return (), False
-
-
-def imported_path(
-    name: nodes.Name, seen: set[int]
-) -> tuple[tuple[str, ...], bool]:
-    _, bindings = name.lookup(name.name)
-    if len(bindings) != 1:
-        return (), False
-    binding = bindings[0]
-    if isinstance(binding, nodes.ImportFrom):
-        return import_from_path(name.name, binding)
-    if isinstance(binding, nodes.Import):
-        return import_path(name.name, binding), False
-    if isinstance(binding, nodes.AssignName):
-        return assigned_path(binding, seen)
-    return (), False
-
-
-def decorator_path(
-    decorator: nodes.NodeNG,
-    seen: set[int] | None = None,
-) -> tuple[tuple[str, ...], bool]:
-    target = decorator.func if isinstance(decorator, nodes.Call) else decorator
-    attributes: list[str] = []
-    while isinstance(target, nodes.Attribute):
-        attributes.append(target.attrname)
-        target = target.expr
-    if not isinstance(target, nodes.Name):
-        return (), False
-    imported, reexport = imported_path(target, set() if seen is None else seen)
-    return (*imported, *reversed(attributes)), reexport or imported == NAMESPACE
-
-
-def interface_name(path: tuple[str, ...], reexport: bool) -> str | None:
-    if path[:2] != NAMESPACE:
-        return None
-    tail = path[2:]
-    if tail[:2] == ("common", "all_in"):
-        return "all_in"
-    if not tail or tail[0] not in RANK:
-        return None
-    if reexport or len(tail) == 1 or tail[0] == tail[1]:
-        return tail[0]
-    return None
-
-
-def rest_mode(path: tuple[str, ...]) -> str | None:
-    tail = path[2:]
-    if tail[:2] == ("rest", "rest"):
-        tail = tail[1:]
-    if len(tail) == 2 and tail[1] in REST_MODES:
-        return tail[1]
-    return None
-
-
-def service_decorator(path: tuple[str, ...], reexport: bool) -> bool:
-    return interface_name(path, reexport) is not None or (
-        path[:2] == ("fastsprout", "actions") and path[-1] == "action"
-    )
-
-
-def service_decorated(node: nodes.ClassDef | nodes.FunctionDef) -> bool:
-    return node.decorators is not None and any(
-        service_decorator(*decorator_path(decorator))
-        for decorator in node.decorators.nodes
-    )
 
 
 def inherits_datas(node: nodes.ClassDef) -> bool:
