@@ -140,3 +140,21 @@ def test_type_import_is_allowed_at_module_level(tmp_path: Path) -> None:
     assert lint(path, "--disable=all", "--enable=local-import") == [
         ("local-import", 5)
     ]
+
+
+def test_pylint_implementation_imports_its_dependencies(tmp_path: Path) -> None:
+    package = tmp_path / "tools" / "pylint"
+    package.mkdir(parents=True)
+    (package.parent / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    path = package / "checker.py"
+    path.write_text(
+        "from pathlib import Path\n"
+        "import astroid.nodes as nodes\n"
+        "from pylint.checkers import BaseChecker\n"
+        "import requests\n"
+    )
+
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 4)
+    ]
