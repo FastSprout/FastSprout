@@ -35,6 +35,7 @@ if sys.version_info >= (3, 14):  # pragma: no cover
     )
 
 __all__ = [
+    "action_sources",
     "bind_public_member",
     "check_action_members",
     "class_members",

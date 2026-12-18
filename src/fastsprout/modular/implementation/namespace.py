@@ -1,10 +1,13 @@
 """Discover interface declarations owned by a Python module."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from functools import cache
 from importlib import import_module
-from inspect import isasyncgenfunction
+from importlib.metadata import Distribution
+from inspect import get_annotations, isasyncgenfunction
+from itertools import chain
 from pathlib import Path
+from sys import modules
 from types import ModuleType
 
 from fastsprout.actions.action import FunctionAction
@@ -29,10 +32,11 @@ from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
 
+from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
-from .ownership import bind_public_member
+from .ownership import action_sources, bind_public_member, facade_annotations
 
-__all__ = ["namespace_actions"]
+__all__ = ["facade_namespace_actions", "namespace_actions"]
 
 
 def namespace_function(member: object, owner: ModuleType) -> BoundAction | None:
@@ -63,14 +67,9 @@ def bind_namespace_function(
 
 async def namespace_group(
     member: type,
-    name: str,
     injector: DependencyInjector,
     provider: ModuleProvider,
 ) -> Iterator[BoundAction]:
-    if member.__module__ != name or not getattr(
-        member, "__action_group__", False
-    ):
-        return iter(())
     group = await injector.aresolve(DependsClass(member), member)
     if not isinstance(group, member):
         raise FastSproutError(
@@ -79,6 +78,37 @@ async def namespace_group(
         )
     bind_public_member(group, provider, member.__qualname__)
     return actions(group)
+
+
+def namespace_member(
+    member: object, name: str, owner: ModuleType, omit: frozenset[int]
+) -> type | BoundAction | None:
+    if id(member) in omit:
+        return None
+    if isinstance(member, type):
+        if member.__module__ == name and getattr(
+            member, "__action_group__", False
+        ):
+            return member
+        return None
+    source = original_function(getattr(member, STREAM_SOURCE, member))
+    if source is None or id(source) not in omit:
+        return namespace_function(member, owner)
+    return None
+
+
+async def bind_namespace_member(
+    member: type | BoundAction,
+    injector: DependencyInjector,
+    provider: ModuleProvider,
+    ambiguous: bool,
+) -> Iterator[BoundAction]:
+    if ambiguous:
+        label = member.__qualname__ if isinstance(member, type) else member.name
+        raise FastSproutError(f"ambiguous module owner for {label}")
+    if isinstance(member, type):
+        return await namespace_group(member, injector, provider)
+    return iter((member,))
 
 
 def namespace_module_name(namespace: ModuleType) -> str:
@@ -92,7 +122,12 @@ def namespace_module_name(namespace: ModuleType) -> str:
 
 
 async def namespace_actions(
-    name: str, injector: DependencyInjector, provider: ModuleProvider
+    name: str,
+    injector: DependencyInjector,
+    provider: ModuleProvider,
+    *,
+    omit: frozenset[int] = frozenset(),
+    ambiguous: bool = False,
 ) -> tuple[BoundAction, ...]:
     # The module name is supplied by the registered namespace.
     # pylint: disable-next=lazy-import
@@ -102,12 +137,13 @@ async def namespace_actions(
     found: list[BoundAction] = []
     declarations = {id(value): value for value in vars(namespace).values()}
     for member in declarations.values():
-        if isinstance(member, type):
+        selected = namespace_member(member, name, owner, omit)
+        if selected is not None:
             found.extend(
-                await namespace_group(member, name, injector, provider)
+                await bind_namespace_member(
+                    selected, injector, provider, ambiguous
+                )
             )
-        elif (action := namespace_function(member, owner)) is not None:
-            found.append(action)
 
     @cache
     def major() -> int | None:
@@ -117,4 +153,102 @@ async def namespace_actions(
     return tuple(
         action._replace(read_module_major=major, module_name=module_name)
         for action in found
+    )
+
+
+def resolved_annotations(
+    value: type | Callable[..., object],
+) -> Mapping[str, object]:
+    try:
+        return get_annotations(value, eval_str=True)
+    except (NameError, TypeError):
+        return facade_annotations(value)
+
+
+def declared_members(base: type) -> Iterator[object]:
+    for value in (*vars(base).values(), *resolved_annotations(base).values()):
+        if isinstance(value, property) and value.fget is not None:
+            yield from resolved_annotations(value.fget).values()
+        yield (
+            value.__func__
+            if isinstance(value, staticmethod | classmethod)
+            else value
+        )
+
+
+def facade_members(facades: set[type[Facadeable]]) -> set[int]:
+    omit: set[int] = set()
+    pending = list(facades)
+    seen: set[type] = set()
+    while pending:
+        candidate = pending.pop()
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        omit.add(id(candidate))
+        for value in chain.from_iterable(
+            map(declared_members, candidate.__mro__)
+        ):
+            if isinstance(value, type) and getattr(
+                value, "__action_group__", False
+            ):
+                pending.append(value)
+            sources = tuple(action_sources(value))
+            omit.update(map(id, sources))
+            omit.update(id(original_function(source)) for source in sources)
+    return omit
+
+
+async def facade_namespace_actions(
+    facade: type[Facadeable],
+    public: tuple[BoundAction, ...],
+    injector: DependencyInjector,
+    provider: ModuleProvider,
+    distribution: Distribution | None = None,
+    peers: tuple[type[Facadeable], ...] = (),
+) -> tuple[BoundAction, ...]:
+    if "<locals>" in facade.__qualname__:
+        return ()
+    namespace = modules.get(facade.__module__)
+    if namespace is None:
+        return ()
+    facades = {
+        candidate
+        for value in vars(namespace).values()
+        if isinstance((candidate := getattr(value, "facade", None)), type)
+        and candidate.__module__ == namespace.__name__
+    }
+    facades.update(
+        item for item in peers if item.__module__ == namespace.__name__
+    )
+    facades.add(facade)
+    omit = facade_members(facades)
+    omit.update(id(original_function(action.action)) for action in public)
+    group_names = {group.name for action in public for group in action.groups}
+    omit.update(
+        id(value)
+        for value in vars(namespace).values()
+        if isinstance(value, type) and value.__name__ in group_names
+    )
+    discovered = await namespace_actions(
+        namespace.__name__,
+        injector,
+        provider,
+        omit=frozenset(omit),
+        ambiguous=len(facades) > 1,
+    )
+
+    @cache
+    def major() -> int | None:
+        return module_major(facade, distribution)
+
+    name = (
+        distribution.name
+        if distribution is not None
+        else facade.__name__.removesuffix("Facade") or facade.__name__
+    )
+    read_major = public[0].read_module_major if public else major
+    return tuple(
+        action._replace(read_module_major=read_major, module_name=name)
+        for action in discovered
     )

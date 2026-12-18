@@ -75,3 +75,22 @@ async def test_namespace_rejects_an_incompatible_group_provider() -> None:
     with pytest.raises(FastSproutError, match="ItemsService returned str"):
         async with app.router.lifespan_context(app):
             pass
+
+
+async def test_main_namespace_uses_its_script_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    namespace = ModuleType("__main__")
+    namespace.__file__ = str(tmp_path / "catalog.py")
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.1.0"\n')
+    exec(
+        "from fastsprout.interfaces.rest import rest\n"
+        "@rest.get('/status')\n"
+        "async def status() -> int: return 1\n",
+        vars(namespace),
+    )
+    monkeypatch.setitem(sys.modules, "__main__", namespace)
+    api = Rest()
+    api.include(Module.from_namespace("__main__"))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        assert (await client.get("/api/catalog/v0/status")).json() == 1

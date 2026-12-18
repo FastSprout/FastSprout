@@ -88,6 +88,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
 
+#### Scenario: An action has no unambiguous module owner
+- **WHEN** more than one module is declared in the same Python module
+- **AND** an interface-declared action is not owned by any of their facades
+- **THEN** startup raises a FastSprout error identifying the ambiguous action
+- **AND** the action is not silently registered for multiple modules
+
 #### Scenario: An existing action opts into REST
 - **WHEN** a public facade field holds a callable implementing a Core action contract with an explicit REST declaration
 - **THEN** REST registers the original action and preserves its signature and return type, including async iterators

@@ -7,7 +7,7 @@ from fastapi import Header
 
 from fastsprout.core import Depends
 from fastsprout.interfaces.rest import rest
-from fastsprout.modular import Facade
+from fastsprout.modular import Facade, Module
 
 
 @rest.get("/items/{item_id}")
@@ -141,3 +141,18 @@ async def invalid_result_type() -> UnsupportedResult:
 
 class InvalidResultType(Facade):
     item: Callable[[], Awaitable[UnsupportedResult]] = invalid_result_type
+
+
+ambiguous_paths_module = Module(AmbiguousPaths)
+ambiguous_openapi_module = Module(AmbiguousOpenAPI)
+unknown_converter_module = Module(UnknownConverter)
+repeated_parameter_module = Module(RepeatedParameter)
+duplicate_query_module = Module(DuplicateQuery)
+shifted_position_module = Module(ShiftedPosition)
+relative_path_module = Module(RelativePath)
+missing_path_parameter_module = Module(MissingPathParameter)
+variadic_action_module = Module(VariadicAction)
+no_content_module = Module(NoContentWithBody)
+http_header_module = Module(HeaderInHttpPath)
+websocket_header_module = Module(HeaderInWebSocketPath)
+invalid_result_module = Module(InvalidResultType)

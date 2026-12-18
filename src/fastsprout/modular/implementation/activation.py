@@ -1,6 +1,6 @@
 """Construct a facade using its module settings and native injector."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import (
     AsyncExitStack,
     ExitStack,
@@ -208,6 +208,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     resources: AsyncExitStack,
     *,
     suppress_errors: bool = True,
+    on_ready: Callable[[F, ModuleProvider], Awaitable[None]] | None = None,
 ) -> F:
     settings, configure = module.settings, module.configure
     register_activation(module.facade, resources)
@@ -232,11 +233,13 @@ async def open_facade[F: Facadeable, S: BaseSettings](
         validate_facade_actions(type(facade))
         await resolve_facade_fields(facade, injector)
         bind_facade_providers(facade, provider)
-    overrides = injector.dependency_overrides
-    declaration = module.facade
-    if (previous := overrides.get(declaration)) is None:
-        binding.callback(overrides.pop, declaration, None)
-    else:
-        binding.callback(overrides.__setitem__, declaration, previous)
-    overrides[declaration] = lambda: facade
+        overrides = injector.dependency_overrides
+        declaration = module.facade
+        if (previous := overrides.get(declaration)) is None:
+            binding.callback(overrides.pop, declaration, None)
+        else:
+            binding.callback(overrides.__setitem__, declaration, previous)
+        overrides[declaration] = lambda: facade
+        if on_ready is not None:
+            await on_ready(facade, provider)
     return facade

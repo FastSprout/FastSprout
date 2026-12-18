@@ -48,6 +48,11 @@ class OrdersVersion(Facade):
     orders: Callable[[], Awaitable[int]] = order_count
 
 
+catalog_module = Module(CatalogVersion)
+other_module = Module(OtherVersion)
+orders_module = Module(OrdersVersion)
+
+
 class TestRestVersioning:
     @pytest.mark.asyncio
     async def test_non_rest_actions_do_not_require_a_version(
