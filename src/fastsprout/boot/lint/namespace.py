@@ -14,7 +14,7 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .modular_actions import interface_decorated
-from .namespace_imports import imported_calls, same_project
+from .namespace_imports import attribute_calls, imported_calls, same_project
 
 __all__ = ["NamespaceOwnershipChecker"]
 
@@ -67,9 +67,17 @@ def declared_calls(module: nodes.Module) -> Iterator[nodes.Call]:
                 and isinstance(value, nodes.NodeNG)
             ]
         )
-    yield from dict.fromkeys(
+    calls = [
         value for value in bindings.values() if isinstance(value, nodes.Call)
+    ]
+    calls.extend(
+        call
+        for value in bindings.values()
+        for call in attribute_calls(module, value)
+        if isinstance(facade := call_facade(call), nodes.ClassDef)
+        and same_project(module, facade.root())
     )
+    yield from dict.fromkeys(calls)
 
 
 def call_facade(call: nodes.Call) -> nodes.ClassDef | None:

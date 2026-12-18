@@ -5,8 +5,20 @@ from pathlib import Path
 
 import astroid.nodes as nodes
 from astroid.exceptions import AstroidError
+from astroid.util import safe_infer
 
-__all__ = ["imported_calls", "same_project"]
+__all__ = ["attribute_calls", "imported_calls", "same_project"]
+
+
+def attribute_calls(
+    module: nodes.Module, value: nodes.NodeNG
+) -> Iterator[nodes.Call]:
+    if (
+        isinstance(value, nodes.Attribute)
+        and isinstance(imported := safe_infer(value.expr), nodes.Module)
+        and same_project(module, imported)
+    ):
+        yield from imported_bindings(imported, [(value.attrname, None)], set())
 
 
 def same_project(module: nodes.Module, imported: nodes.Module) -> bool:
