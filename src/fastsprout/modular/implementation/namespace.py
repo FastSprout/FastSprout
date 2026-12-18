@@ -31,6 +31,7 @@ from fastsprout.core.depends.stream.action import (
 )
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.interfaces.common import BoundAction
+from fastsprout.interfaces.common.binding import BINDINGS
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
@@ -42,11 +43,17 @@ from .ownership import action_sources, bind_public_member, facade_annotations
 __all__ = ["facade_namespace_actions", "namespace_actions"]
 
 
-def namespace_function(member: object, owner: ModuleType) -> BoundAction | None:
-    if not is_declared_action(member):
+def namespace_function(
+    member: object, owner: ModuleType, omit: frozenset[int]
+) -> BoundAction | None:
+    if not has_declaration(member) or not is_declared_action(member):
         return None
     source = original_function(getattr(member, STREAM_SOURCE, member))
-    if source is None or source.__module__ != owner.__name__:
+    if (
+        source is None
+        or id(source) in omit
+        or source.__module__ != owner.__name__
+    ):
         return None
     metadata = tuple(action_bindings(member))
     return BoundAction(
@@ -83,6 +90,20 @@ async def namespace_group(
     return actions(group)
 
 
+def has_declaration(member: object) -> bool:
+    pending = [member, getattr_static(member, "__call__", None)]
+    seen: set[int] = set()
+    while pending:
+        value = pending.pop()
+        if value is None or id(value) in seen:
+            continue
+        seen.add(id(value))
+        if getattr_static(value, BINDINGS, ()):
+            return True
+        pending.append(getattr_static(value, "__wrapped__", None))
+    return False
+
+
 def namespace_member(
     member: object, name: str, owner: ModuleType, omit: frozenset[int]
 ) -> type | BoundAction | None:
@@ -94,10 +115,7 @@ def namespace_member(
         ):
             return member
         return None
-    source = original_function(getattr(member, STREAM_SOURCE, member))
-    if source is None or id(source) not in omit:
-        return namespace_function(member, owner)
-    return None
+    return namespace_function(member, owner, omit)
 
 
 async def bind_namespace_member(

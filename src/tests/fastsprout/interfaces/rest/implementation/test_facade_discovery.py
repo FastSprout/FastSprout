@@ -136,6 +136,12 @@ async def test_discovery_ignores_unrelated_dynamic_attributes(
             from fastsprout.modular import Facade, Module
 
             class Unrelated:
+                def __init__(self):
+                    self.__wrapped__ = self
+
+                def __call__(self):
+                    return None
+
                 def __getattr__(self, name):
                     raise RuntimeError(f"unexpected lookup: {name}")
 
