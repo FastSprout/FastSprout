@@ -32,13 +32,19 @@ from fastsprout.interfaces.common.binding import BINDINGS
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
+from fastsprout.interfaces.common.protocols.moduleable import (
+    NamespaceModuleable,
+)
 
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
 from .ownership import action_sources, bind_public_member, facade_annotations
 from .package_discovery import (
+    loaded_children,
     module_facades,
+    namespace_conflict,
     namespace_distribution,
+    owned_namespaces,
     package_namespaces,
 )
 
@@ -151,22 +157,33 @@ async def namespace_actions(
     *,
     omit: frozenset[int] = frozenset(),
     ambiguous: bool = False,
+    selected_module: NamespaceModuleable | None = None,
+    facade_namespaces: frozenset[str] = frozenset(),
 ) -> tuple[BoundAction, ...]:
-    # The module name is supplied by the registered namespace.
     # pylint: disable-next=lazy-import
     namespace = import_module(name)
-    owner = ModuleType(name)
-    bind_group_provider(owner, provider, name)
     found: list[BoundAction] = []
-    declarations = {id(value): value for value in vars(namespace).values()}
-    for member in declarations.values():
-        selected = namespace_member(member, name, owner, omit)
-        if selected is not None:
-            found.extend(
-                await bind_namespace_member(
-                    selected, injector, provider, ambiguous
+    sources = (
+        (namespace, *loaded_children(namespace))
+        if selected_module is not None
+        else (namespace,)
+    )
+    conflict = ambiguous or (
+        selected_module is not None
+        and namespace_conflict(sources, selected_module, facade_namespaces)
+    )
+    for source in sources:
+        owner = ModuleType(source.__name__)
+        bind_group_provider(owner, provider, name)
+        declarations = {id(value): value for value in vars(source).values()}
+        for member in declarations.values():
+            selected = namespace_member(member, source.__name__, owner, omit)
+            if selected is not None:
+                found.extend(
+                    await bind_namespace_member(
+                        selected, injector, provider, conflict
+                    )
                 )
-            )
 
     @cache
     def major() -> int | None:
@@ -220,23 +237,6 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
             omit.update(map(id, sources))
             omit.update(id(original_function(source)) for source in sources)
     return omit
-
-
-def owned_namespaces(
-    declarations: dict[ModuleType, set[type[Facadeable]]],
-    facades: set[type[Facadeable]],
-    facade: type[Facadeable],
-) -> Iterator[tuple[ModuleType, bool]]:
-    for namespace, declared in declarations.items():
-        local = {
-            candidate
-            for candidate in facades
-            if candidate.__module__ == namespace.__name__
-        }
-        local.update(declared)
-        candidates = local or facades
-        if facade in candidates:
-            yield namespace, len(candidates) > 1
 
 
 async def facade_namespace_actions(

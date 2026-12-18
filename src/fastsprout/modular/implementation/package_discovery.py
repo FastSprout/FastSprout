@@ -1,5 +1,6 @@
 """Find loaded Python modules owned by an installed distribution."""
 
+from collections.abc import Iterable, Iterator
 from importlib.metadata import (
     Distribution,
     distributions,
@@ -20,7 +21,80 @@ from fastsprout.core import FastSproutError
 
 from ..protocols import Facadeable, Moduleable
 
-__all__ = ["module_facades", "namespace_distribution", "package_namespaces"]
+__all__ = [
+    "competing_module",
+    "loaded_children",
+    "module_facades",
+    "namespace_conflict",
+    "namespace_distribution",
+    "owned_namespaces",
+    "package_namespaces",
+]
+
+
+def loaded_children(namespace: ModuleType) -> tuple[ModuleType, ...]:
+    paths = vars(namespace).get("__path__")
+    if not isinstance(paths, Iterable):
+        return ()
+    roots = tuple(
+        Path(path).resolve() for path in paths if isinstance(path, str)
+    )
+    children = []
+    for candidate in tuple(modules.values()):
+        if (
+            isinstance(candidate, ModuleType)
+            and candidate.__name__.startswith(f"{namespace.__name__}.")
+            and isinstance((filename := vars(candidate).get("__file__")), str)
+            and any(
+                Path(filename).resolve().is_relative_to(root) for root in roots
+            )
+        ):
+            children.append(candidate)
+    return tuple(sorted(children, key=lambda child: child.__name__))
+
+
+def namespace_conflict(
+    sources: tuple[ModuleType, ...], selected: object, facades: frozenset[str]
+) -> bool:
+    return any(
+        source.__name__ in facades or competing_module(source, selected)
+        for source in sources
+    )
+
+
+def competing_module(namespace: ModuleType, selected: object) -> bool:
+    missing = object()
+    for value in vars(namespace).values():
+        if isinstance(value, type) or value is selected:
+            continue
+        if all(
+            getattr_static(value, field, missing) is not missing
+            for field in ("facade", "settings", "configure", "__help__")
+        ):
+            return True
+        if all(
+            getattr_static(value, field, missing) is not missing
+            for field in ("namespace", "settings", "configure")
+        ):
+            return True
+    return False
+
+
+def owned_namespaces(
+    declarations: dict[ModuleType, set[type[Facadeable]]],
+    facades: set[type[Facadeable]],
+    facade: type[Facadeable],
+) -> Iterator[tuple[ModuleType, bool]]:
+    for namespace, declared in declarations.items():
+        local = {
+            candidate
+            for candidate in facades
+            if candidate.__module__ == namespace.__name__
+        }
+        local.update(declared)
+        candidates = local or facades
+        if facade in candidates:
+            yield namespace, len(candidates) > 1
 
 
 def owns_source(candidate: Distribution, path: Path) -> bool:

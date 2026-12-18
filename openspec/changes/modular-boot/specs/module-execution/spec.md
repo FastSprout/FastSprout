@@ -115,6 +115,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** unrelated distributions do not determine the version
 - **AND** multiple distributions owning the same source produce a FastSprout error
 
+#### Scenario: A facade-free package has loaded action files
+- **WHEN** a selected package has interface actions in already loaded submodules within its package directories
+- **THEN** those actions use the selected module's settings, name and version
+- **AND** discovery does not import unreferenced files or include files outside the package directories
+- **AND** another module declaration in that package, or overlapping selected namespaces, raises a FastSprout error instead of exposing an action twice
+
 #### Scenario: Facades and actions are declared in separate files
 - **WHEN** installed package files each declare a module facade and its own interface actions
 - **THEN** each action belongs to the facade declared in its file

@@ -178,9 +178,9 @@ async def run_adapters(
                     await task
 
 
-async def activate_namespaces(
-    selected: Sequence[SelectedModule], host: Host, resources: AsyncExitStack
-) -> None:
+def selected_namespaces(
+    selected: Sequence[SelectedModule],
+) -> dict[str, NamespaceModuleable]:
     namespaces: dict[str, NamespaceModuleable] = {}
     for module in selected:
         if isinstance(module, NamespaceModuleable):
@@ -189,7 +189,24 @@ async def activate_namespaces(
                 raise FastSproutError(
                     f"Conflicting declarations for {module.namespace}"
                 )
-    for name, module in namespaces.items():
+            if any(
+                other.startswith(f"{module.namespace}.")
+                or module.namespace.startswith(f"{other}.")
+                for other in namespaces
+            ):
+                raise FastSproutError(
+                    f"Overlapping module namespaces: {module.namespace}"
+                )
+    return namespaces
+
+
+async def activate_namespaces(
+    selected: Sequence[SelectedModule],
+    host: Host,
+    resources: AsyncExitStack,
+    facade_namespaces: frozenset[str],
+) -> None:
+    for name, module in selected_namespaces(selected).items():
         injector = DependencyInjector()
         async with module_scope(
             module.settings,
@@ -199,7 +216,11 @@ async def activate_namespaces(
             suppress_errors=False,
         ) as provider:
             host.namespaces[name] = await namespace_actions(
-                name, injector, provider
+                name,
+                injector,
+                provider,
+                selected_module=module,
+                facade_namespaces=facade_namespaces,
             )
 
 
@@ -241,7 +262,8 @@ async def activate_modules(
                     graph,
                     any(item is module for item in action_modules),
                 )
-            await activate_namespaces(selected, host, resources)
+            facades = frozenset(module.facade.__module__ for module in modules)
+            await activate_namespaces(selected, host, resources, facades)
             host.active = True
             with (
                 separate_invocations(),

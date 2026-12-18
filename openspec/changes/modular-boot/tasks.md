@@ -469,6 +469,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Discover already loaded actions in other Python files owned by the installed distribution, share module settings, and reject ambiguous module ownership without importing unrelated package files.
   - [x] Discover loaded actions from editable installations using pip's local project metadata and the existing module entry point, including re-exported facades; report malformed metadata as a framework error.
   - [x] Associate actions with the facade declared in the same Python file when another facade belongs to a different file, without publishing the other module's actions.
+  - [x] Discover already loaded actions in a facade-free package's own submodules, keeping its settings and version while rejecting overlapping module declarations.
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
