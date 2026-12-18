@@ -92,12 +92,13 @@ def signature_hints(
             )
     else:
         filtered = {
-            **{
-                name: parameter.annotation
-                for name, parameter in signature.parameters.items()
-            },
-            "return": signature.return_annotation,
-        }
+            name: parameter.annotation
+            for name, parameter in signature.parameters.items()
+        } | {"return": signature.return_annotation}
+        available = without_unavailable_supplied(
+            original, supplied or {}, localns, annotations=filtered
+        )
+        filtered = available or filtered
 
     def annotations() -> None:
         """Hold the effective signature's annotations for type resolution."""

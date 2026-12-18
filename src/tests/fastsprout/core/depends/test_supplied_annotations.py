@@ -2,6 +2,7 @@
 
 import builtins
 import sys
+from inspect import signature
 from types import FunctionType
 from typing import Annotated, no_type_check
 
@@ -49,6 +50,66 @@ async def test_supplied_argument_can_have_an_unavailable_simple_type(
     )
     assert bound.signature.parameters["value"].annotation == annotation
     assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_custom_signature_accepts_an_unavailable_supplied_type(
+    asynchronous: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def metadata() -> str:
+        calls.append("evaluated")
+        return "metadata"
+
+    monkeypatch.setitem(globals(), "example_metadata", metadata)
+
+    def provider(number: int, value: object) -> int:
+        return number
+
+    native = signature(provider)
+    parameters = [
+        native.parameters["number"].replace(
+            annotation="Annotated[int, example_metadata()]"
+        ),
+        native.parameters["value"].replace(annotation="MissingType"),
+    ]
+    vars(provider)["__signature__"] = native.replace(parameters=parameters)
+    bound = (
+        await inject_depends.ainject(provider, (1, object()), {})
+        if asynchronous
+        else inject_depends.inject(provider, (1, object()), {})
+    )
+
+    assert (
+        bound.signature.parameters["number"].annotation
+        == Annotated[int, "metadata"]
+    )
+    assert bound.signature.parameters["value"].annotation == "MissingType"
+    assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize(
+    ("annotation", "message"),
+    [
+        ("OtherMissing", "OtherMissing"),
+        ("Annotated[int, broken_metadata()]", "annotation failed"),
+    ],
+)
+def test_custom_signature_preserves_other_annotation_errors(
+    annotation: str, message: str
+) -> None:
+    def provider(value: object, number: object) -> None:
+        pass
+
+    native = signature(provider)
+    parameters = [
+        native.parameters["value"].replace(annotation="MissingType"),
+        native.parameters["number"].replace(annotation=annotation),
+    ]
+    vars(provider)["__signature__"] = native.replace(parameters=parameters)
+    with pytest.raises(NameError, match=message):
+        inject_depends.inject(provider, (object(),), {})
 
 
 def test_unavailable_supplied_type_does_not_hide_metadata_errors() -> None:

@@ -9,7 +9,7 @@ import typing
 from collections.abc import Callable, Mapping
 from functools import partial
 from types import ModuleType, UnionType
-from typing import get_args, get_origin
+from typing import cast, get_args, get_origin
 
 __all__ = [
     "annotated_parts",
@@ -25,19 +25,20 @@ def without_unavailable_supplied(
     target: object,
     supplied: Mapping[str, object],
     localns: Mapping[str, object],
+    *,
+    annotations: Mapping[str, object] | None = None,
 ) -> dict[str, object] | None:
-    if not supplied or getattr(target, "__no_type_check__", False):
+    if not supplied or (
+        annotations is None and getattr(target, "__no_type_check__", False)
+    ):
         return None
-    annotations = getattr(target, "__annotations__", {})
+    if annotations is None:
+        annotations = cast(
+            Mapping[str, object], getattr(target, "__annotations__", {}) or {}
+        )
     globalns = getattr(target, "__globals__", {})
-    builtins_namespace = (
-        vars(builtins)
-        if sys.version_info >= (3, 14)  # pragma: no cover
-        else globalns.get("__builtins__", builtins)
-    )
-    if isinstance(builtins_namespace, ModuleType):
-        builtins_namespace = vars(builtins_namespace)
-    if not isinstance(builtins_namespace, dict):
+    builtins_namespace = annotation_builtins(globalns)
+    if builtins_namespace is None:
         return None
     type_parameters = {
         getattr(parameter, "__name__", None)
@@ -60,6 +61,19 @@ def without_unavailable_supplied(
         for name, value in annotations.items()
         if name not in unavailable
     }
+
+
+def annotation_builtins(
+    globalns: Mapping[str, object],
+) -> dict[str, object] | None:
+    namespace = (
+        vars(builtins)
+        if sys.version_info >= (3, 14)  # pragma: no cover
+        else globalns.get("__builtins__", builtins)
+    )
+    if isinstance(namespace, ModuleType):
+        return vars(namespace)
+    return namespace if isinstance(namespace, dict) else None
 
 
 def simple_annotation_name(annotation: object) -> str | None:
