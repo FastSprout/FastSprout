@@ -168,7 +168,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1c1b Preserve Python receiver binding for a synchronous generator assigned from another class.
 - [x] 7.1c1c Preserve cached synchronous methods and their module dependencies when declaring the whole group or decorating the method explicitly.
 - [x] 7.1c1d Preserve module settings for individually declared synchronous methods and generators with any receiver name, including cached methods and keyword receivers.
-- [ ] 7.1c2 Support Python 3.14 action-group annotations that reference a type declared later in the module. Avoid evaluating annotation expressions more than once, and reconcile error timing with the existing declaration contract.
+- [x] 7.1c2 Support Python 3.14 action-group annotations that reference a type declared later in the module. Avoid evaluating annotation expressions more than once, and reconcile error timing with the existing declaration contract.
   Catch invalid declarations with the project's static checks before execution; do not require a separate runtime validation step for errors those checks can detect.
   Also preserve methods with a quoted local receiver type: an already supplied receiver currently fails injection when its local class name is unavailable to `get_type_hints`.
   Resolvable annotations on supplied arguments remain visible in the binding result; skip unresolved supplied types without evaluating other annotations twice or removing their resolved types.
