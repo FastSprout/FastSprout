@@ -1,8 +1,11 @@
 """Check ownership of interface actions declared beside multiple modules."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import astroid.nodes as nodes
+from astroid.exceptions import AstroidError
+from astroid.manager import AstroidManager
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import decorated_with_property
@@ -54,6 +57,25 @@ def declared_namespaces(module: nodes.Module) -> int:
         ):
             count += 1
     return count
+
+
+def ancestor_namespace(module: nodes.Module) -> bool:
+    if not isinstance(module.file, str):
+        return False
+    path = Path(module.file)
+    directory = (
+        path.parent.parent if path.name == "__init__.py" else path.parent
+    )
+    manager = AstroidManager()
+    while (initializer := directory / "__init__.py").is_file():
+        try:
+            parent = manager.ast_from_file(str(initializer), source=True)
+        except AstroidError:
+            return False
+        if declared_namespaces(parent):
+            return True
+        directory = directory.parent
+    return False
 
 
 def field_expressions(
@@ -149,7 +171,8 @@ class NamespaceOwnershipChecker(BaseChecker):
 
     def visit_module(self, node: nodes.Module) -> None:
         facades = declared_facades(node)
-        if len(facades) + declared_namespaces(node) < 2:
+        owners = len(facades) + declared_namespaces(node)
+        if owners < 2 and not (owners and ancestor_namespace(node)):
             return
         exposed = exposed_actions(facades)
         for declaration in node.body:

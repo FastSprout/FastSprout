@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from astroid import extract_node
+from astroid.nodes import Module as AstroidModule
 from astroid.nodes import NodeNG
 
 import fastsprout.boot.lint.namespace as namespace
@@ -102,6 +103,38 @@ def test_namespace_module_ownership(
     )
 
 
+@pytest.mark.parametrize("parent_module", [False, True])
+@pytest.mark.parametrize("exposed", [False, True])
+def test_parent_namespace_and_child_module_ownership(
+    package: Path, parent_module: bool, exposed: bool
+) -> None:
+    if parent_module:
+        (package / "__init__.py").write_text(
+            "from fastsprout.modular import Module\n"
+            "module = Module.from_namespace(__name__)\n"
+        )
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n"
+        "class CatalogFacade(Facade):\n"
+        + ("    stats = stats\n" if exposed else "    pass\n")
+        + "module = Module(CatalogFacade)\n"
+    )
+
+    expected = (
+        [("ambiguous-module-action", 4)]
+        if parent_module and not exposed
+        else []
+    )
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action")
+        == expected
+    )
+
+
 @pytest.mark.parametrize(
     ("declarations", "facade", "expected"),
     [
@@ -183,3 +216,23 @@ def test_alias_traversal_stops_at_an_already_visited_expression() -> None:
     expression = extract_node("alias")
     assert isinstance(expression, NodeNG)
     assert namespace.referenced(expression, {expression}) == set()
+
+
+def test_in_memory_module_has_no_parent_namespace() -> None:
+    assert not namespace.ancestor_namespace(AstroidModule("example"))
+
+
+def test_invalid_parent_does_not_crash_child_lint(package: Path) -> None:
+    (package / "__init__.py").write_text("class broken(:\n")
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "@rest.query\n"
+        "async def stats() -> None: pass\n"
+        "class CatalogFacade(Facade): pass\n"
+        "module = Module(CatalogFacade)\n"
+    )
+    assert (
+        lint(source, "--disable=all", "--enable=ambiguous-module-action") == []
+    )
