@@ -220,14 +220,14 @@ async def test_adapters_share_private_services_and_one_activation(
     )
 
 
+@pytest.mark.parametrize("custom_module", [False, True])
 async def test_facade_module_rejects_an_ambiguous_action(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, custom_module: bool
 ) -> None:
     (tmp_path / "ambiguous_example.py").write_text(
         dedent("""
             from fastsprout.interfaces.rest import rest
             from fastsprout.modular import Facade, Module
-
             @rest.get("/stats")
             async def stats() -> int:
                 return 1
@@ -247,8 +247,8 @@ async def test_facade_module_rejects_an_ambiguous_action(
                 def __help__(self):
                     return "Orders"
 
-            orders = CustomModule()
-        """),
+            orders = CustomModule() if {custom_module} else Module(OrdersFacade)
+        """).replace("{custom_module}", str(custom_module)),
         encoding="utf-8",
     )
     example = load_example(monkeypatch, tmp_path / "ambiguous_example.py")
