@@ -5,9 +5,12 @@ from typing import Annotated, ForwardRef, Literal
 import pytest
 
 from fastsprout.actions import action
-from fastsprout.core import BaseSchema
+from fastsprout.boot import Boot
+from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.core.depends.signature import missing_type_name
-from fastsprout.interfaces.rest import rest
+from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
 
 
 class InputSchema(BaseSchema):
@@ -45,15 +48,24 @@ def test_missing_names_belong_to_type_expressions(
     assert missing_type_name(annotation, namespace, "Missing") is expected
 
 
-def test_error_from_a_generic_constructor_is_not_a_missing_type() -> None:
+async def test_error_from_a_generic_constructor_is_not_a_missing_type() -> None:
     async def native_calculate(
         self: object, request: InputSchema
     ) -> InputSchema:
         return request
 
     native_calculate.__annotations__["return"] = 'BrokenGeneric["Missing"]'
-    with pytest.raises(NameError, match="generic failed"):
 
-        @rest
-        class CatalogService:
-            calculate = action(native_calculate)
+    @rest
+    class CatalogService:
+        calculate = action(native_calculate)
+
+    class Catalog(Facade):
+        catalog: CatalogService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    with pytest.raises(FastSproutError, match="generic failed") as error:
+        async with TestRest(api.asgi(Boot(api))):
+            pass
+    assert isinstance(error.value.__cause__, NameError)
