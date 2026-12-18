@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated, assert_type
 from fastapi import Form
 from fastsprout.actions import action
-from fastsprout.core import Context, Schema
+from fastsprout.core import Context, Depends, Schema
 from fastsprout.interfaces.common import Binding, Operation, declare, declare_action, operation
 from fastsprout.interfaces.rest import BackgroundTasks, WebSocket, rest
 from fastsprout.modular import Facade
@@ -85,3 +85,22 @@ registered = rest.post("/run")(run)
 
 async def call_registered(payload: Input) -> None:
     assert_type(await registered(payload), Output)
+
+
+@rest
+class PricesService:
+    @action
+    async def valid(self, payload: Input, factor: int = Depends()) -> Output:
+        return Output()
+
+    @action  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+    async def scalar(self, payload: int) -> Output:
+        return Output()
+
+    @action  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+    async def result(self, payload: Input) -> int:
+        return 1
+
+    @action  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+    async def multiple(self, first: Input, second: Input) -> Output:
+        return Output()
