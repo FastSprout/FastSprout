@@ -471,6 +471,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Associate actions with the facade declared in the same Python file when another facade belongs to a different file, without publishing the other module's actions.
   - [x] Discover already loaded actions in a facade-free package's own submodules, keeping its settings and version while rejecting overlapping module declarations.
   - [x] Ignore external module objects imported into the package when their declaring namespace retains the same object; still reject new local declarations of an external facade.
+  - [x] Recognize an external package's module declaration when its facade lives in a separate submodule.
 - [x] 13.1 Allow a module to declare a settings class, constructed at activation, or an explicit instance. Verify required values, deferred construction, repeated activation, Boot interfaces, and settings injection into actions, Service and DataS.
 - [x] 13.1a Include invalid field names and validation codes in settings errors without including environment values.
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.

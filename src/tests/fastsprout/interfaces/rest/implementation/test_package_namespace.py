@@ -23,7 +23,9 @@ def clear_catalog() -> Iterator[None]:
         if name in {
             "catalog_namespace",
             "catalog_external_dependency",
-        } or name.startswith("catalog_namespace."):
+        } or name.startswith(
+            ("catalog_namespace.", "catalog_external_dependency.")
+        ):
             sys.modules.pop(name, None)
 
 
@@ -204,6 +206,60 @@ async def test_package_rejects_a_locally_declared_external_facade(
     monkeypatch.syspath_prepend(str(tmp_path))
     api = Rest()
     api.include(Module.from_namespace("catalog_namespace"))
+    app = api.asgi(Boot(api))
+
+    with pytest.raises(FastSproutError, match="ambiguous module owner"):
+        async with app.router.lifespan_context(app):
+            pass
+
+
+async def test_package_allows_an_imported_module_with_a_separate_facade(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    catalog_package(tmp_path)
+    dependency = tmp_path / "catalog_external_dependency"
+    dependency.mkdir()
+    (dependency / "facade.py").write_text(
+        "from fastsprout.modular import Facade\n"
+        "class DependencyFacade(Facade): ...\n"
+    )
+    (dependency / "__init__.py").write_text(
+        "from fastsprout.modular import Module\n"
+        "from .facade import DependencyFacade\n"
+        "module = Module(DependencyFacade)\n"
+    )
+    with (tmp_path / "catalog_namespace" / "__init__.py").open("a") as source:
+        source.write(
+            "from catalog_external_dependency import module as dependency\n"
+        )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("catalog_namespace"))
+
+    async with TestRest(api.asgi(Boot(api))) as client:
+        response = await client.get("/api/catalog-namespace/v3/items")
+    assert response.json() == {"quantity": 1}
+
+
+async def test_parent_reexport_does_not_hide_a_local_module(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    catalog_package(
+        tmp_path,
+        "\nfrom fastsprout.modular import Module\n"
+        "from .facade import DependencyFacade\n"
+        "other = Module(DependencyFacade)\n",
+    )
+    package = tmp_path / "catalog_namespace"
+    (package / "facade.py").write_text(
+        "from fastsprout.modular import Facade\n"
+        "class DependencyFacade(Facade): ...\n"
+    )
+    with (package / "__init__.py").open("a") as source:
+        source.write("from .actions import other\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("catalog_namespace.actions"))
     app = api.asgi(Boot(api))
 
     with pytest.raises(FastSproutError, match="ambiguous module owner"):

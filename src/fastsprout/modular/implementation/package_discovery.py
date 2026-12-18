@@ -93,10 +93,14 @@ def imported_module(value: object, origin: object, root: str) -> bool:
         or origin.startswith(f"{root}.")
     ):
         return False
-    owner = modules.get(origin)
-    return isinstance(owner, ModuleType) and any(
-        declaration is value for declaration in vars(owner).values()
-    )
+    while origin and not root.startswith(f"{origin}."):
+        owner = modules.get(origin)
+        if isinstance(owner, ModuleType) and any(
+            declaration is value for declaration in vars(owner).values()
+        ):
+            return True
+        origin = origin.rpartition(".")[0]
+    return False
 
 
 def owned_namespaces(
