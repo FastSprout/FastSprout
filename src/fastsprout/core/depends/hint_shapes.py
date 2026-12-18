@@ -259,6 +259,8 @@ def type_arguments(
     match expression:
         case ast.BinOp(left=left, op=ast.BitOr(), right=right):
             return left, right
+        case ast.IfExp(body=body, orelse=alternative):
+            return body, alternative
         case ast.Subscript(value=form, slice=argument):
             return subscript_arguments(argument, typing_form(form, namespace))
         case _:

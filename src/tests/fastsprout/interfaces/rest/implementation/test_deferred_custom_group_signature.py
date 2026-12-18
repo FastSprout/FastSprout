@@ -43,11 +43,16 @@ def define_later_type() -> str:
     return "metadata"
 
 
+def invalid_condition() -> bool:
+    raise NameError("condition failed", name="LaterSchema")
+
+
 def configured_action(
     request_annotation: str,
     result_annotation: str,
     *,
     skip_native_type_check: bool = False,
+    explicit_signature: bool = True,
 ) -> Callable[[object, InputSchema], Awaitable[InputSchema]]:
     async def native_calculate(
         self: object, request: Annotated[InputSchema, "native"]
@@ -56,6 +61,11 @@ def configured_action(
 
     if skip_native_type_check:
         no_type_check(native_calculate)
+    if not explicit_signature:
+        native_calculate.__annotations__.update(
+            {"request": request_annotation, "return": result_annotation}
+        )
+        return native_calculate
     original = signature(native_calculate)
     request = original.parameters["request"].replace(
         annotation=request_annotation
@@ -121,12 +131,62 @@ def test_custom_signature_validates_type_defined_by_metadata() -> None:
     assert calls == ["evaluated"]
 
 
+@pytest.mark.parametrize("choose_missing", [False, True])
+@pytest.mark.parametrize("explicit_signature", [False, True])
+def test_conditional_type_does_not_repeat_metadata(
+    choose_missing: bool,
+    explicit_signature: bool,
+) -> None:
+    calls.clear()
+
+    @rest
+    class CatalogService:
+        calculate = action(
+            configured_action(
+                "Annotated[InputSchema, metadata()]",
+                f"LaterSchema if {choose_missing} else InputSchema",
+                explicit_signature=explicit_signature,
+            )
+        )
+
+    assert calls == ["evaluated"]
+
+
+@pytest.mark.parametrize(
+    ("condition", "message"),
+    [
+        ("invalid_condition()", "condition failed"),
+        ("missing_condition", "missing_condition"),
+    ],
+)
+@pytest.mark.parametrize("missing_branch", [False, True])
+@pytest.mark.parametrize("explicit_signature", [False, True])
+def test_conditional_type_does_not_hide_condition_errors(
+    condition: str, message: str, missing_branch: bool, explicit_signature: bool
+) -> None:
+    calls.clear()
+    with pytest.raises(NameError, match=message):
+
+        @rest
+        class CatalogService:
+            calculate = action(
+                configured_action(
+                    "Annotated[InputSchema, metadata()]",
+                    f"{'LaterSchema' if missing_branch else 'InputSchema'} "
+                    f"if {condition} else InputSchema",
+                    explicit_signature=explicit_signature,
+                )
+            )
+
+    assert calls == ["evaluated"]
+
+
 @pytest.mark.parametrize("invalid_metadata", [False, True])
-def test_custom_signature_handles_unresolved_conditional_type(
+def test_custom_signature_handles_unresolved_type_expression(
     invalid_metadata: bool,
 ) -> None:
     calls.clear()
-    conditional = "LaterSchema if True else InputSchema"
+    conditional = "type(LaterSchema)"
     expectation = (
         pytest.raises(FastSproutError, match="metadata failed")
         if invalid_metadata
@@ -148,8 +208,10 @@ def test_custom_signature_handles_unresolved_conditional_type(
     assert calls == (["evaluated"] if invalid_metadata else [])
 
 
+@pytest.mark.parametrize("conditional", [False, True])
 async def test_custom_signature_resolves_before_a_rest_request(
     monkeypatch: pytest.MonkeyPatch,
+    conditional: bool,
 ) -> None:
     calls.clear()
 
@@ -157,7 +219,10 @@ async def test_custom_signature_resolves_before_a_rest_request(
     class CatalogService:
         calculate = action(
             configured_action(
-                "Annotated[InputSchema, metadata()]", "LaterSchema"
+                "Annotated[InputSchema, metadata()]",
+                "LaterSchema if True else InputSchema"
+                if conditional
+                else "LaterSchema",
             )
         )
 

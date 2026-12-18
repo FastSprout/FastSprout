@@ -1,5 +1,6 @@
 """Validate annotated actions exposed by a group."""
 
+import ast
 import collections.abc as abc
 import inspect
 import types
@@ -69,7 +70,13 @@ def ordered_group_hints(
         *(type_names(annotation, namespace) for annotation in declared.values())
     )
     supplied = dict.fromkeys(declared)
-    if (
+    has_condition = any(
+        isinstance(node, ast.IfExp)
+        for annotation in declared.values()
+        if isinstance(annotation, str)
+        for node in ast.walk(ast.parse(annotation, mode="eval"))
+    )
+    if not has_condition and (
         without_unavailable_supplied(
             source,
             dict.fromkeys(names),

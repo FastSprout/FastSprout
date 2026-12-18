@@ -77,6 +77,7 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** the same ordering applies when the only unavailable type is inside a generic or union, while `no_type_check` still avoids annotation evaluation
 - **AND** an error raised by a generic type's own code is not treated as an unresolved type
 - **AND** an explicitly supplied method signature follows the same ordering and controls which annotations are resolved
+- **AND** conditional type expressions follow the same ordering, preserving errors from condition names distinct from unavailable type names
 
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
