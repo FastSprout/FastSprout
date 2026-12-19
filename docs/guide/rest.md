@@ -389,7 +389,15 @@ The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
 Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
 The `rest-datas-declaration` lint rule checks that the entity and these
-settings live on the decorator.
+settings live on the decorator. Generated modules enable the interface rules.
+For an existing project, install Pylint as a development dependency and add
+the plugin to its configuration:
+
+```toml
+[tool.pylint.main]
+load-plugins = ["fastsprout.boot.lint.interfaces"]
+```
+
 Joins apply to generated GET, POST, PUT, and PATCH responses.
 
 ```python

@@ -8,6 +8,20 @@ from pathlib import Path
 from .conftest import ModuleCase
 
 
+def lint(project: Path, target: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "pylint", "--persistent=n", str(target)],
+        cwd=project,
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(map(str, (project, project / "src"))),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def test_facade_check(project: Path, module_case: ModuleCase) -> None:
     # given
     metadata = project / f"{module_case.package}-0.1.0.dist-info"
@@ -25,19 +39,31 @@ def test_facade_check(project: Path, module_case: ModuleCase) -> None:
     )
 
     # when
-    checked = subprocess.run(
-        [sys.executable, "-m", "pylint", "--persistent=n", str(target)],
-        cwd=project,
-        env={
-            **os.environ,
-            "PYTHONPATH": os.pathsep.join(map(str, (project, project / "src"))),
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    checked = lint(project, target)
 
     # then
     assert checked.returncode == 16, checked.stdout + checked.stderr
     assert ":4:4: C9503: Depends is not exported" in checked.stdout
     assert "PriceRequest is not exported" not in checked.stdout
+
+
+def test_datas_declaration_check(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "@rest.datas(BookEntity)\n"
+        "class BooksService: pass\n"
+        "@rest.datas\n"
+        "class InvalidService: pass\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert checked.returncode == 16, checked.stdout + checked.stderr
+    assert ":5:0: C9526:" in checked.stdout
+    assert "BooksService" not in checked.stdout

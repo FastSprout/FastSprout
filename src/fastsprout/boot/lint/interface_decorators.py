@@ -2,6 +2,7 @@
 
 import astroid.nodes as nodes
 from astroid.exceptions import AstroidError, TooManyLevelsError
+from astroid.util import safe_infer
 from pylint.checkers.utils import decorated_with_property
 
 from fastsprout.interfaces.rest.rules import REST_MODES
@@ -10,6 +11,7 @@ __all__ = [
     "RANK",
     "ROUTER_PATHS",
     "decorator_path",
+    "inferred_bases",
     "inherited_bases",
     "interface_name",
     "missing_action_return",
@@ -26,6 +28,19 @@ ROUTER_PATHS = {
     ("fastapi", "APIRouter"),
     ("fastapi", "routing", "APIRouter"),
 }
+
+
+def inferred_bases(node: nodes.ClassDef) -> set[nodes.ClassDef]:
+    return {
+        target
+        for base in node.bases
+        if isinstance(
+            target := safe_infer(
+                base.value if isinstance(base, nodes.Subscript) else base
+            ),
+            nodes.ClassDef,
+        )
+    }
 
 
 def import_from_path(

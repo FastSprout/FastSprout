@@ -75,6 +75,7 @@ IMPLEMENTATION_IMPORTS = {
     "tests.fastsprout.testing.data": frozenset({"docker"}),
     "tests.fastsprout.testing.events": frozenset({"aiokafka"}),
     "tests.tools": frozenset({"pylint", "tools"}),
+    "tests.tools.test_interface_lint_resilience": frozenset({"astroid"}),
     "boot.local": frozenset({"service_b"}),
     "modular.module_service_a.src.tests": frozenset({"service_a"}),
     "modular.module_service_b.src.service_b": frozenset({"service_a"}),

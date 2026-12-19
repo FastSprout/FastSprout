@@ -52,7 +52,7 @@ include = ["src"]
 typeCheckingMode = "standard"
 
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint"]
+load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -62,6 +62,13 @@ enable = [
     "module-boundary",
     "foreign-module-action-group",
     "foreign-module-action",
+    "api-router-in-service",
+    "rest-datas-declaration",
+    "missing-action-decorator",
+    "missing-action-result",
+    "service-class-name",
+    "incompatible-rest-decorators",
+    "interface-decorator-order",
 ]
 
 [tool.pytest.ini_options]

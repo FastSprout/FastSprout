@@ -7,6 +7,7 @@ from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
 from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
@@ -15,6 +16,7 @@ from .interface_decorators import (
     RANK,
     ROUTER_PATHS,
     decorator_path,
+    inferred_bases,
     inherited_bases,
     interface_name,
     missing_action_return,
@@ -22,7 +24,6 @@ from .interface_decorators import (
     rest_mode,
     service_decorated,
 )
-from .names import inferred_bases
 
 __all__ = ["InterfaceOrderChecker", "register"]
 
@@ -77,7 +78,7 @@ class InterfaceOrderChecker(BaseChecker):
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
         self.services: set[nodes.ClassDef] = set()
-        self.msgs = {
+        self.msgs: dict[str, MessageDefinitionTuple] = {
             "E9527": (
                 "APIRouter belongs on the application; use @rest on methods in %r",
                 "api-router-in-service",
@@ -240,7 +241,11 @@ class InterfaceOrderChecker(BaseChecker):
             ),
             None,
         )
-        if owner in self.services and is_native_router(router):
+        if (
+            owner is not None
+            and owner in self.services
+            and is_native_router(router)
+        ):
             self.add_message(
                 "api-router-in-service", node=node, args=(owner.name,)
             )

@@ -3,9 +3,10 @@
 from pathlib import Path
 
 import astroid.nodes as nodes
-from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+
+from fastsprout.boot.lint.interface_decorators import inferred_bases
 
 __all__ = ["NamesChecker", "inferred_bases", "register"]
 
@@ -17,19 +18,6 @@ CLASS_SUFFIXES = {
 }
 ENTITY_BASE = "fastsprout.data.entity.Entitieable"
 DTO_BASE = "fastsprout.core.dto.base.DTO"
-
-
-def inferred_bases(node: nodes.ClassDef) -> set[nodes.ClassDef]:
-    return {
-        target
-        for base in node.bases
-        if isinstance(
-            target := safe_infer(
-                base.value if isinstance(base, nodes.Subscript) else base
-            ),
-            nodes.ClassDef,
-        )
-    }
 
 
 def is_entity(bases: set[nodes.ClassDef]) -> bool:
