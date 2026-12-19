@@ -1,6 +1,6 @@
 """Execute REST actions with their native dependency scope."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Container
+from collections.abc import Awaitable, Callable, Container
 from dataclasses import replace
 from functools import partial, update_wrapper, wraps
 from inspect import Parameter, isawaitable, ismethod, signature
@@ -10,7 +10,6 @@ from typing import get_type_hints
 from fastapi.params import Depends, Security
 from starlette.concurrency import run_in_threadpool
 
-from fastsprout.core.depends.injector import inject_depends
 from fastsprout.core.depends.invocation import (
     DependencyOwnable,
     is_dependency_stream,
@@ -23,16 +22,17 @@ from fastsprout.core.depends.providers import (
     is_hashable,
     use_group_provider,
 )
-from fastsprout.core.depends.scope import async_invocation_scope
 from fastsprout.core.depends.stream.action import is_original_stream
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 
 from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
+from .core_security import prepare_core_security
 from .path_validation import infrastructure, prepare_parameter
 from .providers import (
     ProviderKey,
+    module_dependency,
     provider_key,
     provider_target,
     replace_dependency,
@@ -115,18 +115,6 @@ def crud_endpoint(
             ) from error
 
     return dispatch
-
-
-def module_dependency(
-    marker: FastSproutDepends, annotation: object, owner: object
-) -> Callable[[], AsyncIterator[object]]:
-    async def resolve() -> AsyncIterator[object]:
-        async with async_invocation_scope():
-            with use_group_provider(owner):
-                result = await inject_depends.aresolve(marker, annotation)
-            yield result
-
-    return resolve
 
 
 def module_dependency_registered(
@@ -272,10 +260,14 @@ def prepare_route_parameter(
     path_names: Container[str],
     owner: object,
     cache: dict[ProviderKey, Callable[..., object]] | None = None,
+    core_cache: dict[ProviderKey, Callable[..., object]] | None = None,
 ) -> Parameter:
-    prepared = prepare_parameter(
-        native_request_dependency(parameter, path_names, owner, cache)
-    )
+    prepared = prepare_core_security(parameter, owner, cache, core_cache)
+    if prepared is parameter:
+        prepared = native_request_dependency(
+            parameter, path_names, owner, cache
+        )
+    prepared = prepare_parameter(prepared)
     marker, annotation = dependency_marker(prepared, prepared.annotation)
     if isinstance(marker, Security):
         provider = marker.dependency or annotation

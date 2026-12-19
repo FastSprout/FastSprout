@@ -1,25 +1,35 @@
 """Keep query schemas intact when FastAPI rebuilds dependencies."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import partial, update_wrapper
-from inspect import Parameter, Signature
+from inspect import Parameter, Signature, signature
 from typing import Annotated, Never, cast, get_args, get_origin
 
 from fastapi import FastAPI
+from fastapi.dependencies.models import Dependant
 from fastapi.dependencies.utils import get_typed_signature
 from fastapi.exceptions import (
     RequestValidationError,
     WebSocketRequestValidationError,
 )
-from fastapi.params import Query
+from fastapi.params import Depends, Query
+from fastapi.routing import APIRoute, APIRouter, APIWebSocketRoute
 from starlette._utils import is_async_callable
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
 
+from fastsprout.core.depends.marker import dependency_marker
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
+from .core_security import (
+    CORE_SECURITY_ATTRIBUTE,
+    CoreSecurityDependency,
+    core_override_active,
+    resolve_core_override,
+)
 from .execution import adapt_request_provider
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
@@ -29,6 +39,7 @@ __all__ = [
     "VALIDATION_ERRORS",
     "QueryOverrides",
     "query_markers",
+    "scoped_core_overrides",
     "validation_handlers",
 ]
 
@@ -67,27 +78,52 @@ def project(parameter: Parameter) -> Parameter:
 
 
 class QueryOverrides:
-    def __init__(self, parent: FastAPI) -> None:
+    def __init__(
+        self,
+        parent: FastAPI | None,
+        core: list[CoreSecurityDependency] | None = None,
+    ) -> None:
         self.parent = parent
+        self.core: list[CoreSecurityDependency] = (
+            core if core is not None else []
+        )
 
     @property
     def dependency_overrides(self) -> "QueryOverrides":
         return self
 
     def __bool__(self) -> bool:
-        return bool(self.parent.dependency_overrides)
+        return bool(self.parent and self.parent.dependency_overrides) or any(
+            core_override_active(tag) for tag in self.core
+        )
 
     def get(self, original: Dependency, default: object) -> object:
-        target = self.parent.dependency_overrides.get(original, default)
+        overrides = (
+            cast(dict[Dependency, Dependency], self.parent.dependency_overrides)
+            if self.parent is not None
+            else {}
+        )
+        core = getattr(original, CORE_SECURITY_ATTRIBUTE, None)
+        target: object
+        if isinstance(core, CoreSecurityDependency):
+            target = resolve_core_override(core, overrides)
+        else:
+            target = overrides.get(original)
+            if target is None:
+                target = default
         adapted = getattr(original, "__fastsprout_request_provider__", None)
-        if isinstance(adapted, tuple) and len(adapted) == 2:
+        if (
+            not isinstance(core, CoreSecurityDependency)
+            and isinstance(adapted, tuple)
+            and len(adapted) == 2
+        ):
             source, owner = adapted
             if callable(source):
-                replacement = self.parent.dependency_overrides.get(source)
+                replacement = overrides.get(source)
                 target = adapt_request_provider(
                     replacement if replacement is not None else source,
                     owner,
-                    self.parent.dependency_overrides,
+                    overrides,
                 )
         function = cast(Dependency, target)
         signature = get_typed_signature(function)
@@ -97,6 +133,50 @@ class QueryOverrides:
         wrapped = update_wrapper(partial(function), function)
         vars(wrapped)["__signature__"] = projected
         return wrapped
+
+
+def collect_core_dependencies(
+    dependant: Dependant, tracked: list[CoreSecurityDependency]
+) -> None:
+    tag = getattr(dependant.call, CORE_SECURITY_ATTRIBUTE, None)
+    if isinstance(tag, CoreSecurityDependency) and tag not in tracked:
+        tracked.append(tag)
+    for child in dependant.dependencies:
+        collect_core_dependencies(child, tracked)
+
+
+@contextmanager
+def scoped_core_overrides(
+    router: APIRouter, handler: Callable[..., object]
+) -> Iterator[None]:
+    tracked = list(core_roots(handler))
+    if not tracked:
+        yield
+        return
+    original = router.dependency_overrides_provider
+    parent = (
+        original.parent if isinstance(original, QueryOverrides) else original
+    )
+    scoped = QueryOverrides(parent, tracked)
+    router.dependency_overrides_provider = scoped
+    try:
+        yield
+        route = router.routes[-1]
+        if isinstance(route, APIRoute | APIWebSocketRoute):
+            collect_core_dependencies(route.dependant, scoped.core)
+    finally:
+        router.dependency_overrides_provider = original
+
+
+def core_roots(
+    handler: Callable[..., object],
+) -> Iterator[CoreSecurityDependency]:
+    for parameter in signature(handler).parameters.values():
+        marker, _ = dependency_marker(parameter, parameter.annotation)
+        if isinstance(marker, Depends) and callable(marker.dependency):
+            tag = getattr(marker.dependency, CORE_SECURITY_ATTRIBUTE, None)
+            if isinstance(tag, CoreSecurityDependency):
+                yield tag
 
 
 def translate_errors(

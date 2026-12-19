@@ -212,11 +212,13 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     if binding is None:
         return None
     cache: dict[ProviderKey, Callable[..., object]] = {}
+    core_cache: dict[ProviderKey, Callable[..., object]] = {}
     contract = action_contract(
         action,
         prepare=partial(
             prepare_route_parameter,
             cache=cache,
+            core_cache=core_cache,
             owner=getattr(
                 action.action,
                 "__self__",

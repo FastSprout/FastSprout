@@ -347,7 +347,9 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify API-key security against native FastAPI for header, cookie, and query keys with and without `auto_error`, including missing keys and OpenAPI security schemes.
   - [x] Verify HTTP Basic security against native FastAPI with and without `auto_error`, including missing, malformed, and valid credentials and OpenAPI security schemes.
   - [ ] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
-    A provider with `credentials: Annotated[HTTPBasicCredentials, Security(HTTPBasic())]` fails with `HTTPBasic.__call__() missing 1 required positional argument: 'request'` when the action depends on that provider through Core `Depends`.
+    - [x] Resolve security present at registration, including module settings, native request inputs, OAuth scopes, WebSockets, and streaming resource cleanup.
+    - [x] Preserve Core and native override boundaries and Core caching, including `use_cache=False` before a cached dependency.
+    - [ ] Detect security introduced by a Core override after registration when the original provider has no native security.
   - [ ] Resolve arbitrary module-owned Core dependencies nested inside a native FastAPI security provider while preserving native overrides and OpenAPI security metadata.
     - [x] Resolve direct module settings dependencies when a Core provider accepts `Request` or a path parameter, preserving native overrides and other native dependencies.
     - [x] Resolve direct module settings dependencies in a native `Security` provider while preserving security scopes, OpenAPI, and native overrides.

@@ -39,6 +39,7 @@ from .configuration import (
 from .execution import crud_endpoint
 from .handler_docs import handler_errors
 from .path_validation import native_registration, prepare_route
+from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
 from .routes import RouteSpec, endpoint, route_for
@@ -179,35 +180,40 @@ def versioned_app(
         routes, key=lambda entry: entry[1].path_priority
     ):
         call = endpoint(action.action, route.contract)
-        if route.method is None:
-            key = ("WEBSOCKET", route.pattern)
-            if key in registered:
-                raise FastSproutError(f"Duplicate WebSocket route {route.path}")
-            registered.add(key)
-            previous = len(app.routes)
-            register_websocket(app, route, call)
-            if len(app.routes) <= previous:
-                raise FastSproutError(
-                    "REST registration did not create an API route"
-                )
-            prepare_route(app.routes[-1])
-            continue
-        register_route(
-            app,
-            registered,
-            route.method,
-            route.path,
-            route.pattern,
-            stream_endpoint(call, route.contract.stream_item)
-            if route.contract.stream_item is not None
-            else response_endpoint(
-                crud_endpoint(call) if CRUD_ACTION in action.bindings else call
-            ),
-            status_code=route.status_code,
-            response_class=route.response_class,
-            errors=partial(handler_errors, action.action, app),
-            options=route.options or {},
-        )
+        with scoped_core_overrides(app.router, call):
+            if route.method is None:
+                key = ("WEBSOCKET", route.pattern)
+                if key in registered:
+                    raise FastSproutError(
+                        f"Duplicate WebSocket route {route.path}"
+                    )
+                registered.add(key)
+                previous = len(app.routes)
+                register_websocket(app, route, call)
+                if len(app.routes) <= previous:
+                    raise FastSproutError(
+                        "REST registration did not create an API route"
+                    )
+                prepare_route(app.routes[-1])
+                continue
+            register_route(
+                app,
+                registered,
+                route.method,
+                route.path,
+                route.pattern,
+                stream_endpoint(call, route.contract.stream_item)
+                if route.contract.stream_item is not None
+                else response_endpoint(
+                    crud_endpoint(call)
+                    if CRUD_ACTION in action.bindings
+                    else call
+                ),
+                status_code=route.status_code,
+                response_class=route.response_class,
+                errors=partial(handler_errors, action.action, app),
+                options=route.options or {},
+            )
     validate_openapi_operations(app)
     return app
 
