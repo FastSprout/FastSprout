@@ -228,6 +228,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 7.2 Implement the FastAPI REST adapter's automatic registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
   - [x] Preserve kebab-case query aliases and their validation metadata with both the minimum and current supported FastAPI releases.
   - [x] Preserve native header underscore conversion and explicit aliases in requests, validation errors, and OpenAPI.
+    A schema with an explicit header alias matches FastAPI for valid requests, missing headers, and OpenAPI on the supported FastAPI bounds.
   - [x] Apply kebab-case to default field names inside a `Query()` schema. Preserve explicit aliases, schema validation and the original schema type, and keep body/JSON behavior unchanged. Verify requests, errors and OpenAPI without requiring `Field(alias=...)`.
     Accept the schema's existing input alias as well as the kebab-case name; document the kebab-case name in OpenAPI. Preserve the schema's existing input names for before validators.
   - [x] Show the default query schema naming in a runnable example and explain accepted input names in the REST guide.
