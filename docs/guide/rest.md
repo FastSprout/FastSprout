@@ -200,8 +200,10 @@ during startup.
 Configure FastAPI route options on the service and override them on an action:
 
 ```python
+from typing import Annotated
+
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import rest
+from fastsprout.interfaces.rest import Query, rest
 
 
 class PriceRequestSchema(BaseSchema):
@@ -215,7 +217,9 @@ class PriceSchema(BaseSchema):
 @rest(tags=["prices"])
 class PricesService:
     @rest.query(summary="Calculate price", tags=["quotes"])
-    async def calculate(self, request: PriceRequestSchema) -> PriceSchema:
+    async def calculate(
+        self, request: Annotated[PriceRequestSchema, Query()]
+    ) -> PriceSchema:
         return PriceSchema(amount=request.quantity * 12)
 ```
 
