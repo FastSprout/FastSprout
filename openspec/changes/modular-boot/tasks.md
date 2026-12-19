@@ -363,6 +363,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Resolve direct module settings dependencies when a Core provider accepts `Request` or a path parameter, preserving native overrides and other native dependencies.
     - [x] Resolve direct module settings dependencies in a native `Security` provider while preserving security scopes, OpenAPI, and native overrides.
     - [x] Resolve direct Core dependencies registered or overridden by the module at startup in native security providers; honor later Core and FastAPI overrides for those dependencies.
+    - [x] Resolve native security introduced or replaced by Core overrides inside native security providers, including later overrides, OAuth scopes, WebSockets, native override precedence, and startup OpenAPI metadata.
     - [x] Resolve module settings through nested Core functions and bound methods inside native security providers, retaining FastAPI security, dependency caching, and native overrides.
     - [x] Support callable objects and partial functions as nested Core dependencies inside native security providers, including native overrides.
     - [x] Resolve module settings through a native FastAPI dependency nested inside a security provider, preserving native overrides, per-request caching, and OpenAPI security metadata.

@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import partial, update_wrapper
-from inspect import Parameter, Signature, signature
+from inspect import Parameter, Signature
 from typing import Annotated, Never, cast, get_args, get_origin
 
 from fastapi import FastAPI
@@ -14,14 +14,13 @@ from fastapi.exceptions import (
     RequestValidationError,
     WebSocketRequestValidationError,
 )
-from fastapi.params import Depends, Query
+from fastapi.params import Query
 from fastapi.routing import APIRoute, APIRouter, APIWebSocketRoute
 from starlette._utils import is_async_callable
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
 
-from fastsprout.core.depends.marker import dependency_marker
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
 from .core_security import (
@@ -32,6 +31,7 @@ from .core_security import (
 )
 from .deferred_core import DEFERRED_CORE_ATTRIBUTE, DeferredCore
 from .execution import adapt_request_provider
+from .nested_security import core_roots
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
 from .query_models import prepare_query_model
@@ -127,7 +127,10 @@ class QueryOverrides:
         if (
             isinstance(core, CoreSecurityDependency)
             and core.deferred
-            and not core_override_active(core)
+            and (
+                (not core.root and core.source in overrides)
+                or not core_override_active(core)
+            )
         ):
             if core.exposed and isinstance(original, partial):
                 return self.get(original.func, original.func)
@@ -195,17 +198,6 @@ def scoped_core_overrides(
             collect_core_dependencies(route.dependant, scoped.core)
     finally:
         router.dependency_overrides_provider = original
-
-
-def core_roots(
-    handler: Callable[..., object],
-) -> Iterator[CoreSecurityDependency]:
-    for parameter in signature(handler).parameters.values():
-        marker, _ = dependency_marker(parameter, parameter.annotation)
-        if isinstance(marker, Depends) and callable(marker.dependency):
-            tag = getattr(marker.dependency, CORE_SECURITY_ATTRIBUTE, None)
-            if isinstance(tag, CoreSecurityDependency):
-                yield tag
 
 
 def translate_errors(

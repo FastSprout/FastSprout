@@ -260,6 +260,10 @@ HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
 Security providers can also use module settings through `Depends()`; see the
 [security settings example](../learn/examples/interfaces/rest/10-security/2-security-settings.md).
+Core dependencies nested in `Security` can be overridden by their module. A
+FastAPI override takes precedence for those dependencies. Security configured
+at startup appears in OpenAPI; later overrides do not change the schema, as in
+FastAPI.
 The [request check example](../learn/examples/interfaces/rest/5-dependencies/2-request-check.md)
 declares `Depends(require_request_id)` on a service to check a header before
 FastSprout calls its actions. The actions keep their ordinary Python signatures.

@@ -9,6 +9,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 import fastsprout.interfaces.rest.implementation.core_security as core_security
 import fastsprout.interfaces.rest.implementation.deferred_core as deferred_core
+import fastsprout.interfaces.rest.implementation.nested_security as nested_security
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.core.depends.marker import FastSproutDepends
@@ -166,3 +167,14 @@ def test_callable_action_retains_dependency_annotations() -> None:
     )
     assert len(additions) == 1
     assert additions[0].name == "value"
+
+
+def test_uninspectable_nested_dependency_is_left_to_fastapi() -> None:
+    parameter = Parameter(
+        "value", Parameter.KEYWORD_ONLY, annotation=42, default=Depends()
+    )
+    assert (
+        nested_security.track_core_parameter(parameter, parameter, object())
+        is parameter
+    )
+    assert list(nested_security.core_roots(int)) == []

@@ -51,6 +51,7 @@ class CoreSecurityDependency:
     root: bool = False
     deferred: bool = False
     exposed: bool = False
+    initial_native: bool = False
 
 
 class CoreProvider(partial[object]):
@@ -235,8 +236,11 @@ def core_security_root(
 def core_override_active(tag: CoreSecurityDependency) -> bool:
     target = effective_provider(tag.marker, tag.annotation, tag.owner)
     if tag.deferred:
-        return native_security(
-            target, resolve=partial(effective_provider, owner=tag.owner)
+        return (not tag.root and target is not tag.initial) or (
+            not tag.initial_native
+            and native_security(
+                target, resolve=partial(effective_provider, owner=tag.owner)
+            )
         )
     if target is tag.initial:
         return False

@@ -30,6 +30,7 @@ from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
 from .core_security import prepare_core_security
+from .nested_security import track_core_parameter
 from .path_validation import infrastructure, prepare_parameter
 from .providers import (
     ProviderKey,
@@ -151,20 +152,21 @@ def adapt_nested_dependency(
         dependency, owner
     ):
         if dependency in overridden:
-            return parameter
+            return track_core_parameter(parameter, parameter, owner, overridden)
         adapted = module_dependency(marker, annotation, owner)
     else:
         adapted = adapt_request_provider(
             dependency, owner, overridden, visited=visited, cache=cache
         )
         if adapted is dependency:
-            return parameter
+            return track_core_parameter(parameter, parameter, owner, overridden)
     native = (
         Depends(adapted, use_cache=marker.use_cache)
         if isinstance(marker, FastSproutDepends)
         else replace(marker, dependency=adapted)
     )
-    return replace_dependency(parameter, marker, native)
+    result = replace_dependency(parameter, marker, native)
+    return track_core_parameter(parameter, result, owner, overridden)
 
 
 def adapt_request_provider(
