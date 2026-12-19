@@ -80,6 +80,36 @@ def test_empty_operations_are_allowed(
     assert options.operations == service.operations == frozenset()
 
 
+@pytest.mark.parametrize("page", [str, "invalid", Record])
+def test_invalid_page_is_rejected_at_configuration(
+    page: type[Page[Record]],
+) -> None:
+    # given
+    class RecordsService(DataS[Record]):
+        page_schema: type[Page[Record]] = page
+
+    # when
+    with pytest.raises(FastSproutError) as options_error:
+        DataS.options(page=page)
+    with pytest.raises(FastSproutError) as configuration_error:
+        DataSConfiguration(page=page)
+    with pytest.raises(FastSproutError) as service_error:
+        DataS(Record, page=page)
+    with pytest.raises(FastSproutError) as inherited_error:
+        RecordsService()
+
+    # then
+    assert all(
+        "Page subclass" in str(error.value)
+        for error in (
+            options_error,
+            configuration_error,
+            service_error,
+            inherited_error,
+        )
+    )
+
+
 class TestServiceOptions:
     @when("a configured service and its subclass are constructed")
     def configured_services(

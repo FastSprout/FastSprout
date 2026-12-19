@@ -26,6 +26,7 @@ __all__ = [
     "SchemaSetting",
     "WriteOperation",
     "check_operations",
+    "check_page",
 ]
 
 type DataSOperation = Literal[
@@ -93,6 +94,11 @@ class Page[R](BaseSchema):
     limit: Annotated[int | None, PydanticField(ge=0)] = None
 
 
+def check_page[R](page: type[Page[R]]) -> None:
+    if not isinstance(page, type) or not issubclass(page, Page):
+        raise FastSproutTypeError(f"page must be a Page subclass; got {page!r}")
+
+
 ConfigEntity = TypeVar("ConfigEntity", bound=Entitieable)
 ConfigRead = TypeVar(
     "ConfigRead", bound=Valuable | Entitieable, default=ConfigEntity
@@ -112,3 +118,5 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
             check_chunk_size(self.chunk_size)
         if self.operations is not None:
             check_operations(self.operations)
+        if self.page is not None:
+            check_page(self.page)

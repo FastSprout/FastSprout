@@ -323,6 +323,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Expose basic DataS CRUD operations through `@rest` on a DataS subclass, including configured operations and REST group options; verify HTTP, OpenAPI, typing, and the runnable CRUD example.
   - [x] Verify `@rest` CRUD uses joins configured on the DataS subclass and returns the projected related entity.
   - [x] Configure a typed pagination model in DataS options; preserve inheritance and constructor overrides, check model compatibility in mypy and Pyright, and show its REST output in a runnable example.
+  - [x] Reject pagination models that are not Page subclasses when configuring or constructing a service.
   - [x] Include generated actions when naming custom actions in a service, so a single custom query does not collide with CRUD; retain the single-action path when all generated operations are disabled.
   - [ ] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
   - [ ] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration.

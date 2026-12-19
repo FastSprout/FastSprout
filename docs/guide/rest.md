@@ -395,8 +395,9 @@ For example, `{"title": "Dune Messiah"}` changes the title without resetting
 the book's author. Explicit `null` still requires a nullable field.
 
 Use `DataS.options(page=BookPageSchema)` to configure a `Page[BookEntity]`
-subclass for collection responses. The same setting applies when the service
-is called directly. The `operations` option accepts a `frozenset` of
+subclass for collection responses. Other page types are rejected during
+configuration. The same setting applies when the service is called directly.
+The `operations` option accepts a `frozenset` of
 `DataSOperation` names; an unknown name raises `FastSproutError` during
 configuration.
 

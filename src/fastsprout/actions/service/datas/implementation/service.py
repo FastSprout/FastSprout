@@ -21,7 +21,13 @@ from fastsprout.data.utils.iterable import check_chunk_size
 from ...simple_service import Service
 from ..protocols import DataSable
 from ..protocols.joinable import Joinable
-from ..types import DataSConfiguration, DataSOperation, Page, SchemaSetting
+from ..types import (
+    DataSConfiguration,
+    DataSOperation,
+    Page,
+    SchemaSetting,
+    check_page,
+)
 from . import commands, configuration
 from .commands import (
     bulk_create,
@@ -148,6 +154,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         page = page if page is not None else self.config.page
         if page is not None:
             self.page_schema = page
+        check_page(self.page_schema)
         overrides: dict[str, SchemaSetting[R | C | U | P]] = {
             "read_schema": read,
             "create_schema": create,
