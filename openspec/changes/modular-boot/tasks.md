@@ -307,7 +307,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Skip CRUD schema validation when no CRUD routes are enabled, while keeping custom actions available.
   - [x] Check that Pylint accepts inherited DataS actions and requires a decorator on each newly declared public action.
   - [x] Make generated item PUT replace any supplied writable fields and preserve omitted fields without extra configuration; retain validation, OpenAPI and custom update behavior.
-  - [ ] Expose enabled bulk create, update, patch and delete through REST CRUD at `/bulk`; validate reserved-path conflicts and cover requests, responses, dependencies and OpenAPI.
+  - [x] Expose enabled bulk create, update, patch and delete through REST CRUD at `/bulk`; validate reserved-path conflicts and cover requests, responses, dependencies and OpenAPI.
     - [x] Generate bulk creation with `POST /bulk`, configured chunk size, request validation, route conflict checks, and a runnable example.
     - [x] Generate `DELETE /bulk` for a list of IDs and return the deleted count.
     - [x] Generate `PUT /bulk` for partial field updates on existing records.
