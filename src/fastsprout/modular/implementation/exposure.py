@@ -208,10 +208,11 @@ def group_path(
     owner: object,
     children: tuple[tuple[str, object], ...],
     groups: tuple[ActionGroup, ...],
+    generated: int = 0,
 ) -> tuple[ActionGroup, ...]:
     if not is_native_group(owner):
         return groups
-    count = sum(
+    count = generated + sum(
         is_native_action(member, owner, name) for name, member in children
     )
     return (
@@ -249,10 +250,18 @@ def actions(
             f"Cyclic public action group {type(owner).__qualname__}"
         )
     children = native_members(owner)
-    groups = group_path(owner, children, groups)
+    parent_groups = groups
+    groups = group_path(owner, children, parent_groups)
     declared = tuple(bindings(type(owner)))
     group_bindings = (*declared, *group_bindings)
-    yield from generated_actions(owner, groups, declared, group_bindings)
+    generated = tuple(
+        generated_actions(owner, groups, declared, group_bindings)
+    )
+    groups = group_path(owner, children, parent_groups, len(generated))
+    yield from (
+        action._replace(groups=(*groups, *action.groups[len(groups) :]))
+        for action in generated
+    )
     for name, member in children:
         if is_native_action(member, owner, name):
             source = (

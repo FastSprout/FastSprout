@@ -368,6 +368,7 @@ pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
 - [CRUD with join](../learn/examples/interfaces/rest/6-crud/2-crud-join.md) returns each book with its author's name.
 - [Custom CRUD](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md) uses generated PATCH and a custom `@rest.patch` action that calls `self.patch`.
 - [Pagination](../learn/examples/interfaces/rest/6-crud/4-pagination.md) configures the page returned by the service.
+- [Custom action](../learn/examples/interfaces/rest/6-crud/5-custom-action.md) calls a DataS operation alongside generated routes.
 
 Opt in to generated routes by declaring the entity on the service.
 

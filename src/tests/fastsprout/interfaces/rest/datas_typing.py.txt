@@ -60,6 +60,10 @@ class ConfiguredItemsService(DataS[ItemEntity]):
         Join(ItemEntity.counter_id, CounterEntity, name="counter"),
     ))
 
+    @rest.query
+    async def total(self) -> PriceSchema:
+        return PriceSchema(price=await self.count())
+
 
 assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 

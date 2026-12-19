@@ -175,6 +175,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [2. CRUD Join](interfaces/rest/6-crud/2-crud-join.md)
     - [3. Custom CRUD](interfaces/rest/6-crud/3-custom-crud.md)
     - [4. Pagination](interfaces/rest/6-crud/4-pagination.md)
+    - [5. Custom Action](interfaces/rest/6-crud/5-custom-action.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
     - [2. Server Sent Events](interfaces/rest/7-streaming/2-server-sent-events.md)
