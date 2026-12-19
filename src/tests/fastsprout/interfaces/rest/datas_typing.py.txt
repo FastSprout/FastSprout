@@ -1,0 +1,50 @@
+from typing import assert_type
+
+from fastsprout.actions import Join
+from fastsprout.core import UUID, BaseSchema, Depends, Field
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.interfaces.rest import rest
+
+
+class OwnerEntity(SQLEntity[UUID]): ...
+
+
+class CounterEntity(SQLEntity[int]): ...
+
+
+class ItemEntity(SQLEntity[UUID]):
+    owner_id: Field[UUID | None]
+    counter_id: Field[int | None]
+
+
+class PriceSchema(BaseSchema):
+    price: int
+
+
+def require_access() -> None: ...
+
+
+@rest.datas(
+    ItemEntity,
+    patch_schema=PriceSchema,
+    operations=frozenset({"get"}),
+    chunk_size=10,
+    joins=(
+        Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
+        Join(ItemEntity.counter_id, CounterEntity, name="counter"),
+    ),
+    dependencies=(Depends(require_access),),
+)
+class ItemsService: ...
+
+
+assert_type(ItemsService(), ItemsService)
+rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, operations=frozenset({"invalid"}))  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, patch_schema=str)  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, joins=(42,))  # error: reportArgumentType; mypy: arg-type
+rest.datas(str)  # error: reportArgumentType; mypy: type-var
+rest.datas(ItemEntity, unexpected=True)  # error: reportCallIssue; mypy: call-arg
+rest.datas(ItemEntity, joins=(Join(ItemEntity.owner_id, CounterEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc
+rest.datas(OwnerEntity, joins=(Join(ItemEntity.owner_id, OwnerEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc

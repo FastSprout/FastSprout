@@ -1,35 +1,26 @@
 """Declare and load related entities for DataS reads."""
 
 from collections.abc import Sequence
-from typing import Final, Protocol, cast
+from typing import Final, cast
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.conditions import In
 from fastsprout.core.fields.field_predicate import FieldPredicate
-from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
+from .protocols.joinable import JoinFieldReadable
+
 __all__ = ["Join", "declared_joins"]
-
-
-class JoinFieldReadable[E, Key](Protocol):
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def entity_cls(self) -> type[E]: ...
-
-    def __call__(self, entity: E, /) -> Key | None: ...
 
 
 class Join[E: Entitieable, Key: IdentificatorType]:
     """Load entities referenced by a DataS field."""
 
-    def __init__[Orm, Resource](
+    def __init__[Resource](
         self,
-        field: FieldRef[E, Key, Orm] | FieldRef[E, Key | None, Orm],
+        field: JoinFieldReadable[E, Key],
         target: type[Entitieable[Key, Resource]],
         *,
         name: str,

@@ -12,11 +12,10 @@ if TYPE_CHECKING:
     from fastapi.types import IncEx
     from starlette.routing import BaseRoute
 
-    from fastsprout.actions import Join
+    from fastsprout.actions.service.datas.protocols.joinable import Joinable
     from fastsprout.actions.service.datas.types import DataSOperation, Page
     from fastsprout.core.depends import DependsClass
     from fastsprout.core.fields.visibility import EntityVisibility
-    from fastsprout.core.types import IdentificatorType
     from fastsprout.core.types.schema import Schema
     from fastsprout.data.entity import Entitieable
 
@@ -32,7 +31,7 @@ class DataSOptions[E: Entitieable, R](TypedDict, total=False):
     dependencies: Sequence[DependsClass] | None
     operations: frozenset[DataSOperation] | None
     chunk_size: int | None
-    joins: tuple[Join[E, IdentificatorType], ...]
+    joins: tuple[Joinable[E], ...]
 
 
 class WebSocketOptions(TypedDict, total=False):

@@ -305,6 +305,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
   - [ ] Apply `.datas` to the remaining interfaces as they are implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
   - [ ] Cover valid and invalid `.datas` declarations in Pyright, mypy, and Pylint for each interface. Check argument types with public signatures and declaration structure with Pylint.
+    REST declarations are checked by both type checkers and Pylint, including joins with different identifier types and invalid entity, target, and option types. Other interfaces remain to be checked as they are implemented.
   - [x] Add typed declarative joins to generated DataS CRUD reads with a single field-to-entity declaration and batched related loading.
   - [ ] Deferred: paired GET/PUT automatic PATCH. Unresolved validation cases are in [future-auto-patch.md](future-auto-patch.md).
   - [x] Compose FastAPI startup and shutdown handlers and router lifespans with Boot activation, including startup failure cleanup.
