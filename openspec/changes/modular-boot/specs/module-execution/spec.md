@@ -274,6 +274,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** HTTP Basic credentials retain FastAPI's validation, optional authentication, authentication challenge, and OpenAPI security scheme
 - **AND** a FastSprout dependency containing native security receives its request-scoped values without losing module-owned dependencies or security documentation
 - **AND** Core dependencies nested inside a native security provider use the active module's settings and dependency providers
+- **AND** a Core provider accepting `Request` retains its module-owned dependencies
 - **AND** FastSprout dependencies remain resolved by the action runtime
 - **AND** `use_cache=False` invokes the dependency again while cached values remain isolated per request
 - **AND** replacing the application's dependency override mapping affects subsequent HTTP and WebSocket requests
