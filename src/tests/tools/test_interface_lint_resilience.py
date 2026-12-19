@@ -48,6 +48,31 @@ def test_rest_datas_cannot_be_declared_twice(package: Path) -> None:
     assert diagnostics == [("rest-datas-declaration", 5)]
 
 
+def test_rest_datas_rejects_conflicting_inherited_settings(
+    package: Path,
+) -> None:
+    # given
+    path = package / "inherited_datas.py"
+    path.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "class Defaults:\n"
+        "    chunk_size = 4\n"
+        "class Indirect(Defaults): pass\n"
+        "@rest.datas(BookEntity, chunk_size=8)\n"
+        "class BooksService(Indirect): pass\n"
+        "@rest.datas(BookEntity, chunk_size=4)\n"
+        "class BaseService: pass\n"
+        "@rest.datas(BookEntity, chunk_size=8)\n"
+        "class ChildService(BaseService): pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=rest-datas-declaration")
+
+    # then
+    assert diagnostics == [("rest-datas-declaration", 6)]
+
+
 def test_unresolved_decorators_and_conflicting_bases_do_not_crash(
     package: Path,
 ) -> None:

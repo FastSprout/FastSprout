@@ -174,6 +174,11 @@ class InterfaceOrderChecker(BaseChecker):
                 or isinstance(decorator.args[0], nodes.Starred)
                 or any(option.arg == "entity" for option in decorator.keywords)
                 or DATAS_ATTRIBUTES.intersection(node.locals)
+                or any(
+                    option.arg in DATAS_ATTRIBUTES and option.arg in base.locals
+                    for option in decorator.keywords
+                    for base in inherited_bases(node)
+                )
                 or inherits_datas(node)
             ):
                 self.add_message(

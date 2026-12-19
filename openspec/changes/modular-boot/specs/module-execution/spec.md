@@ -192,6 +192,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** the declaration uses a named FastSprout entity to construct a DataS service
 - **AND** the `rest-datas-declaration` rule requires the entity as the first positional argument and DataS settings as decorator keywords
 - **AND** Pylint reports repeated `@rest.datas` declarations on the same service, including aliased decorators
+- **AND** Pylint reports an option declared both in a base class and in the service's decorator, while permitting options inherited from another decorated service
 - **AND** a configured patch schema exposes a PATCH route calling the enabled DataS patch operation
 - **AND** the declaration accepts read, create, update and patch schemas, pagination, dependencies, operations, chunk size and joins
 - **AND** a REST binding on an overridden operation replaces its generated route
