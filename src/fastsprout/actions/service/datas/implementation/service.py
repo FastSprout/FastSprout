@@ -12,15 +12,14 @@ from fastsprout.core import (
 )
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutTypeError
-from fastsprout.core.types import IdentificatorType
 from fastsprout.data.consts import DEFAULT_ITERATION_CHUNK_SIZE
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
 from fastsprout.data.types import Valuable
 
 from ...simple_service import Service
-from ..join import Join
 from ..protocols import DataSable
+from ..protocols.joinable import Joinable
 from ..types import DataSConfiguration, DataSOperation, Page, SchemaSetting
 from . import commands, configuration
 from .commands import (
@@ -65,8 +64,8 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
-    config: DataSConfiguration = DataSConfiguration()
-    joins: tuple[Join[E, IdentificatorType], ...] = ()
+    config: DataSConfiguration[E] = DataSConfiguration()
+    joins: tuple[Joinable[E], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
     page_schema: type[Page[R]] = Page
@@ -77,16 +76,18 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     patch_schema: type[P]
 
     @staticmethod
-    def options(
+    def options[Source: Entitieable](
         *,
         dependencies: Sequence[DependsClass] | None = None,
         operations: frozenset[DataSOperation] | None = None,
         chunk_size: Annotated[int, Ge(1)] | None = None,
-    ) -> DataSConfiguration:
+        joins: tuple[Joinable[Source], ...] | None = None,
+    ) -> DataSConfiguration[Source]:
         return DataSConfiguration(
             dependencies=dependencies,
             operations=operations,
             chunk_size=chunk_size,
+            joins=joins,
         )
 
     @overload

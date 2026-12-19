@@ -39,9 +39,11 @@ class BookTitlePatchSchema(BaseSchema):
 @rest.datas(
     BookEntity,
     patch_schema=BookTitlePatchSchema,
-    joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),),
 )
-class BooksService: ...
+class BooksService:
+    config = DataS.options(
+        joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),)
+    )
 
 
 def configure(injector: DependencyInjector) -> None:

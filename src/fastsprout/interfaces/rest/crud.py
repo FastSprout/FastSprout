@@ -16,7 +16,6 @@ from fastsprout.core import Depends, Schema, UndefinedType
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
-from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
@@ -136,12 +135,11 @@ def route_action[
     Update: Schema | Entitieable,
     Patch: Schema | Entitieable,
     CreateMode: UndefinedType | None,
-    Key: IdentificatorType,
 ](
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     operation: CrudRoute,
     body: type[BaseModel] | None,
-    read: CrudRead[Entity, Key],
+    read: CrudRead[Entity],
     key: object,
 ) -> FunctionAction[..., object]:
     call: Callable[..., Awaitable[object]] = getattr(

@@ -305,7 +305,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
   - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
   - [x] Allow a DataS subclass to declare chunk size, dependencies, and enabled operations through typed `DataS.options(...)`; preserve inherited configuration and explicit constructor overrides.
-  - [ ] Extend DataS options to cover schemas, pagination, and joins without moving DataS configuration into Common or REST.
+  - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.
+  - [ ] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
   - [ ] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
   - [ ] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.

@@ -1,5 +1,7 @@
 """Operation names, schema settings, and pagination."""
 
+from __future__ import annotations
+
 from collections.abc import Sequence
 from typing import Annotated, ClassVar, Literal
 
@@ -8,6 +10,9 @@ from pydantic import Field as PydanticField
 
 from fastsprout.core import BaseSchema, UndefinedType, dataclass
 from fastsprout.core.depends import DependsClass
+from fastsprout.data.entity import Entitieable
+
+from .protocols.joinable import Joinable
 
 __all__ = [
     "DataSConfiguration",
@@ -59,10 +64,11 @@ type SchemaSetting[S] = type[S] | UndefinedType | None
 
 
 @dataclass(frozen=True, kw_only=True)
-class DataSConfiguration:
+class DataSConfiguration[E: Entitieable]:
     dependencies: Sequence[DependsClass] | None = None
     operations: frozenset[DataSOperation] | None = None
     chunk_size: int | None = None
+    joins: tuple[Joinable[E], ...] | None = None
 
 
 # Keep the public pagination model name used in generated OpenAPI schemas.

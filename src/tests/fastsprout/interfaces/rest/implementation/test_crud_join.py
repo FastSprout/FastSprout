@@ -17,7 +17,7 @@ from fastsprout.data import DataR, Relationship, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import Rest, rest
-from fastsprout.interfaces.rest.crud_schema import CrudRead
+from fastsprout.interfaces.rest.crud_schema import CrudRead, related_entity
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
 from fastsprout.testing.interfaces import TestRest
@@ -48,11 +48,49 @@ class PublicationPageSchema(Page[PublicationEntity]):
     PublicationEntity,
     patch_schema=PublicationPatchSchema,
     page=PublicationPageSchema,
-    joins=(
-        Join(PublicationEntity.publisher_id, PublisherEntity, name="publisher"),
-    ),
 )
-class PublicationsService: ...
+class PublicationsService:
+    config = DataS.options(
+        joins=(
+            Join(
+                PublicationEntity.publisher_id,
+                PublisherEntity,
+                name="publisher",
+            ),
+        )
+    )
+
+
+class ConfiguredPublicationsService(DataS[PublicationEntity]):
+    config = DataS.options(
+        joins=(
+            Join(
+                PublicationEntity.publisher_id,
+                PublisherEntity,
+                name="publisher",
+            ),
+        )
+    )
+
+
+class InheritedPublicationsService(ConfiguredPublicationsService): ...
+
+
+class ClearedPublicationsService(ConfiguredPublicationsService):
+    config = DataS.options(joins=())
+
+
+def test_datas_join_options_are_inherited_and_can_be_cleared() -> None:
+    # given
+    original = ConfiguredPublicationsService()
+
+    # when
+    inherited = InheritedPublicationsService()
+    cleared = ClearedPublicationsService()
+
+    # then
+    assert len(original.joins) == len(inherited.joins) == 1
+    assert cleared.joins == ()
 
 
 @pytest.mark.parametrize(
@@ -101,6 +139,21 @@ async def test_crud_join_requires_a_data_router() -> None:
         await reader.serialize(
             PublicationEntity(title="Book"), PublicationEntity, None
         )
+
+
+def test_crud_join_rejects_non_identifier_keys() -> None:
+    # given
+    join = Join(
+        PublicationEntity.publisher_id, PublisherEntity, name="publisher"
+    )
+    row = PublicationEntity.model_construct(title="Book", publisher_id=[])
+
+    # when
+    with pytest.raises(FastSproutError) as failure:
+        related_entity(join, {}, row)
+
+    # then
+    assert "Invalid key for DataS join" in str(failure.value)
 
 
 def configure(injector: DependencyInjector) -> None:

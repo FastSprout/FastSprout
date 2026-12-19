@@ -10,7 +10,7 @@ from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
-from .protocols.joinable import JoinFieldReadable
+from .protocols.joinable import Joinable, JoinFieldReadable
 
 __all__ = ["Join", "declared_joins"]
 
@@ -45,10 +45,10 @@ class Join[E: Entitieable, Key: IdentificatorType]:
 
 
 def declared_joins[E: Entitieable](
-    joins: tuple[Join[E, IdentificatorType], ...],
+    joins: tuple[Joinable[E], ...],
     entity: type[E],
     readable: frozenset[str],
-) -> tuple[Join[E, IdentificatorType], ...]:
+) -> tuple[Joinable[E], ...]:
     names: set[str] = set()
     for join in joins:
         name = join.name

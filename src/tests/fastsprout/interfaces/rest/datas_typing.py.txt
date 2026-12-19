@@ -1,6 +1,6 @@
 from typing import assert_type
 
-from fastsprout.actions import Join
+from fastsprout.actions import DataS, Join
 from fastsprout.core import UUID, BaseSchema, Depends, Field
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.interfaces.rest import rest
@@ -39,6 +39,19 @@ class ItemsService: ...
 
 
 assert_type(ItemsService(), ItemsService)
+
+
+class ConfiguredItemsService(DataS[ItemEntity]):
+    config = DataS.options(joins=(
+        Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
+        Join(ItemEntity.counter_id, CounterEntity, name="counter"),
+    ))
+
+
+class IncorrectSourceService(DataS[OwnerEntity]):
+    config = DataS.options(joins=(Join(ItemEntity.owner_id, OwnerEntity, name="owner"),))  # error: reportAssignmentType; mypy: arg-type
+
+
 rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type
 rest.datas(ItemEntity, operations=frozenset({"invalid"}))  # error: reportArgumentType; mypy: arg-type
 rest.datas(ItemEntity, patch_schema=str)  # error: reportArgumentType; mypy: arg-type

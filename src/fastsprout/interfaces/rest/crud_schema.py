@@ -8,12 +8,13 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 from pydantic_core import ErrorDetails
 
-from fastsprout.actions import Join
 from fastsprout.actions.service.datas import Page
+from fastsprout.actions.service.datas.protocols.joinable import Joinable
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
-from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.exceptions import FastSproutError, FastSproutTypeError
 from fastsprout.core.types.identificable import IdentificatorType
+from fastsprout.core.types.protocols.identificable import Identificatable
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
@@ -23,6 +24,7 @@ __all__ = [
     "convert_body",
     "projected_model",
     "read_model",
+    "related_entity",
 ]
 
 
@@ -64,10 +66,10 @@ def convert_body(payload: BaseModel, configured: type) -> object:
     )
 
 
-def read_model[E: Entitieable, Key: IdentificatorType](
+def read_model[E: Entitieable](
     entity: type[BaseModel],
     readable: frozenset[str],
-    joins: tuple[Join[E, Key], ...],
+    joins: tuple[Joinable[E], ...],
 ) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for join in joins:
@@ -89,9 +91,22 @@ def read_model[E: Entitieable, Key: IdentificatorType](
     return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-class CrudRead[E: Entitieable, Key: IdentificatorType]:
+def related_entity[E: Entitieable](
+    join: Joinable[E],
+    matches: dict[IdentificatorType, Entitieable[IdentificatorType, object]],
+    row: E,
+) -> Entitieable[IdentificatorType, object] | None:
+    key = join.field(row)
+    if key is None:
+        return None
+    if not isinstance(key, Identificatable):
+        raise FastSproutTypeError(f"Invalid key for DataS join {join.name!r}")
+    return matches.get(key)
+
+
+class CrudRead[E: Entitieable]:
     def __init__(
-        self, model: type[BaseModel], joins: tuple[Join[E, Key], ...]
+        self, model: type[BaseModel], joins: tuple[Joinable[E], ...]
     ) -> None:
         self.model = model
         self.joins = joins
@@ -124,9 +139,7 @@ class CrudRead[E: Entitieable, Key: IdentificatorType]:
             {
                 **{name: getattr(row, name) for name in fields},
                 **{
-                    join.name: matches.get(key)
-                    if (key := join.field(row)) is not None
-                    else None
+                    join.name: related_entity(join, matches, row)
                     for join, matches in related
                 },
             }

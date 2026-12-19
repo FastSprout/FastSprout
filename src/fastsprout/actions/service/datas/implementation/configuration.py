@@ -70,6 +70,8 @@ def configure_service[
 ) -> None:
     disabled = configure_schemas(self, self.entity, overrides)
     read_source(self.read_schema, self.entity)
+    if self.config.joins is not None:
+        self.joins = self.config.joins
     if operations is None:
         operations = self.config.operations
     self.operations = (
