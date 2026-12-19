@@ -74,6 +74,10 @@ class RestDeclaration(RouteBinding):
     patch: RouteMethod = RouteMethod(HTTPMethod.PATCH)
     delete: RouteMethod = RouteMethod(HTTPMethod.DELETE)
 
+    def prepare_group(self, target: type) -> None:
+        if issubclass(target, DataS) and CRUD_BINDING not in bindings(target):
+            attach_binding(target, CRUD_BINDING)
+
     @staticmethod
     def datas[T, E: Entitieable, R](
         entity: type[E],

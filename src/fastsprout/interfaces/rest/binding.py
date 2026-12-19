@@ -111,6 +111,9 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         self.is_websocket = websocket
         self.route_options: RouteOptions = options
 
+    def prepare_group(self, target: type) -> None:
+        """Prepare interface-specific group declarations."""
+
     @overload
     def __call__[R: ActionReturn](
         self: RouteBinding[Literal[True]],
@@ -211,7 +214,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         **options: Unpack[RouteOptions],
     ) -> object:
         if target is None:
-            return RouteBinding(
+            return type(self)(
                 self.method,
                 self.path,
                 kind=self.kind,
@@ -225,6 +228,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 **(self.route_options | options),
             )
         if isinstance(target, type):
+            self.prepare_group(target)
             dependencies = service_dependencies(target)
             if dependencies:
                 options["dependencies"] = (

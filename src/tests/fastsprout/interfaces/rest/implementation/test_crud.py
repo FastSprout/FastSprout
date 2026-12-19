@@ -71,6 +71,58 @@ def configure(injector: DependencyInjector) -> None:
     injector.dependency_providers[DataR] = provide_datar
 
 
+async def test_rest_exposes_datas_subclasses() -> None:
+    # given
+    @rest
+    class ProductsService(DataS[ItemEntity]):
+        config = DataS.options(operations=frozenset({"create", "get"}))
+
+    @rest(tags=["featured"])
+    class FeaturedService(DataS[ItemEntity]): ...
+
+    class Catalog(Facade):
+        products: ProductsService
+        featured: FeaturedService
+
+    api = Rest()
+    api.include(Module(Catalog, configure=configure))
+
+    # when
+    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+        base = "/api/catalog/v0"
+        created = await client.post(f"{base}/products", json={"name": "Book"})
+        schema = (await client.get(f"{base}/openapi.json")).json()
+
+        # then
+        assert created.status_code == 201
+        assert (
+            await client.get(f"{base}/products/{created.json()['id']}")
+        ).json()["name"] == "Book"
+        assert set(schema["paths"]["/products"]) == {"post"}
+        assert set(schema["paths"]["/products/{id}"]) == {"get"}
+        assert set(schema["paths"]["/featured"]) == {"get", "post"}
+        assert schema["paths"]["/featured"]["get"]["tags"] == ["featured"]
+
+
+def test_rest_does_not_repeat_inherited_datas_binding() -> None:
+    # given
+    @rest
+    class ParentService(DataS[ItemEntity]): ...
+
+    # when
+    @rest
+    class ChildService(ParentService): ...
+
+    # then
+    assert (
+        sum(
+            isinstance(binding, GroupActionBinding)
+            for binding in bindings(ChildService)
+        )
+        == 1
+    )
+
+
 @pytest.mark.parametrize("base", [DataS, Service])
 def test_rest_datas_rejects_non_entity_types(base: type[object]) -> None:
     with pytest.raises(FastSproutError, match="must be a FastSprout entity"):

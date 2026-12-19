@@ -41,11 +41,15 @@ class ItemsService: ...
 assert_type(ItemsService(), ItemsService)
 
 
+@rest
 class ConfiguredItemsService(DataS[ItemEntity]):
     config = DataS.options(joins=(
         Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
         Join(ItemEntity.counter_id, CounterEntity, name="counter"),
     ))
+
+
+assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 
 
 class IncorrectSourceService(DataS[OwnerEntity]):

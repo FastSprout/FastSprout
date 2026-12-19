@@ -371,8 +371,12 @@ pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
 Opt in to generated routes by declaring the entity on the service.
 
 ```python
-@rest.datas(BookEntity)
-class BooksService: ...
+from fastsprout.actions import DataS
+from fastsprout.interfaces.rest import rest
+
+
+@rest
+class BooksService(DataS[BookEntity]): ...
 ```
 
 REST uses `/books` for collection GET and POST, and `/books/{id}` for item GET,
@@ -384,7 +388,8 @@ versioned mount.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-Pass the entity as the first positional argument to `@rest.datas(...)`.
+For schema options not yet supported by `DataS.options(...)`, use
+`@rest.datas(...)` and pass the entity as its first positional argument.
 The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
 Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.

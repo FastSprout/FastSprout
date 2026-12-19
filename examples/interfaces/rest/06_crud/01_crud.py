@@ -2,6 +2,7 @@
 
 import asyncio
 
+from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
@@ -23,8 +24,8 @@ class BookEntity(SQLEntity[UUID]):
     title: Field[str]
 
 
-@rest.datas(BookEntity)
-class BooksService: ...
+@rest
+class BooksService(DataS[BookEntity]): ...
 
 
 def configure(injector: DependencyInjector) -> None:
