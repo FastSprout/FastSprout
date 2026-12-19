@@ -242,6 +242,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Provide a typed streaming response for raw chunks without importing FastAPI.
   - [x] Record the public streaming types in the module execution specification.
   - [x] Recheck streaming changes: the full non-integration suite passed 4,672 tests with 100% statement coverage; 47 tests were skipped and the slotted-group case remains an expected failure. The installed wheel ran all 27 REST examples on Python 3.12–3.14; the streaming examples also ran against the minimum and current supported FastAPI versions. The strict documentation build passed.
+  - [x] Recheck the DataS join typing change with the full non-integration suite: 4,674 tests passed with 100% statement coverage; 47 were skipped and the slotted-group case remains an expected failure.
   - [x] Declare the REST guide's query schema as query input so its GET action does not require a request body.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
   - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.
@@ -306,6 +307,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [ ] Apply `.datas` to the remaining interfaces as they are implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
   - [ ] Cover valid and invalid `.datas` declarations in Pyright, mypy, and Pylint for each interface. Check argument types with public signatures and declaration structure with Pylint.
     REST declarations are checked by both type checkers and Pylint, including joins with different identifier types and invalid entity, target, and option types. Other interfaces remain to be checked as they are implemented.
+  - [ ] Resolve static typing of generated DataS methods inside `@rest.datas` service methods without a custom type-checker plugin or an `isinstance` assertion. The current custom CRUD example needs that assertion before `self.patch`; without it, both Pyright and mypy report a missing attribute. Python type checkers analyze the class body before the decorator adds the methods, so the public service declaration needs an agreed solution.
   - [x] Add typed declarative joins to generated DataS CRUD reads with a single field-to-entity declaration and batched related loading.
   - [ ] Deferred: paired GET/PUT automatic PATCH. Unresolved validation cases are in [future-auto-patch.md](future-auto-patch.md).
   - [x] Compose FastAPI startup and shutdown handlers and router lifespans with Boot activation, including startup failure cleanup.
