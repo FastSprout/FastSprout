@@ -330,7 +330,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Include generated actions when naming custom actions in a service, so a single custom query does not collide with CRUD; retain the single-action path when all generated operations are disabled.
   - [ ] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
     - [x] Configure the PATCH schema on a DataS subclass and type-check direct and bulk PATCH calls without repeating generic arguments; preserve existing annotations and constructor overrides.
-  - [ ] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration.
+  - [x] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration. Verified REST registration, decorator lint rules, examples, and both type checkers.
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
   - [ ] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
