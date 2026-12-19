@@ -86,6 +86,50 @@ async def test_bulk_create_can_be_disabled() -> None:
         assert "/products/bulk" not in schema["paths"]
 
 
+async def test_bulk_delete_uses_identifiers_and_preserves_other_records() -> (
+    None
+):
+    # given
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(chunk_size=2)
+
+    class Catalog(Facade):
+        products: ProductsService
+
+    api = Rest()
+    api.include(Module(Catalog, configure=configure))
+
+    async with (
+        TestSQLite(ProductEntity),
+        TestRest(api.asgi(Boot(api))) as client,
+    ):
+        base = "/api/catalog/v0/products"
+        created = await client.post(
+            f"{base}/bulk",
+            json=[
+                {"name": name, "price": 1, "description": None}
+                for name in ("A", "B", "C")
+            ],
+        )
+        identifiers = [item["id"] for item in created.json()]
+
+        # when
+        deleted = await client.request(
+            "DELETE", f"{base}/bulk", json=identifiers[:2]
+        )
+        invalid = await client.request("DELETE", f"{base}/bulk", json=["bad"])
+        listing = await client.get(base)
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+
+        # then
+        assert deleted.status_code == 200
+        assert deleted.json() == 2
+        assert invalid.status_code == 422
+        assert [item["name"] for item in listing.json()["items"]] == ["C"]
+        assert "delete" in schema["paths"]["/products/bulk"]
+
+
 async def test_bulk_create_includes_configured_joins() -> None:
     # given
     @rest

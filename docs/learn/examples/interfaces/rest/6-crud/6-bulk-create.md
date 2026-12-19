@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/06_crud/06_bulk_create.py -->
 
-Create several books with a single request.
+Create and delete books in batches.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
@@ -16,4 +16,5 @@ Create several books with a single request.
 
 ```text
 ['Dune', 'Foundation']
+2
 ```

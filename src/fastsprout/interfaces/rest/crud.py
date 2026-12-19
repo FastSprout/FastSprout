@@ -23,7 +23,7 @@ from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
-from .bulk import bulk_create_action
+from .bulk import bulk_create_action, bulk_delete_action
 from .crud_schema import (
     CrudBodyError,
     CrudRead,
@@ -55,7 +55,6 @@ ROUTES = (
     CrudRoute("get", HTTPMethod.GET, True),
     CrudRoute("update", HTTPMethod.PUT, True, "update_schema"),
     CrudRoute("patch", HTTPMethod.PATCH, True, "patch_schema"),
-    CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
     CrudRoute(
         "bulk_create",
         HTTPMethod.POST,
@@ -64,6 +63,8 @@ ROUTES = (
         "HTTP_201_CREATED",
         "/bulk",
     ),
+    CrudRoute("bulk_delete", HTTPMethod.DELETE, False, suffix="/bulk"),
+    CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
 )
 
 
@@ -274,22 +275,20 @@ def crud_actions(
         raise FastSproutError("REST CRUD requires a validated DataS entity")
     readable = field_names(owner.read_schema, "read")
     joins = declared_joins(owner.joins, owner.entity, readable)
-    model = (
+    read = CrudRead(
         read_model(entity, readable, joins)
         if joins
-        else projected_model(entity, readable, "Read")
+        else projected_model(entity, readable, "Read"),
+        joins,
     )
-    read = CrudRead(model, joins)
     path = resource_path(groups)
     key = entity.model_fields["id"].annotation
     for entry in routes:
         body = body_schema(owner, entity, entry)
-        action = route_action(
-            owner,
-            entry,
-            body,
-            read,
-            key,
+        action = (
+            bulk_delete_action(owner, key)
+            if entry.operation == "bulk_delete"
+            else route_action(owner, entry, body, read, key)
         )
         url = f"{path}/{{id}}" if entry.item else f"{path}{entry.suffix}"
         yield BoundAction(
