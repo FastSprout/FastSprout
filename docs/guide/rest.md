@@ -330,11 +330,10 @@ lifespans of included routers are composed with Boot's lifespan.
 An action that returns an `AsyncIterator[Item]` or `Iterator[Item]` streams
 its items as JSON Lines. FastAPI uses `Item` to validate and document each line.
 Closing the response closes the iterator and its action dependencies.
-An async method in a facade or action group can also yield its items directly;
-its direct calls remain async iterators.
-Standalone async generator functions also resolve action dependencies when
-called directly. Their module ownership and group functions without `self` are
-not yet supported.
+An async generator action, including a method of an action group, remains an
+async iterator when called directly. Standalone generator functions also resolve
+their dependencies on direct calls. When exposed through a module's facade or
+an action group, they use that module's settings and close with the module.
 For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
 from `fastsprout.interfaces.rest`.
 Yield `ServerSentEventSchema` to include an event name, ID, or retry interval.
