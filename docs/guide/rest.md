@@ -175,6 +175,11 @@ in a v2 module can expose
 `GET /api/catalog/v2/orders/42/lookup?limit=2` and
 `GET /api/catalog/v2/orders/item-model/lookup-item?item-id=3`.
 
+Fields in a `Query()` schema also use kebab-case in OpenAPI. Existing schema
+input names remain accepted, and explicit aliases stay unchanged. The
+[query example](../learn/examples/interfaces/rest/3-requests/2-query.md)
+uses `price-limit` without declaring an alias.
+
 Run the [nested routes example](../learn/examples/interfaces/rest/2-routing/1-nested-routes.md) to
 see how the nested service and its action name form the route. The
 [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
