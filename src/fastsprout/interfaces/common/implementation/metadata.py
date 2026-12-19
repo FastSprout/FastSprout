@@ -138,7 +138,7 @@ def function_source(function: FunctionType) -> str | None:
         return loaded_source(function, filename)
     try:
         return inspect.getsource(function)
-    except (OSError, TypeError):
+    except (OSError, TypeError, tokenize.TokenError):
         return None
 
 
