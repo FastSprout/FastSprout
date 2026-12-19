@@ -236,13 +236,15 @@ also be set per route. Older versions report an unsupported option at startup.
 
 Set a route's response status by name, for example
 `@rest.post(status_code="HTTP_201_CREATED")` or
-`@rest.query(status_code="HTTP_202_ACCEPTED", response_class=PlainTextResponse)`.
+`@rest.query(status_code="HTTP_202_ACCEPTED", response_class=PlainTextResponseSchema)`.
+Import `PlainTextResponseSchema` from `fastsprout.interfaces.rest`.
 A service can set these defaults for its actions; an explicit `None` on an
 action clears a service default. FastAPI uses the action's return
 annotation for the response schema. For `HTTP_204_NO_CONTENT`, return `None`.
-An action can also return a FastAPI `Response` directly when it needs to set
-the response body, status, or headers itself. For `Response | Item`, REST uses
-`Item` for response validation and OpenAPI; a returned `Response` passes through.
+An action can also return a `ResponseSchema` from `fastsprout.interfaces.rest`
+when it needs to set the response body, status, or headers itself. For
+`ResponseSchema | ItemSchema`, REST uses `ItemSchema` for response validation
+and OpenAPI; a returned response passes through.
 The same applies when the union is declared as a type alias.
 See the [response types example](../learn/examples/interfaces/rest/4-responses/1-response-types.md).
 The [custom response example](../learn/examples/interfaces/rest/4-responses/2-custom-response.md)
@@ -266,7 +268,8 @@ route-level, and WebSocket dependencies. To consume them directly from
 the action or a dependency. Declare them as typed arguments if you also want
 FastAPI to validate and document them.
 
-FastAPI's `HTTPException` controls the HTTP status and detail. OpenAPI includes
+`HTTPException` from `fastsprout.interfaces.rest` controls the HTTP status and
+detail. OpenAPI includes
 statically detectable statuses from actions and native FastAPI dependencies,
 including conditional expressions and simple subclasses with a fixed status,
 without executing them. The [errors and dependencies example](../learn/examples/interfaces/rest/5-dependencies/1-errors-and-dependencies.md)

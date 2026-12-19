@@ -234,6 +234,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Show the default query schema naming in a runnable example and explain accepted input names in the REST guide.
   - [x] Use default query naming in the nested routing example without repeating the alias.
   - [x] Document `fastsprout.core.Depends` for REST and align the request-check explanation with its service declaration.
+  - [x] Use FastSprout response and exception types in the REST guide.
   - [x] Declare the REST guide's query schema as query input so its GET action does not require a request body.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
   - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.
