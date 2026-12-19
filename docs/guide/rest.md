@@ -419,8 +419,8 @@ load-plugins = ["fastsprout.boot.lint.interfaces"]
 Joins apply to generated GET, POST, PUT, and PATCH responses.
 
 ```python
-from fastsprout.actions import Join
-from fastsprout.core import UUID, BaseSchema, Field, ReadField
+from fastsprout.actions import DataS, Join
+from fastsprout.core import UUID, Field, ReadField
 from fastsprout.data import Relationship
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.interfaces.rest import rest
@@ -431,16 +431,11 @@ class BookEntity(SQLEntity[UUID]):
     author_id: ReadField[UUID | None] = ReadField(default=None)
 
 
-class BookTitlePatchSchema(BaseSchema):
-    title: str
-
-
-@rest.datas(
-    BookEntity,
-    patch_schema=BookTitlePatchSchema,
-    joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),),
-)
-class BooksService: ...
+@rest
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(
+        joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),)
+    )
 ```
 
 `Relationship()` creates the SQL foreign key. Annotating `author_id` exposes
