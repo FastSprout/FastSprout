@@ -199,6 +199,7 @@ enable = [
     "interface-decorator-order",
     "incompatible-rest-decorators",
     "rest-datas-declaration",
+    "reserved-bulk-route",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",

@@ -413,7 +413,7 @@ the plugin to its configuration:
 
 ```toml
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint.interfaces"]
+load-plugins = ["fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
 ```
 
 Joins apply to generated GET, POST, PUT, and PATCH responses.

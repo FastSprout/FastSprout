@@ -5,6 +5,23 @@ from pathlib import Path
 from .test_pylint import lint
 
 
+def test_repository_configuration_enables_reserved_bulk_route(
+    package: Path,
+) -> None:
+    path = package / "routes.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class ProductEntity: pass\n"
+        "@rest\n"
+        "class ProductsService(DataS[ProductEntity]):\n"
+        "    @rest.post('/products/bulk')\n"
+        "    async def duplicate(self): pass\n"
+    )
+
+    assert ("reserved-bulk-route", 7) in lint(path)
+
+
 def test_reserved_bulk_routes_are_reported_without_false_positives(
     package: Path,
 ) -> None:
