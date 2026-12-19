@@ -160,6 +160,38 @@ def configure(injector: DependencyInjector) -> None:
     injector.dependency_providers[DataR] = provide_datar
 
 
+async def test_rest_datas_subclass_uses_configured_joins() -> None:
+    # given
+    @rest
+    class BooksService(ConfiguredPublicationsService): ...
+
+    class Catalog(Facade):
+        books: BooksService
+
+    api = Rest()
+    api.include(Module(Catalog, configure=configure))
+
+    # when
+    async with TestSQLite(PublisherEntity, PublicationEntity):
+        async with DataR() as datar:
+            publisher = await DataS(PublisherEntity).create(
+                PublisherEntity(name="Press"), datar=datar
+            )
+        async with TestRest(api.asgi(Boot(api))) as client:
+            response = await client.post(
+                "/api/catalog/v0/books",
+                json={"title": "Book", "publisher_id": str(publisher.id)},
+            )
+
+            # then
+            assert response.status_code == 201
+            assert response.json()["publisher"] == {
+                "id": str(publisher.id),
+                "name": "Press",
+            }
+            assert "publisher_id" not in response.json()
+
+
 @pytest.mark.asyncio
 async def test_crud_join_projects_related_fields_and_keeps_unmatched_rows() -> (
     None
