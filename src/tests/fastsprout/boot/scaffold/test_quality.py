@@ -171,6 +171,29 @@ def test_generated_project_checks_datas_dependencies(
     assert ":6:" not in checked.stdout
 
 
+def test_generated_project_checks_datas_page_schema(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import DataS, Page\n"
+        "class BookEntity: pass\n"
+        "DataS.options(page=str)\n"
+        "DataS.options(page=Page[BookEntity])\n"
+        "class BooksService(DataS[BookEntity]):\n"
+        "    page_schema = str\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":3:19: E9532:" in checked.stdout
+    assert ":6:18: E9532:" in checked.stdout
+    assert ":4:" not in checked.stdout
+
+
 def test_generated_project_accepts_dependency_markers(
     project: Path, module_case: ModuleCase
 ) -> None:

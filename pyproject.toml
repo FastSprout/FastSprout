@@ -203,6 +203,7 @@ enable = [
     "invalid-datas-chunk-size",
     "invalid-datas-operations",
     "invalid-datas-dependencies",
+    "invalid-datas-page-schema",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",

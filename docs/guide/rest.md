@@ -419,6 +419,8 @@ runtime are checked during configuration.
 The `invalid-datas-operations` rule also reports statically known invalid
 operation names and collection types. `invalid-datas-dependencies` catches
 known invalid dependency collections and missing `Depends(...)` markers.
+`invalid-datas-page-schema` reports page models that are known not to inherit
+from `Page`.
 
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a

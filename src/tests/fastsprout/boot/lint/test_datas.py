@@ -233,3 +233,56 @@ def test_invalid_static_dependencies(package: Path) -> None:
         ("invalid-datas-dependencies", line)
         for line in (7, 8, 9, 10, 13, 15, 24, 25, 26, 27, 32, 33, 34, 35)
     ]
+
+
+def test_invalid_static_page_schemas(package: Path) -> None:
+    # given
+    source = package / "datas_pages.py"
+    source.write_text(
+        "from fastsprout.actions import DataS as D, Page\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class BookEntity: pass\n"
+        "class GoodPage(Page[BookEntity]): pass\n"
+        "class BadPage: pass\n"
+        "class ChildBadPage(BadPage): pass\n"
+        "class UnknownPage(UnknownBase): pass\n"
+        "def page_factory(): pass\n"
+        "D.options(page=str)\n"
+        "D.options(page=BadPage)\n"
+        "D(BookEntity, page=ChildBadPage)\n"
+        "@rest.datas(BookEntity, page=42)\n"
+        "class InvalidService: pass\n"
+        "class BadService(D[BookEntity]):\n"
+        "    page_schema = BadPage\n"
+        "class BadTypedService(D[BookEntity]):\n"
+        "    page_schema: type = None\n"
+        "class Other:\n"
+        "    page_schema = BadPage\n"
+        "D.options(page=None)\n"
+        "D.options(page=Page[BookEntity])\n"
+        "D.options(page=GoodPage)\n"
+        "D.options(page=UnknownPage)\n"
+        "D.options(page=page_factory)\n"
+        "D.options(page=[])\n"
+        "D.options(page=Page())\n"
+        "def configure(dynamic):\n"
+        "    D.options(page=dynamic)\n"
+        "class GoodService(D[BookEntity]):\n"
+        "    page_schema = GoodPage\n"
+        "class Root: pass\n"
+        "class Left(Root): pass\n"
+        "class Right(Root): pass\n"
+        "class Diamond(Left, Right): pass\n"
+        "D.options(page=Diamond)\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=invalid-datas-page-schema"
+    )
+
+    # then
+    assert messages == [
+        ("invalid-datas-page-schema", line)
+        for line in (9, 10, 11, 12, 15, 17, 24, 25, 26, 35)
+    ]
