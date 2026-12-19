@@ -115,6 +115,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
 
+#### Scenario: An included module depends on another module
+- **WHEN** an included module's REST action uses an installed dependency's facade
+- **THEN** Boot activates the dependency and the action uses it
+- **AND** the dependency's routes are not published unless it is included
+- **AND** the action does not need to be exported from the included module's facade
+
 #### Scenario: An action has no unambiguous module owner
 - **WHEN** more than one module is declared in the same Python module
 - **AND** an interface-declared action is not owned by any of their facades

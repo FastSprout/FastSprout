@@ -549,7 +549,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 13. Unified startup, project settings and documentation — planned
 
-- [ ] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
+- [x] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
+  - [x] Verify a selected REST module can use an installed dependency without exposing that dependency's routes or registering the selected action in its facade.
   - [x] Diagnose statically ambiguous interface declarations in Pylint when multiple modules share their Python file, while respecting explicit facade exports.
   - [x] Leave ambiguous interface declarations unregistered at runtime instead of raising an ownership error; report statically detectable cases through the linter.
   - [x] Diagnose ambiguous interface declarations shared by facade-free modules in the same Python file.
