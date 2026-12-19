@@ -6,6 +6,7 @@ from typing_extensions import TypeVar
 
 from fastsprout.core import (
     Depends,
+    IdentificatorType,
     Schema,
     Undefined,
     UndefinedType,
@@ -24,6 +25,7 @@ from ..protocols.joinable import Joinable
 from ..types import (
     DataSConfiguration,
     DataSOperation,
+    DataSPatchConfiguration,
     Page,
     SchemaSetting,
     check_dependencies,
@@ -84,20 +86,62 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     patch_schema: type[P]
 
     @staticmethod
+    @overload
+    def options[
+        Source: Entitieable,
+        Read: Valuable | Entitieable,
+        Patch: Schema | Entitieable,
+    ](
+        *,
+        patch_schema: type[Patch],
+        dependencies: Sequence[DependsClass] | None = None,
+        operations: frozenset[DataSOperation] | None = None,
+        chunk_size: Annotated[int, Ge(1)] | None = None,
+        joins: tuple[Joinable[Source], ...] | None = None,
+        page: type[Page[Read]] | None = None,
+    ) -> DataSPatchConfiguration[Source, Read, Patch]: ...
+
+    @staticmethod
+    @overload
     def options[Source: Entitieable, Read: Valuable | Entitieable](
         *,
+        patch_schema: UndefinedType | None = Undefined,
+        dependencies: Sequence[DependsClass] | None = None,
+        operations: frozenset[DataSOperation] | None = None,
+        chunk_size: Annotated[int, Ge(1)] | None = None,
+        joins: tuple[Joinable[Source], ...] | None = None,
+        page: type[Page[Read]] | None = None,
+    ) -> DataSConfiguration[Source, Read]: ...
+
+    @staticmethod
+    def options[Source: Entitieable, Read: Valuable | Entitieable](
+        *,
+        patch_schema: SchemaSetting[
+            Schema | Entitieable[IdentificatorType, object]
+        ] = Undefined,
         dependencies: Sequence[DependsClass] | None = None,
         operations: frozenset[DataSOperation] | None = None,
         chunk_size: Annotated[int, Ge(1)] | None = None,
         joins: tuple[Joinable[Source], ...] | None = None,
         page: type[Page[Read]] | None = None,
     ) -> DataSConfiguration[Source, Read]:
+        if isinstance(patch_schema, type):
+            return DataSPatchConfiguration(
+                dependencies=dependencies,
+                operations=operations,
+                chunk_size=chunk_size,
+                joins=joins,
+                page=page,
+                patch_schema=patch_schema,
+                patch_type=patch_schema,
+            )
         return DataSConfiguration(
             dependencies=dependencies,
             operations=operations,
             chunk_size=chunk_size,
             joins=joins,
             page=page,
+            patch_schema=patch_schema,
         )
 
     @overload
@@ -157,11 +201,21 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         if page is not None:
             self.page_schema = page
         check_page(self.page_schema)
-        overrides: dict[str, SchemaSetting[R | C | U | P]] = {
+        selected_patch = (
+            self.config.patch_schema
+            if isinstance(patch, UndefinedType)
+            else patch
+        )
+        overrides: dict[
+            str,
+            SchemaSetting[
+                R | C | U | P | Schema | Entitieable[IdentificatorType, object]
+            ],
+        ] = {
             "read_schema": read,
             "create_schema": create,
             "update_schema": update,
-            "patch_schema": patch,
+            "patch_schema": selected_patch,
         }
         configuration.configure_service(self, overrides, operations)
 

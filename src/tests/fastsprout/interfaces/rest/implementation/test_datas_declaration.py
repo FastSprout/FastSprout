@@ -52,6 +52,42 @@ class RenameProductPathSchema(BaseSchema):
     )
 
 
+async def test_rest_uses_patch_schema_from_datas_options() -> None:
+    # given
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(patch_schema=RenameProductSchema)
+
+    class Catalog(Facade):
+        products: ProductsService
+
+    api = Rest()
+    api.include(Module(Catalog, configure=configure))
+
+    # when
+    async with (
+        TestSQLite(ProductEntity),
+        TestRest(api.asgi(Boot(api))) as client,
+    ):
+        base = "/api/catalog/v0/products"
+        created = await client.post(
+            base, json={"name": "Notebook", "price": 12, "description": None}
+        )
+        path = f"{base}/{created.json()['id']}"
+        updated = await client.patch(path, json={"label": "Book"})
+        invalid = await client.patch(path, json={"label": ""})
+        bulk = await client.patch(
+            f"{base}/bulk", json=[{"id": created.json()["id"], "label": "Pen"}]
+        )
+
+    # then
+    assert updated.status_code == 200
+    assert updated.json() == {**created.json(), "name": "Book"}
+    assert invalid.status_code == 422
+    assert bulk.status_code == 200
+    assert bulk.json() == [{**created.json(), "name": "Pen"}]
+
+
 async def test_rest_put_updates_only_supplied_fields() -> None:
     # given
     @rest

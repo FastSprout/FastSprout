@@ -9,7 +9,14 @@ from pydantic import ConfigDict
 from pydantic import Field as PydanticField
 from typing_extensions import TypeVar
 
-from fastsprout.core import BaseSchema, UndefinedType, dataclass
+from fastsprout.core import (
+    BaseSchema,
+    IdentificatorType,
+    Schema,
+    Undefined,
+    UndefinedType,
+    dataclass,
+)
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.entity import Entitieable
@@ -22,6 +29,7 @@ __all__ = [
     "DATAS_OPERATIONS",
     "DataSConfiguration",
     "DataSOperation",
+    "DataSPatchConfiguration",
     "Page",
     "SchemaSetting",
     "WriteOperation",
@@ -125,6 +133,20 @@ def check_page[R](page: type[Page[R]]) -> None:
         raise FastSproutTypeError(f"page must be a Page subclass; got {page!r}")
 
 
+def check_schema(
+    name: str,
+    schema: SchemaSetting[Schema | Entitieable[IdentificatorType, object]],
+) -> None:
+    if schema is None or isinstance(schema, UndefinedType):
+        return
+    if not isinstance(schema, type) or not issubclass(
+        schema, (Schema, Entitieable)
+    ):
+        raise FastSproutTypeError(
+            f"{name} must be a Schema or entity type; got {schema!r}"
+        )
+
+
 ConfigEntity = TypeVar("ConfigEntity", bound=Entitieable)
 ConfigRead = TypeVar(
     "ConfigRead", bound=Valuable | Entitieable, default=ConfigEntity
@@ -138,6 +160,9 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     chunk_size: int | None = None
     joins: tuple[Joinable[ConfigEntity], ...] | None = None
     page: type[Page[ConfigRead]] | None = None
+    patch_schema: SchemaSetting[
+        Schema | Entitieable[IdentificatorType, object]
+    ] = Undefined
 
     def __post_init__(self) -> None:
         if self.dependencies is not None:
@@ -149,3 +174,20 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
         check_joins(self.joins if self.joins is not None else ())
         if self.page is not None:
             check_page(self.page)
+        check_schema("patch_schema", self.patch_schema)
+
+
+ConfigPatch = TypeVar(
+    "ConfigPatch",
+    bound=Schema | Entitieable,
+    default=ConfigEntity,
+    covariant=True,
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSPatchConfiguration(
+    DataSConfiguration[ConfigEntity, ConfigRead],
+    Generic[ConfigEntity, ConfigRead, ConfigPatch],
+):
+    patch_type: type[ConfigPatch]

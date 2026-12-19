@@ -2,11 +2,14 @@ from typing import Annotated, Protocol
 
 from annotated_types import Ge
 
+from fastsprout.core import IdentificatorType, Schema
 from fastsprout.core.depends.invocation import DependencyOwnable
+from fastsprout.data.entity import Entitieable
 
 from ..types import Page
 
 __all__ = [
+    "ConfiguredPatchOwnable",
     "CreateOwnable",
     "EntityOwnable",
     "PageOwnable",
@@ -39,3 +42,22 @@ class UpdateOwnable[E, R, U](EntityOwnable[E, R], Protocol):
 
 class PatchOwnable[E, R, P](EntityOwnable[E, R], Protocol):
     patch_schema: type[P]
+
+
+class PatchConfigurationable[P: Schema | Entitieable](Protocol):
+    @property
+    def patch_type(self) -> type[P]: ...
+
+
+class ConfiguredPatchOwnable[
+    E,
+    R,
+    P: Schema | Entitieable[IdentificatorType, object],
+](EntityOwnable[E, R], Protocol):
+    @property
+    def patch_schema(
+        self,
+    ) -> type[Schema | Entitieable[IdentificatorType, object]]: ...
+
+    @property
+    def config(self) -> PatchConfigurationable[P]: ...

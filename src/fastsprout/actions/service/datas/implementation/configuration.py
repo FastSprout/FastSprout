@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping
 from functools import wraps
 from typing import TYPE_CHECKING, get_args, get_origin
 
-from fastsprout.core import Schema, UndefinedType
+from fastsprout.core import IdentificatorType, Schema, UndefinedType
 from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
@@ -67,7 +67,12 @@ def configure_service[
     CreateSetting: UndefinedType | None,
 ](
     self: "DataS[E, R, C, U, P, CreateSetting]",
-    overrides: Mapping[str, SchemaSetting[R | C | U | P]],
+    overrides: Mapping[
+        str,
+        SchemaSetting[
+            R | C | U | P | Schema | Entitieable[IdentificatorType, object]
+        ],
+    ],
     operations: frozenset[DataSOperation] | None,
 ) -> None:
     disabled = configure_schemas(self, self.entity, overrides)

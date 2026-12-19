@@ -8,7 +8,7 @@ from fastsprout.actions.service.datas.types import (
     DataSConfiguration,
     DataSOperation,
 )
-from fastsprout.core import Depends, FastSproutError
+from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.testing.core import then, when
 
@@ -26,6 +26,10 @@ class ConfiguredRecordsService(DataS[Record]):
 
 
 class InheritedRecordsService(ConfiguredRecordsService): ...
+
+
+class RecordPatchSchema(BaseSchema):
+    value: str
 
 
 @pytest.mark.parametrize("chunk_size", [0, -1, 1.5, True, "3"])
@@ -232,3 +236,41 @@ class TestServiceOptions:
         assert overridden.dependencies == []
         assert overridden.operations == frozenset({"count"})
         assert overridden.page_schema is Page[Record]
+
+
+@pytest.mark.parametrize("patch_schema", [int, "invalid", 7])
+def test_invalid_patch_schema_is_rejected(
+    patch_schema: type[RecordPatchSchema],
+) -> None:
+    # when
+    with pytest.raises(FastSproutError, match="patch_schema must be"):
+        DataS.options(patch_schema=patch_schema)
+
+
+def test_patch_schema_inheritance_and_overrides() -> None:
+    # given
+    class RecordsService(DataS[Record]):
+        config = DataS.options(patch_schema=RecordPatchSchema)
+
+    class InheritedService(RecordsService): ...
+
+    # when
+    configured = RecordsService()
+    inherited = InheritedService()
+    overridden = RecordsService(patch=Record)
+    disabled = RecordsService(patch=None)
+
+    class DisabledService(DataS[Record]):
+        config = DataS.options(patch_schema=None)
+
+    disabled_by_config = DisabledService()
+
+    # then
+    assert (
+        configured.patch_schema is inherited.patch_schema is RecordPatchSchema
+    )
+    assert overridden.patch_schema is Record
+    assert "patch" in configured.operations
+    assert "patch" not in disabled.operations
+    assert "bulk_patch" not in disabled.operations
+    assert "patch" not in disabled_by_config.operations

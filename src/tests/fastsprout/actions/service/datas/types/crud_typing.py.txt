@@ -182,8 +182,24 @@ class ConfiguredHeroesService(DataS[Hero]):
     config = DataS.options(chunk_size=500, operations=frozenset({"get"}))
 
 
-DataS.options(chunk_size="500")  # error: reportArgumentType; mypy: arg-type
-DataS.options(chunk_siz=500)  # error: reportCallIssue; mypy: call-arg
+class PatchHeroesService(DataS[Hero]):
+    config = DataS.options(patch_schema=HeroPatch, page=Page[Hero], chunk_size=2)
+
+    async def rename(self, identifier: UUID, patch: HeroPatch) -> Hero:
+        return await self.patch(identifier, patch)
+
+
+async def check_configured_patch(identifier: UUID, hero: Hero) -> None:
+    service = PatchHeroesService()
+    assert_type(await service.patch(identifier, HeroPatch(score=1)), Hero)
+    assert_type(await service.patch(identifier, hero), Hero)
+    await service.patch(identifier, HeroCreate(name="Batman"))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+    assert_type(service.bulk_patch([(identifier, HeroPatch(score=1))]), AsyncCommonStreamable[Hero])
+    service.bulk_patch([(identifier, HeroCreate(name="Batman"))])  # error: reportCallIssue, reportArgumentType; mypy: list-item|call-overload
+
+
+DataS.options(chunk_size="500")  # error: reportArgumentType; mypy: arg-type|call-overload
+DataS.options(chunk_siz=500)  # error: reportCallIssue; mypy: call-arg|call-overload
 DataS.options(operations=frozenset({"not-an-operation"}))  # error: reportArgumentType; mypy: arg-type
 DataS.options(dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type
 DataS.options(joins=(None,))  # error: reportArgumentType; mypy: arg-type

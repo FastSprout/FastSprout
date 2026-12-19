@@ -23,6 +23,7 @@ from fastsprout.data.types import MapperCallable, Valuable
 
 from ..types import DataSOperation, Page
 from .owners import (
+    ConfiguredPatchOwnable,
     CreateOwnable,
     EntityOwnable,
     PageOwnable,
@@ -38,6 +39,7 @@ R = TypeVar("R", bound=Valuable | Entitieable, default=E)
 C = TypeVar("C", bound=Schema | Entitieable, default=E)
 U = TypeVar("U", bound=Schema | Entitieable, default=E)
 P = TypeVar("P", bound=Schema | Entitieable, default=E)
+ConfiguredP = TypeVar("ConfiguredP", bound=Schema | Entitieable)
 
 CreateSetting = TypeVar(
     "CreateSetting",
@@ -80,6 +82,17 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         partial: bool = False,
     ) -> R: ...
 
+    @overload
+    async def patch(
+        self: ConfiguredPatchOwnable[E, R, ConfiguredP],
+        identifier: IdentificatorType,
+        data: E | ConfiguredP,
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> R: ...
+
+    @overload
     async def patch(
         self: PatchOwnable[E, R, P],
         identifier: IdentificatorType,
@@ -126,6 +139,16 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         partial: bool = False,
     ) -> AsyncCommonStreamable[R]: ...
 
+    @overload
+    def bulk_patch(
+        self: ConfiguredPatchOwnable[E, R, ConfiguredP],
+        entities: AnyIterable[tuple[IdentificatorType, E | ConfiguredP]],
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
+
+    @overload
     def bulk_patch(
         self: PatchOwnable[E, R, P],
         entities: AnyIterable[tuple[IdentificatorType, E | P]],
