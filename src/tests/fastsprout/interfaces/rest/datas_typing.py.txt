@@ -21,6 +21,10 @@ class PriceSchema(BaseSchema):
     price: int
 
 
+class PriceChangeSchema(PriceSchema):
+    identifier: UUID
+
+
 class ItemsPageSchema(Page[ItemEntity]): ...
 
 
@@ -71,6 +75,16 @@ assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 @rest
 class ReadItemsService(DataS[ItemEntity, ItemReadDTO]):
     config = DataS.options(page=ItemReadPageSchema)
+
+
+@rest
+class PatchItemsService(DataS[ItemEntity]):
+    config = DataS.options(patch_schema=PriceSchema)
+
+    @rest.patch()
+    async def change_price(self, request: PriceChangeSchema) -> ItemEntity:
+        assert_type(await self.get(request.identifier), ItemEntity | None)
+        return await self.patch(request.identifier, PriceSchema(price=request.price))
 
 
 class IncorrectSourceService(DataS[OwnerEntity]):
