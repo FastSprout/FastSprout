@@ -1,6 +1,10 @@
 import pytest
 
 from fastsprout.actions import DataS, Page
+from fastsprout.actions.service.datas.types import (
+    DataSConfiguration,
+    DataSOperation,
+)
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.testing.core import then, when
 
@@ -33,6 +37,47 @@ def test_invalid_chunk_size_is_rejected_at_configuration(
     # then
     assert "chunk_size must be positive" in str(options_error.value)
     assert "chunk_size must be positive" in str(service_error.value)
+
+
+@pytest.mark.parametrize(
+    ("operations", "message"),
+    [(frozenset({"unknown"}), "unknown"), (["get"], "must be a set")],
+)
+def test_invalid_operations_are_rejected_at_configuration(
+    operations: frozenset[DataSOperation], message: str
+) -> None:
+    # given
+    class RecordsService(DataS[Record]): ...
+
+    RecordsService.operations = operations
+
+    # when
+    with pytest.raises(FastSproutError) as options_error:
+        DataS.options(operations=operations)
+    with pytest.raises(FastSproutError) as configuration_error:
+        DataSConfiguration(operations=operations)
+    with pytest.raises(FastSproutError) as service_error:
+        DataS(Record, operations=operations)
+    with pytest.raises(FastSproutError) as inherited_error:
+        RecordsService()
+
+    # then
+    assert message in str(options_error.value)
+    assert message in str(configuration_error.value)
+    assert message in str(service_error.value)
+    assert message in str(inherited_error.value)
+
+
+@pytest.mark.parametrize("operations", [frozenset(), set()])
+def test_empty_operations_are_allowed(
+    operations: frozenset[DataSOperation],
+) -> None:
+    # when
+    options: DataSConfiguration[Record] = DataS.options(operations=operations)
+    service = DataS(Record, operations=operations)
+
+    # then
+    assert options.operations == service.operations == frozenset()
 
 
 class TestServiceOptions:

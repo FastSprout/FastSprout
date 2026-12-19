@@ -396,7 +396,9 @@ the book's author. Explicit `null` still requires a nullable field.
 
 Use `DataS.options(page=BookPageSchema)` to configure a `Page[BookEntity]`
 subclass for collection responses. The same setting applies when the service
-is called directly.
+is called directly. The `operations` option accepts a `frozenset` of
+`DataSOperation` names; an unknown name raises `FastSproutError` during
+configuration.
 
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a

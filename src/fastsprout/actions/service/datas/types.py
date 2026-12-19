@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, ClassVar, Generic, Literal
+from typing import Annotated, ClassVar, Generic, Literal, get_args
 
 from pydantic import ConfigDict
 from pydantic import Field as PydanticField
@@ -11,6 +11,7 @@ from typing_extensions import TypeVar
 
 from fastsprout.core import BaseSchema, UndefinedType, dataclass
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.iterable import check_chunk_size
@@ -18,11 +19,13 @@ from fastsprout.data.utils.iterable import check_chunk_size
 from .protocols.joinable import Joinable
 
 __all__ = [
+    "DATAS_OPERATIONS",
     "DataSConfiguration",
     "DataSOperation",
     "Page",
     "SchemaSetting",
     "WriteOperation",
+    "check_operations",
 ]
 
 type DataSOperation = Literal[
@@ -65,6 +68,18 @@ type WriteOperation = Literal[
 ]
 type SchemaSetting[S] = type[S] | UndefinedType | None
 
+DATAS_OPERATIONS: frozenset[DataSOperation] = frozenset(
+    get_args(DataSOperation.__value__)
+)
+
+
+def check_operations(operations: frozenset[DataSOperation]) -> None:
+    if not isinstance(operations, (set, frozenset)):
+        raise FastSproutTypeError("operations must be a set of operation names")
+    unknown = operations - DATAS_OPERATIONS
+    if unknown:
+        raise FastSproutTypeError(f"Unknown DataS operations: {unknown!r}")
+
 
 # Keep the public pagination model name used in generated OpenAPI schemas.
 # pylint: disable-next=schema-class-name
@@ -95,3 +110,5 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     def __post_init__(self) -> None:
         if self.chunk_size is not None:
             check_chunk_size(self.chunk_size)
+        if self.operations is not None:
+            check_operations(self.operations)

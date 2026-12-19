@@ -11,7 +11,12 @@ from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
 from ..schemas import configure_schemas, read_source
-from ..types import DataSOperation, SchemaSetting
+from ..types import (
+    DATAS_OPERATIONS,
+    DataSOperation,
+    SchemaSetting,
+    check_operations,
+)
 
 if TYPE_CHECKING:
     from .service import DataS
@@ -24,10 +29,6 @@ __all__ = [
 ]
 
 ENTITY_ATTRIBUTE = "entity_type"
-
-DATAS_OPERATIONS: frozenset[DataSOperation] = frozenset(
-    get_args(DataSOperation.__value__)
-)
 
 
 def guard_action[**Args, Result](
@@ -74,9 +75,9 @@ def configure_service[
         self.joins = self.config.joins
     if operations is None:
         operations = self.config.operations
-    self.operations = (
-        self.operations if operations is None else operations
-    ) - disabled
+    operations = self.operations if operations is None else operations
+    check_operations(operations)
+    self.operations = operations - disabled
     for operation in DATAS_OPERATIONS:
 
         def enabled(operation: DataSOperation = operation) -> bool:
