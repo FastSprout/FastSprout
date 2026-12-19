@@ -10,14 +10,14 @@ from pylint.typing import MessageDefinitionTuple
 __all__ = ["DataSOptionsChecker"]
 
 DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
+DATAS_OPTIONS = f"{DATAS_CLASS}.options"
+REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
 
 
 def datas_call(target: nodes.NodeNG) -> bool:
-    if isinstance(target, nodes.Attribute):
-        if target.attrname != "options":
-            return False
-        target = target.expr
     inferred = safe_infer(target)
+    if isinstance(inferred, nodes.FunctionDef):
+        return inferred.qname() in {DATAS_OPTIONS, REST_DATAS}
     if not isinstance(inferred, nodes.ClassDef):
         return False
     try:

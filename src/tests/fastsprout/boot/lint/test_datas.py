@@ -71,3 +71,32 @@ def test_unresolvable_base_does_not_break_lint(
 
     # then
     assert not result
+
+
+def test_datas_decorator_and_options_alias(package: Path) -> None:
+    # given
+    source = package / "rest_datas_settings.py"
+    source.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest as api\n"
+        "class BookEntity: pass\n"
+        "options = DataS.options\n"
+        "datas = api.datas\n"
+        "options(chunk_size=0)\n"
+        "@api.datas(BookEntity, chunk_size=-1)\n"
+        "class BooksService: pass\n"
+        "@datas(BookEntity, chunk_size=True)\n"
+        "class OtherService: pass\n"
+        "@api.datas(BookEntity, chunk_size=4)\n"
+        "class ValidService: pass\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=invalid-datas-chunk-size"
+    )
+
+    # then
+    assert messages == [
+        ("invalid-datas-chunk-size", line) for line in (6, 7, 9)
+    ]

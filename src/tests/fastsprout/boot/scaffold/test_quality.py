@@ -103,13 +103,18 @@ def test_generated_project_checks_datas_chunk_size(
     target = project / f"src/{module_case.package}/domain/__init__.py"
     target.write_text(
         "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class BookEntity: pass\n"
         "DataS.options(chunk_size=0)\n"
         "DataS.options(chunk_size=500)\n"
+        "@rest.datas(BookEntity, chunk_size=-1)\n"
+        "class BooksService: pass\n"
     )
 
     # when
     checked = lint(project, target)
 
     # then
-    assert ":2:25: E9529:" in checked.stdout
-    assert ":3:" not in checked.stdout
+    assert ":4:25: E9529:" in checked.stdout
+    assert ":6:35: E9529:" in checked.stdout
+    assert ":5:" not in checked.stdout
