@@ -229,7 +229,13 @@ async def bulk_patch(
 ) -> list[R]:
     prepared = [
         await prepare_write(
-            self.entity, key, data, self.patch_schema, datar, partial=True
+            self.entity,
+            key,
+            data,
+            self.patch_schema,
+            datar,
+            partial=True,
+            merge_missing=self.patch_schema is self.entity,
         )
         async for key, data in achain(entities)
     ]

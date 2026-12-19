@@ -40,8 +40,10 @@ def bulk_action[
 ) -> CallableActionable[..., object] | None:
     if operation == "bulk_create" and body is not None:
         return bulk_create_action(service, body, read)
-    if operation == "bulk_update" and body is not None:
-        return bulk_update_action(service, body, read, key)
+    if operation in {"bulk_update", "bulk_patch"} and body is not None:
+        return bulk_update_action(
+            service, body, read, key, patch=operation == "bulk_patch"
+        )
     if operation == "bulk_delete":
         return bulk_delete_action(service, key)
     return None
@@ -77,6 +79,27 @@ async def serialize_bulk[E: Entitieable](
         rows = await read.rows(sources, datar)
         return [read.model.model_validate(row) for row in rows]
     return [await read.serialize(item, read.model, datar) for item in items]
+
+
+def convert_bulk[T: Schema | Entitieable](
+    items: list[BulkItem], model: type[BaseModel], configured: type[T]
+) -> list[tuple[IdentificatorType, T]]:
+    return [
+        (
+            item.id,
+            convert_body(
+                model.model_validate(
+                    item.model_dump(
+                        exclude={"id"}, exclude_unset=True, by_alias=True
+                    ),
+                    by_name=True,
+                ),
+                configured,
+                partial=True,
+            ),
+        )
+        for item in items
+    ]
 
 
 def bulk_create_action[
@@ -139,6 +162,8 @@ def bulk_update_action[
     body: type[BaseModel],
     read: CrudRead[Entity],
     key: object,
+    *,
+    patch: bool,
 ) -> CallableActionable[..., object]:
     item_model = create_model(
         f"{body.__name__}Bulk", __base__=(body, BulkItem), id=(key, ...)
@@ -148,31 +173,22 @@ def bulk_update_action[
     async def invoke(
         body: list[BulkItem], datar: DataR = Depends()
     ) -> list[BaseModel]:
-        items = [
-            (
-                item.id,
-                convert_body(
-                    update_model.model_validate(
-                        item.model_dump(
-                            exclude={"id"}, exclude_unset=True, by_alias=True
-                        ),
-                        by_name=True,
-                    ),
-                    service.update_schema,
-                    partial=True,
-                ),
-            )
-            for item in body
-        ]
         try:
-            updated = await service.bulk_update(
-                items, datar=datar, partial=True
-            ).to_list()
+            if patch:
+                items = convert_bulk(body, update_model, service.patch_schema)
+                updated = await service.bulk_patch(items, datar=datar).to_list()
+            else:
+                updates = convert_bulk(
+                    body, update_model, service.update_schema
+                )
+                updated = await service.bulk_update(
+                    updates, datar=datar, partial=True
+                ).to_list()
         except ValidationError as error:
             raise CrudBodyError(error) from error
         return await serialize_bulk(read, updated, service.entity, datar)
 
-    invoke.__name__ = "bulk_update"
+    invoke.__name__ = "bulk_patch" if patch else "bulk_update"
     publish_signature(
         invoke, bulk_signature(item_model, list.__class_getitem__(read.model))
     )

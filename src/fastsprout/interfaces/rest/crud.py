@@ -3,7 +3,6 @@
 from collections.abc import Awaitable, Callable, Iterator
 from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
-from typing import NamedTuple
 
 from pydantic import BaseModel, ValidationError, create_model
 
@@ -11,7 +10,6 @@ from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service import DataS
 from fastsprout.actions.service.datas import Page
 from fastsprout.actions.service.datas.join import declared_joins
-from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core import Depends, Schema, UndefinedType
 from fastsprout.core.action import CallableActionable
 from fastsprout.core.dto.base import DTO
@@ -24,6 +22,7 @@ from fastsprout.data.types import Valuable
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
 from .bulk import bulk_action
+from .crud_routes import ROUTES, CrudRoute
 from .crud_schema import (
     CrudBodyError,
     CrudRead,
@@ -36,39 +35,6 @@ from .status import HttpStatus
 __all__ = ["CRUD_ACTION", "crud_actions"]
 
 CRUD_ACTION = Binding()
-
-
-class CrudRoute(NamedTuple):
-    operation: DataSOperation
-    method: HTTPMethod
-    item: bool
-    schema: str | None = None
-    status: HttpStatus | None = None
-    suffix: str = ""
-
-
-ROUTES = (
-    CrudRoute("list", HTTPMethod.GET, False),
-    CrudRoute(
-        "create", HTTPMethod.POST, False, "create_schema", "HTTP_201_CREATED"
-    ),
-    CrudRoute("get", HTTPMethod.GET, True),
-    CrudRoute(
-        "bulk_update", HTTPMethod.PUT, False, "update_schema", suffix="/bulk"
-    ),
-    CrudRoute("update", HTTPMethod.PUT, True, "update_schema"),
-    CrudRoute("patch", HTTPMethod.PATCH, True, "patch_schema"),
-    CrudRoute(
-        "bulk_create",
-        HTTPMethod.POST,
-        False,
-        "create_schema",
-        "HTTP_201_CREATED",
-        "/bulk",
-    ),
-    CrudRoute("bulk_delete", HTTPMethod.DELETE, False, suffix="/bulk"),
-    CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
-)
 
 
 def resource_path(groups: tuple[ActionGroup, ...]) -> str:
@@ -106,7 +72,8 @@ def body_schema[
         entity,
         names,
         operation.schema.removesuffix("_schema").capitalize(),
-        optional_fields=operation.operation in {"update", "bulk_update"},
+        optional_fields=operation.operation in {"update", "bulk_update"}
+        or (operation.operation == "bulk_patch" and configured is entity),
     )
 
 
