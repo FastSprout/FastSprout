@@ -223,7 +223,7 @@ The method's supplied options replace the service's values. A decorated
 subclass overrides only the options it supplies and inherits the rest from its
 base classes. Options left out on an action are inherited from its nearest
 enclosing service. FastAPI application and router defaults still apply.
-Route dependencies use `fastapi.Depends`.
+Route dependencies use `fastsprout.core.Depends`.
 FastAPI's `response_model_include`, `response_model_exclude`, `response_model_by_alias`,
 and `response_model_exclude_unset`, `response_model_exclude_defaults`, and
 `response_model_exclude_none` options control serialization of the return annotation.
@@ -247,15 +247,13 @@ FastSprout runs the action in its module scope. FastAPI sends the response's
 body, status, and headers directly. Set `response_class` to document the media
 type in OpenAPI.
 
-FastAPI's `Request` and
-`BackgroundTasks` parameters are available to actions as well.
-Use `fastapi.Depends` or `fastapi.Security` for dependencies that need the
-HTTP request. Use `fastsprout.core.Depends` for dependencies shared with other
-interfaces and direct action calls.
+`Request` and `BackgroundTasks` are available from `fastsprout.interfaces.rest`.
+Use `fastsprout.core.Depends` for dependencies, including those that need the
+HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
+dependencies.
 The [request check example](../learn/examples/interfaces/rest/5-dependencies/2-request-check.md)
-uses `dependencies=[Depends(require_request_id)]` to check a header on the
-incoming `Request` before FastSprout calls the action. The action keeps its
-ordinary Python signature.
+declares `Depends(require_request_id)` on a service to check a header before
+FastSprout calls its actions. The actions keep their ordinary Python signatures.
 See the [DataS dependency example](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md)
 to run the same `Depends` callback from a generated route and a custom action.
 Path parameters can be declared in FastAPI dependencies, including nested,
