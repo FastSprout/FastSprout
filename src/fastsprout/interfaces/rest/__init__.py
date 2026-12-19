@@ -26,6 +26,7 @@ __all__ = [
     "Rest",
     "Security",
     "Serveable",
+    "StreamingResponseSchema",
     "UploadFile",
     "ValidedUploadFile",
     "WebSocket",
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
     from .schemas import (
         PlainTextResponseSchema,
         ResponseSchema,
+        StreamingResponseSchema,
         UploadFile,
         ValidedUploadFile,
     )
@@ -84,6 +86,7 @@ else:
             (
                 "PlainTextResponseSchema",
                 "ResponseSchema",
+                "StreamingResponseSchema",
                 "UploadFile",
                 "ValidedUploadFile",
             ),

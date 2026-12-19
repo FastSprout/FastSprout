@@ -338,8 +338,10 @@ not yet supported.
 For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
 from `fastsprout.interfaces.rest`.
 See the [SSE example](../learn/examples/interfaces/rest/7-streaming/2-server-sent-events.md).
-For raw chunks, use FastAPI's `StreamingResponse`.
-An action can also return a `StreamingResponse` directly. Its dependencies stay
+For raw chunks, return a `StreamingResponseSchema` from
+`fastsprout.interfaces.rest`, as shown in the
+[raw stream example](../learn/examples/interfaces/rest/7-streaming/3-raw-stream.md).
+Its dependencies stay
 open until the response and its background tasks finish or the client
 disconnects. Direct generator actions also keep dependencies open through
 background tasks. If a custom decorator wraps the generator outside its REST

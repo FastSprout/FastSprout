@@ -7,13 +7,14 @@ from fastapi import UploadFile as FastAPIUploadFile
 from pydantic import GetCoreSchemaHandler
 from starlette.datastructures import Headers
 from starlette.datastructures import UploadFile as StarletteUploadFile
-from starlette.responses import PlainTextResponse, Response
+from starlette.responses import PlainTextResponse, Response, StreamingResponse
 
 from fastsprout.core import Schema
 
 __all__ = [
     "PlainTextResponseSchema",
     "ResponseSchema",
+    "StreamingResponseSchema",
     "UploadFile",
     "ValidedUploadFile",
 ]
@@ -25,6 +26,10 @@ class ResponseSchema(Response, Schema):
 
 class PlainTextResponseSchema(PlainTextResponse, Schema):
     """A plain text HTTP response usable as an action result."""
+
+
+class StreamingResponseSchema(StreamingResponse, Schema):
+    """A streaming HTTP response usable as an action result."""
 
 
 class UploadFile(StarletteUploadFile, Schema):
