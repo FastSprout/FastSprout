@@ -4,14 +4,14 @@ import asyncio
 from typing import Annotated
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema, Depends, Field
+from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import Query, Rest, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestRest
 
 
 class ItemQuerySchema(BaseSchema):
-    item_id: Field[int] = Field(alias="item-id")
+    item_id: int
 
 
 class OrderQuerySchema(BaseSchema):
