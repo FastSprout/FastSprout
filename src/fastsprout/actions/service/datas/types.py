@@ -1,13 +1,16 @@
 """Operation names, schema settings, and pagination."""
 
+from collections.abc import Sequence
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import ConfigDict
 from pydantic import Field as PydanticField
 
-from fastsprout.core import BaseSchema, UndefinedType
+from fastsprout.core import BaseSchema, UndefinedType, dataclass
+from fastsprout.core.depends import DependsClass
 
 __all__ = [
+    "DataSConfiguration",
     "DataSOperation",
     "Page",
     "SchemaSetting",
@@ -53,6 +56,13 @@ type WriteOperation = Literal[
     "bulk_delete",
 ]
 type SchemaSetting[S] = type[S] | UndefinedType | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSConfiguration:
+    dependencies: Sequence[DependsClass] | None = None
+    operations: frozenset[DataSOperation] | None = None
+    chunk_size: int | None = None
 
 
 # Keep the public pagination model name used in generated OpenAPI schemas.

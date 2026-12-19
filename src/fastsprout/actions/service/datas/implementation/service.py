@@ -21,7 +21,7 @@ from fastsprout.data.types import Valuable
 from ...simple_service import Service
 from ..join import Join
 from ..protocols import DataSable
-from ..types import DataSOperation, Page, SchemaSetting
+from ..types import DataSConfiguration, DataSOperation, Page, SchemaSetting
 from . import commands, configuration
 from .commands import (
     bulk_create,
@@ -65,6 +65,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
+    config: DataSConfiguration = DataSConfiguration()
     joins: tuple[Join[E, IdentificatorType], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
@@ -74,6 +75,19 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     create_schema: type[C]
     update_schema: type[U]
     patch_schema: type[P]
+
+    @staticmethod
+    def options(
+        *,
+        dependencies: Sequence[DependsClass] | None = None,
+        operations: frozenset[DataSOperation] | None = None,
+        chunk_size: Annotated[int, Ge(1)] | None = None,
+    ) -> DataSConfiguration:
+        return DataSConfiguration(
+            dependencies=dependencies,
+            operations=operations,
+            chunk_size=chunk_size,
+        )
 
     @overload
     def __init__(
@@ -118,6 +132,10 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         operations: frozenset[DataSOperation] | None = None,
         chunk_size: Annotated[int, Ge(1)] | None = None,
     ) -> None:
+        if dependencies is None:
+            dependencies = self.config.dependencies
+        if chunk_size is None:
+            chunk_size = self.config.chunk_size
         super().__init__(dependencies=dependencies)
         if chunk_size is not None:
             self.chunk_size = chunk_size

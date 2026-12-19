@@ -178,6 +178,15 @@ class HeroSummary(BaseSchema):
     label: str
 
 
+class ConfiguredHeroesService(DataS[Hero]):
+    config = DataS.options(chunk_size=500, operations=frozenset({"get"}))
+
+
+DataS.options(chunk_size="500")  # error: reportArgumentType; mypy: arg-type
+DataS.options(chunk_siz=500)  # error: reportCallIssue; mypy: call-arg
+DataS.options(operations=frozenset({"not-an-operation"}))  # error: reportArgumentType; mypy: arg-type
+
+
 class SelectedActions(Service):
     entity = Hero
     read_schema = HeroRead

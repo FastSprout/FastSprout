@@ -304,16 +304,18 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Keep PATCH explicit; do not generate PATCH from GET or PUT.
   - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
   - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
-  - [ ] Apply `.datas` to the remaining interfaces as they are implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
-  - [ ] Cover valid and invalid `.datas` declarations in Pyright, mypy, and Pylint for each interface. Check argument types with public signatures and declaration structure with Pylint.
-    REST declarations are checked by both type checkers and Pylint, including joins with different identifier types and invalid entity, target, and option types. Other interfaces remain to be checked as they are implemented.
+  - [x] Allow a DataS subclass to declare chunk size, dependencies, and enabled operations through typed `DataS.options(...)`; preserve inherited configuration and explicit constructor overrides.
+  - [ ] Extend DataS options to cover schemas, pagination, and joins without moving DataS configuration into Common or REST.
+  - [ ] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration.
+  - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
+  - [ ] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
   - [x] Ship the existing interface Pylint rules in the wheel and enable them in generated projects. Verify valid and invalid REST declarations through generated configuration and an installed wheel without requiring FastAPI for the plugin itself.
   - [x] Report repeated `@rest.datas` declarations on the same service through Pylint, including aliased decorators, without adding a runtime error.
   - [x] Report conflicting DataS options inherited from a base class and repeated in the decorator; permit option overrides between decorated services.
   - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and settings in the service body.
   - [x] Recheck interface lint changes: the full non-integration suite passed 4,682 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. Repository-wide Pylint and BasedPyright passed on Python 3.12–3.14; the latter reported nine warnings for deliberate non-`self` receivers in tests.
   - [x] Recheck inherited settings and configured alias lint changes: the full non-integration suite passed 4,684 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. The installed wheel reports both errors on Python 3.12–3.14.
-  - [ ] Resolve static typing of generated DataS methods inside `@rest.datas` service methods without a custom type-checker plugin or an `isinstance` assertion. The current custom CRUD example needs that assertion before `self.patch`; without it, both Pyright and mypy report a missing attribute. Python type checkers analyze the class body before the decorator adds the methods, so the public service declaration needs an agreed solution.
+  - [ ] Verify custom CRUD methods on `DataS[Entity]` subclasses are typed by Pyright and mypy without plugins, assertions, or repeated default schema arguments; include `self.patch` with a custom patch schema.
   - [x] Add typed declarative joins to generated DataS CRUD reads with a single field-to-entity declaration and batched related loading.
   - [ ] Deferred: paired GET/PUT automatic PATCH. Unresolved validation cases are in [future-auto-patch.md](future-auto-patch.md).
   - [x] Compose FastAPI startup and shutdown handlers and router lifespans with Boot activation, including startup failure cleanup.

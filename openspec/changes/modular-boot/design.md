@@ -66,16 +66,12 @@ Installed metadata takes precedence over the nearest source `pyproject.toml`.
 REST mounts one FastAPI sub-application per module and major under
 `/api/{module}/v{major}`.
 FastAPI generates Swagger, ReDoc, and OpenAPI for each mount.
-A `@rest.datas` declaration builds actions from the active DataS service's
-enabled operations, entity identifier, and configured schemas. REST serves
-these actions through the same module mount as explicit actions.
-All interfaces use `.datas` to expose DataS operations. A service shared across
-interfaces has one DataS configuration, and each interface declares the
-operations it exposes. An event binding explicitly identifies the event, the
-DataS operation, and how the event payload supplies its arguments.
-Public `.datas` signatures carry the argument types for Pyright and mypy.
-Pylint checks declaration structure, including configuration placement and
-conflicts between interface declarations.
+A DataS service inherits `DataS[Entity]` and declares its settings once with
+`config = DataS.options(...)`. An interface such as `@rest` exposes the
+service's existing actions without taking ownership of DataS configuration.
+An event binding explicitly identifies the event, the DataS operation, and how
+the event payload supplies its arguments. The options signature supports
+Pyright, mypy, Pylint, and editor completion.
 The `/api` prefix can be overridden. REST should retain native FastAPI request,
 response, dependency, application, and OpenAPI behavior without duplicating
 business actions. HTTP generator actions stream their results; WebSockets use

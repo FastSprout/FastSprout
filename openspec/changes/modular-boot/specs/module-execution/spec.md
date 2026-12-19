@@ -185,15 +185,11 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** requests, validation errors, and OpenAPI use the same header names as native FastAPI
 
 #### Scenario: REST generates routes for a DataS service
-- **WHEN** a selected service declares `@rest.datas(BookEntity, ...)`
+- **WHEN** a selected `DataS[BookEntity]` service declares `@rest`
 - **THEN** REST exposes its enabled list, create, get, update, and delete operations under the service path
 - **AND** REST uses the entity's identifier type and the service's configured read and write schemas
 - **AND** default request and response schemas filter fields according to entity visibility
-- **AND** the declaration uses a named FastSprout entity to construct a DataS service
-- **AND** the `rest-datas-declaration` rule requires the entity as the first positional argument and DataS settings as decorator keywords
-- **AND** Pylint reports repeated `@rest.datas` declarations on the same service, including aliased decorators
-- **AND** configured decorator aliases receive the same checks as direct declarations
-- **AND** Pylint reports an option declared both in a base class and in the service's decorator, while permitting options inherited from another decorated service
+- **AND** the service declares DataS settings through `config = DataS.options(...)`, independently of its interfaces
 - **AND** a configured patch schema exposes a PATCH route calling the enabled DataS patch operation
 - **AND** the declaration accepts read, create, update and patch schemas, pagination, dependencies, operations, chunk size and joins
 - **AND** a REST binding on an overridden operation replaces its generated route
@@ -205,16 +201,16 @@ Modular SHALL discover interface-declared native actions in included modules ind
 
 #### Scenario: An interface exposes a DataS service
 - **WHEN** FastSprout provides an interface for exposing a DataS service, including REST, Web, CLI, TUI, Events, MCP, and gRPC
-- **THEN** the interface SHALL use `.datas` as its public declaration for that service
+- **THEN** its usual interface declaration SHALL expose the service's existing actions
 - **AND** a service exposed through multiple interfaces SHALL declare its entity and DataS settings once
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
 #### Scenario: Static checks validate a DataS declaration
-- **WHEN** a project checks its interface `.datas` declarations
-- **THEN** Pyright and mypy SHALL accept valid declarations and report invalid entity types, schema types, operation names, and decorator arguments using the public type signatures
+- **WHEN** a project checks a DataS service and its options
+- **THEN** Pyright and mypy SHALL accept valid declarations and report invalid entity types, schema types, operation names, and option arguments using the public type signatures
 - **AND** these type checks SHALL work without custom type-checker plugins or forks
-- **AND** Pylint SHALL report missing entity declarations, DataS settings placed in the service body, explicit DataS inheritance on a decorated service, and conflicting service settings declared more than once
+- **AND** Pylint SHALL report misspelled option arguments and conflicting service settings
 
 #### Scenario: REST publishes routes and OpenAPI by module and major
 - **WHEN** Boot includes REST actions from modules with package versions `1.7.3` and `2.0.0rc1`
