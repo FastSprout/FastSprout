@@ -402,6 +402,8 @@ configuration. The same setting applies when the service is called directly.
 The `operations` option accepts a `frozenset` of
 `DataSOperation` names; an unknown name raises `FastSproutError` during
 configuration.
+The `invalid-datas-chunk-size` Pylint rule reports statically known invalid
+chunk sizes. Values determined at runtime are checked during configuration.
 
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
@@ -422,7 +424,7 @@ the plugin to its configuration:
 
 ```toml
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
+load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
 ```
 
 Joins apply to generated GET, POST, PUT, and PATCH responses.

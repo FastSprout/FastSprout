@@ -200,6 +200,7 @@ enable = [
     "incompatible-rest-decorators",
     "rest-datas-declaration",
     "reserved-bulk-route",
+    "invalid-datas-chunk-size",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",

@@ -94,3 +94,22 @@ def test_generated_project_checks_reserved_bulk_routes(
 
     # then
     assert ":7:4: E9528:" in checked.stdout
+
+
+def test_generated_project_checks_datas_chunk_size(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import DataS\n"
+        "DataS.options(chunk_size=0)\n"
+        "DataS.options(chunk_size=500)\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":2:25: E9529:" in checked.stdout
+    assert ":3:" not in checked.stdout
