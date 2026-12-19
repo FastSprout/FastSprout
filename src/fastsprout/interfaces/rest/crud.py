@@ -13,6 +13,7 @@ from fastsprout.actions.service.datas import Page
 from fastsprout.actions.service.datas.join import declared_joins
 from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core import Depends, Schema, UndefinedType
+from fastsprout.core.action import CallableActionable
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
@@ -22,6 +23,7 @@ from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
+from .bulk import bulk_create_action
 from .crud_schema import (
     CrudBodyError,
     CrudRead,
@@ -42,6 +44,7 @@ class CrudRoute(NamedTuple):
     item: bool
     schema: str | None = None
     status: HttpStatus | None = None
+    suffix: str = ""
 
 
 ROUTES = (
@@ -53,6 +56,14 @@ ROUTES = (
     CrudRoute("update", HTTPMethod.PUT, True, "update_schema"),
     CrudRoute("patch", HTTPMethod.PATCH, True, "patch_schema"),
     CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
+    CrudRoute(
+        "bulk_create",
+        HTTPMethod.POST,
+        False,
+        "create_schema",
+        "HTTP_201_CREATED",
+        "/bulk",
+    ),
 )
 
 
@@ -90,7 +101,7 @@ def body_schema[
     return projected_model(
         entity,
         names,
-        operation.operation.capitalize(),
+        operation.schema.removesuffix("_schema").capitalize(),
         optional_fields=operation.operation == "update",
     )
 
@@ -179,7 +190,9 @@ def route_action[
     body: type[BaseModel] | None,
     read: CrudRead[Entity],
     key: object,
-) -> FunctionAction[..., object]:
+) -> CallableActionable[..., object]:
+    if operation.operation == "bulk_create" and body is not None:
+        return bulk_create_action(service, body, read)
     call: Callable[..., Awaitable[object]] = getattr(
         service, operation.operation
     )
@@ -278,7 +291,7 @@ def crud_actions(
             read,
             key,
         )
-        url = f"{path}/{{id}}" if entry.item else path
+        url = f"{path}/{{id}}" if entry.item else f"{path}{entry.suffix}"
         yield BoundAction(
             action,
             entry.operation,

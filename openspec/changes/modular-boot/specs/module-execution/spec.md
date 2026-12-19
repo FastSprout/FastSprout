@@ -208,6 +208,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 #### Scenario: REST publishes bulk CRUD operations
 - **WHEN** a selected DataS service enables bulk operations
 - **THEN** REST exposes bulk create, update, patch, and delete on its `/bulk` path using the corresponding HTTP methods
+- **AND** `POST /bulk/upsert` creates or updates records, while `PUT /bulk` updates existing records
 - **AND** route validation reports conflicts with the reserved bulk path
 - **AND** generated routes retain the service's validation, dependencies, and configured schemas
 

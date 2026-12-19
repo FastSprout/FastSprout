@@ -10,6 +10,7 @@ from pydantic_core import ErrorDetails, PydanticUndefined
 
 from fastsprout.actions.service.datas import Page
 from fastsprout.actions.service.datas.protocols.joinable import Joinable
+from fastsprout.core import Schema
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError, FastSproutTypeError
@@ -58,9 +59,9 @@ def projected_model(
     return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-def convert_body(
-    payload: BaseModel, configured: type, *, partial: bool = False
-) -> object:
+def convert_body[T: Schema | Entitieable](
+    payload: BaseModel, configured: type[T], *, partial: bool = False
+) -> T:
     if isinstance(payload, configured):
         return payload
     if issubclass(configured, BaseModel) and not issubclass(configured, DTO):
