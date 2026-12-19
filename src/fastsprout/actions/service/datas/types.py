@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Generic, Literal
 
 from pydantic import ConfigDict
 from pydantic import Field as PydanticField
+from typing_extensions import TypeVar
 
 from fastsprout.core import BaseSchema, UndefinedType, dataclass
 from fastsprout.core.depends import DependsClass
 from fastsprout.data.entity import Entitieable
+from fastsprout.data.types import Valuable
 
 from .protocols.joinable import Joinable
 
@@ -63,14 +65,6 @@ type WriteOperation = Literal[
 type SchemaSetting[S] = type[S] | UndefinedType | None
 
 
-@dataclass(frozen=True, kw_only=True)
-class DataSConfiguration[E: Entitieable]:
-    dependencies: Sequence[DependsClass] | None = None
-    operations: frozenset[DataSOperation] | None = None
-    chunk_size: int | None = None
-    joins: tuple[Joinable[E], ...] | None = None
-
-
 # Keep the public pagination model name used in generated OpenAPI schemas.
 # pylint: disable-next=schema-class-name
 class Page[R](BaseSchema):
@@ -81,3 +75,18 @@ class Page[R](BaseSchema):
     total: Annotated[int, PydanticField(ge=0)]
     offset: Annotated[int, PydanticField(ge=0)] = 0
     limit: Annotated[int | None, PydanticField(ge=0)] = None
+
+
+ConfigEntity = TypeVar("ConfigEntity", bound=Entitieable)
+ConfigRead = TypeVar(
+    "ConfigRead", bound=Valuable | Entitieable, default=ConfigEntity
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
+    dependencies: Sequence[DependsClass] | None = None
+    operations: frozenset[DataSOperation] | None = None
+    chunk_size: int | None = None
+    joins: tuple[Joinable[ConfigEntity], ...] | None = None
+    page: type[Page[ConfigRead]] | None = None

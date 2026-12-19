@@ -62,6 +62,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [06_crud/01_crud.py](06_crud/01_crud.py) | Create, read, update, and delete a book over HTTP. |
 | [06_crud/02_crud_join.py](06_crud/02_crud_join.py) | Return the author when writing and reading books. |
 | [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Patch a product through generated CRUD and a custom REST action. |
+| [06_crud/04_pagination.py](06_crud/04_pagination.py) | Configure the page returned by a CRUD service. |
 
 ## 7. Streaming
 

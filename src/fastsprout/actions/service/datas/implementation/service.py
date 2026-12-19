@@ -64,7 +64,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
-    config: DataSConfiguration[E] = DataSConfiguration()
+    config: DataSConfiguration[E, R] = DataSConfiguration()
     joins: tuple[Joinable[E], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
@@ -76,18 +76,20 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     patch_schema: type[P]
 
     @staticmethod
-    def options[Source: Entitieable](
+    def options[Source: Entitieable, Read: Valuable | Entitieable](
         *,
         dependencies: Sequence[DependsClass] | None = None,
         operations: frozenset[DataSOperation] | None = None,
         chunk_size: Annotated[int, Ge(1)] | None = None,
         joins: tuple[Joinable[Source], ...] | None = None,
-    ) -> DataSConfiguration[Source]:
+        page: type[Page[Read]] | None = None,
+    ) -> DataSConfiguration[Source, Read]:
         return DataSConfiguration(
             dependencies=dependencies,
             operations=operations,
             chunk_size=chunk_size,
             joins=joins,
+            page=page,
         )
 
     @overload
@@ -141,6 +143,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         if chunk_size is not None:
             self.chunk_size = chunk_size
         self.entity = self.source(entity)
+        page = page if page is not None else self.config.page
         if page is not None:
             self.page_schema = page
         overrides: dict[str, SchemaSetting[R | C | U | P]] = {

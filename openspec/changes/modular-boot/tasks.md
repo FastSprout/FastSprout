@@ -308,6 +308,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.
   - [x] Expose basic DataS CRUD operations through `@rest` on a DataS subclass, including configured operations and REST group options; verify HTTP, OpenAPI, typing, and the runnable CRUD example.
   - [x] Verify `@rest` CRUD uses joins configured on the DataS subclass and returns the projected related entity.
+  - [x] Configure a typed pagination model in DataS options; preserve inheritance and constructor overrides, check model compatibility in mypy and Pyright, and show its REST output in a runnable example.
   - [ ] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
   - [ ] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.

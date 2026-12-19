@@ -63,13 +63,14 @@ class PublicationsService:
 
 class ConfiguredPublicationsService(DataS[PublicationEntity]):
     config = DataS.options(
+        page=PublicationPageSchema,
         joins=(
             Join(
                 PublicationEntity.publisher_id,
                 PublisherEntity,
                 name="publisher",
             ),
-        )
+        ),
     )
 
 
@@ -190,6 +191,9 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
                 "name": "Press",
             }
             assert "publisher_id" not in response.json()
+            listing = await client.get("/api/catalog/v0/books")
+            assert listing.json()["source"] == "catalog"
+            assert listing.json()["items"] == [response.json()]
 
 
 @pytest.mark.asyncio

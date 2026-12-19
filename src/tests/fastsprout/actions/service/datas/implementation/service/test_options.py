@@ -1,8 +1,8 @@
-from fastsprout.actions import DataS
+from fastsprout.actions import DataS, Page
 from fastsprout.core import Depends
 from fastsprout.testing.core import then, when
 
-from ...common import Record
+from ...common import LimitedPage, Record
 from .test_dependencies import CheckDelete
 
 
@@ -11,6 +11,7 @@ class ConfiguredRecordsService(DataS[Record]):
         chunk_size=2,
         dependencies=(Depends(CheckDelete()),),
         operations=frozenset({"get", "exists"}),
+        page=LimitedPage[Record],
     )
 
 
@@ -30,7 +31,10 @@ class TestServiceOptions:
             ConfiguredRecordsService(),
             InheritedRecordsService(),
             ConfiguredRecordsService(
-                chunk_size=3, dependencies=[], operations=frozenset({"count"})
+                chunk_size=3,
+                dependencies=[],
+                operations=frozenset({"count"}),
+                page=Page[Record],
             ),
         )
 
@@ -48,6 +52,8 @@ class TestServiceOptions:
             assert service.chunk_size == 2
             assert isinstance(service.dependencies[0].dependency, CheckDelete)
             assert service.operations == frozenset({"get", "exists"})
+            assert service.page_schema is LimitedPage[Record]
         assert overridden.chunk_size == 3
         assert overridden.dependencies == []
         assert overridden.operations == frozenset({"count"})
+        assert overridden.page_schema is Page[Record]

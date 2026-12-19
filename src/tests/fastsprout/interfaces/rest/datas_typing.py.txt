@@ -1,7 +1,7 @@
 from typing import assert_type
 
-from fastsprout.actions import DataS, Join
-from fastsprout.core import UUID, BaseSchema, Depends, Field
+from fastsprout.actions import DataS, Join, Page
+from fastsprout.core import UUID, BaseSchema, Depends, Field, ReadDTO
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.interfaces.rest import rest
 
@@ -19,6 +19,18 @@ class ItemEntity(SQLEntity[UUID]):
 
 class PriceSchema(BaseSchema):
     price: int
+
+
+class ItemsPageSchema(Page[ItemEntity]): ...
+
+
+class IncorrectPageSchema(Page[OwnerEntity]): ...
+
+
+class ItemReadDTO(ReadDTO, ItemEntity): ...
+
+
+class ItemReadPageSchema(Page[ItemReadDTO]): ...
 
 
 def require_access() -> None: ...
@@ -43,7 +55,7 @@ assert_type(ItemsService(), ItemsService)
 
 @rest
 class ConfiguredItemsService(DataS[ItemEntity]):
-    config = DataS.options(joins=(
+    config = DataS.options(page=ItemsPageSchema, joins=(
         Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
         Join(ItemEntity.counter_id, CounterEntity, name="counter"),
     ))
@@ -52,8 +64,17 @@ class ConfiguredItemsService(DataS[ItemEntity]):
 assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 
 
+@rest
+class ReadItemsService(DataS[ItemEntity, ItemReadDTO]):
+    config = DataS.options(page=ItemReadPageSchema)
+
+
 class IncorrectSourceService(DataS[OwnerEntity]):
     config = DataS.options(joins=(Join(ItemEntity.owner_id, OwnerEntity, name="owner"),))  # error: reportAssignmentType; mypy: arg-type
+
+
+class IncorrectPageService(DataS[ItemEntity]):
+    config = DataS.options(page=IncorrectPageSchema)  # error: reportAssignmentType; mypy: arg-type
 
 
 rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type

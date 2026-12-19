@@ -367,6 +367,7 @@ pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
 - [CRUD](../learn/examples/interfaces/rest/6-crud/1-crud.md) maps POST, GET, PUT, and DELETE to `DataS` operations.
 - [CRUD with join](../learn/examples/interfaces/rest/6-crud/2-crud-join.md) returns each book with its author's name.
 - [Custom CRUD](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md) uses generated PATCH and a custom `@rest.patch` action that calls `self.patch`.
+- [Pagination](../learn/examples/interfaces/rest/6-crud/4-pagination.md) configures the page returned by the service.
 
 Opt in to generated routes by declaring the entity on the service.
 
@@ -384,6 +385,10 @@ PUT, and DELETE. It registers enabled operations and derives the HTTP schemas
 from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
+
+Use `DataS.options(page=BookPageSchema)` to configure a `Page[BookEntity]`
+subclass for collection responses. The same setting applies when the service
+is called directly.
 
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
