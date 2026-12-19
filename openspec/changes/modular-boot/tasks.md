@@ -347,6 +347,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify HTTP Basic security against native FastAPI with and without `auto_error`, including missing, malformed, and valid credentials and OpenAPI security schemes.
   - [ ] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
     A provider with `credentials: Annotated[HTTPBasicCredentials, Security(HTTPBasic())]` fails with `HTTPBasic.__call__() missing 1 required positional argument: 'request'` when the action depends on that provider through Core `Depends`.
+  - [ ] Resolve module-owned Core dependencies nested inside a native FastAPI security provider. A Core `Depends()` for a module settings class currently reaches FastAPI instead of the active module and can fail while FastAPI inspects the settings constructor.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
     Nested and specialized generic aliases of FastAPI parameter declarations retain their locations, aliases, and constraints in generated routes and OpenAPI.
