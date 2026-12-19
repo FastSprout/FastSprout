@@ -2,6 +2,7 @@ from functools import partial
 from typing import Annotated
 
 import pytest
+from fastapi import Depends as NativeDepends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
@@ -113,6 +114,21 @@ async def guarded(
     )
 
 
+async def native_guarded(
+    credentials: Annotated[HTTPBasicCredentials, Security(basic)],
+    prefix: str = NativeDepends(policy),
+    again: str = NativeDepends(policy),
+) -> ProfileSchema:
+    return ProfileSchema(username=f"{prefix}/{again}/{credentials.username}")
+
+
+@rest.get("/native-helper")
+async def native_helper_profile(
+    value: Annotated[ProfileSchema, Security(native_guarded)],
+) -> ProfileSchema:
+    return value
+
+
 @rest.get("/profile")
 async def profile(
     value: Annotated[ProfileSchema, Security(guarded)],
@@ -151,9 +167,33 @@ async def test_nested_settings_keep_native_security_and_overrides() -> None:
         bound = await client.get(
             "/api/catalog/v0/bound", auth=("Ada", "secret")
         )
+        bound_calls = policy_calls.copy()
+        policy_calls.clear()
+        native_path = "/api/catalog/v0/native-helper"
+        native_denied = await client.get(native_path)
+        native_original = await client.get(native_path, auth=("Ada", "secret"))
+        app.dependency_overrides[policy] = replacement
+        native_outer = await client.get(native_path, auth=("Ada", "secret"))
+        del app.dependency_overrides[policy]
+        app.dependency_overrides[configured_label] = replacement
+        native_inner = await client.get(native_path, auth=("Ada", "secret"))
+        native_calls = policy_calls.copy()
         schema = (await client.get("/api/catalog/v0/openapi.json")).json()
 
     # then
+    assert native_denied.status_code == 401
+    assert [
+        response.json()
+        for response in (native_original, native_outer, native_inner)
+    ] == [
+        {"username": "module/module/Ada"},
+        {"username": "override/module/override/module/Ada"},
+        {"username": "override/module/override/module/Ada"},
+    ]
+    assert native_calls == ["module", "override/module"]
+    assert schema["paths"]["/native-helper"]["get"]["security"] == [
+        {"HTTPBasic": []}
+    ]
     assert denied.status_code == 401
     assert [
         response.json() for response in (first, second, third, restored)
@@ -172,7 +212,7 @@ async def test_nested_settings_keep_native_security_and_overrides() -> None:
         "module",
     ]
     assert bound.json() == {"username": "module/module/Ada"}
-    assert policy_calls == ["module"]
+    assert bound_calls == ["module"]
     assert schema["paths"]["/profile"]["get"]["security"] == [{"HTTPBasic": []}]
 
 

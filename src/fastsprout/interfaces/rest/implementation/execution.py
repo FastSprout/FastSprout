@@ -171,12 +171,14 @@ def adapt_nested_dependency(
     cache: dict[ProviderKey, Callable[..., object]],
 ) -> Parameter:
     marker, annotation = dependency_marker(parameter, parameter.annotation)
-    if not isinstance(marker, FastSproutDepends) or not callable(
+    if not isinstance(marker, Depends) or not callable(
         dependency := marker.dependency or annotation
     ):
         return parameter
     adapted: Callable[..., object]
-    if module_dependency_registered(dependency, owner):
+    if isinstance(marker, FastSproutDepends) and module_dependency_registered(
+        dependency, owner
+    ):
         if dependency in overridden:
             return parameter
         adapted = module_dependency(marker, annotation, owner)
@@ -186,9 +188,12 @@ def adapt_nested_dependency(
         )
         if adapted is dependency:
             return parameter
-    return replace_dependency(
-        parameter, marker, Depends(adapted, use_cache=marker.use_cache)
+    native = (
+        Depends(adapted, use_cache=marker.use_cache)
+        if isinstance(marker, FastSproutDepends)
+        else replace(marker, dependency=adapted)
     )
+    return replace_dependency(parameter, marker, native)
 
 
 def adapt_request_provider(
