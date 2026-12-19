@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 import pytest
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.sse import ServerSentEvent
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
@@ -13,7 +13,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.core.action import IteratorTriggerActionable
 from fastsprout.core.types.schema import Schema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import EventSourceResponse, Rest, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 

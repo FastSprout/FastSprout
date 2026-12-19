@@ -335,8 +335,10 @@ its direct calls remain async iterators.
 Standalone async generator functions also resolve action dependencies when
 called directly. Their module ownership and group functions without `self` are
 not yet supported.
-For SSE, use `@rest.get(response_class=EventSourceResponse)` with the FastAPI
-class from `fastapi.sse`. For raw chunks, use FastAPI's `StreamingResponse`.
+For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
+from `fastsprout.interfaces.rest`.
+See the [SSE example](../learn/examples/interfaces/rest/7-streaming/2-server-sent-events.md).
+For raw chunks, use FastAPI's `StreamingResponse`.
 An action can also return a `StreamingResponse` directly. Its dependencies stay
 open until the response and its background tasks finish or the client
 disconnects. Direct generator actions also keep dependencies open through

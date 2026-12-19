@@ -11,6 +11,7 @@ __all__ = [
     "APIRouter",
     "BackgroundTasks",
     "CORSMiddleware",
+    "EventSourceResponse",
     "FastAPI",
     "Form",
     "HTTPAuthorizationCredentials",
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse
     from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+    from fastapi.sse import EventSourceResponse
 
     from .exceptions import HTTPException
     from .implementation import Rest
@@ -62,6 +64,7 @@ else:
         "HTTPAuthorizationCredentials": "fastapi.security",
         "HTTPBearer": "fastapi.security",
         "CORSMiddleware": "fastapi.middleware.cors",
+        "EventSourceResponse": "fastapi.sse",
         "JSONResponse": "fastapi.responses",
         **dict.fromkeys(
             (

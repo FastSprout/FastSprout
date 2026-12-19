@@ -176,6 +176,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [3. Custom CRUD](interfaces/rest/6-crud/3-custom-crud.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
+    - [2. Server Sent Events](interfaces/rest/7-streaming/2-server-sent-events.md)
   - **8. Websocket**
     - [1. Websocket](interfaces/rest/8-websocket/1-websocket.md)
   - **9. Application**
