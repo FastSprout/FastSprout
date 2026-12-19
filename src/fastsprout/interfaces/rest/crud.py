@@ -214,6 +214,9 @@ def crud_actions(
 ) -> Iterator[BoundAction]:
     if not isinstance(owner, DataS):
         raise FastSproutError("@rest.datas requires a DataS service")
+    routes = tuple(enabled_routes(owner, route_type))
+    if not routes:
+        return
     entity = owner.entity
     if not issubclass(entity, BaseModel):
         raise FastSproutError("REST CRUD requires a validated DataS entity")
@@ -227,7 +230,7 @@ def crud_actions(
     read = CrudRead(model, joins)
     path = resource_path(groups)
     key = entity.model_fields["id"].annotation
-    for entry in enabled_routes(owner, route_type):
+    for entry in routes:
         body = body_schema(owner, entity, entry)
         action = route_action(
             owner,

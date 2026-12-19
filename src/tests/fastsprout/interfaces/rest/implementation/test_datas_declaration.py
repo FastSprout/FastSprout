@@ -12,7 +12,7 @@ from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
 from fastsprout.testing.interfaces import TestRest
 
-from .test_crud import ItemEntity, configure
+from .test_crud import ItemEntity, UnvalidatedEntity, configure
 
 
 class CountSchema(BaseSchema):
@@ -32,7 +32,7 @@ async def test_rest_exposes_datas_subclasses() -> None:
             return CountSchema(count=await self.count())
 
     @rest
-    class EmptyService(DataS[ItemEntity]):
+    class EmptyService(DataS[UnvalidatedEntity]):
         config = DataS.options(operations=frozenset())
 
         @rest.query

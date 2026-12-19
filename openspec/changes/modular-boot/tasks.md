@@ -304,6 +304,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Keep PATCH explicit; do not generate PATCH from GET or PUT.
   - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
   - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
+  - [x] Skip CRUD schema validation when no CRUD routes are enabled, while keeping custom actions available.
   - [x] Allow a DataS subclass to declare chunk size, dependencies, and enabled operations through typed `DataS.options(...)`; preserve inherited configuration and explicit constructor overrides.
   - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.
   - [x] Expose basic DataS CRUD operations through `@rest` on a DataS subclass, including configured operations and REST group options; verify HTTP, OpenAPI, typing, and the runnable CRUD example.
