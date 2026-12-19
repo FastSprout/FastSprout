@@ -238,6 +238,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Export the native SSE response from REST and demonstrate a typed event stream without importing FastAPI.
   - [x] Expose SSE event metadata through a typed FastSprout schema.
   - [x] Provide a typed streaming response for raw chunks without importing FastAPI.
+  - [x] Record the public streaming types in the module execution specification.
   - [x] Declare the REST guide's query schema as query input so its GET action does not require a request body.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
   - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.

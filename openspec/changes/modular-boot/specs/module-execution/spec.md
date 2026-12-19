@@ -453,6 +453,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 #### Scenario: An action chooses a native streaming response
 - **WHEN** a REST binding selects FastAPI's `EventSourceResponse` or `StreamingResponse`
 - **THEN** FastAPI streams the action's iterator using the selected response format
+- **AND** application code can import `EventSourceResponse`, `ServerSentEventSchema`, and `StreamingResponseSchema` from `fastsprout.interfaces.rest`
 - **AND** SSE is documented in OpenAPI
 - **AND** SSE events retain their data, type, ID, and retry interval
 - **AND** when an action returns a `StreamingResponse`, its dependencies stay open until sending completes or disconnects, and an async body with `aclose()` closes first
