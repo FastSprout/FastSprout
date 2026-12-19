@@ -13,6 +13,7 @@ from fastsprout.core import BaseSchema, UndefinedType, dataclass
 from fastsprout.core.depends import DependsClass
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
+from fastsprout.data.utils.iterable import check_chunk_size
 
 from .protocols.joinable import Joinable
 
@@ -90,3 +91,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     chunk_size: int | None = None
     joins: tuple[Joinable[ConfigEntity], ...] | None = None
     page: type[Page[ConfigRead]] | None = None
+
+    def __post_init__(self) -> None:
+        if self.chunk_size is not None:
+            check_chunk_size(self.chunk_size)

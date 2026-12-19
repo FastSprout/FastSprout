@@ -16,6 +16,7 @@ from fastsprout.data.consts import DEFAULT_ITERATION_CHUNK_SIZE
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
 from fastsprout.data.types import Valuable
+from fastsprout.data.utils.iterable import check_chunk_size
 
 from ...simple_service import Service
 from ..protocols import DataSable
@@ -142,6 +143,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         super().__init__(dependencies=dependencies)
         if chunk_size is not None:
             self.chunk_size = chunk_size
+        check_chunk_size(self.chunk_size)
         self.entity = self.source(entity)
         page = page if page is not None else self.config.page
         if page is not None:

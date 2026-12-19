@@ -114,9 +114,8 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
     def invalid_chunk_sizes(self) -> list[ValueError]:
         failures: list[ValueError] = []
         for size in (0, -1):
-            invalid = DataS(MemoryRecordEntity, chunk_size=size)
             try:
-                invalid.bulk_create([])
+                DataS(MemoryRecordEntity, chunk_size=size)
             except ValueError as error:
                 failures.append(error)
         return failures

@@ -1,5 +1,7 @@
+import pytest
+
 from fastsprout.actions import DataS, Page
-from fastsprout.core import Depends
+from fastsprout.core import Depends, FastSproutError
 from fastsprout.testing.core import then, when
 
 from ...common import LimitedPage, Record
@@ -16,6 +18,21 @@ class ConfiguredRecordsService(DataS[Record]):
 
 
 class InheritedRecordsService(ConfiguredRecordsService): ...
+
+
+@pytest.mark.parametrize("chunk_size", [0, -1, 1.5, True, "3"])
+def test_invalid_chunk_size_is_rejected_at_configuration(
+    chunk_size: int,
+) -> None:
+    # when
+    with pytest.raises(FastSproutError) as options_error:
+        DataS.options(chunk_size=chunk_size)
+    with pytest.raises(FastSproutError) as service_error:
+        DataS(Record, chunk_size=chunk_size)
+
+    # then
+    assert "chunk_size must be positive" in str(options_error.value)
+    assert "chunk_size must be positive" in str(service_error.value)
 
 
 class TestServiceOptions:

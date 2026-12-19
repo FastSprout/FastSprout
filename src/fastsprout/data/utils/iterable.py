@@ -17,8 +17,8 @@ class InvalidChunkSizeError(FastSproutError, ValueError):
 
 
 def check_chunk_size(size: int) -> None:
-    if size <= 0:
-        raise InvalidChunkSizeError("chunk_size must be positive")
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        raise InvalidChunkSizeError("chunk_size must be positive integer")
 
 
 async def chunked[T](

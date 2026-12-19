@@ -192,12 +192,24 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** the service declares DataS settings through `config = DataS.options(...)`, independently of its interfaces
 - **AND** a configured patch schema exposes a PATCH route calling the enabled DataS patch operation
 - **AND** the declaration accepts read, create, update and patch schemas, pagination, dependencies, operations, chunk size and joins
+- **AND** configuring or constructing a DataS service rejects a chunk size that is not a positive integer
 - **AND** a REST binding on an overridden operation replaces its generated route
 - **AND** explicit actions can coexist with the generated routes
 - **AND** custom service routes use `@rest` decorators, and Pylint rejects native `APIRouter` declarations and route registration in services while allowing a custom router at the application level
 - **AND** `joins = (Join(BookEntity.author_id, AuthorEntity, name="author"),)` adds a nested author to generated GET, POST, PUT, and configured PATCH responses and replaces `author_id` with `author.id` in those responses
 - **AND** generated write requests use the configured DataS write schemas, and DELETE returns no content
 - **AND** REST loads the target's readable fields with one batched lookup per join declaration and returns null for missing related rows
+
+#### Scenario: PUT replaces only supplied fields
+- **WHEN** a client sends one or more writable fields to the generated item PUT route
+- **THEN** CRUD replaces those fields and preserves omitted fields without requiring a separate update schema
+- **AND** request validation and OpenAPI preserve each field's type, constraints, aliases and nullability
+
+#### Scenario: REST publishes bulk CRUD operations
+- **WHEN** a selected DataS service enables bulk operations
+- **THEN** REST exposes bulk create, update, patch, and delete on its `/bulk` path using the corresponding HTTP methods
+- **AND** route validation reports conflicts with the reserved bulk path
+- **AND** generated routes retain the service's validation, dependencies, and configured schemas
 
 #### Scenario: An interface exposes a DataS service
 - **WHEN** FastSprout provides an interface for exposing a DataS service, including REST, Web, CLI, TUI, Events, MCP, and gRPC
