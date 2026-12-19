@@ -16,6 +16,7 @@ from .interface_decorators import (
     CRUD_BASE,
     RANK,
     ROUTER_PATHS,
+    configured_decorator,
     decorator_path,
     inherited_bases,
     inherits_datas,
@@ -164,19 +165,22 @@ class InterfaceOrderChecker(BaseChecker):
             return
         seen = False
         for decorator in node.decorators.nodes:
-            path, reexport = decorator_path(decorator)
+            call = configured_decorator(decorator)
+            path, reexport = decorator_path(
+                call if call is not None else decorator
+            )
             if interface_name(path, reexport) != "rest" or path[-1] != "datas":
                 continue
             if (
                 seen
-                or not isinstance(decorator, nodes.Call)
-                or len(decorator.args) != 1
-                or isinstance(decorator.args[0], nodes.Starred)
-                or any(option.arg == "entity" for option in decorator.keywords)
+                or call is None
+                or len(call.args) != 1
+                or isinstance(call.args[0], nodes.Starred)
+                or any(option.arg == "entity" for option in call.keywords)
                 or DATAS_ATTRIBUTES.intersection(node.locals)
                 or any(
                     option.arg in DATAS_ATTRIBUTES and option.arg in base.locals
-                    for option in decorator.keywords
+                    for option in call.keywords
                     for base in inherited_bases(node)
                 )
                 or inherits_datas(node)

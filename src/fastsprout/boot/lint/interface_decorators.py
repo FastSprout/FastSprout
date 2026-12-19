@@ -11,6 +11,7 @@ __all__ = [
     "CRUD_BASE",
     "RANK",
     "ROUTER_PATHS",
+    "configured_decorator",
     "decorator_path",
     "inferred_bases",
     "inherited_bases",
@@ -31,6 +32,23 @@ ROUTER_PATHS = {
     ("fastapi", "APIRouter"),
     ("fastapi", "routing", "APIRouter"),
 }
+
+
+def configured_decorator(decorator: nodes.NodeNG) -> nodes.Call | None:
+    seen: set[int] = set()
+    target: nodes.NodeNG | None = decorator
+    while isinstance(target, nodes.Name):
+        _, bindings = target.lookup(target.name)
+        if len(bindings) != 1 or not isinstance(bindings[0], nodes.AssignName):
+            return None
+        binding = bindings[0]
+        if id(binding) in seen or not isinstance(
+            binding.parent, nodes.Assign | nodes.AnnAssign
+        ):
+            return None
+        seen.add(id(binding))
+        target = binding.parent.value
+    return target if isinstance(target, nodes.Call) else None
 
 
 def inferred_bases(node: nodes.ClassDef) -> set[nodes.ClassDef]:

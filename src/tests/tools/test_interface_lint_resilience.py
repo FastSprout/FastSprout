@@ -73,6 +73,44 @@ def test_rest_datas_rejects_conflicting_inherited_settings(
     assert diagnostics == [("rest-datas-declaration", 6)]
 
 
+def test_rest_datas_checks_configured_decorator_aliases(package: Path) -> None:
+    # given
+    path = package / "configured_datas.py"
+    path.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "configured = rest.datas(BookEntity, chunk_size=4)\n"
+        "alias = configured\n"
+        "@alias\n"
+        "class ConflictService:\n"
+        "    chunk_size = 8\n"
+        "@configured\n"
+        "@configured\n"
+        "class DuplicateService: pass\n"
+        "@configured\n"
+        "class ValidService: pass\n"
+        "missing = rest.datas()\n"
+        "@missing\n"
+        "class MissingService: pass\n"
+        "first = second\n"
+        "second = first\n"
+        "@first\n"
+        "class UnknownService: pass\n"
+        "for dynamic in ():\n"
+        "    @dynamic\n"
+        "    class DynamicService: pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=rest-datas-declaration")
+
+    # then
+    assert diagnostics == [
+        ("rest-datas-declaration", 5),
+        ("rest-datas-declaration", 9),
+        ("rest-datas-declaration", 14),
+    ]
+
+
 def test_unresolved_decorators_and_conflicting_bases_do_not_crash(
     package: Path,
 ) -> None:
