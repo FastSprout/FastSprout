@@ -371,6 +371,8 @@ pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
 - [Custom action](../learn/examples/interfaces/rest/6-crud/5-custom-action.md) calls a DataS operation alongside generated routes.
 - [Bulk operations](../learn/examples/interfaces/rest/6-crud/6-bulk-create.md) use the configured chunk size. `POST /books/bulk` creates records, `PUT` and `PATCH /books/bulk` update the supplied fields for each ID, `POST /books/bulk/upsert` creates or replaces records, and `DELETE /books/bulk` accepts IDs and returns the number deleted. PATCH uses the configured patch schema.
 
+Pylint reports `reserved-bulk-route` when a declared route conflicts with a generated bulk route that it can identify statically.
+
 Opt in to generated routes by declaring the entity on the service.
 
 ```python
