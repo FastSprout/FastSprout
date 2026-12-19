@@ -77,6 +77,32 @@ def test_public_actions_need_a_method_decorator(package: Path) -> None:
     ] == [("missing-action-decorator", line) for line in (6, 17, 19, 21)]
 
 
+def test_datas_service_accepts_inherited_crud_and_checks_new_actions(
+    package: Path,
+) -> None:
+    # given
+    path = package / "datas_methods.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.data.backend.sql import SQLEntity\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class ItemEntity(SQLEntity[int]): pass\n"
+        "@rest\n"
+        "class ItemsService(DataS[ItemEntity]):\n"
+        "    async def missing(self): pass\n"
+        "    @rest.query\n"
+        "    async def selected(self): pass\n"
+    )
+
+    # when
+    diagnostics = lint(
+        path, "--disable=all", "--enable=missing-action-decorator"
+    )
+
+    # then
+    assert diagnostics == [("missing-action-decorator", 7)]
+
+
 def test_inherited_public_actions_need_a_method_decorator(
     package: Path,
 ) -> None:
