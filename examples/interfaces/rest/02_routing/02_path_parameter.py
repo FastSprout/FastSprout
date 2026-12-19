@@ -4,21 +4,21 @@ import asyncio
 from typing import Annotated
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema, Depends
+from fastsprout.core import BaseSchema, Depends, Field
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestRest
 
 
 class ItemRequestSchema(BaseSchema):
-    item_id: int
+    item_id: Field[int] = Field(alias="id", gt=0)
 
 
 class ItemSchema(BaseSchema):
     name: str
 
 
-@rest.get("/items/{item_id}")
+@rest.get("/items/{id}")
 async def item(request: Annotated[ItemRequestSchema, Depends()]) -> ItemSchema:
     return ItemSchema(name=f"Item {request.item_id}")
 
@@ -30,6 +30,8 @@ async def main() -> None:
         response = await client.get("/api/02-path-parameter/v0/items/5")
         response.raise_for_status()
         print(response.json())
+        invalid = await client.get("/api/02-path-parameter/v0/items/0")
+        assert invalid.status_code == 422
         response = await client.get("/api/02-path-parameter/v0/items/abc")
         assert response.status_code == 422
         print(response.status_code)

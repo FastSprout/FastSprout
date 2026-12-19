@@ -189,9 +189,10 @@ The [native router example](../learn/examples/interfaces/rest/9-application/1-na
 adds `GET /items` with `app.include_router(router)` on the same FastAPI app
 that serves the versioned module routes. The native router defines its own URLs.
 The [path parameter example](../learn/examples/interfaces/rest/2-routing/2-path-parameter.md)
-shows how FastAPI binds `/items/{item_id}` to the integer field in a request
-schema. Assign the decorated function to the facade with `items = item`.
-Use FastAPI's `Path` for an alias or extra validation. Pass a path to
+shows how FastAPI binds `/items/{id}` to the integer field in a request
+schema. The action does not need a facade when other modules do not use it.
+Use `fastsprout.core.Field` on the schema field for an alias or validation.
+Pass a path to
 `@rest.get()` when you need a specific URL. REST validates that template
 during startup.
 `@rest.connect()` registers a CONNECT handler like FastAPI's

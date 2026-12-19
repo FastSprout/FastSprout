@@ -233,6 +233,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Accept the schema's existing input alias as well as the kebab-case name; document the kebab-case name in OpenAPI. Preserve the schema's existing input names for before validators.
   - [x] Show the default query schema naming in a runnable example and explain accepted input names in the REST guide.
   - [x] Use default query naming in the nested routing example without repeating the alias.
+  - [x] Explain path validation through FastSprout fields without requiring a facade or importing FastAPI in application code.
   - [x] Document `fastsprout.core.Depends` for REST and align the request-check explanation with its service declaration.
   - [x] Use FastSprout response and exception types in the REST guide.
   - [x] Export the native SSE response from REST and demonstrate a typed event stream without importing FastAPI.
