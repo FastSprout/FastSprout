@@ -1,7 +1,7 @@
 """Contracts for declared DataS joins."""
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from fastsprout.core.types import IdentificatorType
 from fastsprout.data.entity import Entitieable
@@ -20,6 +20,7 @@ class JoinFieldReadable[E, Key](Protocol):
     def __call__(self, entity: E, /) -> Key | None: ...
 
 
+@runtime_checkable
 class Joinable[E: Entitieable](Protocol):
     @property
     def name(self) -> str: ...

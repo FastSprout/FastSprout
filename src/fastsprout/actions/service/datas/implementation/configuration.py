@@ -15,6 +15,7 @@ from ..types import (
     DATAS_OPERATIONS,
     DataSOperation,
     SchemaSetting,
+    check_joins,
     check_operations,
 )
 
@@ -73,6 +74,7 @@ def configure_service[
     read_source(self.read_schema, self.entity)
     if self.config.joins is not None:
         self.joins = self.config.joins
+    check_joins(self.joins)
     if operations is None:
         operations = self.config.operations
     operations = self.operations if operations is None else operations

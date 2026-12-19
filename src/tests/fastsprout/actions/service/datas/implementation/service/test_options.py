@@ -2,7 +2,8 @@ from collections.abc import Sequence
 
 import pytest
 
-from fastsprout.actions import DataS, Page
+from fastsprout.actions import DataS, Join, Page
+from fastsprout.actions.service.datas.protocols.joinable import Joinable
 from fastsprout.actions.service.datas.types import (
     DataSConfiguration,
     DataSOperation,
@@ -112,6 +113,54 @@ def test_invalid_dependencies_are_rejected_at_configuration(
             inherited_error,
         )
     )
+
+
+@pytest.mark.parametrize("invalid_joins", [(None,), 42, ""])
+def test_invalid_joins_are_rejected_at_configuration(
+    invalid_joins: tuple[Joinable[Record], ...],
+) -> None:
+    # given
+    class RecordsService(DataS[Record]):
+        joins: tuple[Joinable[Record], ...] = invalid_joins
+
+    # when
+    with pytest.raises(FastSproutError) as options_error:
+        DataS.options(joins=invalid_joins)
+    with pytest.raises(FastSproutError) as configuration_error:
+        DataSConfiguration(joins=invalid_joins)
+    with pytest.raises(FastSproutError) as inherited_error:
+        RecordsService()
+
+    # then
+    assert all(
+        "joins" in str(error.value)
+        for error in (options_error, configuration_error, inherited_error)
+    )
+
+
+def test_datas_options_accept_structural_joins() -> None:
+    # given
+    join = Join(Record.id, Record, name="record")
+
+    class CustomJoin:
+        name = join.name
+        field = join.field
+        target = join.target
+        load = staticmethod(join.load)
+
+    custom = CustomJoin()
+
+    # when
+    options: DataSConfiguration[Record] = DataS.options(joins=(custom,))
+
+    class CustomRecordsService(DataS[Record]):
+        config = options
+
+    service = CustomRecordsService()
+
+    # then
+    assert options.joins == (custom,)
+    assert service.joins == (custom,)
 
 
 @pytest.mark.parametrize("page", [str, "invalid", Record])

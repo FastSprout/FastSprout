@@ -26,6 +26,7 @@ __all__ = [
     "SchemaSetting",
     "WriteOperation",
     "check_dependencies",
+    "check_joins",
     "check_operations",
     "check_page",
 ]
@@ -87,6 +88,18 @@ def check_dependencies(dependencies: Sequence[DependsClass]) -> None:
             )
 
 
+def check_joins[E: Entitieable](joins: tuple[Joinable[E], ...]) -> None:
+    if not isinstance(joins, Sequence) or isinstance(joins, (str, bytes)):
+        raise FastSproutTypeError(
+            "joins must be a sequence of Joinable objects"
+        )
+    for join in joins:
+        if not isinstance(join, Joinable):
+            raise FastSproutTypeError(
+                f"joins must contain Joinable objects; got {type(join).__name__}"
+            )
+
+
 def check_operations(operations: frozenset[DataSOperation]) -> None:
     if not isinstance(operations, (set, frozenset)):
         raise FastSproutTypeError("operations must be a set of operation names")
@@ -133,5 +146,6 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
             check_chunk_size(self.chunk_size)
         if self.operations is not None:
             check_operations(self.operations)
+        check_joins(self.joins if self.joins is not None else ())
         if self.page is not None:
             check_page(self.page)
