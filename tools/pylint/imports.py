@@ -47,9 +47,6 @@ IMPLEMENTATION_IMPORTS = {
             "starlette",
         }
     ),
-    "fastsprout.interfaces.rest.implementation.execution": frozenset(
-        {"pydantic_settings"}
-    ),
     "fastsprout.modular": frozenset(
         {"mkdocs", "packaging", "pydantic", "pydantic_settings"}
     ),

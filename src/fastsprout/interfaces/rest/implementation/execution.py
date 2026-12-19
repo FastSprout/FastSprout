@@ -5,10 +5,9 @@ from dataclasses import replace
 from functools import partial, update_wrapper, wraps
 from inspect import Parameter, isawaitable, isclass, ismethod, signature
 from types import FunctionType
-from typing import Annotated, TypeGuard, get_type_hints
+from typing import Annotated, get_type_hints
 
 from fastapi.params import Depends, Security
-from pydantic_settings import BaseSettings
 from starlette.concurrency import run_in_threadpool
 
 from fastsprout.core.depends.injector import inject_depends
@@ -133,14 +132,16 @@ def replace_dependency(
     )
 
 
-def module_settings(
-    dependency: object, owner: object
-) -> TypeGuard[type[BaseSettings]]:
-    if not isclass(dependency) or not issubclass(dependency, BaseSettings):
-        return False
+def module_dependency_registered(
+    dependency: Callable[..., object], owner: object
+) -> bool:
     provider = group_provider(owner)
+    if provider is None:
+        return False
+    injector = provider()
     return (
-        provider is not None and dependency in provider().dependency_providers
+        dependency in injector.dependency_providers
+        or dependency in injector.dependency_overrides
     )
 
 
@@ -169,7 +170,8 @@ def adapt_request_provider(
         )
         if (
             isinstance(marker, FastSproutDepends)
-            and module_settings(dependency, owner)
+            and callable(dependency)
+            and module_dependency_registered(dependency, owner)
             and dependency not in overridden
         ):
             native = Depends(

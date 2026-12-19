@@ -9,8 +9,11 @@ from fastapi.security import (
 )
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, Security, rest
+from fastsprout.core import BaseSchema, DependencyInjector, Depends
+from fastsprout.interfaces.rest import Request, Rest, Security, rest
+from fastsprout.interfaces.rest.implementation.execution import (
+    adapt_request_provider,
+)
 from fastsprout.modular import BaseSettings, Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -37,6 +40,37 @@ async def guarded(
 
 
 guarded_security = Security(guarded)
+
+
+def label() -> str:
+    return "default"
+
+
+def request_labels(
+    request: Request, first: str = Depends(label), second: str = Depends(label)
+) -> ProfileSchema:
+    return ProfileSchema(username=f"{first}/{second}{request.url.path}")
+
+
+@rest.get("/labels")
+async def labels(
+    value: ProfileSchema = Depends(request_labels),
+) -> ProfileSchema:
+    return value
+
+
+async def registered_guard(
+    credentials: Annotated[HTTPBasicCredentials, Security(basic)],
+    prefix: str = Depends(label),
+) -> ProfileSchema:
+    return ProfileSchema(username=f"{prefix}/{credentials.username}")
+
+
+@rest.get("/registered-profile")
+async def registered_profile(
+    value: Annotated[ProfileSchema, Security(registered_guard)],
+) -> ProfileSchema:
+    return value
 
 
 @rest.get("/profile")
@@ -82,6 +116,95 @@ class CatalogFacade(Facade):
 
 
 class TestSecurityModuleSettings:
+    def test_non_callable_nested_dependency_is_left_to_fastapi(self) -> None:
+        # given
+        def provider(value: object = Depends()) -> None:
+            pass
+
+        provider.__annotations__["value"] = 42
+
+        # when
+        result = adapt_request_provider(provider, None)
+
+        # then
+        assert result is provider
+
+    @pytest.mark.asyncio
+    async def test_registered_request_dependency_is_cached(self) -> None:
+        # given
+        calls: list[str] = []
+
+        def replacement() -> str:
+            calls.append("module")
+            return "module"
+
+        def configure(injector: DependencyInjector) -> None:
+            injector.dependency_providers[label] = replacement
+
+        api = Rest()
+        api.include(
+            Module(CatalogFacade, CatalogSettings(), configure=configure)
+        )
+
+        # when
+        async with TestRest(api.asgi(Boot(api))) as client:
+            response = await client.get("/api/catalog/v0/labels")
+
+        # then
+        assert response.json() == {
+            "username": "module/module/api/catalog/v0/labels"
+        }
+        assert calls == ["module"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("registered_as_override", [False, True])
+    async def test_registered_module_dependency_and_overrides(
+        self, registered_as_override: bool
+    ) -> None:
+        # given
+        injector = DependencyInjector()
+        if registered_as_override:
+            injector.dependency_overrides[label] = lambda: "module"
+        else:
+            injector.dependency_providers[label] = lambda: "module"
+
+        def configure(target: DependencyInjector) -> None:
+            target.dependency_providers.update(injector.dependency_providers)
+            target.dependency_overrides = injector.dependency_overrides
+
+        api = Rest()
+        api.include(
+            Module(CatalogFacade, CatalogSettings(), configure=configure)
+        )
+        app = api.asgi(Boot(api))
+
+        # when
+        async with TestRest(app) as client:
+            path = "/api/catalog/v0/registered-profile"
+            denied = await client.get(path)
+            first = await client.get(path, auth=("Ada", "secret"))
+            injector.dependency_overrides[label] = lambda: "core"
+            second = await client.get(path, auth=("Ada", "secret"))
+            app.dependency_overrides[label] = lambda: "native"
+            third = await client.get(path, auth=("Ada", "secret"))
+            del app.dependency_overrides[label]
+            fourth = await client.get(path, auth=("Ada", "secret"))
+            schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+
+        # then
+        assert denied.status_code == 401
+        assert [
+            response.json() for response in (first, second, third, fourth)
+        ] == [
+            {"username": "module/Ada"},
+            {"username": "core/Ada"},
+            {"username": "native/Ada"},
+            {"username": "core/Ada"},
+        ]
+        assert schema["paths"]["/registered-profile"]["get"]["security"] == [
+            {"HTTPBasic": []}
+        ]
+
     @pytest.mark.asyncio
     async def test_security_provider_on_service(self) -> None:
         # given

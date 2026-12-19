@@ -82,12 +82,12 @@ def test_native_rest_dependency_is_allowed_only_in_its_layer(
 @pytest.mark.parametrize(
     ("module", "allowed"),
     [
-        ("fastsprout.interfaces.rest.implementation.execution", True),
+        ("fastsprout.interfaces.rest.implementation.execution", False),
         ("fastsprout.interfaces.rest.implementation.routes", False),
         ("examples.interfaces.rest.request", False),
     ],
 )
-def test_settings_import_is_limited_to_rest_execution(
+def test_settings_import_is_forbidden_in_rest_implementation_and_examples(
     module: str, allowed: bool
 ) -> None:
     assert allowed_import(module, "pydantic_settings") is allowed
