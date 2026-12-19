@@ -134,7 +134,7 @@ def function_source(function: FunctionType) -> str | None:
     filename = function.__code__.co_filename
     origin = getattr(spec, "origin", None)
     try:
-        if (type(loader) is SourceFileLoader and origin == filename) or (
+        if (isinstance(loader, SourceFileLoader) and origin == filename) or (
             origin != filename and isfile(filename)
         ):
             return loaded_source(function, filename)
