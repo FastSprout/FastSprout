@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/06_crud/06_bulk_create.py -->
 
-Create and delete books in batches.
+Create, update, and delete books in batches.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
@@ -16,5 +16,6 @@ Create and delete books in batches.
 
 ```text
 ['Dune', 'Foundation']
+['DUNE', 'FOUNDATION']
 2
 ```

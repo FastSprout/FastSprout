@@ -310,7 +310,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [ ] Expose enabled bulk create, update, patch and delete through REST CRUD at `/bulk`; validate reserved-path conflicts and cover requests, responses, dependencies and OpenAPI.
     - [x] Generate bulk creation with `POST /bulk`, configured chunk size, request validation, route conflict checks, and a runnable example.
     - [x] Generate `DELETE /bulk` for a list of IDs and return the deleted count.
-    - [ ] Generate `PUT /bulk` for existing records, `PATCH /bulk`, and `POST /bulk/upsert`.
+    - [x] Generate `PUT /bulk` for partial field updates on existing records.
+    - [ ] Generate `PATCH /bulk` and `POST /bulk/upsert`.
   - [x] Allow a DataS subclass to declare chunk size, dependencies, and enabled operations through typed `DataS.options(...)`; preserve inherited configuration and explicit constructor overrides.
   - [x] Validate chunk size as a positive integer when configuring or constructing a DataS service.
   - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.

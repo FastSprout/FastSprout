@@ -186,6 +186,7 @@ def bulk_update(
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> AsyncCommonStreamable[R]: ...
 
 
@@ -196,13 +197,20 @@ async def bulk_update(
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> list[R]:
     prepared: list[E] = []
     async for item in achain(entities):
         if isinstance(item, tuple):
             key, data = item
             entity = await prepare_write(
-                self.entity, key, data, self.update_schema, datar
+                self.entity,
+                key,
+                data,
+                self.update_schema,
+                datar,
+                partial=partial,
+                merge_missing=partial,
             )
         else:
             entity = await materialize(self.entity, item, datar, creating=False)

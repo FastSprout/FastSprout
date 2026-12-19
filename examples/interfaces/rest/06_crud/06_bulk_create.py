@@ -1,4 +1,4 @@
-"""Create and delete books in batches."""
+"""Create, update, and delete books in batches."""
 
 import asyncio
 
@@ -38,6 +38,15 @@ async def main() -> None:
         )
         response.raise_for_status()
         print([book["title"] for book in response.json()])
+        updated = await client.put(
+            "/api/06-bulk-create/v0/books/bulk",
+            json=[
+                {"id": book["id"], "title": book["title"].upper()}
+                for book in response.json()
+            ],
+        )
+        updated.raise_for_status()
+        print([book["title"] for book in updated.json()])
         deleted = await client.request(
             "DELETE",
             "/api/06-bulk-create/v0/books/bulk",

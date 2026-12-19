@@ -369,7 +369,7 @@ pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
 - [Custom CRUD](../learn/examples/interfaces/rest/6-crud/3-custom-crud.md) uses generated PATCH and a custom `@rest.patch` action that calls `self.patch`.
 - [Pagination](../learn/examples/interfaces/rest/6-crud/4-pagination.md) configures the page returned by the service.
 - [Custom action](../learn/examples/interfaces/rest/6-crud/5-custom-action.md) calls a DataS operation alongside generated routes.
-- [Bulk create](../learn/examples/interfaces/rest/6-crud/6-bulk-create.md) creates several records with `POST /books/bulk` and uses the configured chunk size. `DELETE /books/bulk` accepts a list of IDs and returns the number deleted.
+- [Bulk operations](../learn/examples/interfaces/rest/6-crud/6-bulk-create.md) use the configured chunk size. `POST /books/bulk` creates records, `PUT /books/bulk` updates the supplied fields for each ID, and `DELETE /books/bulk` accepts IDs and returns the number deleted.
 
 Opt in to generated routes by declaring the entity on the service.
 

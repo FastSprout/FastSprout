@@ -123,6 +123,7 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         /,
         *,
         datar: DataR = ...,
+        partial: bool = False,
     ) -> AsyncCommonStreamable[R]: ...
 
     def bulk_patch(

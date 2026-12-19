@@ -23,7 +23,7 @@ from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
-from .bulk import bulk_create_action, bulk_delete_action
+from .bulk import bulk_action
 from .crud_schema import (
     CrudBodyError,
     CrudRead,
@@ -53,6 +53,9 @@ ROUTES = (
         "create", HTTPMethod.POST, False, "create_schema", "HTTP_201_CREATED"
     ),
     CrudRoute("get", HTTPMethod.GET, True),
+    CrudRoute(
+        "bulk_update", HTTPMethod.PUT, False, "update_schema", suffix="/bulk"
+    ),
     CrudRoute("update", HTTPMethod.PUT, True, "update_schema"),
     CrudRoute("patch", HTTPMethod.PATCH, True, "patch_schema"),
     CrudRoute(
@@ -103,14 +106,14 @@ def body_schema[
         entity,
         names,
         operation.schema.removesuffix("_schema").capitalize(),
-        optional_fields=operation.operation == "update",
+        optional_fields=operation.operation in {"update", "bulk_update"},
     )
 
 
 def configured_body_schema(
     configured: type[BaseModel], operation: CrudRoute
 ) -> type[BaseModel]:
-    if operation.operation != "update":
+    if operation.operation not in {"update", "bulk_update"}:
         return configured
     return projected_model(
         configured,
@@ -192,8 +195,9 @@ def route_action[
     read: CrudRead[Entity],
     key: object,
 ) -> CallableActionable[..., object]:
-    if operation.operation == "bulk_create" and body is not None:
-        return bulk_create_action(service, body, read)
+    bulk = bulk_action(service, operation.operation, body, read, key)
+    if bulk is not None:
+        return bulk
     call: Callable[..., Awaitable[object]] = getattr(
         service, operation.operation
     )
@@ -285,11 +289,7 @@ def crud_actions(
     key = entity.model_fields["id"].annotation
     for entry in routes:
         body = body_schema(owner, entity, entry)
-        action = (
-            bulk_delete_action(owner, key)
-            if entry.operation == "bulk_delete"
-            else route_action(owner, entry, body, read, key)
-        )
+        action = route_action(owner, entry, body, read, key)
         url = f"{path}/{{id}}" if entry.item else f"{path}{entry.suffix}"
         yield BoundAction(
             action,
