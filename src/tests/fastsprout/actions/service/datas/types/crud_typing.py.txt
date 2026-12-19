@@ -214,6 +214,8 @@ DataS.options(chunk_siz=500)  # error: reportCallIssue; mypy: call-arg|call-over
 DataS.options(operations=frozenset({"not-an-operation"}))  # error: reportArgumentType; mypy: arg-type
 DataS.options(dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type
 DataS.options(joins=(None,))  # error: reportArgumentType; mypy: arg-type
+DataS.options(page=str)  # error: reportArgumentType; mypy: arg-type|call-overload
+DataS.options(patch_schema=str)  # error: reportCallIssue, reportArgumentType; mypy: type-var
 
 
 class SelectedActions(Service):
