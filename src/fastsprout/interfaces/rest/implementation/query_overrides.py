@@ -20,6 +20,7 @@ from starlette.responses import Response
 
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
 
+from .execution import adapt_request_provider
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
 from .query_models import prepare_query_model
@@ -78,6 +79,16 @@ class QueryOverrides:
 
     def get(self, original: Dependency, default: object) -> object:
         target = self.parent.dependency_overrides.get(original, default)
+        adapted = getattr(original, "__fastsprout_request_provider__", None)
+        if isinstance(adapted, tuple) and len(adapted) == 2:
+            source, owner = adapted
+            if callable(source):
+                replacement = self.parent.dependency_overrides.get(source)
+                target = adapt_request_provider(
+                    replacement if replacement is not None else source,
+                    owner,
+                    self.parent.dependency_overrides,
+                )
         function = cast(Dependency, target)
         signature = get_typed_signature(function)
         projected = Signature(

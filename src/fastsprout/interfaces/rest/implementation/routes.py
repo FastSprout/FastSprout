@@ -214,6 +214,11 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
         action,
         prepare=partial(
             prepare_route_parameter,
+            owner=getattr(
+                action.action,
+                "__self__",
+                getattr(action.action, "binding_owner", None),
+            ),
             path_names=findall(
                 r"\{(\w+)(?=[:}])", prefix + (binding.path or "")
             ),

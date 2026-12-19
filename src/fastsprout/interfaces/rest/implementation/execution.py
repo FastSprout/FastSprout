@@ -1,14 +1,16 @@
 """Execute REST actions with their native dependency scope."""
 
-from collections.abc import Awaitable, Callable, Container
-from functools import wraps
-from inspect import Parameter, isawaitable, ismethod, signature
+from collections.abc import AsyncIterator, Awaitable, Callable, Container
+from functools import partial, update_wrapper, wraps
+from inspect import Parameter, isawaitable, isclass, ismethod, signature
 from types import FunctionType
-from typing import Annotated, cast, get_type_hints
+from typing import Annotated, TypeGuard, get_type_hints
 
 from fastapi.params import Depends
+from pydantic_settings import BaseSettings
 from starlette.concurrency import run_in_threadpool
 
+from fastsprout.core.depends.injector import inject_depends
 from fastsprout.core.depends.invocation import (
     DependencyOwnable,
     is_dependency_stream,
@@ -16,7 +18,8 @@ from fastsprout.core.depends.invocation import (
     with_dependencies,
 )
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
-from fastsprout.core.depends.providers import use_group_provider
+from fastsprout.core.depends.providers import group_provider, use_group_provider
+from fastsprout.core.depends.scope import async_invocation_scope
 from fastsprout.core.depends.stream.action import is_original_stream
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
@@ -25,7 +28,12 @@ from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
 from .path_validation import infrastructure, parameter_parts, prepare_parameter
 
-__all__ = ["crud_endpoint", "invoke_action", "prepare_route_parameter"]
+__all__ = [
+    "adapt_request_provider",
+    "crud_endpoint",
+    "invoke_action",
+    "prepare_route_parameter",
+]
 
 
 async def invoke_stream(
@@ -98,29 +106,21 @@ def crud_endpoint(
     return dispatch
 
 
-def native_request_dependency(
-    parameter: Parameter, path_names: Container[str]
+def module_dependency(
+    marker: FastSproutDepends, annotation: object, owner: object
+) -> Callable[[], AsyncIterator[object]]:
+    async def resolve() -> AsyncIterator[object]:
+        async with async_invocation_scope():
+            with use_group_provider(owner):
+                result = await inject_depends.aresolve(marker, annotation)
+            yield result
+
+    return resolve
+
+
+def replace_dependency(
+    parameter: Parameter, marker: FastSproutDepends, native: Depends
 ) -> Parameter:
-    marker, annotation = dependency_marker(parameter, parameter.annotation)
-    if not isinstance(marker, FastSproutDepends):
-        return parameter
-    provider = marker.dependency or annotation
-    target = provider.__init__ if isinstance(provider, type) else provider
-    try:
-        hints = get_type_hints(target)
-        path_input = any(
-            name in path_names
-            for name in signature(
-                cast(Callable[..., object], provider)
-            ).parameters
-        )
-    except (TypeError, NameError, ValueError):
-        return parameter
-    if not path_input and not any(
-        infrastructure(hint) for name, hint in hints.items() if name != "return"
-    ):
-        return parameter
-    native = Depends(dependency=marker.dependency, use_cache=marker.use_cache)
     if parameter.default is marker:
         return parameter.replace(default=native)
     annotation, metadata = parameter_parts(parameter)
@@ -132,7 +132,93 @@ def native_request_dependency(
     )
 
 
-def prepare_route_parameter(
-    parameter: Parameter, *, path_names: Container[str]
+def module_settings(
+    dependency: object, owner: object
+) -> TypeGuard[type[BaseSettings]]:
+    if not isclass(dependency) or not issubclass(dependency, BaseSettings):
+        return False
+    provider = group_provider(owner)
+    return (
+        provider is not None and dependency in provider().dependency_providers
+    )
+
+
+def adapt_request_provider(
+    provider: Callable[..., object],
+    owner: object,
+    overridden: Container[Callable[..., object]] = (),
+) -> Callable[..., object]:
+    target = provider.__init__ if isclass(provider) else provider
+    try:
+        native_signature = signature(provider)
+        hints = get_type_hints(target, include_extras=True)
+    except (TypeError, NameError, ValueError):
+        return provider
+    parameters = []
+    changed = False
+    for parameter in native_signature.parameters.values():
+        parameter = parameter.replace(
+            annotation=hints.get(parameter.name, parameter.annotation)
+        )
+        marker, annotation = dependency_marker(parameter, parameter.annotation)
+        dependency = (
+            marker.dependency or annotation
+            if isinstance(marker, FastSproutDepends)
+            else None
+        )
+        if (
+            isinstance(marker, FastSproutDepends)
+            and module_settings(dependency, owner)
+            and dependency not in overridden
+        ):
+            native = Depends(
+                module_dependency(marker, annotation, owner),
+                use_cache=marker.use_cache,
+            )
+            parameter = replace_dependency(parameter, marker, native)
+            changed = True
+        parameters.append(parameter)
+    if not changed:
+        return provider
+    wrapped = update_wrapper(partial(provider), provider)
+    vars(wrapped)["__signature__"] = native_signature.replace(
+        parameters=parameters
+    )
+    vars(wrapped)["__fastsprout_request_provider__"] = (provider, owner)
+    return wrapped
+
+
+def native_request_dependency(
+    parameter: Parameter, path_names: Container[str], owner: object
 ) -> Parameter:
-    return prepare_parameter(native_request_dependency(parameter, path_names))
+    marker, annotation = dependency_marker(parameter, parameter.annotation)
+    if not isinstance(marker, FastSproutDepends):
+        return parameter
+    provider = marker.dependency or annotation
+    if not callable(provider):
+        return parameter
+    target = provider.__init__ if isclass(provider) else provider
+    try:
+        hints = get_type_hints(target)
+        path_input = any(
+            name in path_names for name in signature(provider).parameters
+        )
+    except (TypeError, NameError, ValueError):
+        return parameter
+    if not path_input and not any(
+        infrastructure(hint) for name, hint in hints.items() if name != "return"
+    ):
+        return parameter
+    native = Depends(
+        dependency=adapt_request_provider(provider, owner),
+        use_cache=marker.use_cache,
+    )
+    return replace_dependency(parameter, marker, native)
+
+
+def prepare_route_parameter(
+    parameter: Parameter, *, path_names: Container[str], owner: object
+) -> Parameter:
+    return prepare_parameter(
+        native_request_dependency(parameter, path_names, owner)
+    )

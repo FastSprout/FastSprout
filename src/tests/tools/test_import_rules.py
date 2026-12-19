@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.pylint.imports import allowed_import
+
 from .test_pylint import lint
 
 
@@ -75,6 +77,20 @@ def test_native_rest_dependency_is_allowed_only_in_its_layer(
     assert lint(path, "--disable=all", "--enable=disallowed-import") == [
         ("disallowed-import", 3)
     ]
+
+
+@pytest.mark.parametrize(
+    ("module", "allowed"),
+    [
+        ("fastsprout.interfaces.rest.implementation.execution", True),
+        ("fastsprout.interfaces.rest.implementation.routes", False),
+        ("examples.interfaces.rest.request", False),
+    ],
+)
+def test_settings_import_is_limited_to_rest_execution(
+    module: str, allowed: bool
+) -> None:
+    assert allowed_import(module, "pydantic_settings") is allowed
 
 
 @pytest.mark.parametrize(
