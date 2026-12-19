@@ -77,6 +77,7 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         /,
         *,
         datar: DataR = ...,
+        partial: bool = False,
     ) -> R: ...
 
     async def patch(

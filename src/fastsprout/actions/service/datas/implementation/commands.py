@@ -78,6 +78,7 @@ async def update(
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> R: ...
 
 
@@ -88,12 +89,19 @@ async def update(
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> R:
     if isinstance(entity, self.entity) and data is None:
         prepared = await materialize(self.entity, entity, datar, creating=False)
     elif data is not None and isinstance(entity, Identificatable):
         prepared = await prepare_write(
-            self.entity, entity, data, self.update_schema, datar
+            self.entity,
+            entity,
+            data,
+            self.update_schema,
+            datar,
+            partial=partial,
+            merge_missing=partial,
         )
     else:
         raise FastSproutTypeError(

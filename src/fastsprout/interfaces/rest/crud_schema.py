@@ -6,7 +6,7 @@ from functools import partial
 from typing import cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
-from pydantic_core import ErrorDetails
+from pydantic_core import ErrorDetails, PydanticUndefined
 
 from fastsprout.actions.service.datas import Page
 from fastsprout.actions.service.datas.protocols.joinable import Joinable
@@ -35,13 +35,20 @@ class CrudBodyError(FastSproutError):
 
 
 def projected_model(
-    entity: type[BaseModel], names: frozenset[str], suffix: str
+    entity: type[BaseModel],
+    names: frozenset[str],
+    suffix: str,
+    *,
+    optional_fields: bool = False,
 ) -> type[BaseModel]:
-    fields: dict[str, tuple[object, object]] = {
-        name: (field.annotation, copy(field))
-        for name, field in entity.model_fields.items()
-        if name in names
-    }
+    fields: dict[str, tuple[object, object]] = {}
+    for name, field in entity.model_fields.items():
+        if name in names:
+            definition = copy(field)
+            if optional_fields:
+                definition.default = PydanticUndefined
+                definition.default_factory = lambda: PydanticUndefined
+            fields[name] = (field.annotation, definition)
     build_model = partial(
         create_model,
         f"{entity.__name__}{suffix}",
@@ -51,10 +58,16 @@ def projected_model(
     return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-def convert_body(payload: BaseModel, configured: type) -> object:
+def convert_body(
+    payload: BaseModel, configured: type, *, partial: bool = False
+) -> object:
     if isinstance(payload, configured):
         return payload
     if issubclass(configured, BaseModel) and not issubclass(configured, DTO):
+        if partial:
+            return configured.model_construct(
+                **payload.model_dump(exclude_unset=True, by_alias=True)
+            )
         try:
             return configured.model_validate(
                 payload.model_dump(exclude_unset=True, by_alias=True)

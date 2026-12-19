@@ -387,6 +387,10 @@ from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
 
+Item PUT replaces the fields present in the request and keeps omitted fields.
+For example, `{"title": "Dune Messiah"}` changes the title without resetting
+the book's author. Explicit `null` still requires a nullable field.
+
 Use `DataS.options(page=BookPageSchema)` to configure a `Page[BookEntity]`
 subclass for collection responses. The same setting applies when the service
 is called directly.

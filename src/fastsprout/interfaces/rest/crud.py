@@ -5,7 +5,7 @@ from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
 from typing import NamedTuple
 
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, ValidationError, create_model
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service import DataS
@@ -22,7 +22,13 @@ from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
-from .crud_schema import CrudRead, convert_body, projected_model, read_model
+from .crud_schema import (
+    CrudBodyError,
+    CrudRead,
+    convert_body,
+    projected_model,
+    read_model,
+)
 from .status import HttpStatus
 
 __all__ = ["CRUD_ACTION", "crud_actions"]
@@ -76,12 +82,30 @@ def body_schema[
     elif issubclass(configured, DTO):
         names = field_names(configured, "write")
     elif issubclass(configured, BaseModel):
-        return configured
+        return configured_body_schema(configured, operation)
     else:
         raise FastSproutError(
             f"REST CRUD {operation.operation} requires a validated body schema"
         )
-    return projected_model(entity, names, operation.operation.capitalize())
+    return projected_model(
+        entity,
+        names,
+        operation.operation.capitalize(),
+        optional_fields=operation.operation == "update",
+    )
+
+
+def configured_body_schema(
+    configured: type[BaseModel], operation: CrudRoute
+) -> type[BaseModel]:
+    if operation.operation != "update":
+        return configured
+    return projected_model(
+        configured,
+        frozenset(configured.model_fields),
+        "Update",
+        optional_fields=True,
+    )
 
 
 def route_signature(
@@ -128,6 +152,20 @@ def page_schema[Item](
     return model
 
 
+async def invoke_crud(
+    call: Callable[..., Awaitable[object]],
+    args: list[object],
+    *,
+    partial: bool,
+) -> object:
+    if not partial:
+        return await call(*args)
+    try:
+        return await call(*args, partial=True)
+    except ValidationError as error:
+        raise CrudBodyError(error) from error
+
+
 def route_action[
     Entity: Entitieable,
     Read: Valuable | Entitieable,
@@ -156,9 +194,10 @@ def route_action[
         payload = values.pop("body", None)
         datar = values.pop("datar", None)
         args = list(values.values())
+        partial = operation.operation == "update"
         if isinstance(payload, BaseModel):
-            args.append(convert_body(payload, configured))
-        result = await call(*args)
+            args.append(convert_body(payload, configured, partial=partial))
+        result = await invoke_crud(call, args, partial=partial)
         if result is None or (deletes and result == 0):
             raise FastSproutLookupError("Resource not found")
         return (

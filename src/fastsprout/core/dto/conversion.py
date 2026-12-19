@@ -1,5 +1,7 @@
 """Convert explicit schemas while preserving field visibility and supplied values."""
 
+from pydantic import BaseModel, TypeAdapter
+
 from ..exceptions import FastSproutAttributeError, FastSproutTypeError
 from ..fields.field import Field
 from ..fields.visibility import EntityVisibility
@@ -97,13 +99,25 @@ def prepare_update[E: Schema | EntityVisibility, U: Schema | EntityVisibility](
     stored: E,
     *,
     partial: bool = False,
+    merge_missing: bool = False,
 ) -> E:
     names = supplied_names(data)
     if isinstance(data, source):
         names &= writable_names(source)
     check_write_names(source, names)
-    normalized = schema(**{name: getattr(data, name) for name in names})
-    supplied = supplied_names(normalized) if partial else set(vars(normalized))
+    values = {name: getattr(data, name) for name in names}
+    normalized = (
+        normalize_partial(source, schema, stored, names, values)
+        if merge_missing
+        else schema(**values)
+    )
+    supplied = (
+        names
+        if merge_missing
+        else supplied_names(normalized)
+        if partial
+        else set(vars(normalized))
+    )
     if isinstance(normalized, source):
         supplied &= writable_names(source)
     check_write_names(source, supplied)
@@ -116,3 +130,49 @@ def prepare_update[E: Schema | EntityVisibility, U: Schema | EntityVisibility](
         **{name: getattr(normalized, name) for name in supplied},
     }
     return source(**values)
+
+
+def normalize_partial[
+    E: Schema | EntityVisibility,
+    U: Schema | EntityVisibility,
+](
+    source: type[E],
+    schema: type[U],
+    stored: E,
+    names: set[str],
+    values: dict[str, object],
+) -> U:
+    schema_fields = (
+        set(schema.model_fields)
+        if issubclass(schema, BaseModel)
+        else field_names(schema, "write")
+        | {
+            name
+            for base in schema.__mro__
+            for name in vars(base).get("__annotations__", {})
+        }
+    )
+    stored_values = vars(stored)
+    values = {
+        **{
+            name: stored_values[name]
+            for name in schema_fields - names
+            if name in stored_values
+        },
+        **values,
+    }
+    if not issubclass(schema, BaseModel):
+        return schema(**values)
+    normalized = TypeAdapter(schema).validate_python(
+        {
+            name: value
+            for name, value in values.items()
+            if name in schema.model_fields
+        },
+        by_name=True,
+    )
+    model_fields = schema.model_fields
+    if issubclass(schema, source):
+        for name in names - model_fields.keys():
+            setattr(normalized, name, values[name])
+    return normalized

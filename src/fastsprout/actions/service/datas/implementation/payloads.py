@@ -55,9 +55,17 @@ async def prepare_write[E: Entitieable, T: Schema | Entitieable](
     datar: DataR,
     *,
     partial: bool = False,
+    merge_missing: bool = False,
 ) -> E:
     stored = await require_entity(source, key, datar)
-    payload: E = prepare_update(source, schema, data, stored, partial=partial)
+    payload: E = prepare_update(
+        source,
+        schema,
+        data,
+        stored,
+        partial=partial,
+        merge_missing=merge_missing,
+    )
     return await materialize(
         source, payload, datar, creating=False, stored=stored
     )
