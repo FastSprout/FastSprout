@@ -43,6 +43,14 @@ async def guarded(
     return ProfileSchema(username=f"{first}/{second}/{credentials.username}")
 
 
+async def native_guard(
+    first: Annotated[str, Depends(resource)],
+    second: Annotated[str, Depends(resource)],
+    credentials: Annotated[HTTPBasicCredentials, Security(basic)],
+) -> ProfileSchema:
+    return ProfileSchema(username=f"{first}/{second}/{credentials.username}")
+
+
 async def uncached_guard(
     credentials: Annotated[HTTPBasicCredentials, Security(basic)],
     first: str = Depends(resource, use_cache=False),
@@ -106,6 +114,14 @@ async def core_cache(
     second: Annotated[ProfileSchema, Depends(counter_guard)],
 ) -> ProfileSchema:
     return ProfileSchema(username=f"{first.username}/{second.username}")
+
+
+@rest.get("/native-stream")
+async def native_stream(
+    value: Annotated[ProfileSchema, Security(native_guard)],
+) -> AsyncIterator[ProfileSchema]:
+    events.append("stream")
+    yield value
 
 
 @rest.websocket("/chat")
@@ -193,3 +209,25 @@ def test_core_security_receives_websocket() -> None:
 
     # then
     assert message == "Ada"
+
+
+@pytest.mark.asyncio
+async def test_core_resources_inside_native_security_close_on_rejection_and_stream() -> (
+    None
+):
+    api = Rest()
+    api.include(Module(CatalogFacade))
+    events.clear()
+    async with TestRest(api.asgi(Boot(api))) as client:
+        path = "/api/catalog/v0/native-stream"
+        headers = {"X-Label": "module"}
+        denied = await client.get(path, headers=headers)
+        rejected_events = events.copy()
+        events.clear()
+        response = await client.get(
+            path, headers=headers, auth=("Ada", "secret")
+        )
+    assert denied.status_code == 401
+    assert rejected_events == ["open", "close"]
+    assert response.content == b'{"username":"module/module/Ada"}\n'
+    assert events == ["open", "stream", "close"]
