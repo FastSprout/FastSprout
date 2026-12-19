@@ -204,6 +204,7 @@ enable = [
     "invalid-datas-operations",
     "invalid-datas-dependencies",
     "invalid-datas-page-schema",
+    "invalid-datas-joins",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",

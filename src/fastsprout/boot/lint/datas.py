@@ -116,6 +116,27 @@ def invalid_dependency(value: nodes.NodeNG) -> bool:
     )
 
 
+def invalid_joins(value: nodes.NodeNG, *, allow_none: bool) -> bool:
+    inferred = safe_infer(value)
+    if isinstance(inferred, nodes.Const):
+        return inferred.value is not None or not allow_none
+    if isinstance(inferred, nodes.List | nodes.Tuple):
+        return any(
+            invalid_dependency(item)
+            for item in inferred.elts
+            if isinstance(item, nodes.NodeNG)
+        )
+    return isinstance(
+        inferred,
+        nodes.Set
+        | FrozenSet
+        | nodes.Dict
+        | nodes.ClassDef
+        | nodes.FunctionDef
+        | nodes.Lambda,
+    )
+
+
 def invalid_page(value: nodes.NodeNG, *, allow_none: bool) -> bool:
     inferred = safe_infer(value)
     if isinstance(inferred, nodes.Const):
@@ -158,12 +179,14 @@ CLASS_OPTION_VALIDATORS = {
     "chunk_size": invalid_chunk_size,
     "operations": invalid_operations,
     "dependencies": invalid_dependencies,
+    "joins": invalid_joins,
     "page_schema": invalid_page,
 }
 CALL_OPTION_VALIDATORS = {
     "chunk_size": invalid_chunk_size,
     "operations": invalid_operations,
     "dependencies": invalid_dependencies,
+    "joins": invalid_joins,
     "page": invalid_page,
 }
 
@@ -193,6 +216,11 @@ class DataSOptionsChecker(BaseChecker):
                 "DataS page must be a Page subclass",
                 "invalid-datas-page-schema",
                 "Use a Page subclass or None as a configuration argument.",
+            ),
+            "E9533": (
+                "DataS joins must be a sequence of Joinable objects",
+                "invalid-datas-joins",
+                "Pass a sequence of join declarations.",
             ),
         }
 
