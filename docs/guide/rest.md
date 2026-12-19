@@ -258,6 +258,8 @@ type in OpenAPI.
 Use `fastsprout.core.Depends` for dependencies, including those that need the
 HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
+Security providers can also use module settings through `Depends()`; see the
+[security settings example](../learn/examples/interfaces/rest/10-security/2-security-settings.md).
 The [request check example](../learn/examples/interfaces/rest/5-dependencies/2-request-check.md)
 declares `Depends(require_request_id)` on a service to check a header before
 FastSprout calls its actions. The actions keep their ordinary Python signatures.

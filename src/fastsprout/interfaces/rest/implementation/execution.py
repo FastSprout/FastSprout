@@ -1,12 +1,13 @@
 """Execute REST actions with their native dependency scope."""
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Container
+from dataclasses import replace
 from functools import partial, update_wrapper, wraps
 from inspect import Parameter, isawaitable, isclass, ismethod, signature
 from types import FunctionType
 from typing import Annotated, TypeGuard, get_type_hints
 
-from fastapi.params import Depends
+from fastapi.params import Depends, Security
 from pydantic_settings import BaseSettings
 from starlette.concurrency import run_in_threadpool
 
@@ -119,7 +120,7 @@ def module_dependency(
 
 
 def replace_dependency(
-    parameter: Parameter, marker: FastSproutDepends, native: Depends
+    parameter: Parameter, marker: FastSproutDepends | Depends, native: Depends
 ) -> Parameter:
     if parameter.default is marker:
         return parameter.replace(default=native)
@@ -219,6 +220,16 @@ def native_request_dependency(
 def prepare_route_parameter(
     parameter: Parameter, *, path_names: Container[str], owner: object
 ) -> Parameter:
-    return prepare_parameter(
+    prepared = prepare_parameter(
         native_request_dependency(parameter, path_names, owner)
     )
+    marker, annotation = dependency_marker(prepared, prepared.annotation)
+    if isinstance(marker, Security):
+        provider = marker.dependency or annotation
+        if callable(provider):
+            adapted = adapt_request_provider(provider, owner)
+            if adapted is not provider:
+                return replace_dependency(
+                    prepared, marker, replace(marker, dependency=adapted)
+                )
+    return prepared

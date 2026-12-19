@@ -192,6 +192,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [5. Multiple Modules](interfaces/rest/9-application/5-multiple-modules.md)
   - **10. Security**
     - [1. Bearer](interfaces/rest/10-security/1-bearer.md)
+    - [2. Security Settings](interfaces/rest/10-security/2-security-settings.md)
 
 ## Testing
 
