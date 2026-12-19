@@ -11,6 +11,7 @@ from pylint.typing import MessageDefinitionTuple
 
 from fastsprout.actions.service.datas.types import DATAS_OPERATIONS
 
+from .datas_schemas import class_or_unknown, invalid_schema
 from .interface_decorators import inherits_datas
 
 __all__ = ["DataSOptionsChecker"]
@@ -19,6 +20,8 @@ DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
 DATAS_OPTIONS = f"{DATAS_CLASS}.options"
 REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
 PAGE_CLASS = "fastsprout.actions.service.datas.types.Page"
+SCHEMA_OPTIONS = {"read", "create", "update", "patch"}
+CLASS_SCHEMAS = {f"{name}_schema" for name in SCHEMA_OPTIONS}
 DEPENDENCY_MARKERS = {
     "fastsprout.core.depends.marker.DependsClass",
     "fastsprout.core.depends.marker.FastSproutDepends",
@@ -142,37 +145,8 @@ def invalid_page(value: nodes.NodeNG, *, allow_none: bool) -> bool:
     if isinstance(inferred, nodes.Const):
         return inferred.value is not None or not allow_none
     if isinstance(inferred, nodes.ClassDef):
-        return not page_class_or_unknown(inferred)
+        return not class_or_unknown(inferred, {PAGE_CLASS})
     return isinstance(inferred, Instance | nodes.FunctionDef | nodes.Lambda)
-
-
-def page_bases(target: nodes.ClassDef) -> list[nodes.ClassDef] | None:
-    bases: list[nodes.ClassDef] = []
-    for base in target.bases:
-        candidate = safe_infer(
-            base.value if isinstance(base, nodes.Subscript) else base
-        )
-        if not isinstance(candidate, nodes.ClassDef):
-            return None
-        bases.append(candidate)
-    return bases
-
-
-def page_class_or_unknown(target: nodes.ClassDef) -> bool:
-    pending = [target]
-    seen: set[nodes.ClassDef] = set()
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        if current.qname() == PAGE_CLASS:
-            return True
-        seen.add(current)
-        bases = page_bases(current)
-        if bases is None:
-            return True
-        pending.extend(bases)
-    return False
 
 
 CLASS_OPTION_VALIDATORS = {
@@ -181,6 +155,7 @@ CLASS_OPTION_VALIDATORS = {
     "dependencies": invalid_dependencies,
     "joins": invalid_joins,
     "page_schema": invalid_page,
+    **dict.fromkeys(CLASS_SCHEMAS, invalid_schema),
 }
 CALL_OPTION_VALIDATORS = {
     "chunk_size": invalid_chunk_size,
@@ -188,6 +163,7 @@ CALL_OPTION_VALIDATORS = {
     "dependencies": invalid_dependencies,
     "joins": invalid_joins,
     "page": invalid_page,
+    **dict.fromkeys(SCHEMA_OPTIONS | CLASS_SCHEMAS, invalid_schema),
 }
 
 
@@ -222,6 +198,11 @@ class DataSOptionsChecker(BaseChecker):
                 "invalid-datas-joins",
                 "Pass a sequence of join declarations.",
             ),
+            "E9534": (
+                "DataS schema must be a FastSprout schema or entity type",
+                "invalid-datas-schema",
+                "Use a FastSprout schema, entity, or None.",
+            ),
         }
 
     def visit_call(self, node: nodes.Call) -> None:
@@ -233,7 +214,11 @@ class DataSOptionsChecker(BaseChecker):
                 )
                 and datas_call(node.func)
             ):
-                name = "page_schema" if keyword.arg == "page" else keyword.arg
+                name = keyword.arg
+                if name in SCHEMA_OPTIONS | CLASS_SCHEMAS:
+                    name = "schema"
+                elif name == "page":
+                    name = "page_schema"
                 self.add_message(
                     f"invalid-datas-{name.replace('_', '-')}",
                     node=keyword.value,
@@ -261,9 +246,14 @@ class DataSOptionsChecker(BaseChecker):
         if (
             isinstance(parent, nodes.ClassDef)
             and name in CLASS_OPTION_VALIDATORS
-            and CLASS_OPTION_VALIDATORS[name](value, allow_none=False)
+            and CLASS_OPTION_VALIDATORS[name](
+                value, allow_none=name in CLASS_SCHEMAS
+            )
             and (datas_call(parent) or inherits_datas(parent))
         ):
             self.add_message(
-                f"invalid-datas-{name.replace('_', '-')}", node=value
+                "invalid-datas-schema"
+                if name in CLASS_SCHEMAS
+                else f"invalid-datas-{name.replace('_', '-')}",
+                node=value,
             )

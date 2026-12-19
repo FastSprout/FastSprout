@@ -246,3 +246,25 @@ def test_generated_project_accepts_dependency_markers(
     assert checked.returncode == 1, checked.stdout + checked.stderr
     assert ":3:19: B008" in checked.stdout
     assert checked.stdout.count("B008") == 1
+
+
+def test_generated_project_checks_datas_schemas(
+    project: Path, module_case: ModuleCase
+) -> None:
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.core import BaseSchema\n"
+        "class BookEntity: pass\n"
+        "class BookInput(BaseSchema): pass\n"
+        "DataS.options(patch_schema=str)\n"
+        "DataS.options(patch_schema=BookInput)\n"
+        "class BooksService(DataS[BookEntity]):\n"
+        "    create_schema = int\n"
+    )
+
+    checked = lint(project, target)
+
+    assert ":5:27: E9534:" in checked.stdout
+    assert ":8:20: E9534:" in checked.stdout
+    assert ":6:" not in checked.stdout
