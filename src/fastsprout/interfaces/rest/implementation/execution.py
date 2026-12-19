@@ -3,9 +3,9 @@
 from collections.abc import AsyncIterator, Awaitable, Callable, Container
 from dataclasses import replace
 from functools import partial, update_wrapper, wraps
-from inspect import Parameter, isawaitable, isclass, ismethod, signature
+from inspect import Parameter, isawaitable, ismethod, signature
 from types import FunctionType
-from typing import Annotated, get_type_hints
+from typing import get_type_hints
 
 from fastapi.params import Depends, Security
 from starlette.concurrency import run_in_threadpool
@@ -30,7 +30,14 @@ from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 
 from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
-from .path_validation import infrastructure, parameter_parts, prepare_parameter
+from .path_validation import infrastructure, prepare_parameter
+from .providers import (
+    ProviderKey,
+    provider_key,
+    provider_target,
+    replace_dependency,
+    wrap_provider,
+)
 
 __all__ = [
     "adapt_request_provider",
@@ -38,8 +45,6 @@ __all__ = [
     "invoke_action",
     "prepare_route_parameter",
 ]
-
-type ProviderKey = Callable[..., object] | int
 
 
 async def invoke_stream(
@@ -124,30 +129,6 @@ def module_dependency(
     return resolve
 
 
-def replace_dependency(
-    parameter: Parameter, marker: FastSproutDepends | Depends, native: Depends
-) -> Parameter:
-    if parameter.default is marker:
-        return parameter.replace(default=native)
-    annotation, metadata = parameter_parts(parameter)
-    return parameter.replace(
-        annotation=Annotated[
-            annotation,
-            *(native if item is marker else item for item in metadata),
-        ]
-    )
-
-
-def provider_target(provider: Callable[..., object]) -> object:
-    while isinstance(provider, partial):
-        provider = provider.func
-    if isclass(provider):
-        return provider.__init__
-    if isinstance(provider, FunctionType) or ismethod(provider):
-        return provider
-    return type(provider).__call__
-
-
 def module_dependency_registered(
     dependency: Callable[..., object], owner: object
 ) -> bool:
@@ -206,7 +187,7 @@ def adapt_request_provider(
 ) -> Callable[..., object]:
     if cache is None:
         cache = {}
-    key = provider if is_hashable(provider) else id(provider)
+    key = provider_key(provider)
     if key in cache:
         return cache[key]
     if key in visited:
@@ -215,6 +196,7 @@ def adapt_request_provider(
     adapted = adapt_provider_signature(
         provider, owner, overridden, visited, cache
     )
+    adapted = wrap_provider(provider, owner, adapted)
     cache[key] = adapted
     return adapted
 
@@ -254,7 +236,10 @@ def adapt_provider_signature(
 
 
 def native_request_dependency(
-    parameter: Parameter, path_names: Container[str], owner: object
+    parameter: Parameter,
+    path_names: Container[str],
+    owner: object,
+    cache: dict[ProviderKey, Callable[..., object]] | None,
 ) -> Parameter:
     marker, annotation = dependency_marker(parameter, parameter.annotation)
     if not isinstance(marker, FastSproutDepends):
@@ -275,23 +260,27 @@ def native_request_dependency(
     ):
         return parameter
     native = Depends(
-        dependency=adapt_request_provider(provider, owner),
+        dependency=adapt_request_provider(provider, owner, cache=cache),
         use_cache=marker.use_cache,
     )
     return replace_dependency(parameter, marker, native)
 
 
 def prepare_route_parameter(
-    parameter: Parameter, *, path_names: Container[str], owner: object
+    parameter: Parameter,
+    *,
+    path_names: Container[str],
+    owner: object,
+    cache: dict[ProviderKey, Callable[..., object]] | None = None,
 ) -> Parameter:
     prepared = prepare_parameter(
-        native_request_dependency(parameter, path_names, owner)
+        native_request_dependency(parameter, path_names, owner, cache)
     )
     marker, annotation = dependency_marker(prepared, prepared.annotation)
     if isinstance(marker, Security):
         provider = marker.dependency or annotation
         if callable(provider):
-            adapted = adapt_request_provider(provider, owner)
+            adapted = adapt_request_provider(provider, owner, cache=cache)
             if adapted is not provider:
                 return replace_dependency(
                     prepared, marker, replace(marker, dependency=adapted)

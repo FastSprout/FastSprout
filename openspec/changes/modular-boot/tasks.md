@@ -355,6 +355,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Resolve module settings through nested Core functions and bound methods inside native security providers, retaining FastAPI security, dependency caching, and native overrides.
     - [x] Support callable objects and partial functions as nested Core dependencies inside native security providers, including native overrides.
     - [x] Resolve module settings through a native FastAPI dependency nested inside a security provider, preserving native overrides, per-request caching, and OpenAPI security metadata.
+    - [x] Adapt native security functions and their native helpers when a later FastAPI override needs module settings; share the per-request cache when a helper also appears directly on the action.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
     Nested and specialized generic aliases of FastAPI parameter declarations retain their locations, aliases, and constraints in generated routes and OpenAPI.

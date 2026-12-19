@@ -36,6 +36,7 @@ from .path_validation import (
     parameter_parts,
     query_alias,
 )
+from .providers import ProviderKey, shared_dependency
 
 __all__ = ["RouteSpec", "endpoint", "path_name", "route_for"]
 
@@ -210,10 +211,12 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
     if binding is None:
         return None
+    cache: dict[ProviderKey, Callable[..., object]] = {}
     contract = action_contract(
         action,
         prepare=partial(
             prepare_route_parameter,
+            cache=cache,
             owner=getattr(
                 action.action,
                 "__self__",
@@ -228,6 +231,14 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
             isinstance(marker, Depends)
             and not isinstance(marker, FastSproutDepends)
         ),
+    )
+    contract = contract._replace(
+        signature=contract.signature.replace(
+            parameters=[
+                shared_dependency(parameter, cache)
+                for parameter in contract.signature.parameters.values()
+            ]
+        )
     )
     path = binding.path
     if path is not None and not path.startswith("/"):
