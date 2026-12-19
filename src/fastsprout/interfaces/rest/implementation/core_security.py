@@ -9,6 +9,7 @@ from fastapi.params import Depends
 
 from fastsprout.core import dataclass
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
+from fastsprout.core.depends.resolver import DependencyResolvable
 from fastsprout.core.exceptions import FastSproutError
 
 from .providers import (
@@ -20,6 +21,7 @@ from .providers import (
     native_security,
     provider_key,
     replace_dependency,
+    resolvable_dependency,
     wrap_provider,
 )
 
@@ -84,13 +86,15 @@ def tag_core(target: Provider, tag: CoreSecurityDependency) -> Provider:
 
 def adapt_core_parameter(
     parameter: Parameter,
-    marker: FastSproutDepends,
+    marker: FastSproutDepends | DependencyResolvable,
     annotation: object,
     owner: object,
     overridden: Container[Provider],
     visited: frozenset[ProviderKey],
     cache: ProviderCache | None,
 ) -> Parameter:
+    if isinstance(marker, DependencyResolvable):
+        return resolvable_dependency(parameter, marker, annotation, owner)
     child = marker.dependency or annotation
     if not callable(child):
         return parameter
@@ -119,7 +123,7 @@ def adapt_security_parameter(
     cache: ProviderCache | None,
 ) -> Parameter:
     marker, annotation = dependency_marker(parameter, parameter.annotation)
-    if isinstance(marker, FastSproutDepends):
+    if isinstance(marker, FastSproutDepends | DependencyResolvable):
         return adapt_core_parameter(
             parameter, marker, annotation, owner, overridden, visited, cache
         )

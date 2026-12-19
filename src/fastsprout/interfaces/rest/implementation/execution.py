@@ -22,6 +22,7 @@ from fastsprout.core.depends.providers import (
     is_hashable,
     use_group_provider,
 )
+from fastsprout.core.depends.resolver import DependencyResolvable
 from fastsprout.core.depends.stream.action import is_original_stream
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
@@ -36,6 +37,7 @@ from .providers import (
     provider_key,
     provider_target,
     replace_dependency,
+    resolvable_dependency,
     wrap_provider,
 )
 
@@ -208,8 +210,13 @@ def adapt_provider_signature(
         parameter = parameter.replace(
             annotation=hints.get(parameter.name, parameter.annotation)
         )
-        adapted = adapt_nested_dependency(
-            parameter, owner, overridden, visited, cache
+        marker, annotation = dependency_marker(parameter, parameter.annotation)
+        adapted = (
+            resolvable_dependency(parameter, marker, annotation, owner)
+            if isinstance(marker, DependencyResolvable)
+            else adapt_nested_dependency(
+                parameter, owner, overridden, visited, cache
+            )
         )
         changed |= adapted is not parameter
         parameters.append(adapted)

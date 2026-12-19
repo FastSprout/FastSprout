@@ -11,8 +11,13 @@ from fastapi.params import Body, Depends, Param, Security
 from fastapi.security.base import SecurityBase
 
 from fastsprout.core.depends.injector import inject_depends
-from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
+from fastsprout.core.depends.marker import (
+    Dependency,
+    FastSproutDepends,
+    dependency_marker,
+)
 from fastsprout.core.depends.providers import is_hashable, use_group_provider
+from fastsprout.core.depends.resolver import DependencyResolvable
 from fastsprout.core.depends.scope import async_invocation_scope
 
 from .path_validation import infrastructure, parameter_parts
@@ -28,6 +33,7 @@ __all__ = [
     "provider_key",
     "provider_target",
     "replace_dependency",
+    "resolvable_dependency",
     "shared_dependency",
     "wrap_provider",
 ]
@@ -36,7 +42,7 @@ type ProviderKey = Callable[..., object] | int
 
 
 def module_dependency(
-    marker: FastSproutDepends, annotation: object, owner: object
+    marker: Dependency, annotation: object, owner: object
 ) -> Callable[[], AsyncIterator[object]]:
     async def resolve() -> AsyncIterator[object]:
         async with async_invocation_scope():
@@ -198,7 +204,7 @@ def core_safe_parameter(
 
 
 def replace_dependency(
-    parameter: Parameter, marker: FastSproutDepends | Depends, native: Depends
+    parameter: Parameter, marker: Dependency | Depends, native: Depends
 ) -> Parameter:
     if parameter.default is marker:
         return parameter.replace(default=native)
@@ -208,6 +214,17 @@ def replace_dependency(
             annotation,
             *(native if item is marker else item for item in metadata),
         ]
+    )
+
+
+def resolvable_dependency(
+    parameter: Parameter,
+    marker: DependencyResolvable,
+    annotation: object,
+    owner: object,
+) -> Parameter:
+    return replace_dependency(
+        parameter, marker, Depends(module_dependency(marker, annotation, owner))
     )
 
 
