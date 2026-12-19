@@ -202,12 +202,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** configuring or constructing a DataS service rejects a chunk size that is not a positive integer
 - **AND** configuring or constructing a DataS service rejects unknown operation names
 - **AND** configuring or constructing a DataS service rejects invalid dependency markers
-- **AND** configuring or constructing a DataS service rejects invalid joins while accepting structural Joinable implementations
+- **AND** configuring or constructing a DataS service rejects joins missing Joinable members while accepting structural implementations
 - **AND** configuring or constructing a DataS service rejects pagination models that are not Page subclasses
 - **AND** a REST binding on an overridden operation replaces its generated route
 - **AND** explicit actions can coexist with the generated routes
 - **AND** custom service routes use `@rest` decorators, and Pylint rejects native `APIRouter` declarations and route registration in services while allowing a custom router at the application level
 - **AND** `joins = (Join(BookEntity.author_id, AuthorEntity, name="author"),)` adds a nested author to generated GET, POST, PUT, and configured PATCH responses and replaces `author_id` with `author.id` in those responses
+- **AND** invalid join names, source fields, and target models raise a FastSprout error while REST prepares the routes
 - **AND** generated write requests use the configured DataS write schemas, and DELETE returns no content
 - **AND** REST loads the target's readable fields with one batched lookup per join declaration and returns null for missing related rows
 

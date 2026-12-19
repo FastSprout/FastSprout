@@ -53,11 +53,22 @@ def declared_joins[E: Entitieable](
     for join in joins:
         name = join.name
         field = join.field
-        if not name.isidentifier() or name.startswith("_") or name in names:
+        if (
+            not isinstance(name, str)
+            or not name.isidentifier()
+            or name.startswith("_")
+            or name in names
+        ):
             raise FastSproutError(
                 f"Invalid or duplicate DataS join name {name!r}"
             )
-        if field.entity_cls is not entity or field.name not in readable:
+        field_name = getattr(field, "name", None)
+        if (
+            not callable(field)
+            or getattr(field, "entity_cls", None) is not entity
+            or not isinstance(field_name, str)
+            or field_name not in readable
+        ):
             raise FastSproutError(
                 f"DataS join {name!r} requires a readable field on {entity.__name__}"
             )

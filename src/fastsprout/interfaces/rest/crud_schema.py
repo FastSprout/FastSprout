@@ -89,8 +89,10 @@ def read_model[E: Entitieable](
     for join in joins:
         name = join.name
         target = join.target
-        if (name in readable and name in entity.model_fields) or not issubclass(
-            target, BaseModel
+        if (
+            (name in readable and name in entity.model_fields)
+            or not isinstance(target, type)
+            or not issubclass(target, BaseModel)
         ):
             raise FastSproutError(f"Invalid REST CRUD join {name!r}")
         model = projected_model(

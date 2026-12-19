@@ -321,7 +321,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Reject unknown DataS operation names when configuring or constructing a service.
   - [x] Reject invalid dependency markers when configuring or constructing a DataS service.
   - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.
-  - [x] Reject invalid join declarations when configuring or constructing a DataS service, while allowing structural Joinable implementations.
+  - [x] Reject joins missing Joinable members when configuring or constructing a DataS service, while allowing structural implementations.
+  - [x] Report invalid join names, fields, and targets as FastSprout errors when preparing REST CRUD routes instead of leaking Python attribute or type errors.
   - [x] Expose basic DataS CRUD operations through `@rest` on a DataS subclass, including configured operations and REST group options; verify HTTP, OpenAPI, typing, and the runnable CRUD example.
   - [x] Verify `@rest` CRUD uses joins configured on the DataS subclass and returns the projected related entity.
   - [x] Configure a typed pagination model in DataS options; preserve inheritance and constructor overrides, check model compatibility in mypy and Pyright, and show its REST output in a runnable example.
