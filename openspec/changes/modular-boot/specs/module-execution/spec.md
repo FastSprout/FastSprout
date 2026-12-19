@@ -248,6 +248,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a dependency or field default combined with an incompatible `Annotated` FastAPI marker fails with a FastSprout error before serving
 - **AND** OpenAPI includes any declared security scheme
 - **AND** OAuth2 scopes reach `SecurityScopes` and appear in the operation's OpenAPI security requirements
+- **AND** API keys in headers, cookies, or query parameters retain FastAPI's missing-key behavior, optional authentication, and OpenAPI security schemes
 - **AND** FastSprout dependencies remain resolved by the action runtime
 - **AND** `use_cache=False` invokes the dependency again while cached values remain isolated per request
 - **AND** replacing the application's dependency override mapping affects subsequent HTTP and WebSocket requests
