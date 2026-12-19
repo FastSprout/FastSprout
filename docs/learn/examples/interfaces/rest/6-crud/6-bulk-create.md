@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/06_crud/06_bulk_create.py -->
 
-Create, update, patch, and delete books in batches.
+Create, update, patch, upsert, and delete books in batches.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
@@ -18,5 +18,6 @@ Create, update, patch, and delete books in batches.
 ['Dune', 'Foundation']
 ['DUNE', 'FOUNDATION']
 ['Dune', 'Foundation']
-2
+['Dune', 'Foundation', 'Neuromancer']
+3
 ```

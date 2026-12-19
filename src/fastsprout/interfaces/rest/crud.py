@@ -59,7 +59,9 @@ def body_schema[
         return None
     configured = getattr(service, operation.schema)
     if configured is entity:
-        names = field_names(service.entity, "write")
+        names = field_names(service.entity, "write") | (
+            {"id"} if operation.operation == "bulk_upsert" else set()
+        )
     elif issubclass(configured, DTO):
         names = field_names(configured, "write")
     elif issubclass(configured, BaseModel):

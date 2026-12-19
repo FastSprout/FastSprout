@@ -1,4 +1,4 @@
-"""Create, update, patch, and delete books in batches."""
+"""Create, update, patch, upsert, and delete books in batches."""
 
 import asyncio
 
@@ -56,10 +56,22 @@ async def main() -> None:
         )
         patched.raise_for_status()
         print([book["title"] for book in patched.json()])
+        upserted = await client.post(
+            "/api/06-bulk-create/v0/books/bulk/upsert",
+            json=[
+                *[
+                    {"id": book["id"], "title": book["title"]}
+                    for book in patched.json()
+                ],
+                {"title": "Neuromancer"},
+            ],
+        )
+        upserted.raise_for_status()
+        print([book["title"] for book in upserted.json()])
         deleted = await client.request(
             "DELETE",
             "/api/06-bulk-create/v0/books/bulk",
-            json=[book["id"] for book in response.json()],
+            json=[book["id"] for book in upserted.json()],
         )
         deleted.raise_for_status()
         print(deleted.json())

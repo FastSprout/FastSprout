@@ -312,7 +312,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Generate `DELETE /bulk` for a list of IDs and return the deleted count.
     - [x] Generate `PUT /bulk` for partial field updates on existing records.
     - [x] Generate `PATCH /bulk` using the configured patch schema.
-    - [ ] Generate `POST /bulk/upsert`.
+    - [x] Generate `POST /bulk/upsert`.
   - [x] Allow a DataS subclass to declare chunk size, dependencies, and enabled operations through typed `DataS.options(...)`; preserve inherited configuration and explicit constructor overrides.
   - [x] Validate chunk size as a positive integer when configuring or constructing a DataS service.
   - [x] Configure typed joins through DataS options and preserve entity compatibility, inheritance, and REST CRUD responses.

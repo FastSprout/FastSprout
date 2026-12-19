@@ -41,6 +41,9 @@ ROUTES = (
         "HTTP_201_CREATED",
         "/bulk",
     ),
+    CrudRoute(
+        "bulk_upsert", HTTPMethod.POST, False, "entity", suffix="/bulk/upsert"
+    ),
     CrudRoute("bulk_delete", HTTPMethod.DELETE, False, suffix="/bulk"),
     CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
 )

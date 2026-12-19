@@ -38,8 +38,10 @@ def bulk_action[
     read: CrudRead[Entity],
     key: object,
 ) -> CallableActionable[..., object] | None:
-    if operation == "bulk_create" and body is not None:
-        return bulk_create_action(service, body, read)
+    if operation in {"bulk_create", "bulk_upsert"} and body is not None:
+        return bulk_create_action(
+            service, body, read, upsert=operation == "bulk_upsert"
+        )
     if operation in {"bulk_update", "bulk_patch"} and body is not None:
         return bulk_update_action(
             service, body, read, key, patch=operation == "bulk_patch"
@@ -113,15 +115,21 @@ def bulk_create_action[
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     body: type[BaseModel],
     read: CrudRead[Entity],
+    *,
+    upsert: bool,
 ) -> CallableActionable[..., object]:
     async def invoke(
         body: list[BaseModel], datar: DataR = Depends()
     ) -> list[BaseModel]:
-        items = [convert_body(item, service.create_schema) for item in body]
-        created = await service.bulk_create(items, datar=datar).to_list()
+        if upsert:
+            entities = [convert_body(item, service.entity) for item in body]
+            created = await service.bulk_upsert(entities, datar=datar).to_list()
+        else:
+            items = [convert_body(item, service.create_schema) for item in body]
+            created = await service.bulk_create(items, datar=datar).to_list()
         return await serialize_bulk(read, created, service.entity, datar)
 
-    invoke.__name__ = "bulk_create"
+    invoke.__name__ = "bulk_upsert" if upsert else "bulk_create"
     publish_signature(
         invoke,
         bulk_signature(body, list.__class_getitem__(read.model)),
