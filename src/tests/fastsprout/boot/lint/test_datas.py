@@ -102,6 +102,39 @@ def test_datas_decorator_and_options_alias(package: Path) -> None:
     ]
 
 
+def test_invalid_class_chunk_sizes(package: Path) -> None:
+    # given
+    source = package / "datas_class_chunk_size.py"
+    source.write_text(
+        "from fastsprout.actions import DataS\n"
+        "class BookEntity: pass\n"
+        "class Direct(DataS[BookEntity]):\n"
+        "    chunk_size = 0\n"
+        "class Inherited(Direct):\n"
+        "    chunk_size: int = -1\n"
+        "class Missing(DataS[BookEntity]):\n"
+        "    chunk_size = None\n"
+        "class Positive(DataS[BookEntity]):\n"
+        "    chunk_size = 500\n"
+        "class Other:\n"
+        "    chunk_size = 0\n"
+        "def configure(size):\n"
+        "    class Dynamic(DataS[BookEntity]):\n"
+        "        chunk_size = size\n"
+        "DataS.options(chunk_size=frozenset())\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=invalid-datas-chunk-size"
+    )
+
+    # then
+    assert messages == [
+        ("invalid-datas-chunk-size", line) for line in (4, 6, 8, 16)
+    ]
+
+
 def test_invalid_static_operations(package: Path) -> None:
     # given
     source = package / "datas_operations.py"

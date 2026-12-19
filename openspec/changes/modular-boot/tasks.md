@@ -336,6 +336,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [ ] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
     - [x] Report statically known invalid chunk sizes in `DataS.options(...)` and DataS constructors through Pylint, including aliases and inherited services; enable the rule in generated projects.
     - [x] Apply the same chunk-size check to `@rest.datas(...)` and aliases of configured decorators.
+    - [x] Check chunk sizes declared on DataS service classes and inherited services, including invalid `None`.
     - [x] Report statically invalid DataS operation names and collection types in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
     - [x] Report statically invalid DataS dependency collections and missing Depends markers in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
   - [x] Ship the existing interface Pylint rules in the wheel and enable them in generated projects. Verify valid and invalid REST declarations through generated configuration and an installed wheel without requiring FastAPI for the plugin itself.

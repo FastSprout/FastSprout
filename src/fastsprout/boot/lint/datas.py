@@ -40,15 +40,21 @@ def datas_call(target: nodes.NodeNG) -> bool:
         return False
 
 
-def invalid_chunk_size(value: nodes.NodeNG) -> bool:
-    if isinstance(value, nodes.Const):
-        result = value.value
-        return result is not None and (
-            isinstance(result, bool)
-            or not isinstance(result, int)
-            or result < 1
+def invalid_chunk_size(value: nodes.NodeNG, *, allow_none: bool) -> bool:
+    inferred = safe_infer(value)
+    if isinstance(inferred, nodes.Const):
+        result = inferred.value
+        return (result is None and not allow_none) or (
+            result is not None
+            and (
+                isinstance(result, bool)
+                or not isinstance(result, int)
+                or result < 1
+            )
         )
-    return isinstance(value, nodes.List | nodes.Tuple | nodes.Dict | nodes.Set)
+    return isinstance(
+        inferred, nodes.List | nodes.Tuple | nodes.Dict | nodes.Set | FrozenSet
+    )
 
 
 def invalid_operations(value: nodes.NodeNG, *, allow_none: bool) -> bool:
@@ -110,6 +116,7 @@ def invalid_dependency(value: nodes.NodeNG) -> bool:
 
 
 CLASS_OPTION_VALIDATORS = {
+    "chunk_size": invalid_chunk_size,
     "operations": invalid_operations,
     "dependencies": invalid_dependencies,
 }
@@ -122,9 +129,9 @@ class DataSOptionsChecker(BaseChecker):
         super().__init__(linter)
         self.msgs: dict[str, MessageDefinitionTuple] = {
             "E9529": (
-                "DataS chunk_size must be a positive integer or None",
+                "DataS chunk_size must be positive; None is allowed only as an argument",
                 "invalid-datas-chunk-size",
-                "Use a positive integer for DataS chunk_size.",
+                "Use a positive integer, or None as a configuration argument.",
             ),
             "E9530": (
                 "DataS operations must be a set of known operation names",
@@ -142,8 +149,7 @@ class DataSOptionsChecker(BaseChecker):
         for keyword in node.keywords:
             if (
                 keyword.arg == "chunk_size"
-                and isinstance(value := safe_infer(keyword.value), nodes.NodeNG)
-                and invalid_chunk_size(value)
+                and invalid_chunk_size(keyword.value, allow_none=True)
                 and datas_call(node.func)
             ):
                 self.add_message("invalid-datas-chunk-size", node=keyword.value)
@@ -187,4 +193,6 @@ class DataSOptionsChecker(BaseChecker):
             and CLASS_OPTION_VALIDATORS[name](value, allow_none=False)
             and (datas_call(parent) or inherits_datas(parent))
         ):
-            self.add_message(f"invalid-datas-{name}", node=value)
+            self.add_message(
+                f"invalid-datas-{name.replace('_', '-')}", node=value
+            )

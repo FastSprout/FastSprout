@@ -109,6 +109,8 @@ def test_generated_project_checks_datas_chunk_size(
         "DataS.options(chunk_size=500)\n"
         "@rest.datas(BookEntity, chunk_size=-1)\n"
         "class BooksService: pass\n"
+        "class ConfiguredService(DataS[BookEntity]):\n"
+        "    chunk_size = 0\n"
     )
 
     # when
@@ -117,6 +119,7 @@ def test_generated_project_checks_datas_chunk_size(
     # then
     assert ":4:25: E9529:" in checked.stdout
     assert ":6:35: E9529:" in checked.stdout
+    assert ":9:17: E9529:" in checked.stdout
     assert ":5:" not in checked.stdout
 
 
