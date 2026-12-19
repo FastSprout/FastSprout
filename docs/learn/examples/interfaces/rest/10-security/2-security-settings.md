@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/10_security/02_security_settings.py -->
 
-Use the active module's settings inside a FastAPI security dependency.
+Use the active module's settings through a dependency of a FastAPI security provider.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

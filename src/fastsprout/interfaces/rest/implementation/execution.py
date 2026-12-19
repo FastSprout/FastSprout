@@ -18,7 +18,11 @@ from fastsprout.core.depends.invocation import (
     with_dependencies,
 )
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
-from fastsprout.core.depends.providers import group_provider, use_group_provider
+from fastsprout.core.depends.providers import (
+    group_provider,
+    is_hashable,
+    use_group_provider,
+)
 from fastsprout.core.depends.scope import async_invocation_scope
 from fastsprout.core.depends.stream.action import is_original_stream
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
@@ -34,6 +38,8 @@ __all__ = [
     "invoke_action",
     "prepare_route_parameter",
 ]
+
+type ProviderKey = Callable[..., object] | int
 
 
 async def invoke_stream(
@@ -135,6 +141,8 @@ def replace_dependency(
 def module_dependency_registered(
     dependency: Callable[..., object], owner: object
 ) -> bool:
+    if not is_hashable(dependency):
+        return False
     provider = group_provider(owner)
     if provider is None:
         return False
@@ -145,10 +153,63 @@ def module_dependency_registered(
     )
 
 
+def adapt_nested_dependency(
+    parameter: Parameter,
+    owner: object,
+    overridden: Container[Callable[..., object]],
+    visited: frozenset[ProviderKey],
+    cache: dict[ProviderKey, Callable[..., object]],
+) -> Parameter:
+    marker, annotation = dependency_marker(parameter, parameter.annotation)
+    if not isinstance(marker, FastSproutDepends) or not callable(
+        dependency := marker.dependency or annotation
+    ):
+        return parameter
+    adapted: Callable[..., object]
+    if module_dependency_registered(dependency, owner):
+        if dependency in overridden:
+            return parameter
+        adapted = module_dependency(marker, annotation, owner)
+    else:
+        adapted = adapt_request_provider(
+            dependency, owner, overridden, visited=visited, cache=cache
+        )
+        if adapted is dependency:
+            return parameter
+    return replace_dependency(
+        parameter, marker, Depends(adapted, use_cache=marker.use_cache)
+    )
+
+
 def adapt_request_provider(
     provider: Callable[..., object],
     owner: object,
     overridden: Container[Callable[..., object]] = (),
+    *,
+    visited: frozenset[ProviderKey] = frozenset(),
+    cache: dict[ProviderKey, Callable[..., object]] | None = None,
+) -> Callable[..., object]:
+    if cache is None:
+        cache = {}
+    key = provider if is_hashable(provider) else id(provider)
+    if key in cache:
+        return cache[key]
+    if key in visited:
+        return provider
+    visited = visited | {key}
+    adapted = adapt_provider_signature(
+        provider, owner, overridden, visited, cache
+    )
+    cache[key] = adapted
+    return adapted
+
+
+def adapt_provider_signature(
+    provider: Callable[..., object],
+    owner: object,
+    overridden: Container[Callable[..., object]],
+    visited: frozenset[ProviderKey],
+    cache: dict[ProviderKey, Callable[..., object]],
 ) -> Callable[..., object]:
     target = provider.__init__ if isclass(provider) else provider
     try:
@@ -162,25 +223,11 @@ def adapt_request_provider(
         parameter = parameter.replace(
             annotation=hints.get(parameter.name, parameter.annotation)
         )
-        marker, annotation = dependency_marker(parameter, parameter.annotation)
-        dependency = (
-            marker.dependency or annotation
-            if isinstance(marker, FastSproutDepends)
-            else None
+        adapted = adapt_nested_dependency(
+            parameter, owner, overridden, visited, cache
         )
-        if (
-            isinstance(marker, FastSproutDepends)
-            and callable(dependency)
-            and module_dependency_registered(dependency, owner)
-            and dependency not in overridden
-        ):
-            native = Depends(
-                module_dependency(marker, annotation, owner),
-                use_cache=marker.use_cache,
-            )
-            parameter = replace_dependency(parameter, marker, native)
-            changed = True
-        parameters.append(parameter)
+        changed |= adapted is not parameter
+        parameters.append(adapted)
     if not changed:
         return provider
     wrapped = update_wrapper(partial(provider), provider)

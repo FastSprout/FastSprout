@@ -27,11 +27,15 @@ class AccountSchema(BaseSchema):
     name: str
 
 
+def access_token(settings: CatalogSettings = Depends()) -> str:
+    return settings.token
+
+
 def authorize(
     credentials: Annotated[HTTPAuthorizationCredentials, Security(bearer)],
-    settings: CatalogSettings = Depends(),
+    token: str = Depends(access_token),
 ) -> AccountSchema:
-    if credentials.credentials != settings.token:
+    if credentials.credentials != token:
         raise HTTPException(403)
     return AccountSchema(name="account")
 

@@ -27,6 +27,7 @@ __all__ = [
     "group_provider",
     "has_group_provider",
     "has_provider_owner",
+    "is_hashable",
     "partial_target",
     "provider_group",
     "provider_injectors",
