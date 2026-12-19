@@ -26,6 +26,7 @@ __all__ = [
     "Rest",
     "Security",
     "Serveable",
+    "ServerSentEventSchema",
     "StreamingResponseSchema",
     "UploadFile",
     "ValidedUploadFile",
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
     from .schemas import (
         PlainTextResponseSchema,
         ResponseSchema,
+        ServerSentEventSchema,
         StreamingResponseSchema,
         UploadFile,
         ValidedUploadFile,
@@ -86,6 +88,7 @@ else:
             (
                 "PlainTextResponseSchema",
                 "ResponseSchema",
+                "ServerSentEventSchema",
                 "StreamingResponseSchema",
                 "UploadFile",
                 "ValidedUploadFile",

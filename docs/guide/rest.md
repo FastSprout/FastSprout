@@ -337,6 +337,7 @@ called directly. Their module ownership and group functions without `self` are
 not yet supported.
 For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
 from `fastsprout.interfaces.rest`.
+Yield `ServerSentEventSchema` to include an event name, ID, or retry interval.
 See the [SSE example](../learn/examples/interfaces/rest/7-streaming/2-server-sent-events.md).
 For raw chunks, return a `StreamingResponseSchema` from
 `fastsprout.interfaces.rest`, as shown in the

@@ -15,6 +15,10 @@ Send typed events over a server-sent event stream.
 ## Result
 
 ```text
+event: price
 data: {"amount":12}
+id: 12
+event: price
 data: {"amount":24}
+id: 24
 ```

@@ -5,7 +5,12 @@ from typing import AsyncIterator
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import EventSourceResponse, Rest, rest
+from fastsprout.interfaces.rest import (
+    EventSourceResponse,
+    Rest,
+    ServerSentEventSchema,
+    rest,
+)
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -15,9 +20,11 @@ class PriceSchema(BaseSchema):
 
 
 @rest.get(response_class=EventSourceResponse)
-async def prices() -> AsyncIterator[PriceSchema]:
+async def prices() -> AsyncIterator[ServerSentEventSchema]:
     for amount in (12, 24):
-        yield PriceSchema(amount=amount)
+        yield ServerSentEventSchema(
+            data=PriceSchema(amount=amount), event="price", id=str(amount)
+        )
 
 
 async def main() -> None:
