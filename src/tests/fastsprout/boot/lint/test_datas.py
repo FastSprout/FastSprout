@@ -100,3 +100,50 @@ def test_datas_decorator_and_options_alias(package: Path) -> None:
     assert messages == [
         ("invalid-datas-chunk-size", line) for line in (6, 7, 9)
     ]
+
+
+def test_invalid_static_operations(package: Path) -> None:
+    # given
+    source = package / "datas_operations.py"
+    source.write_text(
+        "from fastsprout.actions import DataS as D\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class BookEntity: pass\n"
+        "class Custom(D): pass\n"
+        "bad = {'get', 'unknown'}\n"
+        "D.options(operations=bad)\n"
+        "D.options(operations=frozenset({'delete', 'unknown'}))\n"
+        "D(BookEntity, operations=['get'])\n"
+        "Custom.options(operations={1})\n"
+        "@rest.datas(BookEntity, operations={'unknown'})\n"
+        "class InvalidService: pass\n"
+        "class BadService(D[BookEntity]):\n"
+        "    operations = {'bad'}\n"
+        "class BadTypedService(D[BookEntity]):\n"
+        "    operations: frozenset[str] = None\n"
+        "class Other:\n"
+        "    operations = {'bad'}\n"
+        "D.options(operations=None)\n"
+        "D.options(operations=set())\n"
+        "D.options(operations=frozenset({'get', 'bulk_patch'}))\n"
+        "def configure(dynamic):\n"
+        "    D.options(operations=dynamic)\n"
+        "    D.options(operations={dynamic, 'get'})\n"
+        "    D.options(operations={dynamic, 'unknown'})\n"
+        "D.options(operations='get')\n"
+        "D.options(operations={'get': True})\n"
+        "D.options(operations=('get',))\n"
+        "class GoodService(D[BookEntity]):\n"
+        "    operations: frozenset[str] = frozenset({'get'})\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=invalid-datas-operations"
+    )
+
+    # then
+    assert messages == [
+        ("invalid-datas-operations", line)
+        for line in (6, 7, 8, 9, 10, 13, 15, 24, 25, 26, 27)
+    ]

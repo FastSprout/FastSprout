@@ -201,6 +201,7 @@ enable = [
     "rest-datas-declaration",
     "reserved-bulk-route",
     "invalid-datas-chunk-size",
+    "invalid-datas-operations",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",
