@@ -237,6 +237,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Use FastSprout response and exception types in the REST guide.
   - [x] Export the native SSE response from REST and demonstrate a typed event stream without importing FastAPI.
   - [x] Expose SSE event metadata through a typed FastSprout schema.
+  - [x] Keep the SSE data field's JSON Schema consistent with native FastAPI while avoiding `Any` in the public annotation.
   - [x] Provide a typed streaming response for raw chunks without importing FastAPI.
   - [x] Record the public streaming types in the module execution specification.
   - [x] Recheck streaming changes: the full non-integration suite passed 4,672 tests with 100% statement coverage; 47 tests were skipped and the slotted-group case remains an expected failure. The installed wheel ran all 27 REST examples on Python 3.12–3.14; the streaming examples also ran against the minimum and current supported FastAPI versions. The strict documentation build passed.

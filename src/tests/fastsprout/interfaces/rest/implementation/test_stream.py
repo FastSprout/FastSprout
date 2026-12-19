@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 import pytest
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
+from fastapi.sse import ServerSentEvent
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
@@ -254,6 +255,8 @@ async def test_native_sse_and_raw_stream_responses() -> None:
 
 @pytest.mark.asyncio
 async def test_native_sse_preserves_event_metadata() -> None:
+    native = ServerSentEvent.model_json_schema()["properties"]
+
     @rest.get(response_class=EventSourceResponse)
     async def exposed_events() -> AsyncIterator[ServerSentEventSchema]:
         yield ServerSentEventSchema(
@@ -271,6 +274,7 @@ async def test_native_sse_preserves_event_metadata() -> None:
         response = await client.get("/api/public/v0/events")
 
     assert response.status_code == 200
+    assert ServerSentEventSchema.model_json_schema()["properties"] == native
     assert response.headers["content-type"].startswith("text/event-stream")
     assert (
         response.text == "event: update\ndata: hello\nid: 42\nretry: 1000\n\n"

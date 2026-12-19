@@ -37,7 +37,7 @@ class StreamingResponseSchema(StreamingResponse, Schema):
 class ServerSentEventSchema(ServerSentEvent, Schema):
     """An SSE event usable as an action result."""
 
-    data: object | None = None
+    data: object = None
 
 
 class UploadFile(StarletteUploadFile, Schema):
