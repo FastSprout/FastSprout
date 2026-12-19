@@ -32,6 +32,7 @@ __all__ = [
     "core_override_active",
     "prepare_core_security",
     "resolve_core_override",
+    "tag_core",
 ]
 
 type Provider = Callable[..., object]
@@ -48,6 +49,8 @@ class CoreSecurityDependency:
     initial: Provider
     initial_safe: bool
     root: bool = False
+    deferred: bool = False
+    exposed: bool = False
 
 
 class CoreProvider(partial[object]):
@@ -191,7 +194,9 @@ def prepare_core_security(
     ):
         return parameter
     target = effective_provider(marker, annotation, owner)
-    if not native_security(provider) and not native_security(target):
+    if not native_security(provider) and not native_security(
+        target, resolve=partial(effective_provider, owner=owner)
+    ):
         return parameter
     wrapped = core_security_root(
         provider, target, marker, annotation, owner, cache, core_cache
@@ -229,6 +234,10 @@ def core_security_root(
 
 def core_override_active(tag: CoreSecurityDependency) -> bool:
     target = effective_provider(tag.marker, tag.annotation, tag.owner)
+    if tag.deferred:
+        return native_security(
+            target, resolve=partial(effective_provider, owner=tag.owner)
+        )
     if target is tag.initial:
         return False
     return tag.root or not tag.initial_safe or not core_safe(target, tag.owner)

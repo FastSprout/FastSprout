@@ -354,10 +354,10 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     FastAPI composes the lifespan contexts. Verified startup and shutdown without ASGI state, restart cleanup, and included router state on FastAPI 0.141.1 and 0.168.0.
   - [x] Verify API-key security against native FastAPI for header, cookie, and query keys with and without `auto_error`, including missing keys and OpenAPI security schemes.
   - [x] Verify HTTP Basic security against native FastAPI with and without `auto_error`, including missing, malformed, and valid credentials and OpenAPI security schemes.
-  - [ ] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
+  - [x] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
     - [x] Resolve security present at registration, including module settings, native request inputs, OAuth scopes, WebSockets, and streaming resource cleanup.
     - [x] Preserve Core and native override boundaries and Core caching, including `use_cache=False` before a cached dependency.
-    - [ ] Detect security introduced by a Core override after registration when the original provider has no native security.
+    - [x] Detect security introduced by a Core override after registration when the original provider has no native security. Verify nested overrides, request and WebSocket actions, Core and native override isolation, caching, and stream cleanup; startup overrides also appear in OpenAPI. As in FastAPI, overrides added after registration do not change OpenAPI.
   - [ ] Resolve arbitrary module-owned Core dependencies nested inside a native FastAPI security provider while preserving native overrides and OpenAPI security metadata.
     - [x] Resolve direct module settings dependencies when a Core provider accepts `Request` or a path parameter, preserving native overrides and other native dependencies.
     - [x] Resolve direct module settings dependencies in a native `Security` provider while preserving security scopes, OpenAPI, and native overrides.

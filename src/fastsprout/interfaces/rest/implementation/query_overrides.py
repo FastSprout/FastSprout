@@ -9,7 +9,7 @@ from typing import Annotated, Never, cast, get_args, get_origin
 
 from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
-from fastapi.dependencies.utils import get_typed_signature
+from fastapi.dependencies.utils import get_dependant, get_typed_signature
 from fastapi.exceptions import (
     RequestValidationError,
     WebSocketRequestValidationError,
@@ -30,6 +30,7 @@ from .core_security import (
     core_override_active,
     resolve_core_override,
 )
+from .deferred_core import DEFERRED_CORE_ATTRIBUTE, DeferredCore
 from .execution import adapt_request_provider
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
@@ -77,6 +78,24 @@ def project(parameter: Parameter) -> Parameter:
     return result
 
 
+def native_target(
+    original: Dependency,
+    target: object,
+    overrides: dict[Dependency, Dependency],
+) -> object:
+    adapted = getattr(original, "__fastsprout_request_provider__", None)
+    if isinstance(adapted, tuple) and len(adapted) == 2:
+        source, owner = adapted
+        if callable(source):
+            replacement = overrides.get(source)
+            return adapt_request_provider(
+                replacement if replacement is not None else source,
+                owner,
+                overrides,
+            )
+    return target
+
+
 class QueryOverrides:
     def __init__(
         self,
@@ -105,26 +124,21 @@ class QueryOverrides:
         )
         core = getattr(original, CORE_SECURITY_ATTRIBUTE, None)
         target: object
+        if (
+            isinstance(core, CoreSecurityDependency)
+            and core.deferred
+            and not core_override_active(core)
+        ):
+            if core.exposed and isinstance(original, partial):
+                return self.get(original.func, original.func)
+            return original
         if isinstance(core, CoreSecurityDependency):
             target = resolve_core_override(core, overrides)
         else:
             target = overrides.get(original)
             if target is None:
                 target = default
-        adapted = getattr(original, "__fastsprout_request_provider__", None)
-        if (
-            not isinstance(core, CoreSecurityDependency)
-            and isinstance(adapted, tuple)
-            and len(adapted) == 2
-        ):
-            source, owner = adapted
-            if callable(source):
-                replacement = overrides.get(source)
-                target = adapt_request_provider(
-                    replacement if replacement is not None else source,
-                    owner,
-                    overrides,
-                )
+            target = native_target(original, target, overrides)
         function = cast(Dependency, target)
         signature = get_typed_signature(function)
         projected = Signature(
@@ -150,6 +164,10 @@ def scoped_core_overrides(
     router: APIRouter, handler: Callable[..., object]
 ) -> Iterator[None]:
     tracked = list(core_roots(handler))
+    additions = getattr(handler, DEFERRED_CORE_ATTRIBUTE, ())
+    tracked.extend(
+        item.tag for item in additions if isinstance(item, DeferredCore)
+    )
     if not tracked:
         yield
         return
@@ -163,6 +181,17 @@ def scoped_core_overrides(
         yield
         route = router.routes[-1]
         if isinstance(route, APIRoute | APIWebSocketRoute):
+            for item in additions:
+                if isinstance(item, DeferredCore):
+                    route.dependant.dependencies.append(
+                        get_dependant(
+                            path=route.path_format,
+                            call=item.provider,
+                            name=item.hidden,
+                            use_cache=item.tag.marker.use_cache,
+                            scope="request",
+                        )
+                    )
             collect_core_dependencies(route.dependant, scoped.core)
     finally:
         router.dependency_overrides_provider = original

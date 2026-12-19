@@ -121,6 +121,9 @@ def inspect_provider(
 def native_security(
     provider: Callable[..., object],
     visited: frozenset[ProviderKey] = frozenset(),
+    *,
+    resolve: Callable[[FastSproutDepends, object], Callable[..., object]]
+    | None = None,
 ) -> bool:
     if isinstance(provider, SecurityBase):
         return True
@@ -134,13 +137,18 @@ def native_security(
             parameter,
             hints.get(parameter.name, parameter.annotation),
             visited,
+            resolve,
         )
         for parameter in native.parameters.values()
     )
 
 
 def native_security_parameter(
-    parameter: Parameter, annotation: object, visited: frozenset[ProviderKey]
+    parameter: Parameter,
+    annotation: object,
+    visited: frozenset[ProviderKey],
+    resolve: Callable[[FastSproutDepends, object], Callable[..., object]]
+    | None,
 ) -> bool:
     marker, annotation = dependency_marker(parameter, annotation)
     if isinstance(marker, Security):
@@ -148,7 +156,11 @@ def native_security_parameter(
     if not isinstance(marker, Depends):
         return False
     child = marker.dependency or annotation
-    return callable(child) and native_security(child, visited)
+    if not callable(child):
+        return False
+    if resolve is not None and isinstance(marker, FastSproutDepends):
+        child = resolve(marker, annotation)
+    return native_security(child, visited, resolve=resolve)
 
 
 def effective_provider(

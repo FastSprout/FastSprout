@@ -1,6 +1,6 @@
 """Security provider edge cases and native schema dependencies."""
 
-from inspect import Parameter, signature
+from inspect import Parameter, Signature, signature
 from typing import Annotated
 
 import pytest
@@ -8,9 +8,12 @@ from fastapi import Depends as NativeDepends
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 import fastsprout.interfaces.rest.implementation.core_security as core_security
+import fastsprout.interfaces.rest.implementation.deferred_core as deferred_core
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema, FastSproutError
+from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.core.depends.marker import FastSproutDepends
+from fastsprout.interfaces.common import Operation
+from fastsprout.interfaces.common.implementation.contract import ActionContract
 from fastsprout.interfaces.rest import Rest, Security, rest
 from fastsprout.interfaces.rest.implementation.providers import (
     core_safe,
@@ -113,3 +116,53 @@ def test_circular_provider_is_rejected() -> None:
         ]
     )
     assert not core_safe(recursive_core, None)
+
+
+def test_unresolved_and_colliding_dependency_names() -> None:
+    def original() -> OutputSchema:
+        return OutputSchema(value=1)
+
+    invalid = Parameter(
+        "value",
+        Parameter.KEYWORD_ONLY,
+        annotation=42,
+        default=FastSproutDepends(),
+    )
+    assert deferred_core.configured_parameter(invalid, 42, None) is None
+    native = Parameter("value", Parameter.KEYWORD_ONLY, annotation=OutputSchema)
+    contract = ActionContract(
+        "profile", None, Signature([native]), (), Operation.QUERY, None
+    )
+    dependency = Parameter(
+        "value", Parameter.KEYWORD_ONLY, default=FastSproutDepends(original)
+    )
+    tag = deferred_core.configured_parameter(dependency, OutputSchema, None)
+    assert tag is not None
+    assert deferred_core.expose_existing(contract, "value", tag) is None
+    names = {"__fastsprout_dependency_0"}
+    assert deferred_core.hidden_name(0, names) == "__fastsprout_dependency_0_"
+
+    def unknown_provider() -> None: ...
+
+    vars(unknown_provider)["__signature__"] = Signature([invalid])
+    assert not native_security(unknown_provider)
+
+
+def test_callable_action_retains_dependency_annotations() -> None:
+    def original() -> OutputSchema:
+        return OutputSchema(value=1)
+
+    class CallableAction:
+        def __call__(
+            self, value: Annotated[OutputSchema, Depends(original)]
+        ) -> OutputSchema:
+            return value
+
+    contract = ActionContract(
+        "profile", None, Signature(), (), Operation.QUERY, None
+    )
+    _, additions = deferred_core.deferred_parameters(
+        CallableAction(), contract, None
+    )
+    assert len(additions) == 1
+    assert additions[0].name == "value"

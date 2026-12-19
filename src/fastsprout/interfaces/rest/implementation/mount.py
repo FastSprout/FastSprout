@@ -36,13 +36,14 @@ from .configuration import (
     route_signature,
     success_status,
 )
+from .deferred_core import deferred_endpoint
 from .execution import crud_endpoint
 from .handler_docs import handler_errors
 from .path_validation import native_registration, prepare_route
 from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
-from .routes import RouteSpec, endpoint, route_for
+from .routes import RouteSpec, route_for
 from .stream import response_endpoint, stream_endpoint, stream_resources
 from .versioned import VersionedFastAPI, VersionedRouter
 
@@ -179,7 +180,7 @@ def versioned_app(
     for action, route in sorted(
         routes, key=lambda entry: entry[1].path_priority
     ):
-        call = endpoint(action.action, route.contract)
+        call = deferred_endpoint(action.action, route.contract)
         with scoped_core_overrides(app.router, call):
             if route.method is None:
                 key = ("WEBSOCKET", route.pattern)
