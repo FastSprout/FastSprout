@@ -8,7 +8,6 @@ from types import FunctionType
 from typing import Annotated
 
 from fastapi.params import Depends, Security
-from fastapi.security.base import SecurityBase
 
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.depends.providers import is_hashable
@@ -59,7 +58,7 @@ def wrap_provider(
     owner: object,
     adapted: Callable[..., object],
 ) -> Callable[..., object]:
-    if owner is None or isinstance(provider, SecurityBase):
+    if owner is None:
         return adapted
     wrapped = update_wrapper(ProviderWrapper(provider, owner), provider)
     if adapted is not provider:

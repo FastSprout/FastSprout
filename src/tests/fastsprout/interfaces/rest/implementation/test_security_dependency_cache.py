@@ -6,7 +6,12 @@ from typing import Annotated
 
 import pytest
 from fastapi import Depends as NativeDepends
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.security import (
+    HTTPBasic,
+    HTTPBasicCredentials,
+    OAuth2PasswordBearer,
+    SecurityScopes,
+)
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
@@ -27,6 +32,7 @@ class ProfileSchema(BaseSchema):
 
 
 basic = HTTPBasic()
+oauth = OAuth2PasswordBearer(tokenUrl="token", scopes={"read": "Read"})
 calls: list[str] = []
 
 
@@ -56,6 +62,12 @@ async def configured_guarded(
     prefix: str = NativeDepends(configured_label),
 ) -> str:
     return f"{prefix}/{credentials.username}"
+
+
+async def oauth_guarded(
+    token: Annotated[str, Security(oauth, scopes=["read"])],
+) -> str:
+    return token
 
 
 @rest.get("/profile")
@@ -88,6 +100,13 @@ async def configured_profile(
     direct: str = NativeDepends(configured_label),
 ) -> ProfileSchema:
     return ProfileSchema(username=f"{value}/{direct}")
+
+
+@rest.get("/oauth")
+async def oauth_profile(
+    value: Annotated[str, Security(oauth_guarded)],
+) -> ProfileSchema:
+    return ProfileSchema(username=value)
 
 
 class CatalogFacade(Facade): ...
@@ -182,6 +201,43 @@ async def test_native_security_override_uses_module_settings() -> None:
     # then
     assert denied.status_code == 401
     assert response.json() == {"username": "module/Ada/original"}
+
+
+@pytest.mark.asyncio
+async def test_security_scheme_overrides_use_module_settings() -> None:
+    # given
+    async def override_basic(
+        settings: CatalogSettings = Depends(),
+    ) -> HTTPBasicCredentials:
+        return HTTPBasicCredentials(username=settings.label, password="")
+
+    async def override_oauth(
+        scopes: SecurityScopes, settings: CatalogSettings = Depends()
+    ) -> str:
+        return f"{settings.label}/{'/'.join(scopes.scopes)}"
+
+    api = Rest()
+    api.include(Module(CatalogFacade, CatalogSettings(label="module")))
+    app = api.asgi(Boot(api))
+
+    # when
+    async with TestRest(app) as client:
+        basic_denied = await client.get("/api/catalog/v0/profile")
+        oauth_denied = await client.get("/api/catalog/v0/oauth")
+        app.dependency_overrides[basic] = override_basic
+        app.dependency_overrides[oauth] = override_oauth
+        basic_response = await client.get("/api/catalog/v0/profile")
+        oauth_response = await client.get("/api/catalog/v0/oauth")
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+
+    # then
+    assert basic_denied.status_code == oauth_denied.status_code == 401
+    assert basic_response.json() == {"username": "original/module/original"}
+    assert oauth_response.json() == {"username": "module/read"}
+    assert schema["paths"]["/profile"]["get"]["security"] == [{"HTTPBasic": []}]
+    assert schema["paths"]["/oauth"]["get"]["security"] == [
+        {"OAuth2PasswordBearer": ["read"]}
+    ]
 
 
 @pytest.mark.asyncio
