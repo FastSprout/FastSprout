@@ -8,11 +8,13 @@ from pylint.checkers.utils import decorated_with_property
 from fastsprout.interfaces.rest.rules import REST_MODES
 
 __all__ = [
+    "CRUD_BASE",
     "RANK",
     "ROUTER_PATHS",
     "decorator_path",
     "inferred_bases",
     "inherited_bases",
+    "inherits_datas",
     "interface_name",
     "missing_action_return",
     "needs_action",
@@ -21,6 +23,7 @@ __all__ = [
 ]
 
 ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")
+CRUD_BASE = "fastsprout.actions.service.datas.implementation.service.DataS"
 RANK = {name: index for index, name in enumerate(ORDER)}
 NAMESPACE = ("fastsprout", "interfaces")
 ROUTER_PATHS = {
@@ -41,6 +44,18 @@ def inferred_bases(node: nodes.ClassDef) -> set[nodes.ClassDef]:
             nodes.ClassDef,
         )
     }
+
+
+def inherits_datas(node: nodes.ClassDef) -> bool:
+    pending = inferred_bases(node)
+    seen: set[nodes.ClassDef] = set()
+    while pending:
+        base = pending.pop()
+        if base.qname() == CRUD_BASE:
+            return True
+        seen.add(base)
+        pending.update(inferred_bases(base) - seen)
+    return False
 
 
 def import_from_path(

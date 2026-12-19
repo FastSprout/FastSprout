@@ -30,6 +30,24 @@ def test_rest_datas_accepts_an_unrelated_base(package: Path) -> None:
     assert diagnostics == []
 
 
+def test_rest_datas_cannot_be_declared_twice(package: Path) -> None:
+    # given
+    path = package / "duplicate_datas.py"
+    path.write_text(
+        "from fastsprout.interfaces.rest import rest as api\n"
+        "alias = api.datas\n"
+        "@api.datas(BookEntity, chunk_size=4)\n"
+        "@alias(BookEntity, chunk_size=8)\n"
+        "class BooksService: pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=rest-datas-declaration")
+
+    # then
+    assert diagnostics == [("rest-datas-declaration", 5)]
+
+
 def test_unresolved_decorators_and_conflicting_bases_do_not_crash(
     package: Path,
 ) -> None:

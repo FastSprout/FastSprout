@@ -58,6 +58,9 @@ def test_datas_declaration_check(
         "class BooksService: pass\n"
         "@rest.datas\n"
         "class InvalidService: pass\n"
+        "@rest.datas(BookEntity, chunk_size=4)\n"
+        "@rest.datas(BookEntity, chunk_size=8)\n"
+        "class DuplicateService: pass\n"
     )
 
     # when
@@ -66,4 +69,6 @@ def test_datas_declaration_check(
     # then
     assert checked.returncode == 16, checked.stdout + checked.stderr
     assert ":5:0: C9526:" in checked.stdout
+    assert ":8:0: C9526:" in checked.stdout
+    assert "'DuplicateService' once in the REST decorator" in checked.stdout
     assert "BooksService" not in checked.stdout

@@ -13,11 +13,12 @@ from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
 
 from .interface_decorators import (
+    CRUD_BASE,
     RANK,
     ROUTER_PATHS,
     decorator_path,
-    inferred_bases,
     inherited_bases,
+    inherits_datas,
     interface_name,
     missing_action_return,
     needs_action,
@@ -28,7 +29,6 @@ from .interface_decorators import (
 __all__ = ["InterfaceOrderChecker", "register"]
 
 SERVICE_BASE = "fastsprout.actions.service.simple_service.Service"
-CRUD_BASE = "fastsprout.actions.service.datas.implementation.service.DataS"
 ACTION_BASE = "fastsprout.actions.action.class_action.Action"
 FACADE_BASE = "fastsprout.modular.implementation.facade.Facade"
 DATAS_ATTRIBUTES = {
@@ -47,18 +47,6 @@ ROUTER_METHODS = REST_MODES | {
     "route",
     "websocket_route",
 }
-
-
-def inherits_datas(node: nodes.ClassDef) -> bool:
-    pending = inferred_bases(node)
-    seen: set[nodes.ClassDef] = set()
-    while pending:
-        base = pending.pop()
-        if base.qname() == CRUD_BASE:
-            return True
-        seen.add(base)
-        pending.update(inferred_bases(base) - seen)
-    return False
 
 
 def is_native_router(node: nodes.NodeNG) -> bool:
@@ -85,9 +73,9 @@ class InterfaceOrderChecker(BaseChecker):
                 "Do not construct or register native routers inside a FastSprout service. Custom APIRouter instances belong at the application level.",
             ),
             "C9526": (
-                "Declare the entity and DataS settings for %r in the REST decorator",
+                "Declare the entity and DataS settings for %r once in the REST decorator",
                 "rest-datas-declaration",
-                "Use @rest.datas(Entity, ...) on a class without a DataS base or class-level DataS settings.",
+                "Use one @rest.datas(Entity, ...) on a class without a DataS base or class-level DataS settings.",
             ),
             "E9515": (
                 "Decorate public method %r with @action or an interface decorator",
@@ -174,12 +162,14 @@ class InterfaceOrderChecker(BaseChecker):
     def check_datas_declaration(self, node: nodes.ClassDef) -> None:
         if node.decorators is None:
             return
+        seen = False
         for decorator in node.decorators.nodes:
             path, reexport = decorator_path(decorator)
             if interface_name(path, reexport) != "rest" or path[-1] != "datas":
                 continue
             if (
-                not isinstance(decorator, nodes.Call)
+                seen
+                or not isinstance(decorator, nodes.Call)
                 or len(decorator.args) != 1
                 or isinstance(decorator.args[0], nodes.Starred)
                 or any(option.arg == "entity" for option in decorator.keywords)
@@ -189,6 +179,7 @@ class InterfaceOrderChecker(BaseChecker):
                 self.add_message(
                     "rest-datas-declaration", node=node, args=(node.name,)
                 )
+            seen = True
 
     def check_methods(self, node: nodes.ClassDef) -> None:
         for method in node.mymethods():
