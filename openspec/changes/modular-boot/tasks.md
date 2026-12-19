@@ -232,6 +232,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Accept the schema's existing input alias as well as the kebab-case name; document the kebab-case name in OpenAPI. Preserve the schema's existing input names for before validators.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
   - **`feat/rest` review goal.** Before review, verify REST and Common on all supported Python versions, run the non-integration CI checks with the required coverage, exercise installed-wheel examples, and verify Gunicorn startup and shutdown. Resolve known lifecycle failures before claiming the branch is ready.
+  - [x] Recheck the non-integration suite after the ownership lint changes: 4,661 passed with 100% coverage on the unchanged production code. The run had two expected failures; a subsequent test change resolved the runtime-extra case and confirmed the remaining slotted-group expected failure. The built wheel reports indirect ownership ambiguity outside the checkout.
   - [x] Cover an untyped DataS update rejection in process and a supplied constructor parameter with a conditional unavailable type. Combined coverage from the full non-integration run and the changed lint/test cases is 100%.
   - Broader FastAPI parity and remote GitLab artifact verification remain follow-ups. Keep verification runs off `development`, `main` and release tags.
 
