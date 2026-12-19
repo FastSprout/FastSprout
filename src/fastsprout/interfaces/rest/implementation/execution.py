@@ -138,6 +138,16 @@ def replace_dependency(
     )
 
 
+def provider_target(provider: Callable[..., object]) -> object:
+    while isinstance(provider, partial):
+        provider = provider.func
+    if isclass(provider):
+        return provider.__init__
+    if isinstance(provider, FunctionType) or ismethod(provider):
+        return provider
+    return type(provider).__call__
+
+
 def module_dependency_registered(
     dependency: Callable[..., object], owner: object
 ) -> bool:
@@ -211,7 +221,7 @@ def adapt_provider_signature(
     visited: frozenset[ProviderKey],
     cache: dict[ProviderKey, Callable[..., object]],
 ) -> Callable[..., object]:
-    target = provider.__init__ if isclass(provider) else provider
+    target = provider_target(provider)
     try:
         native_signature = signature(provider)
         hints = get_type_hints(target, include_extras=True)
@@ -247,7 +257,7 @@ def native_request_dependency(
     provider = marker.dependency or annotation
     if not callable(provider):
         return parameter
-    target = provider.__init__ if isclass(provider) else provider
+    target = provider_target(provider)
     try:
         hints = get_type_hints(target)
         path_input = any(

@@ -1,3 +1,4 @@
+from functools import partial
 from typing import Annotated
 
 import pytest
@@ -5,7 +6,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, dataclass
-from fastsprout.interfaces.rest import Rest, Security, rest
+from fastsprout.interfaces.rest import Request, Rest, Security, rest
 from fastsprout.interfaces.rest.implementation.execution import (
     adapt_request_provider,
 )
@@ -41,6 +42,49 @@ class BoundPolicy:
 
 
 bound_policy = BoundPolicy()
+
+
+class CallablePolicy:
+    async def __call__(self, settings: CatalogSettings = Depends()) -> str:
+        return settings.label
+
+
+callable_policy = CallablePolicy()
+partial_policy = partial(callable_policy)
+
+
+class RequestPolicy:
+    def __call__(
+        self, request: Request, settings: CatalogSettings = Depends()
+    ) -> ProfileSchema:
+        return ProfileSchema(username=f"{settings.label}/{request.method}")
+
+
+request_policy = RequestPolicy()
+
+
+@rest.get("/request-policy")
+async def request_profile(
+    value: ProfileSchema = Depends(request_policy),
+) -> ProfileSchema:
+    return value
+
+
+async def callable_guarded(
+    credentials: Annotated[HTTPBasicCredentials, Security(basic)],
+    prefix: str = Depends(callable_policy),
+    partial_prefix: str = Depends(partial_policy),
+) -> ProfileSchema:
+    return ProfileSchema(
+        username=f"{prefix}/{partial_prefix}/{credentials.username}"
+    )
+
+
+@rest.get("/callable")
+async def callable_profile(
+    value: Annotated[ProfileSchema, Security(callable_guarded)],
+) -> ProfileSchema:
+    return value
 
 
 async def bound_guarded(
@@ -144,6 +188,51 @@ def test_recursive_dependency_is_not_expanded_forever() -> None:
 
     # then
     assert result is recursive
+
+
+def test_unresolved_provider_annotation_is_left_to_fastapi() -> None:
+    # given
+    def provider() -> str:
+        return "value"
+
+    provider.__annotations__["return"] = "MissingType"
+
+    # when
+    result = adapt_request_provider(provider, None)
+
+    # then
+    assert result is provider
+
+
+@pytest.mark.asyncio
+async def test_callable_dependency_uses_module_settings() -> None:
+    # given
+    api = Rest()
+    api.include(Module(CatalogFacade, CatalogSettings(label="module")))
+    app = api.asgi(Boot(api))
+
+    def replacement(settings: CatalogSettings = Depends()) -> str:
+        return f"override/{settings.label}"
+
+    # when
+    async with TestRest(app) as client:
+        path = "/api/catalog/v0/callable"
+        first = await client.get(path, auth=("Ada", "secret"))
+        request = await client.get("/api/catalog/v0/request-policy")
+        app.dependency_overrides[callable_policy] = replacement
+        second = await client.get(path, auth=("Ada", "secret"))
+        app.dependency_overrides[partial_policy] = replacement
+        third = await client.get(path, auth=("Ada", "secret"))
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+
+    # then
+    assert first.json() == {"username": "module/module/Ada"}
+    assert request.json() == {"username": "module/GET"}
+    assert second.json() == {"username": "override/module/module/Ada"}
+    assert third.json() == {"username": "override/module/override/module/Ada"}
+    assert schema["paths"]["/callable"]["get"]["security"] == [
+        {"HTTPBasic": []}
+    ]
 
 
 def test_unhashable_provider_is_left_to_fastapi() -> None:
