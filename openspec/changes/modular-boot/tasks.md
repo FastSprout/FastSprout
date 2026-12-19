@@ -241,6 +241,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Keep REST actions available when optional source inspection encounters a tokenization error in a changed source file.
   - [x] Verify file-backed action source when its filename differs from the module origin; changed source does not supply statuses for the running action.
   - [x] Apply the same source verification to subclasses of Python's source-file loader.
+  - [x] Verify file-backed actions loaded through Python's `SourceLoader` interface, including custom implementations.
   - [x] Cover an untyped DataS update rejection in process and a supplied constructor parameter with a conditional unavailable type. Combined coverage from the full non-integration run and the changed lint/test cases is 100%.
   - Broader FastAPI parity and remote GitLab artifact verification remain follow-ups. Keep verification runs off `development`, `main` and release tags.
 

@@ -6,7 +6,8 @@ import marshal
 import tokenize
 from functools import lru_cache
 from hashlib import sha256
-from importlib.machinery import SourceFileLoader, SourcelessFileLoader
+from importlib.abc import SourceLoader
+from importlib.machinery import SourcelessFileLoader
 from inspect import getblock
 from os.path import isfile
 from pathlib import Path
@@ -134,7 +135,7 @@ def function_source(function: FunctionType) -> str | None:
     filename = function.__code__.co_filename
     origin = getattr(spec, "origin", None)
     try:
-        if (isinstance(loader, SourceFileLoader) and origin == filename) or (
+        if (isinstance(loader, SourceLoader) and origin == filename) or (
             origin != filename and isfile(filename)
         ):
             return loaded_source(function, filename)

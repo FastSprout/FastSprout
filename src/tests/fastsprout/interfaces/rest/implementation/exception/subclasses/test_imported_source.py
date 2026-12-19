@@ -3,6 +3,8 @@
 import inspect
 import linecache
 import sys
+from collections.abc import Callable
+from importlib.abc import SourceLoader
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -24,8 +26,25 @@ class CustomSourceLoader(SourceFileLoader):
     pass
 
 
+class AbstractSourceLoader(SourceLoader):
+    def __init__(self, name: str, path: str) -> None:
+        self.name = name
+        self.path = path
+
+    def get_filename(self, fullname: str) -> str:
+        return self.path
+
+    def get_data(self, path: str) -> bytes:
+        return Path(path).read_bytes()
+
+
+@pytest.mark.parametrize(
+    "loader_type", [CustomSourceLoader, AbstractSourceLoader]
+)
 def test_custom_source_loader_does_not_use_modified_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    loader_type: Callable[[str, str], SourceLoader],
 ) -> None:
     # given
     path = tmp_path / "custom_action.py"
@@ -34,7 +53,7 @@ def test_custom_source_loader_does_not_use_modified_source(
         "def action():\n    raise HTTPException(404)\n"
     )
     path.write_text(text)
-    loader = CustomSourceLoader("custom_action", str(path))
+    loader = loader_type("custom_action", str(path))
     spec = spec_from_file_location("custom_action", path, loader=loader)
     assert spec is not None
     module = module_from_spec(spec)
