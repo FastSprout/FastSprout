@@ -1,6 +1,7 @@
 """Check statically known DataS settings."""
 
 import astroid.nodes as nodes
+from astroid.bases import Instance
 from astroid.exceptions import AstroidError
 from astroid.objects import FrozenSet
 from astroid.util import safe_infer
@@ -17,6 +18,12 @@ __all__ = ["DataSOptionsChecker"]
 DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
 DATAS_OPTIONS = f"{DATAS_CLASS}.options"
 REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
+DEPENDENCY_MARKERS = {
+    "fastsprout.core.depends.marker.DependsClass",
+    "fastsprout.core.depends.marker.FastSproutDepends",
+    "fastapi.params.Depends",
+    "fastapi.params.Security",
+}
 
 
 def datas_call(target: nodes.NodeNG) -> bool:
@@ -67,6 +74,47 @@ def invalid_operation(value: nodes.NodeNG) -> bool:
     )
 
 
+def invalid_dependencies(value: nodes.NodeNG, *, allow_none: bool) -> bool:
+    inferred = safe_infer(value)
+    if isinstance(inferred, nodes.Const):
+        return inferred.value is not None or not allow_none
+    if isinstance(inferred, nodes.FunctionDef | nodes.ClassDef | nodes.Lambda):
+        return True
+    if isinstance(inferred, nodes.Set | FrozenSet | nodes.Dict):
+        return True
+    if isinstance(inferred, nodes.List | nodes.Tuple):
+        return any(
+            invalid_dependency(item)
+            for item in inferred.elts
+            if isinstance(item, nodes.NodeNG)
+        )
+    return (
+        isinstance(inferred, Instance)
+        and inferred.qname() in DEPENDENCY_MARKERS
+    )
+
+
+def invalid_dependency(value: nodes.NodeNG) -> bool:
+    return isinstance(
+        safe_infer(value),
+        nodes.Const
+        | nodes.FunctionDef
+        | nodes.ClassDef
+        | nodes.Lambda
+        | nodes.List
+        | nodes.Tuple
+        | nodes.Dict
+        | nodes.Set
+        | FrozenSet,
+    )
+
+
+CLASS_OPTION_VALIDATORS = {
+    "operations": invalid_operations,
+    "dependencies": invalid_dependencies,
+}
+
+
 class DataSOptionsChecker(BaseChecker):
     name = "fastsprout-datas-options"
 
@@ -82,6 +130,11 @@ class DataSOptionsChecker(BaseChecker):
                 "DataS operations must be a set of known operation names",
                 "invalid-datas-operations",
                 "Use a set or frozenset of DataS operation names.",
+            ),
+            "E9531": (
+                "DataS dependencies must be a sequence of Depends markers",
+                "invalid-datas-dependencies",
+                "Wrap DataS dependencies in Depends and pass them in a sequence.",
             ),
         }
 
@@ -100,28 +153,38 @@ class DataSOptionsChecker(BaseChecker):
                 and datas_call(node.func)
             ):
                 self.add_message("invalid-datas-operations", node=keyword.value)
+            elif (
+                keyword.arg == "dependencies"
+                and invalid_dependencies(keyword.value, allow_none=True)
+                and datas_call(node.func)
+            ):
+                self.add_message(
+                    "invalid-datas-dependencies", node=keyword.value
+                )
 
     def visit_assign(self, node: nodes.Assign) -> None:
-        if any(
-            isinstance(target, nodes.AssignName) and target.name == "operations"
-            for target in node.targets
-        ):
-            self.check_class_operations(node.parent, node.value)
+        for target in node.targets:
+            if (
+                isinstance(target, nodes.AssignName)
+                and target.name in CLASS_OPTION_VALIDATORS
+            ):
+                self.check_class_option(node.parent, target.name, node.value)
 
     def visit_annassign(self, node: nodes.AnnAssign) -> None:
         if (
             isinstance(node.target, nodes.AssignName)
-            and node.target.name == "operations"
+            and node.target.name in CLASS_OPTION_VALIDATORS
             and node.value is not None
         ):
-            self.check_class_operations(node.parent, node.value)
+            self.check_class_option(node.parent, node.target.name, node.value)
 
-    def check_class_operations(
-        self, parent: nodes.NodeNG | None, value: nodes.NodeNG
+    def check_class_option(
+        self, parent: nodes.NodeNG | None, name: str, value: nodes.NodeNG
     ) -> None:
         if (
             isinstance(parent, nodes.ClassDef)
-            and invalid_operations(value, allow_none=False)
+            and name in CLASS_OPTION_VALIDATORS
+            and CLASS_OPTION_VALIDATORS[name](value, allow_none=False)
             and (datas_call(parent) or inherits_datas(parent))
         ):
-            self.add_message("invalid-datas-operations", node=value)
+            self.add_message(f"invalid-datas-{name}", node=value)

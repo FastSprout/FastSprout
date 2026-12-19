@@ -147,3 +147,56 @@ def test_invalid_static_operations(package: Path) -> None:
         ("invalid-datas-operations", line)
         for line in (6, 7, 8, 9, 10, 13, 15, 24, 25, 26, 27)
     ]
+
+
+def test_invalid_static_dependencies(package: Path) -> None:
+    # given
+    source = package / "datas_dependencies.py"
+    source.write_text(
+        "from fastsprout.actions import DataS as D\n"
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class BookEntity: pass\n"
+        "async def check(): pass\n"
+        "bad = [check]\n"
+        "D.options(dependencies=bad)\n"
+        "D.options(dependencies=[None])\n"
+        "D(BookEntity, dependencies={'bad'})\n"
+        "@rest.datas(BookEntity, dependencies=[check])\n"
+        "class InvalidService: pass\n"
+        "class BadService(D[BookEntity]):\n"
+        "    dependencies = [check]\n"
+        "class BadTypedService(D[BookEntity]):\n"
+        "    dependencies: tuple = None\n"
+        "class Other:\n"
+        "    dependencies = [check]\n"
+        "D.options(dependencies=None)\n"
+        "D.options(dependencies=[])\n"
+        "D.options(dependencies=(Depends(check),))\n"
+        "def configure(dynamic):\n"
+        "    D.options(dependencies=dynamic)\n"
+        "    D.options(dependencies=[dynamic, Depends(check)])\n"
+        "    D.options(dependencies=[dynamic, check])\n"
+        "D.options(dependencies='check')\n"
+        "D.options(dependencies={'check': True})\n"
+        "D.options(dependencies=[Depends])\n"
+        "class GoodService(D[BookEntity]):\n"
+        "    dependencies: tuple = (Depends(check),)\n"
+        "from fastapi import Depends as NativeDepends\n"
+        "D.options(dependencies=[NativeDepends(check)])\n"
+        "D.options(dependencies=check)\n"
+        "D.options(dependencies=Depends(check))\n"
+        "D.options(dependencies=42)\n"
+        "D.options(dependencies=NativeDepends(check))\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=invalid-datas-dependencies"
+    )
+
+    # then
+    assert messages == [
+        ("invalid-datas-dependencies", line)
+        for line in (7, 8, 9, 10, 13, 15, 24, 25, 26, 27, 32, 33, 34, 35)
+    ]

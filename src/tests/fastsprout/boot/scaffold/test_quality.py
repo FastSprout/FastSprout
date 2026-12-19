@@ -143,6 +143,31 @@ def test_generated_project_checks_datas_operations(
     assert ":4:" not in checked.stdout
 
 
+def test_generated_project_checks_datas_dependencies(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.core import Depends\n"
+        "class BookEntity: pass\n"
+        "def check(): pass\n"
+        "DataS.options(dependencies=[check])\n"
+        "DataS.options(dependencies=[Depends(check)])\n"
+        "class BooksService(DataS[BookEntity]):\n"
+        "    dependencies = [check]\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":5:27: E9531:" in checked.stdout
+    assert ":8:19: E9531:" in checked.stdout
+    assert ":6:" not in checked.stdout
+
+
 def test_generated_project_accepts_dependency_markers(
     project: Path, module_case: ModuleCase
 ) -> None:

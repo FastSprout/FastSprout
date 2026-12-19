@@ -417,7 +417,8 @@ The `invalid-datas-chunk-size` Pylint rule reports statically known invalid
 chunk sizes in DataS settings and `@rest.datas(...)`. Values determined at
 runtime are checked during configuration.
 The `invalid-datas-operations` rule also reports statically known invalid
-operation names and collection types.
+operation names and collection types. `invalid-datas-dependencies` catches
+known invalid dependency collections and missing `Depends(...)` markers.
 
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
