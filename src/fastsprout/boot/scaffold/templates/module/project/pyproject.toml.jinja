@@ -52,7 +52,7 @@ include = ["src"]
 typeCheckingMode = "standard"
 
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces"]
+load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -64,6 +64,7 @@ enable = [
     "foreign-module-action",
     "api-router-in-service",
     "rest-datas-declaration",
+    "reserved-bulk-route",
     "missing-action-decorator",
     "missing-action-result",
     "service-class-name",

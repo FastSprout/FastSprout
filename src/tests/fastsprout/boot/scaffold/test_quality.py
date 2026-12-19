@@ -72,3 +72,25 @@ def test_datas_declaration_check(
     assert ":8:0: C9526:" in checked.stdout
     assert "'DuplicateService' once in the REST decorator" in checked.stdout
     assert "BooksService" not in checked.stdout
+
+
+def test_generated_project_checks_reserved_bulk_routes(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class BookEntity: pass\n"
+        "@rest\n"
+        "class BooksService(DataS[BookEntity]):\n"
+        "    @rest.post('/books/bulk')\n"
+        "    async def duplicate(self): pass\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":7:4: E9528:" in checked.stdout
