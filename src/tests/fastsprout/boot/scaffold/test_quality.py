@@ -118,3 +118,37 @@ def test_generated_project_checks_datas_chunk_size(
     assert ":4:25: E9529:" in checked.stdout
     assert ":6:35: E9529:" in checked.stdout
     assert ":5:" not in checked.stdout
+
+
+def test_generated_project_accepts_dependency_markers(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.core import Context, Depends\n"
+        "def valid(context=Context(), dependency=Depends()): pass\n"
+        "def invalid(value=build()): pass\n"
+    )
+
+    # when
+    checked = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--select=B008",
+            "--output-format=concise",
+            str(target),
+        ],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # then
+    assert checked.returncode == 1, checked.stdout + checked.stderr
+    assert ":3:19: B008" in checked.stdout
+    assert checked.stdout.count("B008") == 1

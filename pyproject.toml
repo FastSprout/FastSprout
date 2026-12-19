@@ -151,7 +151,7 @@ line-length = 80
 max-complexity = 5
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastsprout.core.Depends"]
+extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]
 
 [tool.ruff.lint.flake8-annotations]
 mypy-init-return = true
