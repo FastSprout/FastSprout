@@ -72,6 +72,8 @@ service's existing actions without taking ownership of DataS configuration.
 An event binding explicitly identifies the event, the DataS operation, and how
 the event payload supplies its arguments. The options signature supports
 Pyright, mypy, Pylint, and editor completion.
+Existing `DataSable` type annotations remain compatible when schema settings
+are added.
 The `/api` prefix can be overridden. REST should retain native FastAPI request,
 response, dependency, application, and OpenAPI behavior without duplicating
 business actions. HTTP generator actions stream their results; WebSockets use

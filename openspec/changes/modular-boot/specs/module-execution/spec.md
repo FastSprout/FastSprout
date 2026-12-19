@@ -192,6 +192,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** the service declares DataS settings through `config = DataS.options(...)`, independently of its interfaces
 - **AND** a configured patch schema exposes a PATCH route calling the enabled DataS patch operation
 - **AND** the declaration accepts read, create, update and patch schemas, pagination, dependencies, operations, chunk size and joins
+- **AND** existing `DataSable` type annotations remain compatible
 - **AND** configuring or constructing a DataS service rejects a chunk size that is not a positive integer
 - **AND** a REST binding on an overridden operation replaces its generated route
 - **AND** explicit actions can coexist with the generated routes
