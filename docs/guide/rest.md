@@ -409,6 +409,7 @@ For schema options not yet supported by `DataS.options(...)`, use
 The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
 Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
+Invalid dependency markers are rejected during configuration.
 The `rest-datas-declaration` lint rule checks that the entity and these
 settings live on a single decorator. Generated modules enable the interface rules.
 For an existing project, install Pylint as a development dependency and add

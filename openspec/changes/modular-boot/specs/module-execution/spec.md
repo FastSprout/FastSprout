@@ -195,6 +195,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** existing `DataSable` type annotations remain compatible
 - **AND** configuring or constructing a DataS service rejects a chunk size that is not a positive integer
 - **AND** configuring or constructing a DataS service rejects unknown operation names
+- **AND** configuring or constructing a DataS service rejects invalid dependency markers
 - **AND** configuring or constructing a DataS service rejects pagination models that are not Page subclasses
 - **AND** a REST binding on an overridden operation replaces its generated route
 - **AND** explicit actions can coexist with the generated routes

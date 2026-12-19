@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import pytest
 
 from fastsprout.actions import DataS, Page
@@ -6,6 +8,7 @@ from fastsprout.actions.service.datas.types import (
     DataSOperation,
 )
 from fastsprout.core import Depends, FastSproutError
+from fastsprout.core.depends import DependsClass
 from fastsprout.testing.core import then, when
 
 from ...common import LimitedPage, Record
@@ -78,6 +81,37 @@ def test_empty_operations_are_allowed(
 
     # then
     assert options.operations == service.operations == frozenset()
+
+
+@pytest.mark.parametrize("dependencies", [[None], ["invalid"], 42])
+def test_invalid_dependencies_are_rejected_at_configuration(
+    dependencies: Sequence[DependsClass],
+) -> None:
+    # given
+    class RecordsService(DataS[Record]): ...
+
+    RecordsService.dependencies = dependencies
+
+    # when
+    with pytest.raises(FastSproutError) as options_error:
+        DataS.options(dependencies=dependencies)
+    with pytest.raises(FastSproutError) as configuration_error:
+        DataSConfiguration(dependencies=dependencies)
+    with pytest.raises(FastSproutError) as service_error:
+        DataS(Record, dependencies=dependencies)
+    with pytest.raises(FastSproutError) as inherited_error:
+        RecordsService()
+
+    # then
+    assert all(
+        "dependencies" in str(error.value)
+        for error in (
+            options_error,
+            configuration_error,
+            service_error,
+            inherited_error,
+        )
+    )
 
 
 @pytest.mark.parametrize("page", [str, "invalid", Record])

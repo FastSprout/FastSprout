@@ -26,6 +26,7 @@ from ..types import (
     DataSOperation,
     Page,
     SchemaSetting,
+    check_dependencies,
     check_page,
 )
 from . import commands, configuration
@@ -147,6 +148,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         if chunk_size is None:
             chunk_size = self.config.chunk_size
         super().__init__(dependencies=dependencies)
+        check_dependencies(self.dependencies)
         if chunk_size is not None:
             self.chunk_size = chunk_size
         check_chunk_size(self.chunk_size)

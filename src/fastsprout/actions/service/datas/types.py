@@ -25,6 +25,7 @@ __all__ = [
     "Page",
     "SchemaSetting",
     "WriteOperation",
+    "check_dependencies",
     "check_operations",
     "check_page",
 ]
@@ -74,6 +75,18 @@ DATAS_OPERATIONS: frozenset[DataSOperation] = frozenset(
 )
 
 
+def check_dependencies(dependencies: Sequence[DependsClass]) -> None:
+    if not isinstance(dependencies, Sequence):
+        raise FastSproutTypeError(
+            "dependencies must be a sequence of Depends markers"
+        )
+    for dependency in dependencies:
+        if not isinstance(dependency, DependsClass):
+            raise FastSproutTypeError(
+                f"dependencies must contain Depends markers; got {type(dependency).__name__}"
+            )
+
+
 def check_operations(operations: frozenset[DataSOperation]) -> None:
     if not isinstance(operations, (set, frozenset)):
         raise FastSproutTypeError("operations must be a set of operation names")
@@ -114,6 +127,8 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     page: type[Page[ConfigRead]] | None = None
 
     def __post_init__(self) -> None:
+        if self.dependencies is not None:
+            check_dependencies(self.dependencies)
         if self.chunk_size is not None:
             check_chunk_size(self.chunk_size)
         if self.operations is not None:
