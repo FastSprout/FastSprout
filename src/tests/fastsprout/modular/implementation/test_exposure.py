@@ -1,6 +1,5 @@
 """Public actions carry lazily resolved package-version metadata."""
 
-from collections.abc import Awaitable, Callable
 from importlib.metadata import Distribution
 from pathlib import Path
 
@@ -8,20 +7,24 @@ import pytest
 
 import fastsprout.modular.implementation.exposure as exposure
 from fastsprout.actions import action
-from fastsprout.core import Depends, FastSproutError
+from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.core.depends import inject_depends
 from fastsprout.interfaces.common import Operation, operation
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade
 
 
+class PriceSchema(BaseSchema):
+    amount: int
+
+
 @action
-async def price() -> int:
-    return 12
+async def price() -> PriceSchema:
+    return PriceSchema(amount=12)
 
 
 class Catalog(Facade):
-    price: Callable[[], Awaitable[int]] = price
+    price = price
 
 
 def major_version(distribution: Distribution | None = None) -> int | None:
@@ -34,11 +37,12 @@ def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
     # given
     @action
     class PricesService:
+        @staticmethod
         @operation(Operation.QUERY)
         @operation(Operation.QUERY)
         @action
-        async def read(self) -> int:
-            return 12
+        async def read() -> PriceSchema:
+            return PriceSchema(amount=12)
 
     class Public(Facade):
         prices: PricesService = PricesService()
