@@ -126,10 +126,11 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - [x] 5.1 Integrate native Context and dependency scopes across nested B -> A calls; verify context identity and cache isolation for concurrent requests and independent hosts, with cleanup after errors and cancellation.
 - [ ] 5.2 Add middleware around native groups and individual use cases with defined ordering and result/error access; test nested ordering and exactly-once cleanup, including failures and cancellation.
-  - [x] Resolve a service's `audit = Depends(audit)` for direct and REST calls, expose its value through `self.audit`, and keep yielding dependencies open through lazy results without duplicate execution.
+  - [x] Resolve a service's `audit = Depends(audit)` for direct and REST calls, expose its value through `self.audit`, and keep yielding dependencies open through generator actions without duplicate execution.
   - [x] Verify that an action error reaches and closes yielding service dependencies in reverse order across module facades, for direct and REST calls. Verify nested cancellation also closes dependencies in reverse order for direct and REST calls.
   - [ ] Resolve request-dependent service fields separately for nested actions with both default caching and `use_cache=False`, retaining native request inputs, lifecycle, overrides, and per-action cleanup.
   - [ ] Close a nested action's yielding field dependency before the outer action continues, while retaining dependencies required by a returned lazy result.
+  - [ ] Keep a service field's yielding dependency open while an async iterator returned by a coroutine action is consumed, fails, or closes early.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
 - [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
   - [x] Close active nested DataS streams before their parent on failure, early closure, and REST disconnect; preserve the original error, task ownership, and bounded tracking of streams without deferred work.
