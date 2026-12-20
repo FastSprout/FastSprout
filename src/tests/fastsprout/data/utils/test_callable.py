@@ -133,6 +133,14 @@ async def test_sync_callable_propagates_errors_on_an_active_loop() -> None:
         resolve_callable_to_sync(fail)()
 
 
+async def test_sync_callable_accepts_an_async_callable_instance() -> None:
+    class Double:
+        async def __call__(self, value: int) -> int:
+            return value * 2
+
+    assert resolve_callable_to_sync(Double())(21) == 42
+
+
 def test_sync_callable_uses_running_loop_in_another_thread() -> None:
     loop = asyncio.new_event_loop()
     ready = Event()

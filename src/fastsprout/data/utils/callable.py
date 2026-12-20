@@ -67,7 +67,9 @@ def resolve_callable_to_sync[**S, R](
     callable: Callable[S, Awaitable[R]],
     loop: asyncio.AbstractEventLoop | None = None,
 ) -> Callable[S, R]:
-    if not iscoroutinefunction(callable):
+    if not (
+        iscoroutinefunction(callable) or iscoroutinefunction(callable.__call__)
+    ):
         return cast(Callable[S, R], callable)
 
     @wraps(callable)
