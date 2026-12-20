@@ -373,6 +373,11 @@ An async generator action, including a method of an action group, remains an
 async iterator when called directly. Standalone generator functions also resolve
 their dependencies on direct calls. When exposed through a module's facade or
 an action group, they use that module's settings and close with the module.
+For direct Python calls, use a generator action when a `yield` dependency must
+stay open while streaming. A coroutine action that resolves such a dependency
+and returns an async iterable raises `FastSproutError`; it cannot transfer the
+dependency's lifetime to an existing object. REST manages response streams.
+See the [yield dependency example](../learn/examples/interfaces/rest/7-streaming/4-yield-dependency.md).
 For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
 from `fastsprout.interfaces.rest`.
 Yield `ServerSentEventSchema` to include an event name, ID, or retry interval.

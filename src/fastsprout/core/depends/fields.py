@@ -10,6 +10,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
+from inspect import getattr_static
 
 from .protocols import DependencyFieldsOwnable
 from .scope import InvocationResources, dependency_resources
@@ -23,10 +24,13 @@ __all__ = [
     "field_scope",
     "field_value",
     "field_values",
+    "is_managed_stream",
+    "managed_stream",
     "prepare_thread_fields",
     "retain_field_resources",
     "set_field_value",
     "set_native_field_value",
+    "stream_result_scope",
 ]
 
 type FieldKey = tuple[int, int]
@@ -42,6 +46,42 @@ field_values: ContextVar[dict[FieldKey, object] | None] = ContextVar(
 deferred_field_owner: ContextVar[DependencyFieldsOwnable | None] = ContextVar(
     "fastsprout_deferred_field_owner", default=None
 )
+managed_stream_target: ContextVar[list[object] | None] = ContextVar(
+    "fastsprout_managed_stream_target", default=None
+)
+
+
+@contextmanager
+def managed_stream(native: object) -> Iterator[None]:
+    target = [getattr_static(native, "target", native), current_task()]
+    token = managed_stream_target.set(target)
+    try:
+        yield
+    finally:
+        target.clear()
+        managed_stream_target.reset(token)
+
+
+def is_managed_stream(native: object) -> bool:
+    target = managed_stream_target.get()
+    return (
+        target is not None
+        and len(target) == 2
+        and target[0] is getattr_static(native, "target", native)
+        and target[1] is current_task()
+    )
+
+
+@contextmanager
+def stream_result_scope(function: object) -> Iterator[bool]:
+    if not is_managed_stream(function):
+        yield False
+        return
+    token = managed_stream_target.set(None)
+    try:
+        yield True
+    finally:
+        managed_stream_target.reset(token)
 
 
 @contextmanager

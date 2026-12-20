@@ -14,19 +14,13 @@ class Value(Schema):
 
 
 async def test_returned_stream_keeps_its_identity() -> None:
-    async def resource() -> AsyncIterator[int]:
-        yield 1
-
     async def values() -> AsyncGenerator[Value, None]:
         yield Value(value=1)
 
     original = values()
 
     @action
-    async def get_values(
-        value: int = Depends(resource),
-    ) -> AsyncGenerator[Value, None]:
-        assert value == 1
+    async def get_values() -> AsyncGenerator[Value, None]:
         return original
 
     result = await get_values()

@@ -21,7 +21,11 @@ from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import StreamingResponse
 
-from fastsprout.core.depends.fields import defer_field_owner, field_scope
+from fastsprout.core.depends.fields import (
+    defer_field_owner,
+    field_scope,
+    managed_stream,
+)
 from fastsprout.core.depends.scope import (
     separate_cache,
     stream_invocation_scope,
@@ -190,7 +194,7 @@ async def stream_resources(
 
 @isolate_stream
 async def response_items(
-    call: Callable[..., Awaitable[object]], /, **values: object
+    call: Callable[..., Awaitable[object]], native: object, /, **values: object
 ) -> AsyncGenerator[object, None]:
     async with stream_invocation_scope(), AsyncExitStack() as exits:
         background = stream_background.get()
@@ -202,7 +206,8 @@ async def response_items(
 
         token = defer_stream_exit.set(RetentionScope(begin))
         exits.callback(defer_stream_exit.reset, token)
-        source = await stream_items(await call(**values), exits)
+        with managed_stream(native):
+            source = await stream_items(await call(**values), exits)
         async for item in source:
             yield item
         # Keep task-bound dependencies open until the response is complete.
@@ -256,7 +261,7 @@ def stream_endpoint(
     async def dispatch(**values: object) -> AsyncGenerator[object, None]:
         completed = [False]
         iterator = await stream_exits.get().enter_async_context(
-            response_stream(response_items(call, **values), completed)
+            response_stream(response_items(call, native, **values), completed)
         )
         with defer_field_owner(native):
             async for item in iterator:

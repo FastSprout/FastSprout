@@ -8,6 +8,7 @@ from typing import NamedTuple, get_type_hints
 
 from fastapi.params import Depends
 
+from fastsprout.core.depends.fields import is_managed_stream
 from fastsprout.core.depends.invocation import with_dependencies
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.depends.providers import use_group_provider
@@ -113,7 +114,9 @@ async def positional_action(
         ),
     )
     with use_group_provider(owner):
-        return await with_dependencies(bridge)(**values)
+        return await with_dependencies(
+            bridge, managed_result=is_managed_stream(native)
+        )(**values)
 
 
 def hidden_name(index: int, names: set[str]) -> str:

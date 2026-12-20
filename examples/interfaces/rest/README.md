@@ -81,6 +81,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [07_streaming/01_stream.py](07_streaming/01_stream.py) | Stream typed results as JSON Lines with FastAPI. |
 | [07_streaming/02_server_sent_events.py](07_streaming/02_server_sent_events.py) | Send typed events over a server-sent event stream. |
 | [07_streaming/03_raw_stream.py](07_streaming/03_raw_stream.py) | Stream raw bytes with a typed response. |
+| [07_streaming/04_yield_dependency.py](07_streaming/04_yield_dependency.py) | Keep a yield dependency open while streaming prices. |
 
 ## 8. Websocket
 

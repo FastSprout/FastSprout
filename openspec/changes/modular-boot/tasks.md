@@ -138,9 +138,10 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.
   - [x] Recognize service instances supplied by statically identifiable `Depends` fields, including inherited fields, without guessing dynamic providers.
   - [x] Resolve simple string forward references on those dependency fields without evaluating annotations.
-  - [x] Close a nested action's yielding field dependency before the outer action continues for eager results, and retain resources of a returned iterator through the enclosing action.
-  - [ ] Keep a service field's yielding dependency open while an async iterator returned by a coroutine action is consumed, fails, or closes early, preserving the returned iterator's identity.
-  - [x] Verify that an action returning an existing async generator preserves the exact generator object, including when the action has a yielding dependency.
+  - [x] Close a nested action's yielding field dependency before the outer action continues for eager results.
+  - [x] Reject a direct coroutine action that returns an async iterable after resolving a yielding dependency; close its resources and preserve the original iterable. Managed REST responses and generator actions retain their resources through consumption.
+  - [ ] Report statically identifiable direct calls that return an async iterable after resolving a yielding dependency, without rejecting managed REST streams.
+  - [x] Verify that an action returning an existing async generator without a yielding dependency preserves the exact generator object.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
 - [x] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.

@@ -88,7 +88,7 @@ async def test_nested_stream_keeps_created_task_field_until_close() -> None:
     class PricesService:
         state = ActionDepends(partial(close_after_yield, events))
 
-        @action
+        @rest.query
         async def inner(self) -> AsyncIterator[PriceSchema]:
             async def read() -> None:
                 await gate.wait()
@@ -100,15 +100,12 @@ async def test_nested_stream_keeps_created_task_field_until_close() -> None:
 
             pending.append(asyncio.create_task(read()))
 
-            async def values() -> AsyncIterator[PriceSchema]:
-                await ready.wait()
-                yield PriceSchema(value=seen[0])
-
-            return values()
+            await ready.wait()
+            yield PriceSchema(value=seen[0])
 
         @action
         async def outer(self) -> list[PriceSchema]:
-            values = await self.inner()
+            values = self.inner()
             gate.set()
             return [value async for value in values]
 

@@ -448,7 +448,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** FastAPI streams JSON Lines and documents the item type in OpenAPI
 - **AND** the action's dependencies remain available while the iterator is open
 - **AND** a yielding service field remains available while a coroutine-returned iterator is consumed, closes without an exception on success, and receives streaming or background failures
-- **AND** returning an existing iterator from a direct action preserves its identity
+- **AND** a direct coroutine action returns an existing iterator unchanged when it has no yielding dependency
+- **AND** a direct coroutine action that resolves a yielding dependency and returns an async iterable raises a FastSprout error and closes the dependency
 - **AND** disconnecting closes both the iterator and its invocation resources
 - **AND** a synchronous iterator with `close()` is closed after completion, disconnect, or cancellation
 
@@ -857,7 +858,7 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **WHEN** a service action calls another action with a yielding field dependency
 - **THEN** the nested dependency closes before the outer action continues
 - **AND** a dependency shared by a field and a parameter resolves only once
-- **AND** an iterator returned to the outer action retains its resources there
+- **AND** a nested coroutine action cannot return an async iterable after resolving a yielding dependency
 
 #### Scenario: An async action calls a synchronous action with an async field dependency
 - **WHEN** an async function calls a synchronous action on a statically identifiable service with an async `Depends` field

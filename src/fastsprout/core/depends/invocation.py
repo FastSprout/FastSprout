@@ -14,7 +14,7 @@ from typing import TypeGuard
 
 from fastsprout.core.types import Chunk
 
-from .bindings import current_bindings, dependency_bindings, provider_key
+from .bindings import dependency_bindings, provider_key
 from .fields import (
     NativeFieldValue,
     action_field_resources,
@@ -26,16 +26,19 @@ from .fields import (
     prepare_thread_fields,
     retain_field_resources,
     set_field_value,
+    stream_result_scope,
 )
 from .injector import inject_depends
-from .invocation_bindings import InvocationBindings
+from .invocation_bindings import InvocationBindings, inherit_field_bindings
 from .marker import DependsClass
 from .protocols import DependencyFieldsOwnable, DependencyOwnable
 from .providers import use_group_provider
-from .scope import (
-    async_invocation_scope,
-    stream_invocation_scope,
+from .resource_tracking import (
+    stream_errors,
+    track_resource_use,
+    validate_stream_result,
 )
+from .scope import async_invocation_scope, stream_invocation_scope
 from .signature import LazySignature
 from .stream import prepare_stream_source
 from .stream.worker import (
@@ -113,12 +116,6 @@ async def resolve_fields(
             set_field_value(owner, field, value)
 
 
-def inherit_field_bindings(
-    ctx: InvocationBindings, fields: Sequence[object]
-) -> None:
-    ctx.inherit(current_bindings() if fields else None)
-
-
 def with_dependencies[**P, R](
     function: Callable[P, Awaitable[R]],
     dependencies: Sequence[DependsClass] = (),
@@ -126,6 +123,7 @@ def with_dependencies[**P, R](
     method: bool = False,
     bound_owner: object | None = None,
     skip_fields: bool = False,
+    managed_result: bool = False,
 ) -> Callable[P, Awaitable[R]]:
     get_signature = LazySignature(function)
 
@@ -142,7 +140,11 @@ def with_dependencies[**P, R](
         ctx.receiver = (
             owner if method or bound_owner is not None else ctx.receiver
         )
-        with use_group_provider(owner), field_retention(owner) as deferred:
+        with (
+            stream_errors() as errors,
+            use_group_provider(owner),
+            field_retention(owner) as deferred,
+        ):
             inherited = (
                 owner.dependencies
                 if isinstance(owner, DependencyOwnable)
@@ -172,23 +174,34 @@ def with_dependencies[**P, R](
                     ) as resources,
                 ):
                     with dependency_bindings(ctx):
-                        bound = await inject_depends.ainject(
-                            function, args, kwargs
-                        )
-                        bound.apply_defaults()
-                        ctx.arguments.arguments.update(bound.arguments)
-                        for dependency in checks:
-                            result = await inject_depends.aresolve(
-                                dependency, None
+                        with track_resource_use() as use:
+                            bound = await inject_depends.ainject(
+                                function, args, kwargs
                             )
-                            if isinstance(result, Chunk):
-                                ctx.replace_chunk(result, bound)
-                        await resolve_fields(owner, fields)
+                            bound.apply_defaults()
+                            ctx.arguments.arguments.update(bound.arguments)
+                            for dependency in checks:
+                                result = await inject_depends.aresolve(
+                                    dependency, None
+                                )
+                                if isinstance(result, Chunk):
+                                    ctx.replace_chunk(result, bound)
+                            await resolve_fields(owner, fields)
                         if bound_owner is not None:
                             prepare_thread_fields(
                                 owner, (field for field, _, _ in fields)
                             )
-                        result = await function(*bound.args, **bound.kwargs)
+                        with stream_result_scope(function) as managed:
+                            result = await function(*bound.args, **bound.kwargs)
+                        validate_stream_result(
+                            result,
+                            errors,
+                            used=use.used,
+                            managed=deferred
+                            or skip_fields
+                            or managed
+                            or managed_result,
+                        )
                         retain_field_resources(
                             resources, result, deferred=deferred
                         )

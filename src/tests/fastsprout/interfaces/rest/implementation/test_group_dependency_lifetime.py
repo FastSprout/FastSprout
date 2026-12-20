@@ -112,7 +112,7 @@ async def test_nested_parameter_and_field_share_the_same_resource() -> None:
     assert events == ["open:0", "open:1", "close:1", "outer", "close:0"]
 
 
-async def test_nested_returned_iterator_keeps_its_resource_open() -> None:
+async def test_nested_generator_keeps_its_resource_open() -> None:
     async def audit_dependency() -> AsyncIterator[list[str]]:
         value = ["open"]
         try:
@@ -124,24 +124,18 @@ async def test_nested_returned_iterator_keeps_its_resource_open() -> None:
     class PricesService:
         audit = Depends(audit_dependency)
 
-        @action
+        @rest.query
         async def inner(self) -> AsyncIterator[str]:
-            value = self.audit
-
-            async def stream() -> AsyncIterator[str]:
-                yield value[0]
-
-            return stream()
+            yield self.audit[0]
 
         @action
         async def outer(self) -> list[str]:
-            return [item async for item in await self.inner()]
+            return [item async for item in self.inner()]
 
     assert await PricesService().outer() == ["open"]
 
 
-async def test_returned_iterator_resource_receives_outer_error() -> None:
-    failure = FastSproutError("outer failed")
+async def test_rejected_returned_iterator_closes_both_resources() -> None:
     errors: list[BaseException | None] = []
 
     async def audit_dependency() -> AsyncIterator[None]:
@@ -164,13 +158,11 @@ async def test_returned_iterator_resource_receives_outer_error() -> None:
         @action
         async def outer(self) -> None:
             await self.inner()
-            raise failure
 
-    with pytest.raises(FastSproutError) as caught:
+    with pytest.raises(FastSproutError, match=r"yield.*stream") as caught:
         await PricesService().outer()
 
-    assert caught.value is failure
-    assert errors == [failure, failure]
+    assert errors == [caught.value, caught.value]
 
 
 @pytest.fixture
