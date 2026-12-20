@@ -415,6 +415,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Accept FastSprout `Context()` and `Depends()` defaults in Ruff for generated projects without disabling checks for other function-call defaults.
   - [x] Compare native function- and request-scoped dependencies around a streamed response. Both close in the same order as FastAPI.
   - [x] Compare native function- and request-scoped dependency cleanup around a streaming response with a background task.
+  - [x] Preserve FastAPI's dependency error propagation when that background task fails.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
     Nested and specialized generic aliases of FastAPI parameter declarations retain their locations, aliases, and constraints in generated routes and OpenAPI.
