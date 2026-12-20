@@ -853,6 +853,11 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **AND** a yielding dependency is entered and closed once around the action and its lazy results
 - **AND** an adapter SHALL NOT execute the same dependency a second time
 
+#### Scenario: Configure a dependency without publishing its routes
+- **WHEN** an adapter selects B and `Boot(adapter, modules=(a,))` supplies its installed dependency A
+- **THEN** only that host uses the supplied declaration of A and only B exposes routes
+- **AND** an unused internal declaration fails before activation
+
 #### Scenario: An explicit class dependency needs a request
 - **WHEN** a service declares an ordinary class provider with `Depends(Provider)`
 - **THEN** module discovery does not construct that provider

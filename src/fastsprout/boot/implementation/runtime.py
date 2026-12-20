@@ -6,9 +6,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 from pydantic_settings import BaseSettings
 
-from fastsprout.boot.protocols import (
-    Adapterable,
-)
+from fastsprout.boot.protocols import Adapterable
 from fastsprout.boot.protocols.compositionable import ModuleGraphable
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends.bindings import dependency_bindings
@@ -35,9 +33,9 @@ from .discovery import ModuleGraph
 
 __all__ = ["Boot"]
 
+type Declaration = Moduleable[Facadeable, BaseSettings]
 type ActionAdapter = (
-    ActionAdapterable[SelectedModule]
-    | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
+    ActionAdapterable[SelectedModule] | ActionAdapterable[Declaration]
 )
 
 
@@ -97,7 +95,7 @@ def undeclared_provider(
 
 
 async def activate(
-    module: Moduleable[Facadeable, BaseSettings],
+    module: Declaration,
     host: Host,
     resources: AsyncExitStack,
     dependencies: set[type[Facadeable]],
@@ -227,7 +225,8 @@ async def activate_namespaces(
 @asynccontextmanager
 async def activate_modules(
     adapters: Sequence[Adapterable | ActionAdapter],
-) -> AsyncIterator[tuple[Host, ModuleGraphable]]:
+    internal: Sequence[Declaration],
+) -> AsyncIterator[Host]:
     host = Host()
     selected = tuple(
         module for adapter in adapters for module in adapter.modules
@@ -238,13 +237,8 @@ async def activate_modules(
         if isinstance(adapter, ActionAdapterable)
         for module in adapter.modules
     )
-    graph: ModuleGraphable = ModuleGraph(
-        tuple(
-            module
-            for module in selected
-            if not isinstance(module, NamespaceModuleable)
-        )
-    )
+    roots = tuple(m for m in selected if not isinstance(m, NamespaceModuleable))
+    graph: ModuleGraphable = ModuleGraph(roots, internal)
     modules = graph.order()
     for module in modules:
         ensure_module_inactive(module.facade)
@@ -270,7 +264,7 @@ async def activate_modules(
                 dependency_bindings(None),
                 separate_providers(),
             ):
-                yield host, graph
+                yield host
         finally:
             host.active = False
 
@@ -278,11 +272,16 @@ async def activate_modules(
 class Boot:
     """Run adapters over one activation of each selected module."""
 
-    def __init__(self, *adapters: Adapterable | ActionAdapter) -> None:
+    def __init__(
+        self,
+        *adapters: Adapterable | ActionAdapter,
+        modules: Sequence[Declaration] = (),
+    ) -> None:
+        self.modules: tuple[Declaration, ...] = tuple(modules)
         self.adapters: Sequence[Adapterable | ActionAdapter] = adapters
 
     async def run(self) -> None:
-        async with activate_modules(self.adapters) as (host, _):
+        async with activate_modules(self.adapters, self.modules) as host:
             await run_adapters(self.adapters, host)
 
     @asynccontextmanager
@@ -294,5 +293,5 @@ class Boot:
             raise FastSproutError(
                 "An external server needs its own Boot(adapter)"
             )
-        async with activate_modules(self.adapters) as (host, _):
+        async with activate_modules(self.adapters, self.modules) as host:
             yield bound_actions(adapter, host)

@@ -132,7 +132,9 @@ def load_implementation(
 
 
 class ModuleGraph:
-    def __init__(self, selected: Sequence[Module]) -> None:
+    def __init__(
+        self, selected: Sequence[Module], internal: Sequence[Module] = ()
+    ) -> None:
         self.packages: dict[str, list[Package]]
         self.unnamed: list[Package]
         self.unreadable: dict[str, EntryPointError]
@@ -141,6 +143,9 @@ class ModuleGraph:
         )
         self.modules: dict[type[Facadeable], Module] = {}
         for module in selected:
+            self.select(module)
+        self.roots: tuple[type[Facadeable], ...] = tuple(self.modules)
+        for module in internal:
             self.select(module)
         self.owners: dict[type[Facadeable], set[str]] = {}
         self.edges: dict[type[Facadeable], set[type[Facadeable]]] = {}
@@ -260,8 +265,12 @@ class ModuleGraph:
         )
 
     def order(self) -> tuple[Module, ...]:
-        for facade in tuple(self.modules):
+        for facade in self.roots:
             self.visit(facade)
+        for facade in self.modules.keys() - self.edges.keys():
+            raise FastSproutError(
+                f"Unused internal module {facade.__qualname__}"
+            )
         try:
             return tuple(
                 self.modules[facade]
