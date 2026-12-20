@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/10_security/05_core_dependency.py -->
 
-Use a FastSprout dependency that receives native HTTP credentials and module settings.
+Use native HTTP security inside a FastSprout dependency.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

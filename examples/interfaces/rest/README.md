@@ -54,6 +54,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [05_dependencies/01_errors_and_dependencies.py](05_dependencies/01_errors_and_dependencies.py) | Document errors raised by a FastAPI dependency and a REST action. |
 | [05_dependencies/02_request_check.py](05_dependencies/02_request_check.py) | Check a FastAPI request before calling a REST action. |
 | [05_dependencies/03_service_dependency.py](05_dependencies/03_service_dependency.py) | Inject the result of a function into a REST service action. |
+| [05_dependencies/04_request_settings.py](05_dependencies/04_request_settings.py) | Use module settings in a request dependency. |
 
 ## 6. CRUD
 
@@ -96,3 +97,8 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | File | Shows |
 | --- | --- |
 | [10_security/01_bearer.py](10_security/01_bearer.py) | Require a bearer token with FastAPI security dependencies. |
+| [10_security/02_security_settings.py](10_security/02_security_settings.py) | Use module settings in a FastAPI security dependency. |
+| [10_security/03_module_dependency.py](10_security/03_module_dependency.py) | Use a module dependency in a REST security provider. |
+| [10_security/04_callable_dependency.py](10_security/04_callable_dependency.py) | Use a callable object with module settings in a security provider. |
+| [10_security/05_core_dependency.py](10_security/05_core_dependency.py) | Use native HTTP security inside a FastSprout dependency. |
+| [10_security/06_security_context.py](10_security/06_security_context.py) | Share an action context with native HTTP security. |

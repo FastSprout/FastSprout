@@ -194,6 +194,10 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **10. Security**
     - [1. Bearer](interfaces/rest/10-security/1-bearer.md)
     - [2. Security Settings](interfaces/rest/10-security/2-security-settings.md)
+    - [3. Module Dependency](interfaces/rest/10-security/3-module-dependency.md)
+    - [4. Callable Dependency](interfaces/rest/10-security/4-callable-dependency.md)
+    - [5. Core Dependency](interfaces/rest/10-security/5-core-dependency.md)
+    - [6. Security Context](interfaces/rest/10-security/6-security-context.md)
 
 ## Testing
 

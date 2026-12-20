@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/10_security/06_security_context.py -->
 
-Use the same action context in a native security dependency and its action. The context provider receives the module's settings.
+Share an action context with native HTTP security.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

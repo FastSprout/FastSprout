@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/10_security/03_module_dependency.py -->
 
-Use a dependency registered by the module in a security provider.
+Use a module dependency in a REST security provider.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
