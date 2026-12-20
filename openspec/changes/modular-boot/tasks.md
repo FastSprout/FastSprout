@@ -142,7 +142,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify that an action returning an existing async generator preserves the exact generator object, including when the action has a yielding dependency.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
-- [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
+- [x] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
+  Rechecked direct and REST invocation boundaries, nested request dependencies, DataS stream failures, and HTTP disconnects: 35 tests passed.
   - [x] Close active nested DataS streams before their parent on failure, early closure, and REST disconnect; preserve the original error, task ownership, and bounded tracking of streams without deferred work.
   - [x] Verify an ASGI middleware wraps a REST DataS stream once, with service and stream dependencies each closed once before middleware exits, on success and failure.
   - [x] Verify the same middleware and dependency cleanup boundaries when the REST client disconnects during a DataS stream.
