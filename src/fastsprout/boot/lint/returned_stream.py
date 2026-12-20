@@ -1,5 +1,7 @@
 """Detect direct actions returning streams with yielding dependencies."""
 
+from typing import Annotated
+
 import astroid.nodes as nodes
 from astroid.bases import BoundMethod, UnboundMethod
 from astroid.util import safe_infer
@@ -82,6 +84,17 @@ def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
 
 def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
     annotation = action.returns
+    while (
+        isinstance(annotation, nodes.Subscript)
+        and isinstance(annotation.slice, nodes.Tuple)
+        and len(annotation.slice.elts) > 1
+        and isinstance(
+            base := safe_infer(annotation.value),
+            nodes.ClassDef | nodes.FunctionDef,
+        )
+        and base.qname() == f"{Annotated.__module__}.{Annotated.__qualname__}"
+    ):
+        annotation = annotation.slice.elts[0]
     if isinstance(annotation, nodes.Subscript):
         annotation = annotation.value
     declared = safe_infer(annotation) if annotation is not None else None

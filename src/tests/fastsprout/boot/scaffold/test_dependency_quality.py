@@ -6,6 +6,31 @@ from .conftest import ModuleCase
 from .test_quality import lint
 
 
+def test_generated_project_checks_unmanaged_streams(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from typing import Annotated, AsyncIterator\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)) -> Annotated[AsyncIterator[int], 'data']:\n"
+        "    return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":10:10: E9537:" in checked.stdout
+
+
 def test_generated_project_checks_local_facade_services(
     project: Path, module_case: ModuleCase
 ) -> None:

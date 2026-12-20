@@ -204,6 +204,7 @@ enable = [
     "invalid-datas-operations",
     "invalid-rest-selection-target",
     "sync-action-async-dependency",
+    "unmanaged-yield-stream",
     "invalid-datas-dependencies",
     "invalid-datas-page-schema",
     "invalid-datas-schema",

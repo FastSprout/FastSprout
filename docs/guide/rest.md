@@ -400,6 +400,8 @@ For direct Python calls, use a generator action when a `yield` dependency must
 stay open while streaming. A coroutine action that resolves such a dependency
 and returns an async iterable raises `FastSproutError`; it cannot transfer the
 dependency's lifetime to an existing object. REST manages response streams.
+Pylint reports statically identifiable direct calls as `unmanaged-yield-stream`;
+generated modules enable this check.
 See the [yield dependency example](../learn/examples/interfaces/rest/7-streaming/4-yield-dependency.md).
 For SSE, use `@rest.get(response_class=EventSourceResponse)` with the class
 from `fastsprout.interfaces.rest`.

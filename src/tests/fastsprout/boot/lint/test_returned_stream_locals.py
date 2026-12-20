@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.tools.test_pylint import lint
 
 
@@ -62,3 +64,40 @@ def test_annotated_async_iterables_are_reported(package: Path) -> None:
         ("unmanaged-yield-stream", 17),
         ("unmanaged-yield-stream", 19),
     ]
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        "Annotated[AsyncIterator[int], 'data']",
+        "Annotated[Annotated[AsyncIterator[int], 'inner'], 'outer']",
+    ],
+)
+def test_stream_types_wrapped_in_annotated_are_reported(
+    package: Path, annotation: str
+) -> None:
+    # given
+    source = package / "annotated_stream.py"
+    source.write_text(
+        "from typing import Annotated, AsyncIterator\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "@action\n"
+        f"async def stream(value=Depends(resource)) -> {annotation}:\n"
+        "    return unknown()\n"
+        "@action\n"
+        "async def values(value=Depends(resource)) -> Annotated[list[int], 'data']:\n"
+        "    return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+        "    await stream(value=1)\n"
+        "    await values()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [("unmanaged-yield-stream", 13)]
