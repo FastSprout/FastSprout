@@ -4,7 +4,7 @@ Save this example as `quote_api.py` next to a `pyproject.toml` with a
 `[project].version` in major version 0. Serve it with Gunicorn.
 
 ```bash
-pip install 'fastsprout[rest]'
+pip install 'fastsprout[rest,testing]'
 gunicorn -k asgi --asgi-lifespan on quote_api:app
 ```
 

@@ -271,6 +271,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recheck the DataS join typing change with the full non-integration suite: 4,674 tests passed with 100% statement coverage; 47 were skipped and the slotted-group case remains an expected failure.
   - [x] Declare the REST guide's query schema as query input so its GET action does not require a request body.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
+  - [x] Correct the standalone request example's installation command to include its testing imports. Verified the installed wheel and Gunicorn outside the checkout.
   - [x] Document the data testing extra required by the CRUD examples so their SQLite test setup works from an installed wheel.
     All 38 REST examples ran from the installed wheel outside the checkout on Python 3.12, 3.13, and 3.14. The REST test suite also passed 1,127 tests with 13 skips on FastAPI 0.168.0.
   - [x] Verify Common and REST against the installed wheel outside the checkout on Python 3.13 and 3.14: 1,260 tests passed with 14 skips on 3.13, and 1,273 passed with one skip on 3.14.
