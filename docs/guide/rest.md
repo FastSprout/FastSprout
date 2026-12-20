@@ -66,6 +66,9 @@ Install FastSprout with REST and testing support.
 pip install 'fastsprout[rest,testing]'
 ```
 
+For the CRUD examples, install the additional dependencies listed in
+[CRUD examples](#crud-examples).
+
 Save the example with the filename shown and create `pyproject.toml` in the same directory:
 
 ```toml
@@ -364,10 +367,10 @@ See the [WebSocket example](../learn/examples/interfaces/rest/8-websocket/1-webs
 
 ## CRUD examples
 
-Install the SQL extra and SQLite driver to run these examples.
+Install the REST and data testing extras to run these examples.
 
 ```bash
-pip install 'fastsprout[rest,testing,data-sql]' aiosqlite
+pip install 'fastsprout[rest,testing-data]'
 ```
 
 - [CRUD](../learn/examples/interfaces/rest/6-crud/1-crud.md) maps POST, GET, PUT, and DELETE to `DataS` operations.

@@ -8,6 +8,8 @@ The WebSocket example uses FastAPI's WebSocket test client.
 uv run --extra rest --extra testing python examples/interfaces/rest/01_decorators/01_action.py
 ```
 
+For the CRUD examples, add `--extra testing-data`.
+
 To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP, start Gunicorn.
 
 ```bash
