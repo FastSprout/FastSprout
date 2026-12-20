@@ -16,6 +16,7 @@ from fastsprout.core.types import Chunk
 
 from .bindings import current_bindings, dependency_bindings, provider_key
 from .fields import (
+    NativeFieldValue,
     action_field_resources,
     copy_owner_fields,
     field_retention,
@@ -103,6 +104,10 @@ async def resolve_fields(
     fields: Sequence[tuple[object, DependsClass, object]],
 ) -> None:
     for field, marker, annotation in fields:
+        values = field_values.get()
+        value = None if values is None else values.get((id(owner), id(field)))
+        if isinstance(value, NativeFieldValue) and value.depth > 1:
+            await value.get(use_cache=marker.use_cache)
         if not field_value(owner, field)[0]:
             value = await inject_depends.aresolve(marker, annotation)
             set_field_value(owner, field, value)

@@ -1,7 +1,13 @@
 """Keep resolved service dependency fields within their invocation."""
 
 from asyncio import current_task
-from collections.abc import AsyncIterable, AsyncIterator, Iterator
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterator,
+)
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
@@ -9,6 +15,7 @@ from .protocols import DependencyFieldsOwnable
 from .scope import InvocationResources, dependency_resources
 
 __all__ = [
+    "NativeFieldValue",
     "action_field_resources",
     "copy_owner_fields",
     "defer_field_owner",
@@ -100,8 +107,36 @@ def retain_field_resources(
 
 
 class NativeFieldValue:
-    def __init__(self, value: object) -> None:
-        self.value = value
+    def __init__(
+        self,
+        value: object,
+        resolve: Callable[[bool], Awaitable[object]] | None = None,
+        provider: object = None,
+        depth: int = 0,
+    ) -> None:
+        self.value: object = value
+        self.resolve = resolve
+        self.provider = provider
+        self.depth = depth
+        self.resolved: bool = False
+
+    def child(self) -> "NativeFieldValue":
+        return (
+            NativeFieldValue(
+                self.value, self.resolve, self.provider, self.depth + 1
+            )
+            if self.resolve is not None
+            else self
+        )
+
+    async def get(self, *, use_cache: bool, update: bool = True) -> object:
+        if self.resolve is not None and (not self.resolved or not use_cache):
+            result = await self.resolve(use_cache)
+            if update or not self.resolved:
+                self.value = result
+                self.resolved = True
+            return result
+        return self.value
 
 
 class ThreadFieldValue(NativeFieldValue):
@@ -113,7 +148,9 @@ def clear_owner_fields(values: dict[FieldKey, object], owner: object) -> None:
         if key[0] == id(owner):
             if isinstance(value, ThreadFieldValue):
                 values[key] = value.value
-            elif not isinstance(value, NativeFieldValue):
+            elif isinstance(value, NativeFieldValue):
+                values[key] = value.child()
+            else:
                 del values[key]
 
 
@@ -168,8 +205,14 @@ def set_field_value(owner: object, field: object, value: object) -> None:
         values[(id(owner), id(field))] = value
 
 
-def set_native_field_value(owner: object, field: object, value: object) -> None:
-    set_field_value(owner, field, NativeFieldValue(value))
+def set_native_field_value(
+    owner: object,
+    field: object,
+    value: object,
+    resolve: Callable[[bool], Awaitable[object]] | None = None,
+    provider: object = None,
+) -> None:
+    set_field_value(owner, field, NativeFieldValue(value, resolve, provider))
 
 
 def prepare_thread_fields(owner: object, fields: Iterator[object]) -> None:

@@ -7,6 +7,7 @@ from uuid import UUID
 import fastsprout.core.depends.bindings as bindings
 
 from .errors import DependencyTypeError
+from .fields import NativeFieldValue, field_values
 from .marker import (
     Dependency,
     Depends,
@@ -43,7 +44,7 @@ class DependencyInjector:
     def provider(
         self, marker: DependsClass, annotation: object
     ) -> Callable[..., object]:
-        dependency = marker.dependency
+        dependency: object = marker.dependency
         if dependency is None:
             dependency = annotation
         if not callable(dependency):
@@ -149,6 +150,21 @@ class DependencyInjector:
         active: set[Resolution],
         supplied: inspect.BoundArguments | None = None,
     ) -> object:
+        current = bindings.current_bindings()
+        receiver = None if current is None else current.receiver
+        values = field_values.get()
+        if values and receiver is not None and isinstance(marker, DependsClass):
+            provider = marker.dependency or annotation
+            for (owner_id, _), value in values.items():
+                if (
+                    owner_id == id(receiver)
+                    and isinstance(value, NativeFieldValue)
+                    and value.depth > 1
+                    and value.provider is provider
+                ):
+                    return await value.get(
+                        use_cache=marker.use_cache, update=marker.use_cache
+                    )
         return await aresolve_provider(
             self, inject_depends, marker, annotation, cache, active, supplied
         )
