@@ -41,7 +41,7 @@ required-environments = [
 [tool.uv.sources]
 fastsprout = { path = "../../..", editable = true }
 
-[tool.basedpyright]
+[tool.pyright]
 include = ["src"]
 typeCheckingMode = "standard"
 

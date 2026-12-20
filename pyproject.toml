@@ -156,27 +156,27 @@ extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]
 [tool.ruff.lint.flake8-annotations]
 mypy-init-return = true
 
-[tool.basedpyright]
-include = ["src", "examples"]
+[tool.pyright]
+include = ["src", "docs_src", "examples"]
 typeCheckingMode = "standard"
 extraPaths = ["src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "src/tests/fastsprout"
 extraPaths = ["src", "."]
 reportArgumentType = false
 reportOptionalCall = false
 reportCallIssue = false
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/modular/module_service_a"
 extraPaths = ["src", "examples/modular/module_service_a/src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/modular/module_service_b"
 extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/boot"
 extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 

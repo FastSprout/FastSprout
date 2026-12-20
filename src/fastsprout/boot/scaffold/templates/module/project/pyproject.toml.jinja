@@ -47,7 +47,7 @@ required-environments = [
 [tool.uv.sources]
 {% for source in sources %}{{ source.name | to_json }} = { path = {{ source.path | to_json }}, editable = true }
 {% endfor %}{% endif %}
-[tool.basedpyright]
+[tool.pyright]
 include = ["src"]
 typeCheckingMode = "standard"
 
