@@ -136,6 +136,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Resolve simple string forward references on those dependency fields without evaluating annotations.
   - [x] Close a nested action's yielding field dependency before the outer action continues for eager results, and retain resources of a returned iterator through the enclosing action.
   - [ ] Keep a service field's yielding dependency open while an async iterator returned by a coroutine action is consumed, fails, or closes early, preserving the returned iterator's identity.
+  - [x] Verify that an action returning an existing async generator preserves the exact generator object, including when the action has a yielding dependency.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
 - [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
