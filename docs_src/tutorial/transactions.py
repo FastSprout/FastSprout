@@ -2,16 +2,17 @@
 
 import asyncio
 
-from docs_src.data.common import Task, database
-from docs_src.data.quickstart import tasks
 from fastsprout.data import DataR
+
+from ..data.common import TaskEntity, database
+from ..data.quickstart import tasks
 
 
 async def main() -> None:
     async with database():
         try:
-            await tasks.create(Task(id=1, title="Write documentation"))
-            await tasks.create(Task(id=2, title="Review documentation"))
+            await tasks.create(TaskEntity(id=1, title="Write documentation"))
+            await tasks.create(TaskEntity(id=2, title="Review documentation"))
             raise ValueError("Stop this operation")
         except ValueError:
             separate_count = await tasks.count()
@@ -24,10 +25,10 @@ async def main() -> None:
         try:
             async with DataR() as datar:
                 await tasks.create(
-                    Task(id=1, title="Write documentation"), datar=datar
+                    TaskEntity(id=1, title="Write documentation"), datar=datar
                 )
                 await tasks.create(
-                    Task(id=2, title="Review documentation"), datar=datar
+                    TaskEntity(id=2, title="Review documentation"), datar=datar
                 )
                 raise ValueError("Stop this operation")
         except ValueError:

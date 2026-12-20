@@ -2,9 +2,10 @@
 
 import asyncio
 
-from docs_src.quickstart import NewTask
-from docs_src.tutorial.shared_checks import prepare_task, preview_task
 from fastsprout.actions import Service
+
+from ..quickstart import NewTaskSchema
+from .shared_checks import prepare_task, preview_task
 
 
 class TaskService(Service):
@@ -16,13 +17,13 @@ tasks = TaskService()
 
 
 async def main() -> None:
-    payload = NewTask(title="Write documentation")
+    payload = NewTaskSchema(title="Write documentation")
     draft = await tasks.prepare(payload)
     print("Prepared:", draft.title)
     preview = await tasks.preview(payload)
     print("Preview:", preview.text)
     try:
-        await tasks.preview(NewTask(title=""))
+        await tasks.preview(NewTaskSchema(title=""))
     except ValueError as error:
         print("Rejected:", error)
 

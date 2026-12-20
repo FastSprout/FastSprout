@@ -3,7 +3,7 @@
 A task title needs at least one non-whitespace character. Attach the same
 check to the prepare and preview actions.
 
-This program reuses `NewTask`, `TaskDraft`, and title normalization from
+This program reuses `NewTaskSchema`, `TaskDraftSchema`, and title normalization from
 [the first step](../getting-started.md). The new pieces are `require_title`
 and `Depends`. Save it as `docs_src/tutorial/shared_checks.py`.
 

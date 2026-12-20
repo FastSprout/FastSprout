@@ -2,21 +2,22 @@
 
 import asyncio
 
-from docs_src.quickstart import NewTask, TaskDraft
-from docs_src.tutorial.shared_checks import prepare_task
 from fastsprout.actions import Workflow, action
+
+from ..quickstart import NewTaskSchema, TaskDraftSchema
+from .shared_checks import prepare_task
 
 
 @action
-async def uppercase_title(draft: TaskDraft) -> TaskDraft:
-    return TaskDraft(title=draft.title.upper())
+async def uppercase_title(draft: TaskDraftSchema) -> TaskDraftSchema:
+    return TaskDraftSchema(title=draft.title.upper())
 
 
 workflow = Workflow(prepare_task).then(uppercase_title)
 
 
 async def main() -> None:
-    async for draft in workflow(NewTask(title="  Write documentation  ")):
+    async for draft in workflow(NewTaskSchema(title="  Write documentation  ")):
         print(draft.title)
 
 
