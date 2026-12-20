@@ -820,6 +820,9 @@ Public native action calls SHALL select their module's invocation scope before r
 - **WHEN** a linter reports a statically identifiable call after module shutdown
 - **THEN** it identifies the invalid call's source location
 - **AND** runtime checks remain authoritative without the linter
+- **AND** a direct service action call after `async with Module(...)` is reported when the facade and service types are known
+- **AND** unknown or reassigned facade values are not guessed
+- **AND** a test explicitly asserting the failure with `pytest.raises` remains valid
 
 ### Requirement: Nested calls preserve context without sharing independent requests
 Nested local calls SHALL retain the appropriate typed invocation context. Independent concurrent requests and hosts SHALL isolate context values and provider caches, with cleanup after success, failure, and cancellation.
