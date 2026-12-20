@@ -71,6 +71,8 @@ pip install 'fastsprout[rest,testing]'
 
 For the CRUD examples, install the additional dependencies listed in
 [CRUD examples](#crud-examples).
+The [multiple-modules example](#multiple-modules-example) also needs two
+module files alongside the example.
 
 Save the example with the filename shown and create `pyproject.toml` in the same directory:
 
@@ -90,6 +92,25 @@ The filename and project version determine the mount path. For example,
 The HTTP examples use FastSprout's `TestRest` to run the app lifespan and send
 requests without opening a port. The WebSocket example uses `TestClient`
 from `fastsprout.testing.interfaces` for `websocket_connect()`.
+
+### Multiple modules example
+
+Save these files next to `05_multiple_modules.py` and the `pyproject.toml`
+shown above.
+
+`catalog.py`:
+
+```{.python}
+--8<-- "examples/interfaces/rest/09_application/catalog.py"
+```
+
+`orders.py`:
+
+```{.python}
+--8<-- "examples/interfaces/rest/09_application/orders.py"
+```
+
+Run the example with `python 05_multiple_modules.py`.
 
 ## Application factory
 
