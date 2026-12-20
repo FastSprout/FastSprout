@@ -202,6 +202,24 @@ async def test_stopped_stream_worker_rejects_a_read_without_waiting() -> None:
         await worker.run(source.__anext__)
 
 
+async def test_worker_closes_when_iterator_handles_the_error() -> None:
+    events: list[str] = []
+
+    async def values() -> AsyncGenerator[int, None]:
+        try:
+            yield 1
+        except FastSproutError:
+            events.append("handled")
+        finally:
+            events.append("closed")
+
+    source = values()
+    worker = InvocationStream(source)
+    assert await worker.resume(source.__anext__) == 1
+    await worker.close(FastSproutError("stopped"))
+    assert events == ["handled", "closed"]
+
+
 async def test_finishing_a_closed_stream_keeps_the_error() -> None:
     # given
     closed: list[str] = []
