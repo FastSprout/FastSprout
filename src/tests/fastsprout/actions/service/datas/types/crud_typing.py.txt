@@ -7,7 +7,7 @@ from sqlmodel import Field as SQLField
 from fastsprout.actions import DataS, DataSable, Page, Service, WriteOperation
 from fastsprout.actions.service.datas.implementation import commands, queries
 from fastsprout.actions.service.datas.schemas import configure_schemas
-from fastsprout.actions.service.datas.types import DataSOperation, SchemaSetting
+from fastsprout.actions.service.datas.types import DataSConfiguration, DataSOperation, SchemaSetting
 from fastsprout.core import BaseSchema, Depends, Field, IdentificatorType, InternalField, ReadDTO, ReadField, Schema, Undefined, WriteDTO, dataclass
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.types import AnyIterable
@@ -180,6 +180,25 @@ class HeroSummary(BaseSchema):
 
 class ConfiguredHeroesService(DataS[Hero]):
     config = DataS.options(chunk_size=500, operations=frozenset({"get"}))
+
+
+class ReadHeroesService(DataS[Hero, HeroRead]):
+    config = DataS.options(read_schema=HeroRead, create_schema=HeroCreate, update_schema=HeroPatch, patch_schema=HeroPatch)
+
+
+class FlexibleReadHeroesService(DataS[Hero, Hero | HeroRead]):
+    config: DataSConfiguration[Hero, Hero | HeroRead] = DataS.options(read_schema=HeroRead)
+
+
+async def check_configured_read(identifier: UUID, hero: Hero) -> None:
+    service = ReadHeroesService()
+    assert_type(await service.get(identifier), HeroRead | None)
+    assert_type(await service.list(), Page[HeroRead])
+    assert_type(await service.create(hero), HeroRead)
+    assert_type(await service.update(identifier, HeroPatch(score=1)), HeroRead)
+    assert_type(await service.patch(identifier, HeroPatch(score=1)), HeroRead)
+    ReadHeroesService(read=Hero)  # error: reportArgumentType; mypy: arg-type
+    flexible_result: Hero | None = await FlexibleReadHeroesService(read=Hero).get(identifier)
 
 
 class PatchHeroesService(DataS[Hero]):

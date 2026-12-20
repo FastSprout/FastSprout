@@ -74,6 +74,9 @@ the event payload supplies its arguments. The options signature supports
 Pyright, mypy, Pylint, and editor completion.
 Existing `DataSable` type annotations remain compatible when schema settings
 are added.
+A configured read DTO uses an explicit `DataS[Entity, ReadDTO]` result type.
+For constructor overrides with different read types, the declared result type
+covers each allowed type.
 The `/api` prefix can be overridden. REST should retain native FastAPI request,
 response, dependency, application, and OpenAPI behavior without duplicating
 business actions. HTTP generator actions stream their results; WebSockets use

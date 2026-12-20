@@ -418,7 +418,25 @@ The patch schema applies to
 `self.patch(id, payload)`, `self.bulk_patch(...)`, and the PATCH endpoints.
 See the runnable [create schema](../learn/examples/interfaces/rest/6-crud/7-create-schema.md)
 and [update schema](../learn/examples/interfaces/rest/6-crud/8-update-schema.md)
-examples.
+examples. For a typed read DTO, declare `DataS[BookEntity, BookRead]` and set
+`read_schema=BookRead` in `DataS.options(...)`, as in the
+[read schema example](../learn/examples/interfaces/rest/6-crud/9-read-schema.md).
+To allow an override with a different result type, declare both possible types:
+
+```python
+from fastsprout.actions.service.datas.types import DataSConfiguration
+
+
+class BooksService(DataS[BookEntity, BookEntity | BookRead]):
+    config: DataSConfiguration[BookEntity, BookEntity | BookRead] = (
+        DataS.options(read_schema=BookRead)
+    )
+
+
+books = BooksService(read=BookEntity)
+```
+
+The result type then covers both the configured DTO and the override.
 
 Item PUT replaces the fields present in the request and keeps omitted fields.
 For example, `{"title": "Dune Messiah"}` changes the title without resetting
@@ -445,8 +463,8 @@ entries.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-For `read_schema`, use `@rest.datas(...)` and pass the entity as its first
-positional argument.
+Alternatively, pass the entity as the first positional argument to
+`@rest.datas(...)`.
 The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
 Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.

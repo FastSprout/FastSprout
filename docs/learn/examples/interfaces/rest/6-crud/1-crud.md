@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/06_crud/01_crud.py -->
 
-Create, read, update, and delete a book over HTTP.
+Create, read, update, and delete a book over HTTP using the testing-data extra.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

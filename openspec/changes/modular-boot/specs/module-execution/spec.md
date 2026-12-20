@@ -212,6 +212,12 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** generated write requests use the configured DataS write schemas, and DELETE returns no content
 - **AND** REST loads the target's readable fields with one batched lookup per join declaration and returns null for missing related rows
 
+#### Scenario: A DataS service configures a read DTO
+- **WHEN** a service declares `DataS[BookEntity, BookRead]` and `DataS.options(read_schema=BookRead)`
+- **THEN** direct operations returning records use `BookRead` and REST uses its readable fields
+- **AND** a constructor override is accepted when its type matches the explicitly declared read type
+- **AND** a service that allows multiple read types declares a result type covering each of them
+
 #### Scenario: PUT replaces only supplied fields
 - **WHEN** a client sends one or more writable fields to the generated item PUT route
 - **THEN** CRUD replaces those fields and preserves omitted fields without requiring a separate update schema

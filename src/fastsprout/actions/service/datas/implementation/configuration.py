@@ -63,6 +63,7 @@ class DataSOptionValues[Source: Entitieable, Read: Valuable | Entitieable](
     chunk_size: int | None
     joins: tuple[Joinable[Source], ...] | None
     page: type[Page[Read]] | None
+    read_schema: SchemaSetting[Read]
     create_schema: SchemaSetting[Schema | EntityVisibility]
     update_schema: SchemaSetting[Schema | EntityVisibility]
     patch_schema: SchemaSetting[Schema | Entitieable[IdentificatorType, object]]
@@ -78,6 +79,7 @@ def configure_options[Source: Entitieable, Read: Valuable | Entitieable](
     chunk_size: Annotated[int, Ge(1)] | None = None,
     joins: tuple[Joinable[Source], ...] | None = None,
     page: type[Page[Read]] | None = None,
+    read_schema: SchemaSetting[Read] = Undefined,
 ) -> DataSConfiguration[Source, Read]:
     selected_create = checked_schema("create_schema", create_schema)
     selected_update = checked_schema("update_schema", update_schema)
@@ -87,6 +89,7 @@ def configure_options[Source: Entitieable, Read: Valuable | Entitieable](
         "chunk_size": chunk_size,
         "joins": joins,
         "page": page,
+        "read_schema": read_schema,
         "create_schema": selected_create,
         "update_schema": selected_update,
         "patch_schema": cast(
@@ -204,11 +207,14 @@ def configure_service[
     selected_patch = (
         self.config.patch_schema if isinstance(patch, UndefinedType) else patch
     )
+    selected_read = (
+        self.config.read_schema if isinstance(read, UndefinedType) else read
+    )
     overrides: dict[
         str,
         SchemaSetting[R | C | U | P | Schema | EntityVisibility],
     ] = {
-        "read_schema": read,
+        "read_schema": selected_read,
         "create_schema": selected_create,
         "update_schema": selected_update,
         "patch_schema": selected_patch,

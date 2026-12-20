@@ -176,6 +176,7 @@ class DataSOptionParameters[Source: Entitieable, Read: Valuable | Entitieable](
     chunk_size: Annotated[int, Ge(1)] | None
     joins: tuple[Joinable[Source], ...] | None
     page: type[Page[Read]] | None
+    read_schema: SchemaSetting[Read]
 
 
 ConfigEntity = TypeVar("ConfigEntity", bound=Entitieable)
@@ -191,6 +192,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     chunk_size: int | None = None
     joins: tuple[Joinable[ConfigEntity], ...] | None = None
     page: type[Page[ConfigRead]] | None = None
+    read_schema: SchemaSetting[ConfigRead] = Undefined
     patch_schema: SchemaSetting[
         Schema | Entitieable[IdentificatorType, object]
     ] = Undefined
@@ -207,6 +209,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
         check_joins(self.joins if self.joins is not None else ())
         if self.page is not None:
             check_page(self.page)
+        check_schema("read_schema", self.read_schema)
         check_schema("patch_schema", self.patch_schema)
         check_schema("create_schema", self.create_schema)
         check_schema("update_schema", self.update_schema)

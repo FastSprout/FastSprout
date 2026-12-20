@@ -18,6 +18,7 @@ class BookInput(BaseSchema): pass
 class Bad: pass
 class Unknown(UnknownBase): pass
 DataS.options(patch_schema=str)  # invalid
+DataS.options(read_schema=str)  # invalid
 DataS(BookEntity, read=42)  # invalid
 DataS(BookEntity, create=Bad)  # invalid
 DataS(BookEntity, update=[])  # invalid
@@ -32,6 +33,8 @@ class BrokenService(DataS[BookEntity]):
 class Other:
     patch_schema = int
 DataS.options(patch_schema=BookInput)
+DataS.options(read_schema=BookRead)
+DataS.options(read_schema=None)
 DataS.options(patch_schema=None)
 DataS.options(patch_schema=Undefined)
 DataS(BookEntity, read=BookRead, create=BookInput, update=BookEntity)

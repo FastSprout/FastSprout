@@ -8,8 +8,6 @@ The WebSocket example uses FastAPI's WebSocket test client.
 uv run --extra rest --extra testing python examples/interfaces/rest/01_decorators/01_action.py
 ```
 
-For the CRUD examples, add `--extra testing-data`.
-
 To serve [01_validate_request.py](03_requests/01_validate_request.py) over HTTP, start Gunicorn.
 
 ```bash
@@ -62,7 +60,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 
 | File | Shows |
 | --- | --- |
-| [06_crud/01_crud.py](06_crud/01_crud.py) | Create, read, update, and delete a book over HTTP. |
+| [06_crud/01_crud.py](06_crud/01_crud.py) | Create, read, update, and delete a book over HTTP using the testing-data extra. |
 | [06_crud/02_crud_join.py](06_crud/02_crud_join.py) | Return the author when writing and reading books. |
 | [06_crud/03_custom_crud.py](06_crud/03_custom_crud.py) | Patch a product through generated CRUD and a custom REST action. |
 | [06_crud/04_pagination.py](06_crud/04_pagination.py) | Configure the page returned by a CRUD service. |
@@ -70,6 +68,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [06_crud/06_bulk_create.py](06_crud/06_bulk_create.py) | Create, update, patch, upsert, and delete books in batches. |
 | [06_crud/07_create_schema.py](06_crud/07_create_schema.py) | Validate CRUD creation with a dedicated schema. |
 | [06_crud/08_update_schema.py](06_crud/08_update_schema.py) | Validate CRUD updates with a dedicated schema. |
+| [06_crud/09_read_schema.py](06_crud/09_read_schema.py) | Return a typed read DTO from a CRUD service. |
 
 ## 7. Streaming
 

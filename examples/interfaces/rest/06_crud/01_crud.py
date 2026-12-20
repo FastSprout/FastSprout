@@ -1,4 +1,4 @@
-"""Create, read, update, and delete a book over HTTP."""
+"""Create, read, update, and delete a book over HTTP using the testing-data extra."""
 
 import asyncio
 

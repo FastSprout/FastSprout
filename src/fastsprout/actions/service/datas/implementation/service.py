@@ -96,6 +96,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         *,
         joins: tuple[Joinable[ConfigEntity], ...] | None = None,
         page: type[Page[ConfigRead]] | None = None,
+        read_schema: SchemaSetting[ConfigRead] = Undefined,
         update_schema: type[OptionUpdate],
         create_schema: type[OptionCreate] | UndefinedType | None = Undefined,
         patch_schema: type[OptionPatch] | UndefinedType | None = Undefined,
@@ -170,6 +171,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         chunk_size: Annotated[int, Ge(1)] | None = None,
         joins: tuple[Joinable[Source], ...] | None = None,
         page: type[Page[Read]] | None = None,
+        read_schema: SchemaSetting[Read] = Undefined,
     ) -> DataSConfiguration[Source, Read]:
         return configuration.configure_options(
             create_schema=create_schema,
@@ -180,6 +182,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
             chunk_size=chunk_size,
             joins=joins,
             page=page,
+            read_schema=read_schema,
         )
 
     @overload
@@ -280,7 +283,6 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     delete_by_query = delete_by_query
     update_by_query = update_by_query
     bulk_delete = bulk_delete
-
     get = get
     exists = exists
     count = count
@@ -291,7 +293,6 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     stream = stream
     map = map
     join = join
-
     bulk_create = bulk_create
     bulk_update = bulk_update
     bulk_patch = bulk_patch

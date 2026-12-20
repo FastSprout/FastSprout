@@ -333,7 +333,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Configure a typed pagination model in DataS options; preserve inheritance and constructor overrides, check model compatibility in mypy and Pyright, and show its REST output in a runnable example.
   - [x] Reject pagination models that are not Page subclasses when configuring or constructing a service.
   - [x] Include generated actions when naming custom actions in a service, so a single custom query does not collide with CRUD; retain the single-action path when all generated operations are disabled.
-  - [ ] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
+  - [x] Extend DataS options to cover schemas and pagination without moving DataS configuration into Common or REST.
+    - [x] Configure a read DTO on a DataS subclass with an explicit read type; preserve constructor overrides, check mypy and Pyright, and expose its REST response.
     - [x] Configure the PATCH schema on a DataS subclass and type-check direct and bulk PATCH calls without repeating generic arguments; preserve existing annotations and constructor overrides.
     - [x] Configure the create schema on a DataS subclass, including alongside a PATCH schema; type-check direct and bulk create calls and expose both REST POST routes.
     - [x] Configure the update schema on a DataS subclass, including alongside create and PATCH schemas; type-check direct and bulk updates and expose both REST PUT routes.

@@ -4,7 +4,7 @@ from pydantic import Field as PydanticField
 
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema
+from fastsprout.core import BaseSchema, ReadDTO
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
@@ -65,6 +65,43 @@ class ProductUpdateSchema(BaseSchema):
     name: str = PydanticField(min_length=1)
     price: int = PydanticField(gt=0)
     description: str | None = None
+
+
+class ProductRead(ReadDTO, ProductEntity): ...
+
+
+async def test_read_schema_applies_to_crud_routes() -> None:
+    # given
+    @rest
+    class ProductsService(DataS[ProductEntity, ProductRead]):
+        config = DataS.options(read_schema=ProductRead)
+
+    class Catalog(Facade):
+        products: ProductsService
+
+    api = Rest()
+    api.include(Module(Catalog, configure=configure))
+
+    # when
+    async with (
+        TestSQLite(ProductEntity),
+        TestRest(api.asgi(Boot(api))) as client,
+    ):
+        base = "/api/catalog/v0/products"
+        created = await client.post(
+            base, json={"name": "Book", "price": 12, "description": None}
+        )
+        found = await client.get(f"{base}/{created.json()['id']}")
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+
+    # then
+    assert created.status_code == 201
+    assert found.status_code == 200
+    assert found.json()["name"] == "Book"
+    response = schema["paths"]["/products/{id}"]["get"]["responses"]["200"]
+    assert response["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/ProductEntityRead"
+    )
 
 
 async def test_update_schema_applies_to_single_and_bulk_routes() -> None:
