@@ -4,7 +4,10 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Annotated
 
 import pytest
+from fastapi import Depends as NativeDepends
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
@@ -49,6 +52,69 @@ class RequestResources:
             yield value
         finally:
             self.events.append(f"close:{value}")
+
+
+async def test_request_body_in_service_field_matches_fastapi() -> None:
+    # given
+    class InputSchema(BaseSchema):
+        value: int
+
+    class OutputSchema(BaseSchema):
+        matches: bool
+        body: str
+
+    async def capture(request: Request) -> Request:
+        request.state.body = (await request.body()).decode()
+        return request
+
+    native = FastAPI()
+
+    @native.post("/prices")
+    async def native_action(
+        body: InputSchema,
+        first: Annotated[Request, NativeDepends(capture)],
+        second: Annotated[Request, NativeDepends(capture)],
+    ) -> OutputSchema:
+        payload = (await first.body()).decode()
+        return OutputSchema(
+            matches=first is second and first.state.body == payload,
+            body=payload,
+        )
+
+    @rest
+    class PricesService:
+        first = Depends(capture)
+        second = Depends(capture)
+
+        @rest.post()
+        async def price(self, body: InputSchema) -> OutputSchema:
+            payload = (await self.first.body()).decode()
+            return OutputSchema(
+                matches=self.first is self.second
+                and self.first.state.body == payload,
+                body=payload,
+            )
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+
+    # when
+    async with (
+        AsyncClient(
+            transport=ASGITransport(app=native), base_url="http://test"
+        ) as native_client,
+        TestRest(api.asgi(Boot(api))) as client,
+    ):
+        expected = await native_client.post("/prices", json={"value": 42})
+        actual = await client.post("/api/catalog/v0/prices", json={"value": 42})
+
+    # then
+    assert actual.status_code == expected.status_code == 200
+    assert actual.json() == expected.json()
+    assert actual.json()["matches"] is True
 
 
 async def test_openapi_documents_request_dependency_field_errors() -> None:
