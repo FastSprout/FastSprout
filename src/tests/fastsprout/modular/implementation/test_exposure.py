@@ -62,16 +62,23 @@ def test_dependency_fields_can_expose_nested_groups() -> None:
     class ItemsService(ItemsBase):
         pass
 
-    def provide_items() -> ItemsBase:
+    def provide_items() -> ItemsService:
         return ItemsService()
+
+    def deferred() -> object:
+        raise AssertionError
+
+    deferred.__annotations__["return"] = "UnknownRequestType"
 
     @action
     class OrdersService:
+        deferred_value: object = Depends(deferred)
         direct: ItemsService = Depends()
         provided: ItemsBase = Depends(provide_items)
 
     members = dict(exposure.members(OrdersService()))
 
+    assert "deferred_value" not in members
     assert isinstance(members["direct"], ItemsService)
     assert isinstance(members["provided"], ItemsService)
 

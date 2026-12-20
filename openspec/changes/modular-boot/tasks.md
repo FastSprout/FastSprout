@@ -136,7 +136,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Keep `field: Provider = Depends()` dormant during module discovery for ordinary non-group class providers, including constructors that need the current request. Preserve nested groups and class factories.
   - [x] Keep ordinary explicitly selected class providers dormant as well, while preserving class factories that construct nested groups.
   - [x] Demonstrate a request-aware class dependency on a REST service in the runnable examples and generated documentation.
-  - [ ] Keep other annotated service dependency fields dormant during module discovery without hiding nested action groups supplied by factories.
+  - [x] Defer annotated service dependencies until invocation. Discover nested groups from factories with an explicit action group return type.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
   - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.

@@ -36,7 +36,7 @@ from .ownership import (
     class_members,
     declared_fields,
     facade_annotations,
-    is_class_dependency,
+    is_invocation_dependency,
     is_native_group,
     is_typed_property,
 )
@@ -140,7 +140,7 @@ def members(owner: object) -> Iterator[tuple[str, object]]:
         field = getattr_static(owner, name, None)
         if isinstance(field, ActionGroupDependency) and (
             annotations.get(name, object()) in (None, type(None), "None")
-            or is_class_dependency(field, owner)
+            or is_invocation_dependency(field, owner)
         ):
             continue
         yield name, getattr(owner, name, None)

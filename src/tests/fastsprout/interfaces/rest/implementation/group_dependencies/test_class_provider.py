@@ -37,3 +37,33 @@ async def test_class_provider_override_can_expose_nested_routes() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"count": 2}
+
+
+async def test_annotated_request_provider_runs_only_during_requests() -> None:
+    calls: list[int] = []
+
+    async def lookup() -> int:
+        calls.append(1)
+        return len(calls)
+
+    class CountSchema(BaseSchema):
+        value: int
+
+    @rest
+    class PricesService:
+        count: int = Depends(lookup)
+
+        @rest.query
+        async def current(self) -> CountSchema:
+            return CountSchema(value=self.count)
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        assert calls == []
+        for expected in (1, 2):
+            response = await client.get("/api/catalog/v0/prices")
+            assert response.json() == {"value": expected}

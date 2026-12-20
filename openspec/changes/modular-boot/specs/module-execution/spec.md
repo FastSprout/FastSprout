@@ -858,6 +858,11 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **THEN** only that host uses the supplied declaration of A and only B exposes routes
 - **AND** an unused internal declaration fails before activation
 
+#### Scenario: A service field uses a factory
+- **WHEN** a factory explicitly declares an action group as its return type
+- **THEN** discovery follows that group and registers its actions
+- **AND** other function providers remain dormant until an action runs, including async request dependencies
+
 #### Scenario: An explicit class dependency needs a request
 - **WHEN** a service declares an ordinary class provider with `Depends(Provider)`
 - **THEN** module discovery does not construct that provider

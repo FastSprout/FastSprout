@@ -3,7 +3,7 @@
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
-from inspect import get_annotations, getattr_static
+from inspect import get_annotations, getattr_static, signature
 from types import MemberDescriptorType, ModuleType
 
 from fastsprout.actions.action import Action, FunctionAction
@@ -45,7 +45,7 @@ __all__ = [
     "declared_fields",
     "facade_annotations",
     "has_native_receiver",
-    "is_class_dependency",
+    "is_invocation_dependency",
     "is_native_group",
     "is_public_capability",
     "is_typed_property",
@@ -145,20 +145,18 @@ def is_plain_class(provider: object) -> bool:
     )
 
 
-def is_class_dependency(
+def is_invocation_dependency(
     field: ActionGroupDependency[object], owner: object
 ) -> bool:
-    declared = (
-        field.annotation
-        if field.marker.dependency is None
-        else field.marker.dependency
-    )
-    if not is_plain_class(declared):
-        return False
     with use_group_provider(owner):
-        return is_plain_class(
-            inject_depends.provider(field.marker, field.annotation)
-        )
+        provider = inject_depends.provider(field.marker, field.annotation)
+    if isinstance(provider, type):
+        return is_plain_class(provider)
+    try:
+        result = signature(provider, eval_str=True).return_annotation
+    except (NameError, TypeError, ValueError):
+        return True
+    return getattr_static(result, "__action_group__", False) is not True
 
 
 def is_public_capability(member: object) -> bool:
