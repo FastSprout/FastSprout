@@ -24,6 +24,7 @@ __all__ = [
     "needs_action",
     "rest_mode",
     "service_decorated",
+    "service_decorator",
 ]
 
 ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")

@@ -8,10 +8,31 @@ from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
-from .interface_decorators import inherited_bases, is_service, service_decorated
+from .interface_decorators import (
+    decorator_path,
+    inherited_bases,
+    is_service,
+    service_decorated,
+    service_decorator,
+)
 from .sync_dependency_calls import dependency_provider, provider_function
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
+
+
+def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
+    return target.is_generator() and (
+        target.decorators is None
+        or all(
+            (
+                isinstance(decorator := safe_infer(item), nodes.ClassDef)
+                and decorator.qname()
+                in {"builtins.staticmethod", "builtins.classmethod"}
+            )
+            or (action and service_decorator(*decorator_path(item)))
+            for item in target.decorators.nodes
+        )
+    )
 
 
 def yielding_dependency(value: nodes.NodeNG | None) -> bool:
@@ -25,7 +46,7 @@ def yielding_dependency(value: nodes.NodeNG | None) -> bool:
         return False
     provider = dependency_provider(value)
     target = None if provider is None else provider_function(provider)
-    return target is not None and target.is_generator()
+    return target is not None and known_generator(target, action=False)
 
 
 def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
@@ -39,7 +60,9 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
     source = safe_infer(returns[0].value.func)
     while isinstance(source, UnboundMethod):
         source = source._proxied
-    return isinstance(source, nodes.AsyncFunctionDef) and source.is_generator()
+    return isinstance(source, nodes.AsyncFunctionDef) and known_generator(
+        source, action=True
+    )
 
 
 def resolves_yield(

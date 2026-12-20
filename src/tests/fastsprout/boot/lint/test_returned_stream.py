@@ -213,3 +213,59 @@ def test_yielding_callable_providers(
     assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == (
         [("unmanaged-yield-stream", 16)] if expected else []
     )
+
+
+def test_decorated_generator_provider_is_not_guessed(package: Path) -> None:
+    source = package / "context_manager.py"
+    source.write_text(
+        "from contextlib import contextmanager\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "@contextmanager\n"
+        "def resource(): yield 1\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)):\n"
+        "    return items()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+
+def test_static_generator_provider_is_reported(package: Path) -> None:
+    source = package / "static_provider.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "class Resource:\n"
+        "    @staticmethod\n"
+        "    def provide(): yield 1\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(Resource.provide)):\n"
+        "    return items()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 11)
+    ]
+
+
+def test_decorated_stream_source_is_not_guessed(package: Path) -> None:
+    source = package / "context_manager_source.py"
+    source.write_text(
+        "from contextlib import asynccontextmanager\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "@asynccontextmanager\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)):\n"
+        "    return items()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
