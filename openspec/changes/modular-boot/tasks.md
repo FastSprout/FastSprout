@@ -306,7 +306,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Declare the REST guide's query schema as query input so its GET action does not require a request body.
   - [x] Link every generated REST example to self-contained setup instructions. All 19 examples ran outside the checkout with the installed REST wheel, `httpx`, and the documented project version; the strict MkDocs build passed.
   - [x] Correct the standalone request example's installation command to include its testing imports. Verified the installed wheel and Gunicorn outside the checkout.
-  - [x] Recheck all 42 runnable REST examples after the dependency discovery change. The installed wheel passed outside the checkout on Python 3.12, 3.13, and 3.14.
+  - [x] Recheck all 46 runnable REST examples with the installed wheel and the documented `[rest,testing-data]` extras outside the checkout. All passed on Python 3.12, 3.13, and 3.14.
   - [x] Include both module source files needed by the multiple-modules REST example in the published setup guide, so it runs without a repository checkout.
   - [x] Show the filename above each published REST example so its module routes match the example output.
   - [x] Document errors from request-aware service field dependencies in OpenAPI.
