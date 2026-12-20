@@ -8,7 +8,7 @@ import pytest
 
 import fastsprout.modular.implementation.exposure as exposure
 from fastsprout.actions import action
-from fastsprout.core import FastSproutError
+from fastsprout.core import Depends, FastSproutError
 from fastsprout.interfaces.common import Operation, operation
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade
@@ -51,6 +51,46 @@ def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
         for binding in item.bindings
         if isinstance(binding, OperationBinding)
     ] == [Operation.QUERY, Operation.QUERY]
+
+
+def test_dependency_fields_can_expose_nested_groups() -> None:
+    class ItemsBase:
+        pass
+
+    @action
+    class ItemsService(ItemsBase):
+        pass
+
+    def provide_items() -> ItemsBase:
+        return ItemsService()
+
+    @action
+    class OrdersService:
+        direct: ItemsService = Depends()
+        provided: ItemsBase = Depends(provide_items)
+
+    members = dict(exposure.members(OrdersService()))
+
+    assert isinstance(members["direct"], ItemsService)
+    assert isinstance(members["provided"], ItemsService)
+
+
+def test_dependency_class_can_construct_nested_group() -> None:
+    class ItemsFactory:
+        def __new__(cls) -> "ItemsFactory":
+            return object.__new__(ItemsService)
+
+    @action
+    class ItemsService(ItemsFactory):
+        pass
+
+    @action
+    class OrdersService:
+        items: ItemsFactory = Depends()
+
+    members = dict(exposure.members(OrdersService()))
+
+    assert isinstance(members["items"], ItemsService)
 
 
 @pytest.mark.parametrize(

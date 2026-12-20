@@ -45,6 +45,40 @@ class RequestResources:
             self.events.append(f"close:{value}")
 
 
+async def test_class_dependency_waits_for_request() -> None:
+    requests: list[Request] = []
+
+    class Audit:
+        def __init__(self, request: Request) -> None:
+            requests.append(request)
+            self.value = request.headers["x-token"]
+
+    class ValueSchema(BaseSchema):
+        value: str
+
+    @rest
+    class PricesService:
+        audit: Audit = Depends()
+
+        @rest.query
+        async def value(self) -> ValueSchema:
+            return ValueSchema(value=self.audit.value)
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        assert requests == []
+        response = await client.get(
+            "/api/catalog/v0/prices", headers={"x-token": "hello"}
+        )
+
+    assert response.json() == {"value": "hello"}
+    assert len(requests) == 1
+
+
 @pytest.mark.parametrize("kind", ["async", "sync", "callable"])
 async def test_nested_yield_provider_lifetime(kind: str) -> None:
     # given

@@ -11,6 +11,7 @@ from fastsprout.actions.action.function_action import (
     GroupFunctionAction,
     MethodAction,
 )
+from fastsprout.actions.action.group_dependency import ActionGroupDependency
 from fastsprout.core import DependencyInjector
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
@@ -42,6 +43,7 @@ __all__ = [
     "declared_fields",
     "facade_annotations",
     "has_native_receiver",
+    "is_class_dependency",
     "is_native_group",
     "is_public_capability",
     "is_typed_property",
@@ -129,6 +131,18 @@ def is_typed_property(member: object) -> bool:
 
 def is_native_group(member: object) -> bool:
     return getattr_static(type(member), "__action_group__", False) is True
+
+
+def is_class_dependency(field: ActionGroupDependency[object]) -> bool:
+    return (
+        field.marker.dependency is None
+        and isinstance(field.annotation, type)
+        and not getattr_static(field.annotation, "_is_protocol", False)
+        and getattr_static(field.annotation, "__action_group__", False)
+        is not True
+        and getattr_static(field.annotation, "__new__") is object.__new__
+        and getattr_static(type(field.annotation), "__call__") is type.__call__
+    )
 
 
 def is_public_capability(member: object) -> bool:

@@ -19,12 +19,8 @@ from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
 )
-from fastsprout.core.depends.providers import (
-    group_provider,
-)
-from fastsprout.core.depends.stream.action import (
-    StaticStreamAction,
-)
+from fastsprout.core.depends.providers import group_provider
+from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import (
     ActionGroup,
@@ -40,6 +36,7 @@ from .ownership import (
     class_members,
     declared_fields,
     facade_annotations,
+    is_class_dependency,
     is_native_group,
     is_typed_property,
 )
@@ -140,13 +137,13 @@ def members(owner: object) -> Iterator[tuple[str, object]]:
         )
     )
     for name in names:
-        if not name.startswith("_") and not (
+        field = getattr_static(owner, name, None)
+        if isinstance(field, ActionGroupDependency) and (
             annotations.get(name, object()) in (None, type(None), "None")
-            and isinstance(
-                getattr_static(owner, name, None), ActionGroupDependency
-            )
+            or is_class_dependency(field)
         ):
-            yield name, getattr(owner, name, None)
+            continue
+        yield name, getattr(owner, name, None)
 
 
 def action_bindings(

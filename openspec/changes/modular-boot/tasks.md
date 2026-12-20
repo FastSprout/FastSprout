@@ -130,7 +130,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify that an action error reaches and closes yielding service dependencies in reverse order across module facades, for direct and REST calls. Verify nested cancellation also closes dependencies in reverse order for direct and REST calls.
   - [x] Resolve request-dependent service fields separately for nested actions with both default caching and `use_cache=False`, retaining native request inputs, lifecycle, overrides, and per-action cleanup.
     Nested fields share cached native dependencies within an action, close yielding dependencies before the caller resumes, and retain the original request. Tests cover concurrent actions, errors and cancellation, HTTP and WebSocket validation, request bodies, module settings, overrides, and synchronous and asynchronous providers.
-  - [ ] Keep annotated service dependency fields dormant during module discovery, including a class provider whose constructor needs the current request.
+  - [x] Keep `field: Provider = Depends()` dormant during module discovery for ordinary non-group class providers, including constructors that need the current request. Preserve nested groups and class factories.
+  - [ ] Keep other annotated service dependency fields dormant during module discovery without hiding nested action groups supplied by factories.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
   - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.
