@@ -26,10 +26,17 @@ __all__ = [
 
 
 def closure_namespace(function: object) -> dict[str, object]:
-    if not (inspect.isfunction(function) or inspect.ismethod(function)):
+    if inspect.ismethod(function):
+        function = function.__func__
+    if not inspect.isfunction(function) or function.__closure__ is None:
         return {}
     try:
-        return dict(inspect.getclosurevars(function).nonlocals)
+        return {
+            name: cell.cell_contents
+            for name, cell in zip(
+                function.__code__.co_freevars, function.__closure__, strict=True
+            )
+        }
     except ValueError:
         return {}
 

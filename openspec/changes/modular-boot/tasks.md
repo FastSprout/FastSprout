@@ -139,6 +139,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Defer annotated service dependencies until invocation. Discover nested groups from factories with an explicit action group return type.
   - [x] Report statically identifiable group factories without their concrete return type; avoid guessing when factories cannot be inferred.
   - [x] Discover groups returned by factories whose local return type is a forward reference, including their REST routes.
+  - [x] Read factory closure values without disassembling dependency providers on every invocation.
   - [x] Resolve quoted factory return types with postponed annotation evaluation.
   - [x] Discover groups returned with `Annotated` factory return types.
   - [x] Validate nested `Annotated` group factory return types without false diagnostics.
