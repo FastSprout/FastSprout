@@ -24,6 +24,12 @@ from .sync_dependency_calls import (
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
 
+STREAM_TYPES = {
+    f"{module}.{name}"
+    for module in ("typing", "_collections_abc")
+    for name in ("AsyncIterable", "AsyncIterator", "AsyncGenerator")
+}
+
 
 def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
     return target.is_generator() and (
@@ -72,6 +78,17 @@ def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
             ):
                 return True
     return False
+
+
+def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
+    annotation = action.returns
+    if isinstance(annotation, nodes.Subscript):
+        annotation = annotation.value
+    declared = safe_infer(annotation) if annotation is not None else None
+    return (
+        isinstance(declared, nodes.ClassDef)
+        and declared.qname() in STREAM_TYPES
+    )
 
 
 def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
@@ -209,7 +226,7 @@ class ReturnedStreamChecker(BaseChecker):
             isinstance(target, nodes.AsyncFunctionDef)
             and service_decorated(target)
             and not target.is_generator()
-            and returns_generator(target)
+            and (typed_stream(target) or returns_generator(target))
             and (
                 decorator_has_yield(target)
                 or resolves_yield(target, node, bound=bound)

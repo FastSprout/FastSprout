@@ -55,6 +55,7 @@ async def test_returned_stream_rejects_yield_dependency(field: bool) -> None:
 
     # when
     with pytest.raises(FastSproutError, match=r"yield.*stream"):
+        # pylint: disable-next=unmanaged-yield-stream
         await (ValuesService().read() if field else standalone())
 
     # then
@@ -149,6 +150,7 @@ async def test_resource_cannot_suppress_the_stream_configuration_error() -> (
 
     # when
     with pytest.raises(FastSproutError, match=r"yield.*stream"):
+        # pylint: disable-next=unmanaged-yield-stream
         await get_values()
 
     # then
@@ -179,6 +181,7 @@ async def test_sync_yield_dependency_is_rejected_and_closed() -> None:
 
     # when
     with pytest.raises(FastSproutError, match=r"yield.*stream"):
+        # pylint: disable-next=unmanaged-yield-stream
         await get_values()
 
     # then
@@ -206,6 +209,7 @@ async def test_managed_stream_permission_does_not_leak_to_child_task() -> None:
 
     # when
     with managed_stream(get_values):
+        # pylint: disable-next=unmanaged-yield-stream
         task = create_task(get_values())
         with pytest.raises(FastSproutError, match=r"yield.*stream"):
             await task
