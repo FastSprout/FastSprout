@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.tools.test_pylint import lint
 
 
@@ -173,3 +175,41 @@ def test_stream_returned_from_another_service_method(package: Path) -> None:
     assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
         ("unmanaged-yield-stream", 14)
     ]
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"),
+    [
+        ("Resource()", True),
+        ("Resource().provide", True),
+        ("AsyncResource()", True),
+        ("InheritedResource()", True),
+        ("PlainResource()", False),
+        ("Resource", False),
+    ],
+)
+def test_yielding_callable_providers(
+    package: Path, provider: str, expected: bool
+) -> None:
+    source = package / "callable_provider.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "class Resource:\n"
+        "    def __call__(self): yield 1\n"
+        "    async def provide(self): yield 1\n"
+        "class AsyncResource:\n"
+        "    async def __call__(self): yield 1\n"
+        "class InheritedResource(Resource): pass\n"
+        "class PlainResource:\n"
+        "    def __call__(self): return 1\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        f"async def stream(value=Depends({provider})):\n"
+        "    return items()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == (
+        [("unmanaged-yield-stream", 16)] if expected else []
+    )

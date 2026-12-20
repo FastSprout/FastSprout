@@ -10,10 +10,14 @@ from pylint.typing import MessageDefinitionTuple
 
 from .interface_decorators import inherited_bases, is_service, service_decorated
 
-__all__ = ["SyncDependencyCallChecker", "dependency_provider"]
+__all__ = [
+    "SyncDependencyCallChecker",
+    "dependency_provider",
+    "provider_function",
+]
 
 
-def async_provider(provider: nodes.NodeNG) -> bool:
+def provider_function(provider: nodes.NodeNG) -> nodes.FunctionDef | None:
     target = safe_infer(provider)
     while isinstance(target, UnboundMethod):
         target = target._proxied
@@ -27,10 +31,12 @@ def async_provider(provider: nodes.NodeNG) -> bool:
             ),
             (),
         )
-        return len(methods) == 1 and isinstance(
-            methods[0], nodes.AsyncFunctionDef
-        )
-    return isinstance(target, nodes.AsyncFunctionDef)
+        target = methods[0] if len(methods) == 1 else None
+    return target if isinstance(target, nodes.FunctionDef) else None
+
+
+def async_provider(provider: nodes.NodeNG) -> bool:
+    return isinstance(provider_function(provider), nodes.AsyncFunctionDef)
 
 
 def dependency_call(statement: nodes.NodeNG) -> nodes.Call | None:

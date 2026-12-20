@@ -9,7 +9,7 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .interface_decorators import inherited_bases, is_service, service_decorated
-from .sync_dependency_calls import dependency_provider
+from .sync_dependency_calls import dependency_provider, provider_function
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
 
@@ -24,8 +24,8 @@ def yielding_dependency(value: nodes.NodeNG | None) -> bool:
     ):
         return False
     provider = dependency_provider(value)
-    target = None if provider is None else safe_infer(provider)
-    return isinstance(target, nodes.FunctionDef) and target.is_generator()
+    target = None if provider is None else provider_function(provider)
+    return target is not None and target.is_generator()
 
 
 def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
