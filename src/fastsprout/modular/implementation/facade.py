@@ -31,7 +31,6 @@ from .ownership import (
     bind_public_member,
     facade_annotations,
     is_public_capability,
-    is_typed_property,
 )
 
 __all__ = [
@@ -177,11 +176,7 @@ class Facade:
             member = member.bind_owner(self)
             if member.bound_owner is self:
                 return member
-        descriptor = getattr_static(type(self), name, None)
-        if (
-            is_typed_property(descriptor)
-            and (provider := group_provider(self)) is not None
-        ):
+        if (provider := group_provider(self)) is not None:
             bind_public_member(
                 member, provider, f"{type(self).__qualname__}.{name}"
             )

@@ -63,6 +63,23 @@ async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
         assert await owned.price() == "catalog"
 
 
+async def test_public_group_is_owned_before_a_property_reexports_it() -> None:
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+
+        class Reexport(Facade):
+            @property
+            def pricing(self) -> PricingService:
+                return catalog.cached_pricing
+
+        async with Module(Reexport, Settings(label="consumer")) as consumer:
+            with pytest.raises(
+                FastSproutError, match=r"Reexport\.pricing.*already owned"
+            ):
+                _ = consumer.pricing
+
+        assert await catalog.pricing.price() == "catalog"
+
+
 async def test_typed_property_can_return_a_new_group_each_time() -> None:
     class Factory(Facade):
         @property
