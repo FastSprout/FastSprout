@@ -850,6 +850,13 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.
 
+#### Scenario: An action stops a nested DataS stream
+- **WHEN** an action consuming a DataS stream fails, is closed early, or its REST client disconnects
+- **THEN** the nested stream and its dependencies close before the action's dependencies
+- **AND** a failure reaches both dependency scopes without being replaced
+- **AND** task-bound resources close in the task that acquired them
+- **AND** completed nested streams without deferred work do not accumulate in a long-lived parent
+
 #### Scenario: An unread router query outlives its context
 - **WHEN** a caller prepares a lazy query but does not consume it before leaving its DataR context
 - **THEN** normal exit and rollback do not open a connection merely to finalize that unread query
