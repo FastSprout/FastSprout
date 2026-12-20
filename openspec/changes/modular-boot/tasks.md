@@ -238,6 +238,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify and demonstrate selecting individual service methods for REST while keeping other actions callable only in Python, including module settings and OpenAPI.
   - [x] Verify an installed module's REST action calls a dependency through its facade without exposing the dependency's routes until it is selected.
   - [x] Preserve kebab-case query aliases and their validation metadata with both the minimum and current supported FastAPI releases.
+  - [x] Preserve an explicitly empty query alias or validation alias as FastAPI does, including HTTP and WebSocket validation and OpenAPI.
   - [x] Preserve native header underscore conversion and explicit aliases in requests, validation errors, and OpenAPI.
     A schema with an explicit header alias matches FastAPI for valid requests, missing headers, and OpenAPI on the supported FastAPI bounds.
   - [x] Apply kebab-case to default field names inside a `Query()` schema. Preserve explicit aliases, schema validation and the original schema type, and keep body/JSON behavior unchanged. Verify requests, errors and OpenAPI without requiring `Field(alias=...)`.

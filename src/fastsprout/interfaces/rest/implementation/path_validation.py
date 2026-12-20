@@ -92,7 +92,7 @@ def query_alias(parameter: Parameter, marker: object) -> Parameter:
 def alias_query_marker(
     parameter: Parameter, marker: Query, alias: str
 ) -> Parameter:
-    if marker.alias or marker.validation_alias:
+    if marker.alias is not None or marker.validation_alias is not None:
         return parameter
     query = copy(marker)
     query.alias = alias
