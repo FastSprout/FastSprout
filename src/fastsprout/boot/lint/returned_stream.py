@@ -107,9 +107,14 @@ def assigned_value(name: nodes.Name) -> nodes.NodeNG | None:
 
 
 def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
-    if not isinstance(call.func, nodes.Attribute):
-        return None
-    receiver: nodes.NodeNG | None = call.func.expr
+    action = (
+        assigned_value(call.func)
+        if isinstance(call.func, nodes.Name)
+        else call.func
+    )
+    receiver: nodes.NodeNG | None = (
+        action.expr if isinstance(action, nodes.Attribute) else None
+    )
     if isinstance(receiver, nodes.Name):
         receiver = assigned_value(receiver)
     if not (

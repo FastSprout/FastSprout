@@ -151,6 +151,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Leave decorated generator providers unresolved when their decorators may change the result, while recognizing static generator methods.
   - [x] Leave generator sources unresolved when an unknown decorator may turn them into another type.
   - [x] Report calls on freshly constructed services with a statically identifiable yielding dependency field, while leaving customized construction and unknown receivers unresolved.
+  - [x] Apply the same check when a service method is saved in a local variable before it is called.
   - [x] Verify that an action returning an existing async generator without a yielding dependency preserves the exact generator object.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.

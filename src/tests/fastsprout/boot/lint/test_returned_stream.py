@@ -147,10 +147,16 @@ def test_fresh_service_with_yield_field_is_reported(package: Path) -> None:
         "    service = ItemsService()\n"
         "    if flag: service = ItemsService()\n"
         "    await service.stream()\n"
+        "async def use_ambiguous_saved(flag, other):\n"
+        "    service = ItemsService()\n"
+        "    saved = service.stream\n"
+        "    if flag: saved = other\n"
+        "    await saved()\n"
     )
     assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
         ("unmanaged-yield-stream", 18),
         ("unmanaged-yield-stream", 23),
+        ("unmanaged-yield-stream", 25),
     ]
 
 
