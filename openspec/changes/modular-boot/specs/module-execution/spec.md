@@ -821,6 +821,7 @@ Public native action calls SHALL select their module's invocation scope before r
 - **THEN** it identifies the invalid call's source location
 - **AND** runtime checks remain authoritative without the linter
 - **AND** a direct service action call after `async with Module(...)` is reported when the facade and service types are known
+- **AND** the same check recognizes saved groups and bound actions when their assignments are unambiguous
 - **AND** unknown or reassigned facade values are not guessed
 - **AND** a test explicitly asserting the failure with `pytest.raises` remains valid
 

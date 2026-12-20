@@ -98,3 +98,28 @@ def test_error_assertion_is_allowed_in_tests(package: Path) -> None:
     assert lint(source, "--disable=all", "--enable=closed-module-action") == [
         ("closed-module-action", 16)
     ]
+
+
+def test_saved_group_and_action_are_reported(package: Path) -> None:
+    source = package / "saved.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "@action\n"
+        "class PricesService:\n"
+        "    @action\n"
+        "    async def price(self) -> int: return 1\n"
+        "class Catalog(Facade):\n"
+        "    prices: PricesService\n"
+        "async def use():\n"
+        "    async with Module(Catalog) as catalog:\n"
+        "        prices = catalog.prices\n"
+        "        price = prices.price\n"
+        "        await price()\n"
+        "    await prices.price()\n"
+        "    await price()\n"
+    )
+    assert lint(source, "--disable=all", "--enable=closed-module-action") == [
+        ("closed-module-action", 14),
+        ("closed-module-action", 15),
+    ]

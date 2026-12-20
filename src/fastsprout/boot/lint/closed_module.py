@@ -14,20 +14,21 @@ from .interface_decorators import (
     is_service,
     service_decorated,
 )
+from .returned_stream import assigned_value
 
 __all__ = ["ClosedModuleChecker"]
 
 
 def module_facade(
-    name: nodes.Name,
+    name: nodes.Name, call: nodes.Call
 ) -> tuple[nodes.ClassDef, nodes.AsyncWith] | None:
     _, bindings = name.lookup(name.name)
     if not (
         len(bindings) == 1
         and isinstance(binding := bindings[0], nodes.AssignName)
         and isinstance(context := binding.parent, nodes.AsyncWith)
-        and context.scope() is name.scope()
-        and context.tolineno < name.fromlineno
+        and context.scope() is call.scope()
+        and context.tolineno < call.fromlineno
     ):
         return None
     for expression, target in context.items:
@@ -127,11 +128,22 @@ class ClosedModuleChecker(BaseChecker):
 
     @only_required_for_messages("closed-module-action")
     def visit_call(self, node: nodes.Call) -> None:
+        action = (
+            assigned_value(node.func)
+            if isinstance(node.func, nodes.Name)
+            else node.func
+        )
+        if not isinstance(action, nodes.Attribute):
+            return
+        group = (
+            assigned_value(action.expr)
+            if isinstance(action.expr, nodes.Name)
+            else action.expr
+        )
         if not (
-            isinstance(action := node.func, nodes.Attribute)
-            and isinstance(group := action.expr, nodes.Attribute)
+            isinstance(group, nodes.Attribute)
             and isinstance(facade := group.expr, nodes.Name)
-            and (context := module_facade(facade)) is not None
+            and (context := module_facade(facade, node)) is not None
             and (service := service_type(context[0], group.attrname))
             is not None
             and service_action(service, action.attrname)

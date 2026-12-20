@@ -11,7 +11,7 @@ from pylint.typing import MessageDefinitionTuple
 from .interface_decorators import inherited_bases, is_service, service_decorated
 from .sync_dependency_calls import dependency_provider
 
-__all__ = ["ReturnedStreamChecker"]
+__all__ = ["ReturnedStreamChecker", "assigned_value"]
 
 
 def yielding_dependency(value: nodes.NodeNG | None) -> bool:
