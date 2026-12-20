@@ -19,6 +19,28 @@ modules at startup and closes them at shutdown. REST receives only the bound
 actions and their metadata. The [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
 shows how to run the same app with Gunicorn.
 
+## Configure an internal dependency
+
+If Orders depends on Catalog through its package metadata, select Orders with
+`api.include(orders)`. Pass a configured Catalog declaration to
+`Boot(api, modules=(catalog,))` to use its settings for this host. Catalog's
+routes stay private. Omit the declaration to load the installed default.
+Boot rejects unused declarations before starting the modules.
+
+## Observe action results
+
+Use `Middleware` from `fastsprout.core` as a service field or in an action's
+`dependencies` list. For example, `audit = Middleware(open_audit, on_result=record)`
+resolves `open_audit` through the same injector as `Depends`. The synchronous
+`record` callback receives the Python result before serialization. Observers
+run in reverse order. A generator action signals completion with `None`.
+Handle errors and cancellation around the provider's `yield` and release
+resources in `finally`.
+
+A dependency factory that exposes nested actions must declare the concrete
+action group as its return type. Other function dependencies run when the
+action is called, so they can use the current request.
+
 ## Run with Boot and Gunicorn
 
 Save this declaration as `server.py` in a project with a `[project]` version

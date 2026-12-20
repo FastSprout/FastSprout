@@ -1,6 +1,6 @@
 """Resolve action group fields in synchronous calls."""
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextvars import copy_context
 from functools import wraps
 from inspect import signature
@@ -9,15 +9,58 @@ from .bindings import current_bindings, dependency_bindings, provider_key
 from .fields import field_scope, field_value, set_field_value
 from .injector import inject_depends
 from .invocation_bindings import InvocationBindings
+from .marker import DependsClass, Middleware
 from .method import has_invocation_receiver
 from .protocols import DependencyBindable, DependencyFieldsOwnable
 from .providers import current_provider, use_group_provider
 from .scope import invocation_scope
 from .stream.sync import SyncInvocationStream
 
-__all__ = ["sync_dependencies", "sync_generator_dependencies"]
+__all__ = [
+    "SyncFunctionAction",
+    "observe_result",
+    "sync_dependencies",
+    "sync_generator_dependencies",
+]
 
 SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
+
+
+class SyncFunctionAction[**P, R]:
+    __fastsprout_sync_action__ = True
+
+    def __init__(self, function: Callable[P, R]) -> None:
+        self.__wrapped__ = function
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        return self.__wrapped__(*args, **kwargs)
+
+    def __get__(
+        self, instance: object | None, owner: type[object]
+    ) -> Callable[P, R]:
+        if instance is None:
+            return self
+
+        @wraps(self.__wrapped__)
+        def bound(*args: P.args, **kwargs: P.kwargs) -> R:
+            with use_group_provider(instance):
+                return self.__wrapped__(*args, **kwargs)
+
+        vars(bound)["binding_owner"] = instance
+        return bound
+
+
+def observe_result(
+    result: object,
+    fields: Sequence[tuple[object, DependsClass, object]],
+    checks: Sequence[DependsClass] = (),
+) -> None:
+    for _, marker, _ in reversed(fields):
+        if isinstance(marker, Middleware):
+            marker.on_result(result)
+    for check in reversed(checks):
+        if isinstance(check, Middleware):
+            check.on_result(result)
 
 
 def resolve_sync_fields(owner: object) -> None:
@@ -86,7 +129,12 @@ def sync_dependencies[**P, R](
             ):
                 bind_field_providers(bindings, owner)
                 resolve_sync_fields(owner)
-                return injected(*args, **kwargs)
+                result = injected(*args, **kwargs)
+                if isinstance(owner, DependencyFieldsOwnable):
+                    observe_result(
+                        result, owner.__fastsprout_field_dependencies__
+                    )
+                return result
 
     vars(call)[SYNC_ACTION_MARKER] = True
     return call
@@ -131,7 +179,9 @@ def sync_generator_dependencies[**P, T, S, R](
             ):
                 bind_field_providers(bindings, owner)
                 resolve_sync_fields(owner)
-                return (yield from injected(*args, **kwargs))
+                result = yield from injected(*args, **kwargs)
+                observe_result(result, owner.__fastsprout_field_dependencies__)
+                return result
 
         return SyncInvocationStream(scoped(), context, provider).iterate()
 

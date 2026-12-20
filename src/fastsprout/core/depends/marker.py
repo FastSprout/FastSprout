@@ -16,6 +16,7 @@ __all__ = [
     "Depends",
     "DependsClass",
     "FastSproutDepends",
+    "Middleware",
     "dependency_marker",
     "method_dependency",
 ]
@@ -136,6 +137,20 @@ except ImportError:
 
 class FastSproutDepends(DependsClass):
     """A dependency resolved by FastSprout's action runtime."""
+
+
+class Middleware(FastSproutDepends):
+    """Observe successful action results before the dependency exits."""
+
+    def __init__(
+        self,
+        dependency: Callable[..., object],
+        *,
+        on_result: Callable[[object], None],
+        use_cache: bool = True,
+    ) -> None:
+        super().__init__(dependency=dependency, use_cache=use_cache)
+        self.on_result: Callable[[object], None] = on_result
 
 
 # The parameter annotation supplies the type of the injected value.

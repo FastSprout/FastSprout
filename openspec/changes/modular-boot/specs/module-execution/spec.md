@@ -846,6 +846,13 @@ Nested local calls SHALL retain the appropriate typed invocation context. Indepe
 ### Requirement: Middleware has a defined invocation boundary
 Module middleware SHALL run in a deterministic order around invocation results, errors, and cancellation, and SHALL always clean up entered resources. Adapter integration SHALL neither bypass nor duplicate the same middleware boundary.
 
+#### Scenario: Observe the native action result
+- **WHEN** a service field or action dependency declares `Middleware(provider, on_result=observe)`
+- **THEN** the existing dependency injector manages the provider, including overrides and cleanup
+- **AND** synchronous observers receive the native result in reverse declaration order before cleanup
+- **AND** generator actions signal normal exhaustion with `None` without buffering the stream
+- **AND** failures and cancellation unwind yielding providers without running success observers
+
 #### Scenario: A service declares middleware as a dependency field
 - **WHEN** a service declares `audit = Depends(audit)`
 - **THEN** each service action resolves that dependency for direct Python calls and interface calls

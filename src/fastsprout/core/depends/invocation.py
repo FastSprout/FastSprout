@@ -49,7 +49,12 @@ from .stream.worker import (
     isolate_stream,
     stream_children,
 )
-from .sync_invocation import sync_dependencies, sync_generator_dependencies
+from .sync_invocation import (
+    SyncFunctionAction,
+    observe_result,
+    sync_dependencies,
+    sync_generator_dependencies,
+)
 
 __all__ = [
     "DependencyOwnable",
@@ -76,30 +81,6 @@ def is_dependency_stream(
 
 def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
     return callable(value) and bool(getattr(value, SYNC_ACTION_MARKER, False))
-
-
-class SyncFunctionAction[**P, R]:
-    __fastsprout_sync_action__ = True
-
-    def __init__(self, function: Callable[P, R]) -> None:
-        self.__wrapped__ = function
-
-    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        return self.__wrapped__(*args, **kwargs)
-
-    def __get__(
-        self, instance: object | None, owner: type[object]
-    ) -> Callable[P, R]:
-        if instance is None:
-            return self
-
-        @wraps(self.__wrapped__)
-        def bound(*args: P.args, **kwargs: P.kwargs) -> R:
-            with use_group_provider(instance):
-                return self.__wrapped__(*args, **kwargs)
-
-        vars(bound)["binding_owner"] = instance
-        return bound
 
 
 async def resolve_fields(
@@ -202,6 +183,11 @@ def with_dependencies[**P, R](
                             or managed
                             or managed_result,
                         )
+                        observe_result(
+                            result,
+                            fields if bound_owner is None else (),
+                            checks,
+                        )
                         retain_field_resources(
                             resources, result, deferred=deferred
                         )
@@ -263,6 +249,7 @@ async def iterate_stream[**P, T](
                             if not isinstance(iterator, AsyncGenerator):
                                 raise
                             step = partial(iterator.athrow, error)
+                    observe_result(None, fields)
                     yield StreamEnd()
 
 
