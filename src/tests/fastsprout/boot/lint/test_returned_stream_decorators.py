@@ -61,7 +61,18 @@ def test_unknown_decorator_dependencies_are_not_guessed(package: Path) -> None:
         "async def dynamic(): return items()\n"
         "@action(dependencies=[Depends(resource)])\n"
         "async def unused(): return items()\n"
-        "async def consume(): await dynamic()\n"
+        "first = second\n"
+        "second = first\n"
+        "@action(dependencies=[first])\n"
+        "async def cycle(): return items()\n"
+        "marker = Depends(resource)\n"
+        "marker = None\n"
+        "@action(dependencies=[marker])\n"
+        "async def reassigned(): return items()\n"
+        "async def consume():\n"
+        "    await dynamic()\n"
+        "    await cycle()\n"
+        "    await reassigned()\n"
     )
 
     # when
@@ -69,3 +80,39 @@ def test_unknown_decorator_dependencies_are_not_guessed(package: Path) -> None:
 
     # then
     assert not messages
+
+
+def test_yield_dependency_marker_aliases(package: Path) -> None:
+    # given
+    source = package / "marker_aliases.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "async def items(): yield 1\n"
+        "marker = Depends(resource)\n"
+        "alias = marker\n"
+        "@action(dependencies=[alias])\n"
+        "async def configured(): return items()\n"
+        "@action\n"
+        "async def argument(value=marker): return items()\n"
+        "@action\n"
+        "class ItemsService:\n"
+        "    dependency = alias\n"
+        "    @action\n"
+        "    async def stream(self): return items()\n"
+        "async def consume():\n"
+        "    await configured()\n"
+        "    await argument()\n"
+        "    await ItemsService().stream()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 17),
+        ("unmanaged-yield-stream", 18),
+        ("unmanaged-yield-stream", 19),
+    ]

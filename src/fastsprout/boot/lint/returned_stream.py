@@ -9,6 +9,7 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .interface_decorators import (
+    configured_decorator,
     decorator_path,
     inherited_bases,
     is_service,
@@ -40,7 +41,8 @@ def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
 
 
 def yielding_dependency(value: nodes.NodeNG | None) -> bool:
-    if not isinstance(value, nodes.Call):
+    value = configured_decorator(value) if value is not None else None
+    if value is None:
         return False
     if not is_dependency_marker(value.func):
         return False
