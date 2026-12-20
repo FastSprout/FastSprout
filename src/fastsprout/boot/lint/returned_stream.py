@@ -81,9 +81,14 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
         if item.scope() is action
     ]
     for result in returns:
-        if not isinstance(result.value, nodes.Call):
+        value = (
+            assigned_value(result.value)
+            if isinstance(result.value, nodes.Name)
+            else result.value
+        )
+        if not isinstance(value, nodes.Call):
             return False
-        source = safe_infer(result.value.func)
+        source = safe_infer(value.func)
         while isinstance(source, UnboundMethod):
             source = source._proxied
         if not isinstance(
