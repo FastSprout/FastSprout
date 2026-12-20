@@ -80,14 +80,17 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
         for item in action.nodes_of_class(nodes.Return)
         if item.scope() is action
     ]
-    if len(returns) != 1 or not isinstance(returns[0].value, nodes.Call):
-        return False
-    source = safe_infer(returns[0].value.func)
-    while isinstance(source, UnboundMethod):
-        source = source._proxied
-    return isinstance(source, nodes.AsyncFunctionDef) and known_generator(
-        source, action=True
-    )
+    for result in returns:
+        if not isinstance(result.value, nodes.Call):
+            return False
+        source = safe_infer(result.value.func)
+        while isinstance(source, UnboundMethod):
+            source = source._proxied
+        if not isinstance(
+            source, nodes.AsyncFunctionDef
+        ) or not known_generator(source, action=True):
+            return False
+    return bool(returns)
 
 
 def resolves_yield(

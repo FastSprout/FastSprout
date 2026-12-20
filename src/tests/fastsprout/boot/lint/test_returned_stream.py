@@ -39,6 +39,29 @@ def test_direct_returned_stream_with_yield_dependency(package: Path) -> None:
     ]
 
 
+def test_streams_returned_from_multiple_branches(package: Path) -> None:
+    source = package / "branches.py"
+    source.write_text(
+        "from fastsprout.actions import action\nfrom fastsprout.core import Depends\n"
+        "def resource():\n    yield 1\n"
+        "async def items():\n    yield 1\n"
+        "@action\n"
+        "async def stream(flag, value=Depends(resource)):\n"
+        "    if flag:\n        return items()\n"
+        "    return items()\n"
+        "@action\n"
+        "async def unknown(flag, value=Depends(resource)):\n"
+        "    if flag:\n        return items()\n"
+        "    return flag\n"
+        "async def consume():\n"
+        "    await stream(True)\n"
+        "    await unknown(True)\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 18)
+    ]
+
+
 def test_managed_generators_and_unknown_calls_are_not_reported(
     package: Path,
 ) -> None:
