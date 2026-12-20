@@ -288,6 +288,7 @@ docs-check:
         - mkdocs.yml
         - scripts/build_docs.py
         - scripts/docs_nav.py
+        - scripts/rest_example_names.py
         - scripts/generate_readme_docs.py
         - .gitlab-ci.yml
         - pyproject.toml

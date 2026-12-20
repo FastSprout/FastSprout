@@ -74,7 +74,7 @@ For the CRUD examples, install the additional dependencies listed in
 The [multiple-modules example](#multiple-modules-example) also needs two
 module files alongside the example.
 
-Save the example with the filename shown and create `pyproject.toml` in the same directory:
+Save the example using the filename above its source and create `pyproject.toml` in the same directory:
 
 ```toml
 [project]

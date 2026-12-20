@@ -275,6 +275,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Correct the standalone request example's installation command to include its testing imports. Verified the installed wheel and Gunicorn outside the checkout.
   - [x] Recheck all 42 runnable REST examples after the dependency discovery change. The installed wheel passed outside the checkout on Python 3.12, 3.13, and 3.14.
   - [x] Include both module source files needed by the multiple-modules REST example in the published setup guide, so it runs without a repository checkout.
+  - [x] Show the filename above each published REST example so its module routes match the example output.
   - [x] Document errors from request-aware service field dependencies in OpenAPI.
     Preserve static analysis through partial subclasses and partials wrapped by decorators without invoking user-defined attribute access.
   - [x] Document the data testing extra required by the CRUD examples so their SQLite test setup works from an installed wheel.
