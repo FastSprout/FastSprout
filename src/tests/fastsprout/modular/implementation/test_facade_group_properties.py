@@ -80,6 +80,18 @@ async def test_public_group_is_owned_before_a_property_reexports_it() -> None:
         assert await catalog.pricing.price() == "catalog"
 
 
+@pytest.mark.parametrize("access_before_shutdown", [False, True])
+async def test_public_group_cannot_escape_a_closed_facade(
+    access_before_shutdown: bool,
+) -> None:
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+        if access_before_shutdown:
+            assert await catalog.cached_pricing.price() == "catalog"
+
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        _ = catalog.cached_pricing
+
+
 async def test_typed_property_can_return_a_new_group_each_time() -> None:
     class Factory(Facade):
         @property
