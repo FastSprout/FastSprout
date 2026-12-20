@@ -75,6 +75,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7u1 Run async callables from a worker thread without an event loop.
 - [x] 3.7v Fix synchronous invocation of async callables with an active event loop: execute the coroutine, propagate its result and errors, and avoid unawaited coroutine warnings. Run on a separate thread when the caller's loop is already running; use an explicitly supplied loop if it runs in another thread.
 - [x] 3.7v1 Recognize callable instances with an async `__call__` when adapting async callables to a synchronous interface.
+- [ ] 3.7v2 Handle async resources bound to the caller's running event loop when invoked through the synchronous adapter; prevent deadlocks and report unsupported cases clearly.
 - [x] 3.7w Preserve ValueError compatibility for invalid step declarations and cases while reporting FastSprout errors before the pytest boundary.
 - [x] 3.7x Preserve the first validation error when a later part of a step format is malformed.
 
