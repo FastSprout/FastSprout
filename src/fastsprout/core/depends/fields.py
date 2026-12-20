@@ -10,10 +10,12 @@ from .scope import InvocationResources, dependency_resources
 
 __all__ = [
     "action_field_resources",
-    "deferred_field_owner",
+    "copy_owner_fields",
+    "defer_field_owner",
     "field_retention",
     "field_scope",
     "field_value",
+    "field_values",
     "prepare_thread_fields",
     "retain_field_resources",
     "set_field_value",
@@ -27,6 +29,18 @@ field_values: ContextVar[dict[FieldKey, object] | None] = ContextVar(
 deferred_field_owner: ContextVar[DependencyFieldsOwnable | None] = ContextVar(
     "fastsprout_deferred_field_owner", default=None
 )
+
+
+@contextmanager
+def defer_field_owner(native: object) -> Iterator[None]:
+    owner = getattr(native, "__self__", getattr(native, "binding_owner", None))
+    token = deferred_field_owner.set(
+        owner if isinstance(owner, DependencyFieldsOwnable) else None
+    )
+    try:
+        yield
+    finally:
+        deferred_field_owner.reset(token)
 
 
 @contextmanager
@@ -93,6 +107,17 @@ def clear_owner_fields(values: dict[FieldKey, object], owner: object) -> None:
                 del values[key]
 
 
+def copy_owner_fields(
+    owner: object | None,
+    values: dict[FieldKey, object],
+    parent: dict[FieldKey, object] | None,
+) -> None:
+    if parent is not None and owner is not None:
+        parent.update(
+            (key, value) for key, value in values.items() if key[0] == id(owner)
+        )
+
+
 @contextmanager
 def field_scope(
     owner: object | None = None, *, retain: bool = False
@@ -105,11 +130,7 @@ def field_scope(
     try:
         yield values
         if retain and parent is not None and owner is not None:
-            parent.update(
-                (key, value)
-                for key, value in values.items()
-                if key[0] == id(owner)
-            )
+            copy_owner_fields(owner, values, parent)
     finally:
         field_values.reset(token)
 

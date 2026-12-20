@@ -203,7 +203,7 @@ def versioned_app(
                 route.method,
                 route.path,
                 route.pattern,
-                stream_endpoint(call, route.contract.stream_item)
+                stream_endpoint(call, route.contract.stream_item, action.action)
                 if route.contract.stream_item is not None
                 else response_endpoint(
                     crud_endpoint(call)

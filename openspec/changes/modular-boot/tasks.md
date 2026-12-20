@@ -242,6 +242,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1l1 Bind externally defined class methods and static streams exposed through facade fields without allowing business methods in the facade.
 - [ ] 7.2 Implement the FastAPI REST adapter's automatic registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
   - [x] Retain service field values and yielding dependencies through streamed and ordinary REST responses and their background tasks, including failures and disconnects, while isolating concurrent requests and closing eager nested actions on return.
+  - [x] Keep service field values accessible to background tasks scheduled by streaming actions, including concurrent request-dependent fields and resource cleanup.
   - [x] Verify and demonstrate selecting individual service methods for REST while keeping other actions callable only in Python, including module settings and OpenAPI.
   - [x] Verify an installed module's REST action calls a dependency through its facade without exposing the dependency's routes until it is selected.
   - [x] Preserve kebab-case query aliases and their validation metadata with both the minimum and current supported FastAPI releases.

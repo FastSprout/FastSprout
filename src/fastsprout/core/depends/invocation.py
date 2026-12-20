@@ -17,9 +17,11 @@ from fastsprout.core.types import Chunk
 from .bindings import current_bindings, dependency_bindings, provider_key
 from .fields import (
     action_field_resources,
+    copy_owner_fields,
     field_retention,
     field_scope,
     field_value,
+    field_values,
     prepare_thread_fields,
     retain_field_resources,
     set_field_value,
@@ -212,15 +214,17 @@ async def iterate_stream[**P, T](
     )
     ctx = InvocationBindings(parameters.bind_partial(*args, **kwargs), source)
     ctx.receiver = owner
-    with use_group_provider(owner):
+    with use_group_provider(owner), field_retention(owner) as deferred:
         inherit_field_bindings(ctx, fields)
-        with field_scope(owner), dependency_bindings(ctx):
+        parent = field_values.get() if deferred else None
+        with field_scope(owner) as values, dependency_bindings(ctx):
             ctx.field_providers = {
                 provider_key(inject_depends.provider(marker, annotation))
                 for _, marker, annotation in fields
             }
             async with stream_invocation_scope(), stream_children():
                 await resolve_fields(owner, fields)
+                copy_owner_fields(owner, values, parent)
                 async with close_stream_iterator(
                     await source(*args, **kwargs)
                 ) as iterator:

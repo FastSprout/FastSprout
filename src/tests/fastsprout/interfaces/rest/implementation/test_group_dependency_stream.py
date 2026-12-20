@@ -7,7 +7,7 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import BackgroundTasks, Request, Rest, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -250,3 +250,51 @@ async def test_cancelled_action_closes_dependency_field() -> None:
 
     # then
     assert events == ["before", "value", "after"]
+
+
+async def test_stream_background_reads_service_field() -> None:
+    events: list[str] = []
+    gate = asyncio.Barrier(2)
+
+    async def resource(request: Request) -> AsyncIterator[str]:
+        value = request.headers["x-value"]
+        try:
+            yield value
+        finally:
+            events.append(f"close:{value}")
+
+    class PriceSchema(BaseSchema):
+        value: str
+
+    @rest
+    class PricesService:
+        audit = Depends(resource)
+
+        @rest.query
+        async def values(
+            self, tasks: BackgroundTasks
+        ) -> AsyncIterator[PriceSchema]:
+            async def background() -> None:
+                await asyncio.wait_for(gate.wait(), timeout=2)
+                events.append(self.audit)
+
+            tasks.add_task(background)
+            yield PriceSchema(value=self.audit)
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+
+    async with TestRest(api.asgi(Boot(api))) as client:
+        responses = await asyncio.gather(
+            client.get("/api/catalog/v0/prices", headers={"x-value": "a"}),
+            client.get("/api/catalog/v0/prices", headers={"x-value": "b"}),
+        )
+
+    assert {response.content for response in responses} == {
+        b'{"value":"a"}\n',
+        b'{"value":"b"}\n',
+    }
+    assert sorted(events) == ["a", "b", "close:a", "close:b"]

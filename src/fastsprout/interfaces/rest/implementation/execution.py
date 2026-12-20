@@ -10,14 +10,13 @@ from fastapi.params import Depends, Security
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
-from fastsprout.core.depends.fields import deferred_field_owner
+from fastsprout.core.depends.fields import defer_field_owner
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
     with_dependencies,
 )
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
-from fastsprout.core.depends.protocols import DependencyFieldsOwnable
 from fastsprout.core.depends.providers import (
     group_provider,
     is_hashable,
@@ -58,17 +57,10 @@ __all__ = [
 def response_endpoint(
     call: Callable[..., Awaitable[object]], native: Callable[..., object]
 ) -> Callable[..., Awaitable[object]]:
-    owner = getattr(native, "__self__", getattr(native, "binding_owner", None))
-
     @wraps(call)
     async def dispatch(**values: object) -> object:
-        token = deferred_field_owner.set(
-            owner if isinstance(owner, DependencyFieldsOwnable) else None
-        )
-        try:
+        with defer_field_owner(native):
             result = await call(**values)
-        finally:
-            deferred_field_owner.reset(token)
         if isinstance(result, StreamingResponse):
             retain_body(result)
         return result

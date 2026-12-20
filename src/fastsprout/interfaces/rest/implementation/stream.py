@@ -21,7 +21,7 @@ from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import StreamingResponse
 
-from fastsprout.core.depends.fields import field_scope
+from fastsprout.core.depends.fields import defer_field_owner, field_scope
 from fastsprout.core.depends.scope import (
     separate_cache,
     stream_invocation_scope,
@@ -250,6 +250,7 @@ def stream_signature(call: Callable[..., object], item: object) -> Signature:
 def stream_endpoint(
     call: Callable[..., Awaitable[object]],
     item: object,
+    native: Callable[..., object],
 ) -> Callable[..., AsyncGenerator[object, None]]:
     @wraps(call)
     async def dispatch(**values: object) -> AsyncGenerator[object, None]:
@@ -257,11 +258,12 @@ def stream_endpoint(
         iterator = await stream_exits.get().enter_async_context(
             response_stream(response_items(call, **values), completed)
         )
-        async for item in iterator:
-            if item is STREAM_FINISHED:
-                completed[0] = True
-                break
-            yield item
+        with defer_field_owner(native):
+            async for item in iterator:
+                if item is STREAM_FINISHED:
+                    completed[0] = True
+                    break
+                yield item
 
     publish_signature(dispatch, stream_signature(call, item))
     return dispatch

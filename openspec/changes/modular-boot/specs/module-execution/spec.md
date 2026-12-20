@@ -331,6 +331,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas
 - **AND** action dependencies remain available until FastAPI finishes the response and its background tasks
 - **AND** a service's yielding field remains available through `self` during a streamed response or background task, closes once after the response, and receives failures
+- **AND** background tasks scheduled by a streaming action can read its service fields, with separate values for concurrent requests
 - **AND** concurrent requests keep their own field values, and eager nested actions still close their own dependencies before returning
 - **AND** independent action calls within the request retain separate dependency caches
 - **AND** concurrently processed requests retain separate FastAPI dependency caches
