@@ -150,3 +150,26 @@ def test_fresh_service_with_yield_field_is_reported(package: Path) -> None:
         ("unmanaged-yield-stream", 18),
         ("unmanaged-yield-stream", 23),
     ]
+
+
+def test_stream_returned_from_another_service_method(package: Path) -> None:
+    source = package / "method_source.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    @rest.query\n"
+        "    async def items(self):\n"
+        "        yield 1\n"
+        "    @rest.query\n"
+        "    async def stream(self, value=Depends(resource)):\n"
+        "        return self.items()\n"
+        "async def consume():\n"
+        "    await ItemsService().stream()\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 14)
+    ]

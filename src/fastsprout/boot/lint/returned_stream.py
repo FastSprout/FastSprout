@@ -37,6 +37,8 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
     if len(returns) != 1 or not isinstance(returns[0].value, nodes.Call):
         return False
     source = safe_infer(returns[0].value.func)
+    while isinstance(source, UnboundMethod):
+        source = source._proxied
     return isinstance(source, nodes.AsyncFunctionDef) and source.is_generator()
 
 
