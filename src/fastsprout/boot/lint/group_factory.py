@@ -74,7 +74,7 @@ def missing_group_type(function: nodes.FunctionDef) -> nodes.ClassDef | None:
 
 def group_annotation(function: nodes.FunctionDef) -> nodes.NodeNG | None:
     returns = function.returns
-    if (
+    while (
         isinstance(returns, nodes.Subscript)
         and decorator_path(returns.value)[0]
         in {("typing", "Annotated"), ("typing_extensions", "Annotated")}

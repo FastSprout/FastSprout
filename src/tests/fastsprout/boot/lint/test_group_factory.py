@@ -68,6 +68,14 @@ def test_annotated_factory_return_type(package: Path) -> None:
         "    a = Depends(valid)\n"
         "    b = Depends(forward)\n"
         "    c = Depends(invalid)\n"
+        "def nested() -> A[A[ItemsService, 'inner'], 'outer']:\n"
+        "    return ItemsService()\n"
+        "def nested_bad() -> A[A[Parent, 'inner'], 'outer']:\n"
+        "    return ItemsService()\n"
+        "@rest\n"
+        "class NestedService:\n"
+        "    a = Depends(nested)\n"
+        "    b = Depends(nested_bad)\n"
     )
 
     # when
@@ -76,4 +84,7 @@ def test_annotated_factory_return_type(package: Path) -> None:
     )
 
     # then
-    assert messages == [("missing-group-factory-type", 14)]
+    assert messages == [
+        ("missing-group-factory-type", 14),
+        ("missing-group-factory-type", 22),
+    ]
