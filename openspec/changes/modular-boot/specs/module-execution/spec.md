@@ -857,6 +857,7 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **WHEN** an async function calls a synchronous action on a statically identifiable service with an async `Depends` field
 - **THEN** Pylint reports the call before execution
 - **AND** services supplied through statically identifiable `Depends` fields are recognized, including inherited fields
+- **AND** a simple string forward reference is resolved statically without evaluating it
 - **AND** an unresolved dynamic provider is not inferred from the field annotation
 - **AND** async functions, bound async methods, and async callable instances are recognized when their definitions can be inferred
 - **AND** synchronous providers and class constructors are not treated as async callable instances

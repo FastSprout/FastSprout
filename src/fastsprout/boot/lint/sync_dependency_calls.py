@@ -127,6 +127,19 @@ def dependency_field_owner(
         if not isinstance(statement, nodes.AnnAssign):
             return None
         provider = statement.annotation
+        if (
+            isinstance(provider, nodes.Const)
+            and isinstance(provider.value, str)
+            and provider.value.isidentifier()
+        ):
+            provider = nodes.Name(
+                provider.value,
+                provider.lineno or 0,
+                provider.col_offset or 0,
+                statement,
+                end_lineno=provider.end_lineno,
+                end_col_offset=provider.end_col_offset,
+            )
     target = safe_infer(provider)
     return target if isinstance(target, nodes.ClassDef) else None
 

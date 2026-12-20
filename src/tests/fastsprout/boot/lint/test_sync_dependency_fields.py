@@ -11,10 +11,15 @@ from tests.tools.test_pylint import lint
     ("field", "expected"),
     [
         ("prices: PricesService = Depends()", True),
+        ('prices: "PricesService" = Depends()', True),
         ("prices: PricesService = Depends(dependency=PricesService)", True),
         ("prices = Depends(PricesService)", True),
         ("prices: PricesService = Depends(None)", True),
         ("prices: PricesService = Depends(factory)", False),
+        ('prices: "PricesService" = Depends(factory)', False),
+        ('prices: "SafeService" = Depends(PricesService)', True),
+        ('prices: "MissingService" = Depends()', False),
+        ('prices: "PricesService | None" = Depends()', False),
         ("prices: PricesService = Depends(SafeService)", False),
         ("prices: PricesService", False),
         ("prices = Depends()", False),
@@ -91,3 +96,31 @@ def test_inherited_nested_dependency_fields(package: Path) -> None:
 
     # then
     assert messages == [("sync-action-async-dependency", 16)]
+
+
+def test_forward_reference_to_later_service(package: Path) -> None:
+    # given
+    source = package / "forward_reference.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "async def audit(): return 1\n"
+        "@rest\n"
+        "class OrdersService:\n"
+        '    prices: "PricesService" = Depends()\n'
+        "    @rest.query\n"
+        "    async def outer(self) -> int: return self.prices.inner()\n"
+        "@rest\n"
+        "class PricesService:\n"
+        "    audit = Depends(audit)\n"
+        "    @rest.query\n"
+        "    def inner(self) -> int: return self.audit\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=sync-action-async-dependency"
+    )
+
+    # then
+    assert messages == [("sync-action-async-dependency", 8)]

@@ -133,6 +133,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.
   - [x] Recognize service instances supplied by statically identifiable `Depends` fields, including inherited fields, without guessing dynamic providers.
+  - [x] Resolve simple string forward references on those dependency fields without evaluating annotations.
   - [x] Close a nested action's yielding field dependency before the outer action continues for eager results, and retain resources of a returned iterator through the enclosing action.
   - [ ] Keep a service field's yielding dependency open while an async iterator returned by a coroutine action is consumed, fails, or closes early.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
