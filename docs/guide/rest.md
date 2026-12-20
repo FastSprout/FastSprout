@@ -546,6 +546,10 @@ the plugin to its configuration:
 load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
 ```
 
+The `local-facade-service` rule reports an unassigned facade field whose
+postponed annotation refers to a function-local service. Define the service at
+module scope or assign an instance to the field so activation can find it.
+
 Joins apply to generated GET, POST, PUT, and PATCH responses.
 
 ```python

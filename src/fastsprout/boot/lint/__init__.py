@@ -5,6 +5,7 @@ from pylint.lint import PyLinter
 from .closed_module import ClosedModuleChecker
 from .datas import DataSOptionsChecker
 from .exports import ModuleExportsChecker
+from .facade_fields import FacadeFieldsChecker
 from .modular import ModuleBoundaryChecker
 from .namespace import NamespaceOwnershipChecker
 
@@ -16,5 +17,6 @@ def register(linter: PyLinter) -> None:
     linter.register_checker(DataSOptionsChecker(linter))
     linter.register_checker(ClosedModuleChecker(linter))
     linter.register_checker(ModuleExportsChecker(linter))
+    linter.register_checker(FacadeFieldsChecker(linter))
     linter.register_checker(ModuleBoundaryChecker(linter))
     linter.register_checker(NamespaceOwnershipChecker(linter))

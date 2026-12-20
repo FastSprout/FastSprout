@@ -6,6 +6,29 @@ from .conftest import ModuleCase
 from .test_quality import lint
 
 
+def test_generated_project_checks_local_facade_services(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from __future__ import annotations\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Facade\n"
+        "def make_catalog():\n"
+        "    @action\n"
+        "    class PricesService: pass\n"
+        "    class Catalog(Facade):\n"
+        "        prices: PricesService\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":8:8: E9540:" in checked.stdout
+
+
 def test_generated_project_checks_nested_sync_dependency(
     project: Path, module_case: ModuleCase
 ) -> None:

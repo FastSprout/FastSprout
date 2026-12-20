@@ -216,6 +216,7 @@ enable = [
     "import-outside-all",
     "foreign-module-action-group",
     "foreign-module-action",
+    "local-facade-service",
     "module-boundary",
     "ambiguous-module-action",
     "protocol-name",

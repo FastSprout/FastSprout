@@ -1,0 +1,64 @@
+"""Check whether facade service annotations are available at runtime."""
+
+import astroid.nodes as nodes
+from pylint.checkers import BaseChecker
+from pylint.checkers.utils import only_required_for_messages
+from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
+
+from .interface_decorators import inherited_bases, is_service
+from .modular_actions import is_facade_class
+
+__all__ = ["FacadeFieldsChecker"]
+
+
+class FacadeFieldsChecker(BaseChecker):
+    name = "fastsprout-facade-fields"
+
+    def __init__(self, linter: PyLinter) -> None:
+        super().__init__(linter)
+        self.msgs: dict[str, MessageDefinitionTuple] = {
+            "E9540": (
+                "Facade field %s uses a local service type that cannot be resolved at activation",
+                "local-facade-service",
+                "Declare the service at module scope or provide a service instance.",
+            ),
+        }
+
+    @only_required_for_messages("local-facade-service")
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        annotation = node.annotation
+        owner = node.parent
+        if not (
+            node.value is None
+            and isinstance(node.target, nodes.AssignName)
+            and isinstance(owner, nodes.ClassDef)
+            and isinstance(owner.parent, nodes.FunctionDef)
+            and is_facade_class(owner, set())
+            and all(
+                node.target.name not in base.instance_attrs
+                for base in (owner, *inherited_bases(owner))
+            )
+        ):
+            return
+        if isinstance(annotation, nodes.Const) and isinstance(
+            annotation.value, str
+        ):
+            name = annotation.value
+        elif isinstance(annotation, nodes.Name) and (
+            "annotations" in node.root().future_imports
+        ):
+            name = annotation.name
+        else:
+            return
+        scope, definitions = owner.parent.lookup(name)
+        if (
+            scope is owner.parent
+            and name not in node.root().locals
+            and len(definitions) == 1
+            and isinstance(service := definitions[0], nodes.ClassDef)
+            and is_service(service)
+        ):
+            self.add_message(
+                "local-facade-service", node=node, args=(node.target.name,)
+            )
