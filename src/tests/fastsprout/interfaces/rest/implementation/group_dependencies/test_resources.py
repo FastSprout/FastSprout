@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, Schema, dataclass
-from fastsprout.interfaces.rest import Request, Rest, WebSocket, rest
+from fastsprout.interfaces.rest import (
+    HTTPException,
+    Request,
+    Rest,
+    WebSocket,
+    rest,
+)
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -43,6 +49,35 @@ class RequestResources:
             yield value
         finally:
             self.events.append(f"close:{value}")
+
+
+async def test_openapi_documents_request_dependency_field_errors() -> None:
+    def authorize(request: Request) -> None:
+        if request.headers.get("x-token") != "allowed":
+            raise HTTPException(403)
+
+    class ValueSchema(BaseSchema):
+        value: str
+
+    @rest
+    class PricesService:
+        authorization: None = Depends(authorize)
+
+        @rest.query
+        async def value(self) -> ValueSchema:
+            return ValueSchema(value="ok")
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        schema = (await client.get("/api/catalog/v0/openapi.json")).json()
+        denied = await client.get("/api/catalog/v0/prices")
+
+    assert "403" in schema["paths"]["/prices"]["get"]["responses"]
+    assert denied.status_code == 403
 
 
 async def test_class_dependency_waits_for_request() -> None:

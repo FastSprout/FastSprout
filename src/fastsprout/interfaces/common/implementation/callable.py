@@ -27,8 +27,8 @@ def callable_target(action: object) -> object:
 
 
 def unwrap_partial(action: object) -> object:
-    while type(action) is partial:
-        action = cast(partial[object], action).func
+    while issubclass(type(action), partial):
+        action = partial.func.__get__(cast(partial[object], action))
     return action
 
 
@@ -43,7 +43,7 @@ def unwrap_function(action: object) -> FunctionType | None:
         attributes = vars(action)
         if not dict.__contains__(attributes, "__wrapped__"):
             return action if type(action) is FunctionType else None
-        action = dict.__getitem__(attributes, "__wrapped__")
+        action = unwrap_partial(dict.__getitem__(attributes, "__wrapped__"))
     return None
 
 

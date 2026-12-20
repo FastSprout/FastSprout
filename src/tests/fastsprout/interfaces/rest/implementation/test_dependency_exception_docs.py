@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable
-from functools import partial
+from functools import partial, wraps
 from typing import Annotated
 
 import pytest
@@ -147,12 +147,19 @@ async def test_application_and_parameter_dependency_errors_are_documented() -> (
 
 
 @pytest.mark.asyncio
-async def test_partial_dependency_error_is_documented() -> None:
+@pytest.mark.parametrize("wrapped", [False, True])
+async def test_partial_dependency_error_is_documented(wrapped: bool) -> None:
     def guard(scope: str) -> None:
         if scope == "admin":
             raise HTTPException(403)
 
-    @rest.query(dependencies=[Depends(partial(guard, "admin"))])
+    provider = partial(guard, "admin")
+
+    @wraps(provider)
+    def wrapped_guard() -> None:
+        provider()
+
+    @rest.query(dependencies=[Depends(wrapped_guard if wrapped else provider)])
     async def exposed_item() -> int:
         return 1
 

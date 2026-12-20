@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import partial, wraps
 from inspect import unwrap
 
@@ -21,11 +22,42 @@ def test_original_function_for_wrapped_callables() -> None:
             return value
 
     assert original_function(partial(wrapper, 1)) is target
+
+    @wraps(partial(target, 1))
+    def wrapped_partial() -> int:
+        return target(1)
+
+    assert original_function(wrapped_partial) is target
     assert original_function(CallableObject()) is CallableObject.__call__
     assert (
         original_function(CallableObject().__call__) is CallableObject.__call__
     )
     assert original_function(object()) is None
+
+
+def test_original_function_for_partial_subclass() -> None:
+    class WrappedPartial(partial[int]):
+        @property
+        def func(self) -> Callable[..., int]:
+            raise AssertionError("must not execute subclass properties")
+
+    def target(value: int) -> int:
+        return value
+
+    assert original_function(WrappedPartial(target, 1)) is target
+
+
+def test_original_function_does_not_read_instance_class() -> None:
+    class CallableObject:
+        def __getattribute__(self, name: str) -> object:
+            if name == "__class__":
+                raise AssertionError("must not inspect the instance class")
+            return object.__getattribute__(self, name)
+
+        def __call__(self) -> None:
+            pass
+
+    assert original_function(CallableObject()) is CallableObject.__call__
 
 
 def test_original_function_does_not_follow_cyclic_wrappers() -> None:
@@ -40,6 +72,8 @@ def test_original_function_does_not_follow_cyclic_wrappers() -> None:
 
     # then
     assert result is None
+    vars(loop)["__wrapped__"] = partial(loop)
+    assert original_function(loop) is None
 
 
 def test_original_function_for_a_callable_class_and_action() -> None:
