@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static, signature
 from types import MemberDescriptorType, ModuleType
-from typing import get_type_hints
+from typing import Annotated, get_origin, get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
 from fastsprout.actions.action.function_action import (
@@ -159,7 +159,7 @@ def is_invocation_dependency(
         result = signature(
             provider, locals=localns, eval_str=True
         ).return_annotation
-        if isinstance(result, str):
+        if isinstance(result, str) or get_origin(result) is Annotated:
             result = get_type_hints(provider, localns=localns).get("return")
     except (NameError, TypeError, ValueError):
         return True

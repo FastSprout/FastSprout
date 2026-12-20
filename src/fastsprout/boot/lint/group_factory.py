@@ -8,7 +8,7 @@ from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
-from .interface_decorators import is_service
+from .interface_decorators import decorator_path, is_service
 from .sync_dependency_calls import (
     dependency_call,
     dependency_provider,
@@ -74,6 +74,15 @@ def missing_group_type(function: nodes.FunctionDef) -> nodes.ClassDef | None:
 
 def group_annotation(function: nodes.FunctionDef) -> nodes.NodeNG | None:
     returns = function.returns
+    if (
+        isinstance(returns, nodes.Subscript)
+        and decorator_path(returns.value)[0]
+        in {("typing", "Annotated"), ("typing_extensions", "Annotated")}
+        and isinstance(returns.slice, nodes.Tuple)
+        and returns.slice.elts
+        and isinstance(returns.slice.elts[0], nodes.NodeNG)
+    ):
+        returns = returns.slice.elts[0]
     if isinstance(returns, nodes.Const) and isinstance(returns.value, str):
         _, bindings = function.lookup(returns.value)
         inferred = safe_infer(bindings[0]) if len(bindings) == 1 else None

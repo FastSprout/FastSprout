@@ -1,5 +1,7 @@
 """Expose a service returned by a locally defined factory."""
 
+from typing import Annotated
+
 import pytest
 
 from fastsprout.boot import Boot
@@ -13,8 +15,8 @@ class ItemSchema(BaseSchema):
     name: str
 
 
-@pytest.mark.parametrize("future_quotes", [False, True])
-async def test_local_group_factory_route(future_quotes: bool) -> None:
+@pytest.mark.parametrize("annotation", ["direct", "quoted", "annotated"])
+async def test_local_group_factory_route(annotation: str) -> None:
     # given
     @rest
     class ItemsService:
@@ -25,8 +27,12 @@ async def test_local_group_factory_route(future_quotes: bool) -> None:
     def provide_items() -> "ItemsService":
         return ItemsService()
 
-    if future_quotes:
+    if annotation == "quoted":
         provide_items.__annotations__["return"] = "'ItemsService'"
+    elif annotation == "annotated":
+        provide_items.__annotations__["return"] = Annotated[
+            "ItemsService", "factory"
+        ]
 
     @rest
     class OrdersService:
