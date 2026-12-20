@@ -336,6 +336,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Configure the PATCH schema on a DataS subclass and type-check direct and bulk PATCH calls without repeating generic arguments; preserve existing annotations and constructor overrides.
     - [x] Configure the create schema on a DataS subclass, including alongside a PATCH schema; type-check direct and bulk create calls and expose both REST POST routes.
     - [x] Configure the update schema on a DataS subclass, including alongside create and PATCH schemas; type-check direct and bulk updates and expose both REST PUT routes.
+    - [x] Document `DataS.options(update_schema=...)` without requiring a REST-specific declaration.
     - [x] Preserve module ownership and reserved bulk-route lint checks for DataS services with overloaded methods, including inherited services and overload aliases.
   - [x] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration. Verified REST registration, decorator lint rules, examples, and both type checkers.
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.

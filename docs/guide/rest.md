@@ -445,8 +445,8 @@ entries.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-For `read_schema` or `update_schema`, use `@rest.datas(...)`
-and pass the entity as its first positional argument.
+For `read_schema`, use `@rest.datas(...)` and pass the entity as its first
+positional argument.
 The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
 Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
