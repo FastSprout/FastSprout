@@ -33,21 +33,32 @@ def async_provider(provider: nodes.NodeNG) -> bool:
     return isinstance(target, nodes.AsyncFunctionDef)
 
 
-def async_dependency(statement: nodes.NodeNG) -> bool:
+def dependency_call(statement: nodes.NodeNG) -> nodes.Call | None:
     if not (
         isinstance(statement, nodes.Assign | nodes.AnnAssign)
         and isinstance(value := statement.value, nodes.Call)
         and isinstance(marker := safe_infer(value.func), nodes.FunctionDef)
         and marker.qname() == "fastsprout.core.depends.marker.Depends"
     ):
-        return False
-    provider = next(
+        return None
+    return value
+
+
+def dependency_provider(value: nodes.Call) -> nodes.NodeNG | None:
+    return next(
         iter(value.args),
         next(
             (item.value for item in value.keywords if item.arg == "dependency"),
             None,
         ),
     )
+
+
+def async_dependency(statement: nodes.NodeNG) -> bool:
+    value = dependency_call(statement)
+    if value is None:
+        return False
+    provider = dependency_provider(value)
     return provider is not None and async_provider(provider)
 
 
@@ -79,8 +90,45 @@ def service_owner(
         and receiver.name == caller.args.args[0].name
     ):
         return owner
+    if isinstance(receiver, nodes.Attribute):
+        container = service_owner(caller, receiver.expr)
+        if container is not None:
+            target = dependency_field_owner(container, receiver.attrname)
+            if target is not None:
+                return target
     inferred = safe_infer(receiver)
     return inferred._proxied if isinstance(inferred, Instance) else None
+
+
+def dependency_field_owner(
+    owner: nodes.ClassDef, name: str
+) -> nodes.ClassDef | None:
+    bindings = next(
+        (
+            base.locals[name]
+            for base in (owner, *inherited_bases(owner))
+            if name in base.locals
+        ),
+        (),
+    )
+    if not (
+        len(bindings) == 1
+        and isinstance(binding := bindings[0], nodes.AssignName)
+        and isinstance(
+            statement := binding.parent, nodes.Assign | nodes.AnnAssign
+        )
+        and (value := dependency_call(statement)) is not None
+    ):
+        return None
+    provider = dependency_provider(value)
+    if provider is None or (
+        isinstance(provider, nodes.Const) and provider.value is None
+    ):
+        if not isinstance(statement, nodes.AnnAssign):
+            return None
+        provider = statement.annotation
+    target = safe_infer(provider)
+    return target if isinstance(target, nodes.ClassDef) else None
 
 
 class SyncDependencyCallChecker(BaseChecker):
