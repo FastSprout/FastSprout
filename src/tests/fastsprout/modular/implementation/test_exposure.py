@@ -9,6 +9,7 @@ import pytest
 import fastsprout.modular.implementation.exposure as exposure
 from fastsprout.actions import action
 from fastsprout.core import Depends, FastSproutError
+from fastsprout.core.depends import inject_depends
 from fastsprout.interfaces.common import Operation, operation
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade
@@ -75,7 +76,8 @@ def test_dependency_fields_can_expose_nested_groups() -> None:
     assert isinstance(members["provided"], ItemsService)
 
 
-def test_dependency_class_can_construct_nested_group() -> None:
+@pytest.mark.parametrize("explicit", [False, True])
+def test_dependency_class_can_construct_nested_group(explicit: bool) -> None:
     class ItemsFactory:
         def __new__(cls) -> "ItemsFactory":
             return object.__new__(ItemsService)
@@ -86,11 +88,35 @@ def test_dependency_class_can_construct_nested_group() -> None:
 
     @action
     class OrdersService:
-        items: ItemsFactory = Depends()
+        items: ItemsFactory = Depends(ItemsFactory) if explicit else Depends()
 
     members = dict(exposure.members(OrdersService()))
 
     assert isinstance(members["items"], ItemsService)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_class_dependency_override_can_expose_group(
+    monkeypatch: pytest.MonkeyPatch, explicit: bool
+) -> None:
+    class ItemsBase:
+        pass
+
+    @action
+    class ItemsService(ItemsBase):
+        pass
+
+    monkeypatch.setitem(
+        inject_depends.dependency_overrides, ItemsBase, ItemsService
+    )
+
+    @action
+    class OrdersService:
+        items: ItemsBase = Depends(ItemsBase) if explicit else Depends()
+
+    assert isinstance(
+        dict(exposure.members(OrdersService()))["items"], ItemsService
+    )
 
 
 @pytest.mark.parametrize(

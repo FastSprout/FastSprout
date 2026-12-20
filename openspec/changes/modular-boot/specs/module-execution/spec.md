@@ -853,6 +853,13 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **AND** a yielding dependency is entered and closed once around the action and its lazy results
 - **AND** an adapter SHALL NOT execute the same dependency a second time
 
+#### Scenario: An explicit class dependency needs a request
+- **WHEN** a service declares an ordinary class provider with `Depends(Provider)`
+- **THEN** module discovery does not construct that provider
+- **AND** an interface request resolves it with the current request
+- **AND** class factories that construct nested action groups remain discoverable
+- **AND** a configured provider override that produces a nested action group remains discoverable
+
 #### Scenario: A nested invocation fails
 - **WHEN** B calls A and A raises a public error or the request is cancelled
 - **THEN** entered middleware unwinds in the defined order for both module boundaries

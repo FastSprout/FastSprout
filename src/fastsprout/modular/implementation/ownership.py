@@ -13,6 +13,7 @@ from fastsprout.actions.action.function_action import (
 )
 from fastsprout.actions.action.group_dependency import ActionGroupDependency
 from fastsprout.core import DependencyInjector
+from fastsprout.core.depends import inject_depends
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
@@ -20,6 +21,7 @@ from fastsprout.core.depends.invocation import (
 from fastsprout.core.depends.providers import (
     bind_group_provider,
     check_group_owner,
+    use_group_provider,
 )
 from fastsprout.core.depends.stream.action import StaticStreamAction
 
@@ -133,16 +135,30 @@ def is_native_group(member: object) -> bool:
     return getattr_static(type(member), "__action_group__", False) is True
 
 
-def is_class_dependency(field: ActionGroupDependency[object]) -> bool:
+def is_plain_class(provider: object) -> bool:
     return (
-        field.marker.dependency is None
-        and isinstance(field.annotation, type)
-        and not getattr_static(field.annotation, "_is_protocol", False)
-        and getattr_static(field.annotation, "__action_group__", False)
-        is not True
-        and getattr_static(field.annotation, "__new__") is object.__new__
-        and getattr_static(type(field.annotation), "__call__") is type.__call__
+        isinstance(provider, type)
+        and not getattr_static(provider, "_is_protocol", False)
+        and getattr_static(provider, "__action_group__", False) is not True
+        and getattr_static(provider, "__new__") is object.__new__
+        and getattr_static(type(provider), "__call__") is type.__call__
     )
+
+
+def is_class_dependency(
+    field: ActionGroupDependency[object], owner: object
+) -> bool:
+    declared = (
+        field.annotation
+        if field.marker.dependency is None
+        else field.marker.dependency
+    )
+    if not is_plain_class(declared):
+        return False
+    with use_group_provider(owner):
+        return is_plain_class(
+            inject_depends.provider(field.marker, field.annotation)
+        )
 
 
 def is_public_capability(member: object) -> bool:

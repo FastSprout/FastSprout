@@ -146,7 +146,8 @@ async def test_openapi_documents_request_dependency_field_errors() -> None:
     assert denied.status_code == 403
 
 
-async def test_class_dependency_waits_for_request() -> None:
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_class_dependency_waits_for_request(explicit: bool) -> None:
     requests: list[Request] = []
 
     class Audit:
@@ -159,7 +160,7 @@ async def test_class_dependency_waits_for_request() -> None:
 
     @rest
     class PricesService:
-        audit: Audit = Depends()
+        audit: Audit = Depends(Audit) if explicit else Depends()
 
         @rest.query
         async def value(self) -> ValueSchema:

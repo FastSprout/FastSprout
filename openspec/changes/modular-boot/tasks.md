@@ -133,6 +133,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Resolve request-dependent service fields separately for nested actions with both default caching and `use_cache=False`, retaining native request inputs, lifecycle, overrides, and per-action cleanup.
     Nested fields share cached native dependencies within an action, close yielding dependencies before the caller resumes, and retain the original request. Tests cover concurrent actions, errors and cancellation, HTTP and WebSocket validation, request bodies, module settings, overrides, and synchronous and asynchronous providers.
   - [x] Keep `field: Provider = Depends()` dormant during module discovery for ordinary non-group class providers, including constructors that need the current request. Preserve nested groups and class factories.
+  - [x] Keep ordinary explicitly selected class providers dormant as well, while preserving class factories that construct nested groups.
   - [x] Demonstrate a request-aware class dependency on a REST service in the runnable examples and generated documentation.
   - [ ] Keep other annotated service dependency fields dormant during module discovery without hiding nested action groups supplied by factories.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
