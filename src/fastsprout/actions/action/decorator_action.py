@@ -14,15 +14,14 @@ from collections.abc import (
 )
 from functools import partial
 from types import MethodType
-from typing import Self, cast, get_type_hints, overload
+from typing import get_type_hints, overload
 
 from fastsprout.core.action import FunctionActionable, MethodActionable
-from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     stream_dependencies,
 )
-from fastsprout.core.depends.providers import use_group_provider
 from fastsprout.core.depends.signature import first_parameter
 from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
@@ -30,6 +29,7 @@ from fastsprout.core.types.schema import Schema
 
 from .class_action import Action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
+from .group_dependency import ActionGroupDependency, group_dependency_fields
 
 read_annotations: Callable[[type], Mapping[str, object]] = (
     inspect.get_annotations
@@ -46,34 +46,6 @@ __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 
 class ActionTypeError(FastSproutError, TypeError):
     """An action declaration has an unsupported type."""
-
-
-class ActionGroupDependency[T]:
-    @overload
-    def __init__(
-        self, marker: DependsClass, annotation: Callable[..., T]
-    ) -> None: ...
-
-    @overload
-    def __init__(self, marker: DependsClass, annotation: object) -> None: ...
-
-    def __init__(self, marker: DependsClass, annotation: object) -> None:
-        self.marker = marker
-        self.annotation = annotation
-
-    @overload
-    def __get__[Owner](self, instance: None, owner: type[Owner]) -> Self: ...
-
-    @overload
-    def __get__[Owner](self, instance: Owner, owner: type[Owner]) -> T: ...
-
-    def __get__[Owner](
-        self, instance: Owner | None, owner: type[Owner]
-    ) -> Self | T:
-        if instance is None:
-            return self
-        with use_group_provider(instance):
-            return cast(T, inject_depends.resolve(self.marker, self.annotation))
 
 
 def group_action[I: Schema, O: Schema, **P, R](
@@ -216,6 +188,11 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             decorate_group_stream(action_group, name, member)
             continue
         setattr(action_group, name, MethodAction(member))
+    type.__setattr__(
+        action_group,
+        "__fastsprout_field_dependencies__",
+        group_dependency_fields(action_group),
+    )
     return action_group
 
 

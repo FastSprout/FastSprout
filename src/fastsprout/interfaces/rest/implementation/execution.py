@@ -3,15 +3,13 @@
 from collections.abc import Awaitable, Callable, Container
 from dataclasses import replace
 from functools import partial, update_wrapper, wraps
-from inspect import Parameter, isawaitable, ismethod, signature
-from types import FunctionType
+from inspect import Parameter, isawaitable, signature
 from typing import get_type_hints
 
 from fastapi.params import Depends, Security
 from starlette.concurrency import run_in_threadpool
 
 from fastsprout.core.depends.invocation import (
-    DependencyOwnable,
     is_dependency_stream,
     is_sync_action,
     with_dependencies,
@@ -23,7 +21,6 @@ from fastsprout.core.depends.providers import (
     use_group_provider,
 )
 from fastsprout.core.depends.resolver import DependencyResolvable
-from fastsprout.core.depends.stream.action import is_original_stream
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 
@@ -50,52 +47,30 @@ __all__ = [
 ]
 
 
-async def invoke_stream(
-    native: Callable[..., object], args: list[object], values: dict[str, object]
-) -> object:
-    owner = getattr(native, "__self__", getattr(native, "binding_owner", None))
-    source = getattr(native, STREAM_SOURCE, None)
-    if not callable(source):
-        raise FastSproutError("REST stream is missing its source")
-    if is_dependency_stream(source) and not is_original_stream(source):
-        return native(*args, **values)
-    if ismethod(native) and isinstance(source, FunctionType):
-        source = source.__get__(native.__self__, type(native.__self__))
-
-    @wraps(native)
-    async def open_stream(*args: object, **kwargs: object) -> object:
-        return source(*args, **kwargs)
-
-    with use_group_provider(owner):
-        dependencies = (
-            owner.dependencies if isinstance(owner, DependencyOwnable) else ()
-        )
-        return await with_dependencies(open_stream, dependencies)(
-            *args, **values
-        )
-
-
 def threaded_action(
     native: Callable[..., object],
+    owner: object | None,
 ) -> Callable[..., Awaitable[object]]:
     @wraps(native)
     async def call(*args: object, **kwargs: object) -> object:
         return await run_in_threadpool(native, *args, **kwargs)
 
-    return with_dependencies(call)
+    return with_dependencies(call, bound_owner=owner)
 
 
 async def invoke_action(
     native: Callable[..., object], args: list[object], values: dict[str, object]
 ) -> object:
-    if is_dependency_stream(native) and is_original_stream(native):
-        return await invoke_stream(native, args, values)
+    if is_dependency_stream(native):
+        if not callable(getattr(native, STREAM_SOURCE, None)):
+            raise FastSproutError("REST stream is missing its source")
+        return native(*args, **values)
     if is_sync_action(native):
         owner = getattr(
             native, "__self__", getattr(native, "binding_owner", None)
         )
         with use_group_provider(owner):
-            return await threaded_action(native)(*args, **values)
+            return await threaded_action(native, owner)(*args, **values)
     result = native(*args, **values)
     return await result if isawaitable(result) else result
 

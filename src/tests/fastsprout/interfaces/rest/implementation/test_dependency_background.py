@@ -7,6 +7,7 @@ import pytest
 from fastapi import BackgroundTasks, Depends
 from httpx import ASGITransport, AsyncClient
 
+import fastsprout.interfaces.rest.implementation.stream as stream_implementation
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
@@ -14,6 +15,24 @@ from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
 
 from .stream_background.fixtures import trace_stream
+
+
+async def test_response_stream_allows_generator_to_handle_error() -> None:
+    events: list[str] = []
+
+    async def stream() -> AsyncIterator[object]:
+        try:
+            yield 1
+        except RuntimeError:
+            events.append("handled")
+        finally:
+            events.append("closed")
+
+    async with stream_implementation.response_stream(stream()) as values:
+        assert await anext(values) == 1
+        raise RuntimeError("disconnect")
+
+    assert events == ["handled", "closed"]
 
 
 def request_background(

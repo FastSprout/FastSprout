@@ -6,36 +6,32 @@ from collections.abc import (
     AsyncIterable,
     Awaitable,
     Callable,
-    Generator,
     Sequence,
 )
-from contextvars import copy_context
 from functools import partial, wraps
-from inspect import (
-    BoundArguments,
-    Signature,
-    isasyncgenfunction,
-    isgeneratorfunction,
-    signature,
-    unwrap,
-)
+from inspect import Signature, isasyncgenfunction, signature
 from typing import TypeGuard
-from uuid import UUID, uuid4
 
 from fastsprout.core.types import Chunk
-from fastsprout.core.types.protocols.ables import Hashable
 
 from .bindings import current_bindings, dependency_bindings, provider_key
-from .errors import DependencyTypeError
+from .fields import (
+    field_scope,
+    field_value,
+    prepare_thread_fields,
+    set_field_value,
+)
 from .injector import inject_depends
+from .invocation_bindings import InvocationBindings
 from .marker import DependsClass
-from .method import has_invocation_receiver
-from .protocols import DependencyOwnable
-from .providers import current_provider, use_group_provider, uses_receiver
-from .scope import async_invocation_scope, stream_invocation_scope
+from .protocols import DependencyFieldsOwnable, DependencyOwnable
+from .providers import use_group_provider
+from .scope import (
+    async_invocation_scope,
+    stream_invocation_scope,
+)
 from .signature import LazySignature
 from .stream import prepare_stream_source
-from .stream.sync import SyncInvocationStream
 from .stream.worker import (
     STREAM_SOURCE,
     STREAM_WRAPPER,
@@ -44,6 +40,7 @@ from .stream.worker import (
     isolate_stream,
     stream_children,
 )
+from .sync_invocation import sync_dependencies, sync_generator_dependencies
 
 __all__ = [
     "DependencyOwnable",
@@ -96,97 +93,20 @@ class SyncFunctionAction[**P, R]:
         return bound
 
 
-def sync_dependencies[**P, R](
-    function: Callable[P, R], *, receiver: bool | None = None
-) -> Callable[P, R]:
-    if getattr(function, SYNC_ACTION_MARKER, False):
-        return function
-    name = next(iter(signature(function).parameters), "")
-    injected = inject_depends(function)
-
-    @wraps(function)
-    def call(*args: P.args, **kwargs: P.kwargs) -> R:
-        method = has_invocation_receiver(call, name, receiver)
-        owner = None
-        if method:
-            owner = args[0] if args else kwargs.get(name)
-        with (
-            use_group_provider(owner),
-            dependency_bindings(current_bindings(), owner, method),
-        ):
-            return injected(*args, **kwargs)
-
-    vars(call)[SYNC_ACTION_MARKER] = True
-    return call
+async def resolve_fields(
+    owner: object,
+    fields: Sequence[tuple[object, DependsClass, object]],
+) -> None:
+    for field, marker, annotation in fields:
+        if not field_value(owner, field)[0]:
+            value = await inject_depends.aresolve(marker, annotation)
+            set_field_value(owner, field, value)
 
 
-def sync_generator_dependencies[**P, T, S, R](
-    function: Callable[P, Generator[T, S, R]],
-    *,
-    receiver: bool | None = None,
-) -> Callable[P, Generator[T, S, R]]:
-    name = next(iter(signature(function).parameters), "")
-    injected = inject_depends(function)
-
-    @wraps(function)
-    def call(*args: P.args, **kwargs: P.kwargs) -> Generator[T, S, R]:
-        method = has_invocation_receiver(call, name, receiver)
-        owner = None
-        if method:
-            owner = args[0] if args else kwargs.get(name)
-        with use_group_provider(owner):
-            with dependency_bindings(current_bindings(), owner, method):
-                source = injected(*args, **kwargs)
-            provider = current_provider.get()
-            context = copy_context()
-        return SyncInvocationStream(source, context, provider).iterate()
-
-    vars(call)[SYNC_ACTION_MARKER] = True
-    return call
-
-
-class InvocationBindings:
-    def __init__[**P, R](
-        self, arguments: BoundArguments, function: Callable[P, R]
-    ) -> None:
-        self.receiver: object | None = getattr(function, "__self__", None)
-        self.token: UUID = uuid4()
-        self.providers: set[Hashable] = set()
-        self.cache_keys: set[Hashable] = set()
-        self.arguments: BoundArguments = arguments
-        self.arguments.apply_defaults()
-        operation = getattr(unwrap(function), "__name__", None)
-        if not isinstance(operation, str):
-            operation = type(function).__name__
-        self.arguments.arguments.setdefault("operation", operation)
-
-    def bind(self, arguments: BoundArguments) -> None:
-        inject_depends.bind(arguments, self.arguments)
-
-    def key[**P, R](
-        self, signature: Signature, provider: Callable[P, R]
-    ) -> UUID | None:
-        arguments = signature.bind_partial()
-        self.bind(arguments)
-        resource = isasyncgenfunction(provider) or isgeneratorfunction(provider)
-        if arguments.arguments or uses_receiver(provider):
-            return self.token
-        cached = provider_key(provider) in self.providers and not resource
-        return self.token if cached else None
-
-    def replace_chunk[T](
-        self, replacement: Chunk[T], bound: BoundArguments
-    ) -> None:
-        args = bound.arguments
-        names = [name for name, arg in args.items() if isinstance(arg, Chunk)]
-        if len(names) != 1:
-            raise DependencyTypeError(
-                "A Chunk result requires exactly one Chunk argument"
-            )
-        name = names[0]
-        args[name] = replacement
-        self.arguments.arguments[name] = replacement
-        self.token = uuid4()
+def inherit_field_bindings(
+    ctx: InvocationBindings, fields: Sequence[object]
+) -> None:
+    ctx.inherit(current_bindings() if fields else None)
 
 
 def with_dependencies[**P, R](
@@ -194,6 +114,8 @@ def with_dependencies[**P, R](
     dependencies: Sequence[DependsClass] = (),
     *,
     method: bool = False,
+    bound_owner: object | None = None,
+    skip_fields: bool = False,
 ) -> Callable[P, Awaitable[R]]:
     get_signature = LazySignature(function)
 
@@ -202,8 +124,14 @@ def with_dependencies[**P, R](
         sig = get_signature()
         name = next(iter(sig.parameters), "self") if method else "self"
         ctx = InvocationBindings(sig.bind_partial(*args, **kwargs), function)
-        owner = ctx.arguments.arguments.get(name)
-        ctx.receiver = owner if method else ctx.receiver
+        owner = (
+            bound_owner
+            if bound_owner is not None
+            else ctx.arguments.arguments.get(name)
+        )
+        ctx.receiver = (
+            owner if method or bound_owner is not None else ctx.receiver
+        )
         with use_group_provider(owner):
             inherited = (
                 owner.dependencies
@@ -211,20 +139,41 @@ def with_dependencies[**P, R](
                 else ()
             )
             checks = (*inherited, *dependencies)
+            fields = (
+                owner.__fastsprout_field_dependencies__
+                if not skip_fields
+                and isinstance(owner, DependencyFieldsOwnable)
+                else ()
+            )
+            inherit_field_bindings(ctx, fields)
+            ctx.field_providers = {
+                provider_key(inject_depends.provider(marker, annotation))
+                for _, marker, annotation in fields
+            }
             ctx.providers = {
                 provider_key(inject_depends.provider(dependency, None))
                 for dependency in checks
-            }
-            async with async_invocation_scope():
-                with dependency_bindings(ctx):
-                    bound = await inject_depends.ainject(function, args, kwargs)
-                    bound.apply_defaults()
-                    ctx.arguments.arguments.update(bound.arguments)
-                    for dependency in checks:
-                        result = await inject_depends.aresolve(dependency, None)
-                        if isinstance(result, Chunk):
-                            ctx.replace_chunk(result, bound)
-                    return await function(*bound.args, **bound.kwargs)
+            } | ctx.field_providers
+            with field_scope(None if skip_fields else owner):
+                async with async_invocation_scope():
+                    with dependency_bindings(ctx):
+                        bound = await inject_depends.ainject(
+                            function, args, kwargs
+                        )
+                        bound.apply_defaults()
+                        ctx.arguments.arguments.update(bound.arguments)
+                        for dependency in checks:
+                            result = await inject_depends.aresolve(
+                                dependency, None
+                            )
+                            if isinstance(result, Chunk):
+                                ctx.replace_chunk(result, bound)
+                        await resolve_fields(owner, fields)
+                        if bound_owner is not None:
+                            prepare_thread_fields(
+                                owner, (field for field, _, _ in fields)
+                            )
+                        return await function(*bound.args, **bound.kwargs)
 
     return call
 
@@ -244,26 +193,43 @@ async def iterate_stream[**P, T](
             receiver_name
         )
     )
+    fields = (
+        owner.__fastsprout_field_dependencies__
+        if isinstance(owner, DependencyFieldsOwnable)
+        else ()
+    )
+    ctx = InvocationBindings(parameters.bind_partial(*args, **kwargs), source)
+    ctx.receiver = owner
     with use_group_provider(owner):
-        async with (
-            stream_invocation_scope(),
-            stream_children(),
-            close_stream_iterator(await source(*args, **kwargs)) as iterator,
-        ):
-            step: Callable[[], Awaitable[T]] = iterator.__anext__
-            while True:
-                try:
-                    item = await step()
-                except StopAsyncIteration:
-                    break
-                step = iterator.__anext__
-                try:
-                    yield item
-                except (Exception, BaseExceptionGroup, CancelledError) as error:
-                    if not isinstance(iterator, AsyncGenerator):
-                        raise
-                    step = partial(iterator.athrow, error)
-            yield StreamEnd()
+        inherit_field_bindings(ctx, fields)
+        with field_scope(owner), dependency_bindings(ctx):
+            ctx.field_providers = {
+                provider_key(inject_depends.provider(marker, annotation))
+                for _, marker, annotation in fields
+            }
+            async with stream_invocation_scope(), stream_children():
+                await resolve_fields(owner, fields)
+                async with close_stream_iterator(
+                    await source(*args, **kwargs)
+                ) as iterator:
+                    step: Callable[[], Awaitable[T]] = iterator.__anext__
+                    while True:
+                        try:
+                            item = await step()
+                        except StopAsyncIteration:
+                            break
+                        step = iterator.__anext__
+                        try:
+                            yield item
+                        except (
+                            Exception,
+                            BaseExceptionGroup,
+                            CancelledError,
+                        ) as error:
+                            if not isinstance(iterator, AsyncGenerator):
+                                raise
+                            step = partial(iterator.athrow, error)
+                    yield StreamEnd()
 
 
 def stream_dependencies[**P, T](
@@ -286,7 +252,9 @@ def stream_dependencies[**P, T](
             partial(
                 iterate_stream,
                 parameters,
-                source if already_injected else with_dependencies(source),
+                source
+                if already_injected
+                else with_dependencies(source, skip_fields=True),
                 owner,
                 next(iter(parameters.parameters), "") if receiver else "self",
             )

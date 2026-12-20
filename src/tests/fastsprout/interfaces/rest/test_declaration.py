@@ -84,9 +84,13 @@ async def test_rest_group_declaration_and_action_override() -> None:
     )
 
 
-def test_rest_uses_dependencies_declared_on_an_existing_action_group() -> None:
+async def test_rest_uses_dependencies_declared_on_an_existing_action_group() -> (
+    None
+):
+    calls: list[str] = []
+
     def authenticate() -> None:
-        pass
+        calls.append("authenticate")
 
     @rest
     @action
@@ -97,14 +101,20 @@ def test_rest_uses_dependencies_declared_on_an_existing_action_group() -> None:
         async def price(self) -> PriceSchema:
             return PriceSchema(amount=12)
 
-    route = next(
-        entry
-        for entry in bindings(ProtectedService)
-        if isinstance(entry, RouteBinding)
-    )
-    dependencies = route.route_options.get("dependencies")
-    assert dependencies is not None
-    assert [item.dependency for item in dependencies] == [authenticate]
+    assert (await ProtectedService().price()).amount == 12
+    assert calls == ["authenticate"]
+
+
+async def test_service_can_name_dependency_field_depends() -> None:
+    @rest
+    class PricesService:
+        depends = Depends(lambda: 12)
+
+        @rest.query
+        async def price(self) -> PriceSchema:
+            return PriceSchema(amount=self.depends)
+
+    assert (await PricesService().price()).amount == 12
 
 
 def test_rest_options_can_be_refined_without_mutating_the_original() -> None:

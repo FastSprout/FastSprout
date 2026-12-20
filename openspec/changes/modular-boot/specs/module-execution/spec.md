@@ -835,6 +835,13 @@ Nested local calls SHALL retain the appropriate typed invocation context. Indepe
 ### Requirement: Middleware has a defined invocation boundary
 Module middleware SHALL run in a deterministic order around invocation results, errors, and cancellation, and SHALL always clean up entered resources. Adapter integration SHALL neither bypass nor duplicate the same middleware boundary.
 
+#### Scenario: A service declares middleware as a dependency field
+- **WHEN** a service declares `audit = Depends(audit)`
+- **THEN** each service action resolves that dependency for direct Python calls and interface calls
+- **AND** the same resolved value is available as `self.audit` during the action
+- **AND** a yielding dependency is entered and closed once around the action and its lazy results
+- **AND** an adapter SHALL NOT execute the same dependency a second time
+
 #### Scenario: A nested invocation fails
 - **WHEN** B calls A and A raises a public error or the request is cancelled
 - **THEN** entered middleware unwinds in the defined order for both module boundaries

@@ -126,6 +126,9 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - [x] 5.1 Integrate native Context and dependency scopes across nested B -> A calls; verify context identity and cache isolation for concurrent requests and independent hosts, with cleanup after errors and cancellation.
 - [ ] 5.2 Add middleware around native groups and individual use cases with defined ordering and result/error access; test nested ordering and exactly-once cleanup, including failures and cancellation.
+  - [x] Resolve a service's `audit = Depends(audit)` for direct and REST calls, expose its value through `self.audit`, and keep yielding dependencies open through lazy results without duplicate execution.
+  - [ ] Honor `use_cache=False` for request-dependent service fields across nested actions, retaining native request inputs, lifecycle, and per-action cleanup.
+  - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
 - [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
 
 ## 6. Packaging, discovery, and standalone examples

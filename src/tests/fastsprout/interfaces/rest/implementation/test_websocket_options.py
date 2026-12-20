@@ -84,7 +84,9 @@ def test_websocket_inherits_and_overrides_service_dependencies() -> None:
 
     @rest(dependencies=[Depends(dependency)])
     class ChatService:
-        @rest.websocket("/with")
+        @rest.websocket(
+            "/with", dependencies=[Depends(lambda: calls.append("local"))]
+        )
         async def with_dependency(
             self, connection: Annotated[ChatConnectionSchema, Depends()]
         ) -> None:
@@ -113,4 +115,4 @@ def test_websocket_inherits_and_overrides_service_dependencies() -> None:
             pass
         with client.websocket_connect("/api/public/v0/without"):
             pass
-    assert calls == ["inherited"]
+    assert calls == ["inherited", "local"]

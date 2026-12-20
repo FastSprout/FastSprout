@@ -103,11 +103,14 @@ async def test_function_alias_resolves_annotated_dependency() -> None:
     assert result == 12
 
 
-async def test_unused_service_dependency_is_not_resolved() -> None:
-    def unavailable() -> StrengthenHero:
-        raise AssertionError("Unused dependencies must not be resolved")
+async def test_service_dependency_runs_when_its_value_is_not_read() -> None:
+    calls: list[str] = []
 
-    dependency = Depends(unavailable)
+    def provide() -> StrengthenHero:
+        calls.append("called")
+        return StrengthenHero(1)
+
+    dependency = Depends(provide)
 
     class DocumentsService(Service):
         document: StrengthenHero = dependency
@@ -117,6 +120,7 @@ async def test_unused_service_dependency_is_not_resolved() -> None:
             return payload
 
     assert await DocumentsService().render("document") == "document"
+    assert calls == ["called"]
 
 
 async def test_service_can_compose_class_actions_and_bound_service_methods(

@@ -32,6 +32,7 @@ from ..selection import selected_action
 from ..status import HttpStatus
 from .configuration import response_defaults, route_options
 from .execution import invoke_action, prepare_route_parameter
+from .group_dependencies import native_group_dependencies
 from .path_validation import (
     infrastructure_parameter,
     parameter_parts,
@@ -274,6 +275,12 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
         else None,
     )
     options = route_options(action)
+    native_dependencies = native_group_dependencies(action)
+    if native_dependencies:
+        options["dependencies"] = (
+            *native_dependencies,
+            *(options.get("dependencies") or ()),
+        )
     code, response_class = response_defaults(action, binding)
     return RouteSpec(
         None

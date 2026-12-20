@@ -14,6 +14,7 @@ from ..marker import Dependency, DependsClass
 __all__ = [
     "AsyncProviderCallable",
     "DependencyBindable",
+    "DependencyFieldsOwnable",
     "DependencyOwnable",
     "MarkerReadable",
     "SyncProviderCallable",
@@ -35,6 +36,14 @@ class DependencyBindable(Protocol):
 class DependencyOwnable(Protocol):
     @property
     def dependencies(self) -> Sequence[DependsClass]: ...
+
+
+@runtime_checkable
+class DependencyFieldsOwnable(Protocol):
+    @property
+    def __fastsprout_field_dependencies__(
+        self,
+    ) -> Sequence[tuple[object, DependsClass, object]]: ...
 
 
 class MarkerReadable(Protocol):
