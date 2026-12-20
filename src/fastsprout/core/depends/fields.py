@@ -1,13 +1,18 @@
 """Keep resolved service dependency fields within their invocation."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from asyncio import current_task
+from collections.abc import AsyncIterable, AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
+from .scope import InvocationResources, dependency_resources
+
 __all__ = [
+    "action_field_resources",
     "field_scope",
     "field_value",
     "prepare_thread_fields",
+    "retain_field_resources",
     "set_field_value",
     "set_native_field_value",
 ]
@@ -16,6 +21,40 @@ type FieldKey = tuple[int, int]
 field_values: ContextVar[dict[FieldKey, object] | None] = ContextVar(
     "fastsprout_dependency_fields", default=None
 )
+
+
+@asynccontextmanager
+async def action_field_resources(
+    enabled: bool,
+) -> AsyncIterator[InvocationResources | None]:
+    parent = dependency_resources.get()
+    if (
+        not enabled
+        or not isinstance(parent, InvocationResources)
+        or parent.owner is not current_task()
+    ):
+        yield None
+        return
+    resources = InvocationResources(parent)
+    token = dependency_resources.set(resources)
+    try:
+        async with resources:
+            yield resources
+    finally:
+        resources.closed = True
+        dependency_resources.reset(token)
+
+
+def retain_field_resources(
+    resources: InvocationResources | None, result: object
+) -> None:
+    if (
+        resources is not None
+        and resources.parent is not None
+        and isinstance(result, (AsyncIterable, Iterator))
+    ):
+        # shortcut: cleanup follows the outer action, until iterators own it.
+        resources.parent.push_async_exit(resources.pop_all())
 
 
 class NativeFieldValue:

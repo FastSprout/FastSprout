@@ -16,9 +16,11 @@ from fastsprout.core.types import Chunk
 
 from .bindings import current_bindings, dependency_bindings, provider_key
 from .fields import (
+    action_field_resources,
     field_scope,
     field_value,
     prepare_thread_fields,
+    retain_field_resources,
     set_field_value,
 )
 from .injector import inject_depends
@@ -155,7 +157,12 @@ def with_dependencies[**P, R](
                 for dependency in checks
             } | ctx.field_providers
             with field_scope(None if skip_fields else owner):
-                async with async_invocation_scope():
+                async with (
+                    async_invocation_scope(),
+                    action_field_resources(
+                        bool(fields) and bound_owner is None
+                    ) as resources,
+                ):
                     with dependency_bindings(ctx):
                         bound = await inject_depends.ainject(
                             function, args, kwargs
@@ -173,7 +180,9 @@ def with_dependencies[**P, R](
                             prepare_thread_fields(
                                 owner, (field for field, _, _ in fields)
                             )
-                        return await function(*bound.args, **bound.kwargs)
+                        result = await function(*bound.args, **bound.kwargs)
+                        retain_field_resources(resources, result)
+                        return result
 
     return call
 

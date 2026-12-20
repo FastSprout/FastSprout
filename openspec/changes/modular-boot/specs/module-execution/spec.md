@@ -847,6 +847,12 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **THEN** entered middleware unwinds in the defined order for both module boundaries
 - **AND** each boundary runs its cleanup exactly once
 
+#### Scenario: An eager nested action completes
+- **WHEN** a service action calls another action with a yielding field dependency
+- **THEN** the nested dependency closes before the outer action continues
+- **AND** a dependency shared by a field and a parameter resolves only once
+- **AND** an iterator returned to the outer action retains its resources there
+
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.
 
