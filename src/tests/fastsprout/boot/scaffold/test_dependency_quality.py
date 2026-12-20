@@ -22,6 +22,9 @@ def test_generated_project_checks_nested_sync_dependency(
         "    def inner(self) -> int: return self.audit\n"
         "    @rest.query\n"
         "    async def outer(self) -> int: return self.inner()\n"
+        "async def standalone() -> int:\n"
+        "    prices = PricesService()\n"
+        "    return prices.inner()\n"
     )
 
     # when
@@ -29,3 +32,4 @@ def test_generated_project_checks_nested_sync_dependency(
 
     # then
     assert ":10:41: E9536:" in checked.stdout
+    assert ":13:11: E9536:" in checked.stdout

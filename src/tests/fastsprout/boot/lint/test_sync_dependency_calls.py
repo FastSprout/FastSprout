@@ -231,3 +231,39 @@ def test_callable_dependency_providers(
     assert messages == (
         [("sync-action-async-dependency", 19)] if expected else []
     )
+
+
+def test_external_service_calls_are_reported(package: Path) -> None:
+    # given
+    source = package / "external_service.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.actions import action\n"
+        "async def audit(): return 1\n"
+        "@rest\n"
+        "class PricesService:\n"
+        "    audit = Depends(audit)\n"
+        "    @rest.query\n"
+        "    def inner(self) -> int: return self.audit\n"
+        "class Ordinary:\n"
+        "    def inner(self) -> int: return 1\n"
+        "async def standalone():\n"
+        "    prices = PricesService()\n"
+        "    return prices.inner(), Ordinary().inner()\n"
+        "@action\n"
+        "async def other():\n"
+        "    service = PricesService()\n"
+        "    return service.inner()\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=sync-action-async-dependency"
+    )
+
+    # then
+    assert messages == [
+        ("sync-action-async-dependency", 14),
+        ("sync-action-async-dependency", 18),
+    ]

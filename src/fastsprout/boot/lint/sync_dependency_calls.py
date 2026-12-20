@@ -68,6 +68,21 @@ def async_service_dependency(owners: tuple[nodes.ClassDef, ...]) -> bool:
     return False
 
 
+def service_owner(
+    caller: nodes.AsyncFunctionDef, receiver: nodes.NodeNG
+) -> nodes.ClassDef | None:
+    if (
+        isinstance(owner := caller.parent, nodes.ClassDef)
+        and caller.type == "method"
+        and caller.args.args
+        and isinstance(receiver, nodes.Name)
+        and receiver.name == caller.args.args[0].name
+    ):
+        return owner
+    inferred = safe_infer(receiver)
+    return inferred._proxied if isinstance(inferred, Instance) else None
+
+
 class SyncDependencyCallChecker(BaseChecker):
     name = "fastsprout-sync-dependency-call"
 
@@ -86,13 +101,8 @@ class SyncDependencyCallChecker(BaseChecker):
         method = node.scope()
         if not (
             isinstance(method, nodes.AsyncFunctionDef)
-            and isinstance(owner := method.parent, nodes.ClassDef)
-            and method.type == "method"
-            and method.args.args
             and isinstance(target := node.func, nodes.Attribute)
-            and isinstance(receiver := target.expr, nodes.Name)
-            and receiver.name == method.args.args[0].name
-            and service_decorated(method)
+            and (owner := service_owner(method, target.expr)) is not None
             and is_service(owner)
         ):
             return
