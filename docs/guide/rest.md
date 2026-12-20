@@ -8,7 +8,10 @@ pip install 'fastsprout[rest]'
 ```
 
 Put `@rest` on a service to expose its actions, or decorate an individual
-action. For actions defined in the current Python module, use
+action. Without `@rest` on the service, only methods decorated for REST are
+published; its other actions remain callable in Python. The
+[selected methods example](../learn/examples/interfaces/rest/1-decorators/4-selected-methods.md)
+shows both. For actions defined in the current Python module, use
 `api.include(Module.from_namespace(__name__))`. Start the configured REST mode
 with Boot or export `app = api.asgi(Boot(api))` for an ASGI server.
 Gunicorn starts a FastAPI lifespan in each worker. Boot opens the selected

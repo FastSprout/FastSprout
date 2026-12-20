@@ -155,6 +155,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [1. Action](interfaces/rest/1-decorators/1-action.md)
     - [2. Service](interfaces/rest/1-decorators/2-service.md)
     - [3. Facade](interfaces/rest/1-decorators/3-facade.md)
+    - [4. Selected Methods](interfaces/rest/1-decorators/4-selected-methods.md)
   - **2. Routing**
     - [1. Nested Routes](interfaces/rest/2-routing/1-nested-routes.md)
     - [2. Path Parameter](interfaces/rest/2-routing/2-path-parameter.md)

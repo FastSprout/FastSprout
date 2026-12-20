@@ -23,6 +23,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [01_decorators/01_action.py](01_decorators/01_action.py) | Expose one action with an explicit HTTP method and status. |
 | [01_decorators/02_service.py](01_decorators/02_service.py) | Expose a service with the default POST method. |
 | [01_decorators/03_facade.py](01_decorators/03_facade.py) | Expose module actions independently of its public facade. |
+| [01_decorators/04_selected_methods.py](01_decorators/04_selected_methods.py) | Expose selected service methods while keeping other actions local. |
 
 ## 2. Routing
 
