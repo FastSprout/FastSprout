@@ -58,6 +58,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [05_dependencies/04_request_settings.py](05_dependencies/04_request_settings.py) | Use module settings in a request dependency. |
 | [05_dependencies/05_service_field.py](05_dependencies/05_service_field.py) | Share a dependency across the actions of a service. |
 | [05_dependencies/06_class_dependency.py](05_dependencies/06_class_dependency.py) | Inject a request-aware class into a service. |
+| [05_dependencies/07_middleware.py](05_dependencies/07_middleware.py) | Observe an action result before its dependency closes. |
 
 ## 6. CRUD
 
