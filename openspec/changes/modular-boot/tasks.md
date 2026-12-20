@@ -135,6 +135,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
   - [x] Close active nested DataS streams before their parent on failure, early closure, and REST disconnect; preserve the original error, task ownership, and bounded tracking of streams without deferred work.
   - [x] Verify an ASGI middleware wraps a REST DataS stream once, with service and stream dependencies each closed once before middleware exits, on success and failure.
+  - [x] Verify the same middleware and dependency cleanup boundaries when the REST client disconnects during a DataS stream.
 
 ## 6. Packaging, discovery, and standalone examples
 

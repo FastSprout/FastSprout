@@ -141,6 +141,7 @@ async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
 
 async def test_datas_stream_closes_on_http_disconnect() -> None:
     events: list[str] = []
+    middleware_events: list[tuple[str, list[str]]] = []
 
     @rest
     class ItemsService(DataS[ItemEntity]):
@@ -158,6 +159,9 @@ async def test_datas_stream_closes_on_http_disconnect() -> None:
     api = Rest()
     api.include(Module(Catalog, configure=configure))
     app = api.asgi(Boot(api))
+    app.add_middleware(
+        Middleware, events=events, observations=middleware_events
+    )
     chunks: list[bytes] = []
 
     async def transport(scope: Scope, receive: Receive, send: Send) -> None:
@@ -178,3 +182,4 @@ async def test_datas_stream_closes_on_http_disconnect() -> None:
 
     assert len(chunks) == 1
     assert events == ["open:0", "open:1", "item", "close:1", "close:0"]
+    assert middleware_events == [("enter", []), ("exit", events)]
