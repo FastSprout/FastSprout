@@ -208,3 +208,62 @@ def test_bulk_route_lint_treats_none_operations_as_defaults(
 
     # then
     assert diagnostics == [("reserved-bulk-route", 8)]
+
+
+def test_bulk_route_lint_respects_rest_operation_selection(
+    package: Path,
+) -> None:
+    # given
+    path = package / "rest_selection.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class ProductEntity: pass\n"
+        "@rest(operations={'get'})\n"
+        "class ProductsService(DataS[ProductEntity]):\n"
+        "    @rest.post('/products/bulk')\n"
+        "    async def custom(self): pass\n"
+        "@rest(operations={'bulk_create'})\n"
+        "class OrdersService(DataS[ProductEntity]):\n"
+        "    @rest.post('/orders/bulk')\n"
+        "    async def duplicate(self): pass\n"
+        "@rest(operations=set())\n"
+        "class EmptyService(DataS[ProductEntity]):\n"
+        "    @rest.post('/empty/bulk')\n"
+        "    async def custom(self): pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=reserved-bulk-route")
+
+    # then
+    assert diagnostics == [("reserved-bulk-route", 11)]
+
+
+def test_bulk_route_lint_respects_inherited_and_aliased_selection(
+    package: Path,
+) -> None:
+    # given
+    path = package / "rest_inheritance.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "alias = rest\n"
+        "class ProductEntity: pass\n"
+        "@rest(operations={'bulk_create'})\n"
+        "class BaseProductsService(DataS[ProductEntity]): pass\n"
+        "@alias(operations={'get'})\n"
+        "class ProductsService(BaseProductsService):\n"
+        "    @rest.post('/products/bulk')\n"
+        "    async def custom(self): pass\n"
+        "@rest\n"
+        "class OrdersService(BaseProductsService):\n"
+        "    @rest.post('/orders/bulk')\n"
+        "    async def duplicate(self): pass\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=reserved-bulk-route")
+
+    # then
+    assert diagnostics == [("reserved-bulk-route", 14)]

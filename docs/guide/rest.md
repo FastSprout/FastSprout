@@ -382,6 +382,7 @@ pip install 'fastsprout[rest,testing-data]'
 - [Pagination](../learn/examples/interfaces/rest/6-crud/4-pagination.md) configures the page returned by the service.
 - [Custom action](../learn/examples/interfaces/rest/6-crud/5-custom-action.md) calls a DataS operation alongside generated routes.
 - [Bulk operations](../learn/examples/interfaces/rest/6-crud/6-bulk-create.md) use the configured chunk size. `POST /books/bulk` creates records, `PUT` and `PATCH /books/bulk` update the supplied fields for each ID, `POST /books/bulk/upsert` creates or replaces records, and `DELETE /books/bulk` accepts IDs and returns the number deleted. PATCH uses the configured patch schema.
+- [Selected operations](../learn/examples/interfaces/rest/6-crud/10-selected-operations.md) expose reads without publishing write endpoints.
 
 Pylint reports `reserved-bulk-route` when a declared route conflicts with a generated bulk route that it can identify statically.
 
@@ -401,6 +402,11 @@ PUT, and DELETE. It registers enabled operations and derives the HTTP schemas
 from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
+
+Use `@rest(operations={"get", "list"})` to expose only those DataS operations
+through REST. This selection also applies to overridden CRUD methods; custom
+actions remain available. It does not change the service's own operations or
+enable operations disabled by `DataS.options(...)`.
 
 Configure the create, update, and PATCH inputs on the service:
 

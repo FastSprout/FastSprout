@@ -35,7 +35,14 @@ from .status import HttpStatus
 if TYPE_CHECKING:
     from starlette.responses import Response
 
-__all__ = ["UNSET", "RouteBinding", "RouteOptions", "Unset", "rest"]
+__all__ = [
+    "UNSET",
+    "RestDeclaration",
+    "RouteBinding",
+    "RouteOptions",
+    "Unset",
+    "rest",
+]
 
 
 class RouteMethod:
@@ -59,7 +66,7 @@ class RouteMethod:
         )
 
 
-class RestDeclaration(RouteBinding):
+class RestDeclaration(RouteBinding[bool]):
     """Expose a group or override the HTTP binding of one action."""
 
     query: RouteBinding = RouteBinding(kind=Operation.QUERY)
@@ -75,6 +82,8 @@ class RestDeclaration(RouteBinding):
     delete: RouteMethod = RouteMethod(HTTPMethod.DELETE)
 
     def prepare_group(self, target: type) -> None:
+        if self.operations is not None and not issubclass(target, DataS):
+            raise FastSproutError("REST operations require a DataS service")
         if issubclass(target, DataS) and CRUD_BINDING not in bindings(target):
             attach_binding(target, CRUD_BINDING)
 

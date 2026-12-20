@@ -19,6 +19,7 @@ from typing_extensions import TypeVar
 from fastsprout.actions.action.decorator_action import (
     ActionGroupDependency,
 )
+from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core.action import (
     ActionReturn,
     CallableActionable,
@@ -37,7 +38,12 @@ from ..common.declaration import (
     attach_binding,
     prepare_action,
 )
-from .options import RouteOptions, WebSocketOptions
+from .options import (
+    RouteOptions,
+    WebSocketOptions,
+    require_group,
+    rest_operations,
+)
 from .status import HttpStatus
 
 if TYPE_CHECKING:
@@ -45,6 +51,8 @@ if TYPE_CHECKING:
     from fastapi.params import Depends as DependsClass
     from starlette.responses import Response
     from starlette.websockets import WebSocket
+
+    from .declaration import RestDeclaration
 else:
     # At runtime Core supplies the marker even when FastAPI is unavailable.
     # pylint: disable-next=local-import
@@ -91,6 +99,9 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         status_code: HttpStatus | Unset | None = UNSET,
         response_class: type[Response] | Unset | None = UNSET,
         websocket: bool = False,
+        operations: set[DataSOperation]
+        | frozenset[DataSOperation]
+        | None = None,
         **options: Unpack[RouteOptions],
     ) -> None:
         if websocket:
@@ -109,6 +120,9 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         self.status_code: HttpStatus | Unset | None = status_code
         self.response_class = response_class
         self.is_websocket = websocket
+        self.operations: frozenset[DataSOperation] | None = rest_operations(
+            operations, method, kind, websocket
+        )
         self.route_options: RouteOptions = options
 
     def prepare_group(self, target: type) -> None:
@@ -196,6 +210,17 @@ class RouteBinding(Binding, Generic[WebSocketT]):
 
     @overload
     def __call__(
+        self: RestDeclaration,
+        /,
+        *,
+        operations: set[DataSOperation] | frozenset[DataSOperation],
+        status_code: HttpStatus | None = None,
+        response_class: type[Response] | None = None,
+        **options: Unpack[RouteOptions],
+    ) -> RestDeclaration: ...
+
+    @overload
+    def __call__(
         self,
         /,
         *,
@@ -211,6 +236,9 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         *,
         status_code: HttpStatus | Unset | None = UNSET,
         response_class: type[Response] | Unset | None = UNSET,
+        operations: set[DataSOperation]
+        | frozenset[DataSOperation]
+        | None = None,
         **options: Unpack[RouteOptions],
     ) -> object:
         if target is None:
@@ -225,8 +253,12 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 if response_class is UNSET
                 else response_class,
                 websocket=self.is_websocket,
+                operations=self.operations
+                if operations is None
+                else operations,
                 **(self.route_options | options),
             )
+        require_group(target, self.operations)
         if isinstance(target, type):
             self.prepare_group(target)
             dependencies = service_dependencies(target)
@@ -246,6 +278,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 status_code=self.status_code,
                 response_class=self.response_class,
                 websocket=self.is_websocket,
+                operations=self.operations,
                 **(self.route_options | options),
             ),
         )

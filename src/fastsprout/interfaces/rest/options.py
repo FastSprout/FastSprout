@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from enum import Enum
+from http import HTTPMethod
 from typing import TYPE_CHECKING, TypedDict
+
+from fastsprout.actions.service.datas.types import (
+    DataSOperation,
+    check_operations,
+)
+from fastsprout.core.exceptions import FastSproutError, FastSproutTypeError
+
+from ..common import Operation
 
 if TYPE_CHECKING:
     from fastapi.params import Depends
@@ -13,13 +22,44 @@ if TYPE_CHECKING:
     from starlette.routing import BaseRoute
 
     from fastsprout.actions.service.datas.protocols.joinable import Joinable
-    from fastsprout.actions.service.datas.types import DataSOperation, Page
+    from fastsprout.actions.service.datas.types import Page
     from fastsprout.core.depends import DependsClass
     from fastsprout.core.fields.visibility import EntityVisibility
     from fastsprout.core.types.schema import Schema
     from fastsprout.data.entity import Entitieable
 
-__all__ = ["DataSOptions", "FormLimits", "RouteOptions", "WebSocketOptions"]
+__all__ = [
+    "DataSOptions",
+    "FormLimits",
+    "RouteOptions",
+    "WebSocketOptions",
+    "require_group",
+    "rest_operations",
+]
+
+
+def rest_operations(
+    operations: set[DataSOperation] | frozenset[DataSOperation] | None,
+    method: HTTPMethod | None,
+    kind: Operation | None,
+    websocket: bool,
+) -> frozenset[DataSOperation] | None:
+    if operations is None:
+        return None
+    if not isinstance(operations, (set, frozenset)):
+        raise FastSproutTypeError("operations must be a set of operation names")
+    selected = frozenset(operations)
+    check_operations(selected)
+    if method is not None or kind is not None or websocket:
+        raise FastSproutError("operations can only configure a REST service")
+    return selected
+
+
+def require_group(
+    target: object, operations: frozenset[DataSOperation] | None
+) -> None:
+    if operations is not None and not isinstance(target, type):
+        raise FastSproutError("operations can only configure a REST service")
 
 
 class DataSOptions[E: Entitieable, R](TypedDict, total=False):

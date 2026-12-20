@@ -19,6 +19,7 @@ __all__ = ["DataSOptionsChecker"]
 DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
 DATAS_OPTIONS = f"{DATAS_CLASS}.options"
 REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
+REST_DECLARATION = "fastsprout.interfaces.rest.declaration.RestDeclaration"
 PAGE_CLASS = "fastsprout.actions.service.datas.types.Page"
 SCHEMA_OPTIONS = {"read", "create", "update", "patch"}
 CLASS_SCHEMAS = {f"{name}_schema" for name in SCHEMA_OPTIONS}
@@ -32,6 +33,8 @@ DEPENDENCY_MARKERS = {
 
 def datas_call(target: nodes.NodeNG) -> bool:
     inferred = safe_infer(target)
+    if isinstance(inferred, Instance):
+        return inferred.qname() == REST_DECLARATION
     if isinstance(inferred, nodes.FunctionDef):
         return inferred.qname() in {DATAS_OPTIONS, REST_DATAS}
     if not isinstance(inferred, nodes.ClassDef):

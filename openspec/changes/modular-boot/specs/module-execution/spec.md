@@ -238,6 +238,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
+#### Scenario: REST selects DataS operations independently
+- **WHEN** a DataS service declares `@rest(operations={"get", "list"})`
+- **THEN** REST exposes only those enabled DataS operations, including overrides
+- **AND** other custom actions remain available through their REST declarations
+- **AND** the service's native operations and settings remain unchanged
+- **AND** invalid operation names or collections are reported by type checking, Pylint, and runtime validation
+
 #### Scenario: Static checks validate a DataS declaration
 - **WHEN** a project checks a DataS service and its options
 - **THEN** Pyright and mypy SHALL accept valid declarations and report invalid entity types, schema types, operation names, and option arguments using the public type signatures

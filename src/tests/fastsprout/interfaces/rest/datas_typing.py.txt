@@ -72,6 +72,13 @@ class ConfiguredItemsService(DataS[ItemEntity]):
 assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 
 
+@rest(operations={"get", "list"})
+class SelectedItemsService(DataS[ItemEntity]): ...
+
+
+assert_type(SelectedItemsService(), SelectedItemsService)
+
+
 @rest
 class ReadItemsService(DataS[ItemEntity, ItemReadDTO]):
     config = DataS.options(page=ItemReadPageSchema)
@@ -96,6 +103,8 @@ class IncorrectPageService(DataS[ItemEntity]):
 
 
 rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type
+rest(operations={"invalid"})  # error: reportArgumentType; mypy: arg-type
+rest(operations=["get"])  # error: reportArgumentType; mypy: call-overload
 rest.datas(ItemEntity, operations=frozenset({"invalid"}))  # error: reportArgumentType; mypy: arg-type
 rest.datas(ItemEntity, patch_schema=str)  # error: reportArgumentType; mypy: arg-type
 rest.datas(ItemEntity, dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type

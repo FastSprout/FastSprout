@@ -28,6 +28,7 @@ from fastsprout.interfaces.common.implementation.contract import (
 
 from ..declaration import RouteBinding, RouteOptions
 from ..rules import valid_rest_stack
+from ..selection import selected_action
 from ..status import HttpStatus
 from .configuration import response_defaults, route_options
 from .execution import invoke_action, prepare_route_parameter
@@ -209,7 +210,7 @@ def status_number(name: HttpStatus | None) -> int | None:
 
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
-    if binding is None:
+    if binding is None or not selected_action(action):
         return None
     cache: dict[ProviderKey, Callable[..., object]] = {}
     core_cache: dict[ProviderKey, Callable[..., object]] = {}

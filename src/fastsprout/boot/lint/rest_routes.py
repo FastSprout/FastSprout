@@ -37,8 +37,11 @@ def literal_operations(value: nodes.NodeNG) -> set[str] | None:
 
 
 def literal_operation_call(value: nodes.Call) -> set[str] | None:
-    if value.func.as_string() in {"set", "frozenset"} and len(value.args) == 1:
-        return literal_operations(value.args[0])
+    if value.func.as_string() in {"set", "frozenset"} and not value.keywords:
+        if not value.args:
+            return set()
+        if len(value.args) == 1:
+            return literal_operations(value.args[0])
     return None
 
 
@@ -118,6 +121,33 @@ def datas_declaration(decorators: list[nodes.NodeNG]) -> nodes.Call | None:
     return None
 
 
+def rest_selection_value(decorator: nodes.NodeNG) -> nodes.NodeNG | None:
+    call = configured_decorator(decorator)
+    if call is None:
+        return None
+    path, reexport = decorator_path(call)
+    if interface_name(path, reexport) != "rest" or path[-1:] == ("datas",):
+        return None
+    return next(
+        (
+            keyword.value
+            for keyword in call.keywords
+            if keyword.arg == "operations"
+        ),
+        None,
+    )
+
+
+def rest_selection(node: nodes.ClassDef) -> set[str] | None:
+    for cls in (node, *inherited_bases(node)):
+        if cls.decorators is None:
+            continue
+        for decorator in cls.decorators.nodes:
+            if (value := rest_selection_value(decorator)) is not None:
+                return literal_operations(value)
+    return {route.operation for route in ROUTES}
+
+
 def rest_options(node: nodes.ClassDef) -> set[str] | None:
     if node.decorators is None or not any(
         interface_name(*decorator_path(item)) == "rest"
@@ -126,10 +156,17 @@ def rest_options(node: nodes.ClassDef) -> set[str] | None:
         return None
     declaration = datas_declaration(node.decorators.nodes)
     if declaration is not None:
-        return call_operations(declaration)
-    if inherits_datas(node):
-        return data_options(node)
-    return None
+        operations = call_operations(declaration)
+    elif inherits_datas(node):
+        operations = data_options(node)
+    else:
+        return None
+    selected = rest_selection(node)
+    return (
+        None
+        if operations is None or selected is None
+        else operations & selected
+    )
 
 
 def declared_routes(method: nodes.FunctionDef) -> list[tuple[str, str]]:

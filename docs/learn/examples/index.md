@@ -182,6 +182,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [7. Create Schema](interfaces/rest/6-crud/7-create-schema.md)
     - [8. Update Schema](interfaces/rest/6-crud/8-update-schema.md)
     - [9. Read Schema](interfaces/rest/6-crud/9-read-schema.md)
+    - [10. Selected Operations](interfaces/rest/6-crud/10-selected-operations.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
     - [2. Server Sent Events](interfaces/rest/7-streaming/2-server-sent-events.md)

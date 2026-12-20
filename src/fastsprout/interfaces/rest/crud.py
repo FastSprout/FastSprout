@@ -30,6 +30,7 @@ from .crud_schema import (
     projected_model,
     read_model,
 )
+from .selection import selected_operations
 from .status import HttpStatus
 
 __all__ = ["CRUD_ACTION", "crud_actions"]
@@ -218,10 +219,15 @@ def enabled_routes[
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     route_type: type[Binding],
 ) -> Iterator[CrudRoute]:
+    selected = selected_operations(type(service))
     for entry in ROUTES:
         native = getattr_static(type(service), entry.operation)
-        if entry.operation not in service.operations or any(
-            isinstance(binding, route_type) for binding in bindings(native)
+        if (
+            entry.operation not in service.operations
+            or (selected is not None and entry.operation not in selected)
+            or any(
+                isinstance(binding, route_type) for binding in bindings(native)
+            )
         ):
             continue
         if (
