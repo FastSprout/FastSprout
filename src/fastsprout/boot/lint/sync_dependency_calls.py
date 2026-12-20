@@ -1,6 +1,7 @@
 """Check nested synchronous actions with asynchronous dependencies."""
 
 import astroid.nodes as nodes
+from astroid.bases import Instance, UnboundMethod
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -10,6 +11,26 @@ from pylint.typing import MessageDefinitionTuple
 from .interface_decorators import inherited_bases, is_service, service_decorated
 
 __all__ = ["SyncDependencyCallChecker"]
+
+
+def async_provider(provider: nodes.NodeNG) -> bool:
+    target = safe_infer(provider)
+    while isinstance(target, UnboundMethod):
+        target = target._proxied
+    if isinstance(target, Instance):
+        owner = target._proxied
+        methods = next(
+            (
+                base.locals["__call__"]
+                for base in (owner, *inherited_bases(owner))
+                if "__call__" in base.locals
+            ),
+            (),
+        )
+        return len(methods) == 1 and isinstance(
+            methods[0], nodes.AsyncFunctionDef
+        )
+    return isinstance(target, nodes.AsyncFunctionDef)
 
 
 def async_dependency(statement: nodes.NodeNG) -> bool:
@@ -27,9 +48,7 @@ def async_dependency(statement: nodes.NodeNG) -> bool:
             None,
         ),
     )
-    return provider is not None and isinstance(
-        safe_infer(provider), nodes.AsyncFunctionDef
-    )
+    return provider is not None and async_provider(provider)
 
 
 def async_service_dependency(owners: tuple[nodes.ClassDef, ...]) -> bool:

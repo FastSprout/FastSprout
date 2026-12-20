@@ -856,6 +856,8 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 #### Scenario: An async action calls a synchronous action with an async field dependency
 - **WHEN** an async action calls a synchronous action on the same service and the service declares a statically identifiable async `Depends` field
 - **THEN** Pylint reports the call before execution
+- **AND** async functions, bound async methods, and async callable instances are recognized when their definitions can be inferred
+- **AND** synchronous providers and class constructors are not treated as async callable instances
 - **AND** an independently invoked synchronous endpoint remains allowed
 
 ### Requirement: Lazy consumption owns its required resources

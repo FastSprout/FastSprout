@@ -130,6 +130,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify that an action error reaches and closes yielding service dependencies in reverse order across module facades, for direct and REST calls. Verify nested cancellation also closes dependencies in reverse order for direct and REST calls.
   - [ ] Resolve request-dependent service fields separately for nested actions with both default caching and `use_cache=False`, retaining native request inputs, lifecycle, overrides, and per-action cleanup.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
+  - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Close a nested action's yielding field dependency before the outer action continues for eager results, and retain resources of a returned iterator through the enclosing action.
   - [ ] Keep a service field's yielding dependency open while an async iterator returned by a coroutine action is consumed, fails, or closes early.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.

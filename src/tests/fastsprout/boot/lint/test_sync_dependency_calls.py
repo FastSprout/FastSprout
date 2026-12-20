@@ -180,3 +180,54 @@ def test_static_and_class_methods_are_not_instance_actions(
 
     # then
     assert messages == []
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"),
+    [
+        ("AsyncProvider()", True),
+        ("AsyncProvider().provide", True),
+        ("SyncProvider()", False),
+        ("SyncProvider().provide", False),
+        ("AsyncProvider", False),
+        ("InheritedProvider()", True),
+        ("OverrideProvider()", False),
+        ("NotCallable()", False),
+    ],
+)
+def test_callable_dependency_providers(
+    package: Path, provider: str, expected: bool
+) -> None:
+    # given
+    source = package / "callable_dependency.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "class AsyncProvider:\n"
+        "    async def __call__(self) -> int: return 1\n"
+        "    async def provide(self) -> int: return 1\n"
+        "class SyncProvider:\n"
+        "    def __call__(self) -> int: return 1\n"
+        "    def provide(self) -> int: return 1\n"
+        "class InheritedProvider(AsyncProvider): pass\n"
+        "class OverrideProvider(AsyncProvider):\n"
+        "    def __call__(self) -> int: return 1\n"
+        "class NotCallable: pass\n"
+        "@rest\n"
+        "class PricesService:\n"
+        f"    audit = Depends({provider})\n"
+        "    @rest.query\n"
+        "    def inner(self) -> int: return self.audit\n"
+        "    @rest.query\n"
+        "    async def outer(self) -> int: return self.inner()\n"
+    )
+
+    # when
+    messages = lint(
+        source, "--disable=all", "--enable=sync-action-async-dependency"
+    )
+
+    # then
+    assert messages == (
+        [("sync-action-async-dependency", 19)] if expected else []
+    )
