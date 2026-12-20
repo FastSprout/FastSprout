@@ -191,11 +191,15 @@ def test_unrelated_imports_and_recursive_aliases_are_ignored() -> None:
     foreign_from = interface_decorators.import_from_path("other", source)
     foreign_import = interface_decorators.import_path("other", imported)
     recursive = interface_decorators.assigned_path(alias, {id(alias)})
+    non_symbol = interface_decorators.imported_symbol(
+        source, "example", "exposed"
+    )
 
     # then
     assert foreign_from == ((), False)
     assert foreign_import == ()
     assert recursive == ((), False)
+    assert not non_symbol
 
 
 def test_decorated_service_is_recognized_when_ancestors_cannot_be_inferred(

@@ -161,6 +161,11 @@ call can resolve ordinary synchronous providers. Asynchronous and yield-based
 providers require an async invocation and raise a FastSprout error on a direct
 synchronous call.
 
+When an async action calls a synchronous action in the same service, make the
+called action async if the service has an async `Depends` field. Pylint reports
+this case when it can identify the action and dependency statically; Pyright
+does not check the execution context of a synchronous call.
+
 If an action has positional-only request inputs, make its FastSprout
 dependencies keyword-only. REST rejects signatures where hiding a dependency
 would shift a request input into its slot.

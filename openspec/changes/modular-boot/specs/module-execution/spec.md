@@ -853,6 +853,11 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **AND** a dependency shared by a field and a parameter resolves only once
 - **AND** an iterator returned to the outer action retains its resources there
 
+#### Scenario: An async action calls a synchronous action with an async field dependency
+- **WHEN** an async action calls a synchronous action on the same service and the service declares a statically identifiable async `Depends` field
+- **THEN** Pylint reports the call before execution
+- **AND** an independently invoked synchronous endpoint remains allowed
+
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.
 

@@ -2,7 +2,6 @@
 
 import astroid.nodes as nodes
 from astroid.bases import Instance
-from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -16,22 +15,21 @@ from .interface_decorators import (
     CRUD_BASE,
     RANK,
     ROUTER_PATHS,
+    SERVICE_BASE,
     configured_decorator,
     decorator_path,
     inherited_bases,
     inherits_datas,
     interface_name,
+    is_service,
     missing_action_return,
     needs_action,
     rest_mode,
-    service_decorated,
 )
+from .sync_dependency_calls import SyncDependencyCallChecker
 
 __all__ = ["InterfaceOrderChecker", "register"]
 
-SERVICE_BASE = "fastsprout.actions.service.simple_service.Service"
-ACTION_BASE = "fastsprout.actions.action.class_action.Action"
-FACADE_BASE = "fastsprout.modular.implementation.facade.Facade"
 DATAS_ATTRIBUTES = {
     *DataSOptions.__annotations__,
     "entity",
@@ -273,23 +271,7 @@ class InterfaceOrderChecker(BaseChecker):
 
     @staticmethod
     def is_service(node: nodes.ClassDef) -> bool:
-        try:
-            ancestors = tuple(node.ancestors())
-        except AstroidError:
-            ancestors = ()
-        bases = {ancestor.qname() for ancestor in ancestors}
-        bases.update(
-            inferred.qname()
-            for cls in (node, *ancestors)
-            for base in cls.bases
-            if isinstance(base, nodes.Subscript)
-            and isinstance(inferred := safe_infer(base.value), nodes.ClassDef)
-        )
-        return not bases.intersection({ACTION_BASE, FACADE_BASE}) and (
-            SERVICE_BASE in bases
-            or CRUD_BASE in bases
-            or any(service_decorated(cls) for cls in (node, *ancestors))
-        )
+        return is_service(node)
 
     visit_functiondef = check_order
     visit_asyncfunctiondef = check_order
@@ -297,3 +279,4 @@ class InterfaceOrderChecker(BaseChecker):
 
 def register(linter: PyLinter) -> None:
     linter.register_checker(InterfaceOrderChecker(linter))
+    linter.register_checker(SyncDependencyCallChecker(linter))

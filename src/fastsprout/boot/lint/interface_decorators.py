@@ -11,6 +11,7 @@ __all__ = [
     "CRUD_BASE",
     "RANK",
     "ROUTER_PATHS",
+    "SERVICE_BASE",
     "configured_decorator",
     "decorator_path",
     "imported_symbol",
@@ -18,6 +19,7 @@ __all__ = [
     "inherited_bases",
     "inherits_datas",
     "interface_name",
+    "is_service",
     "missing_action_return",
     "needs_action",
     "rest_mode",
@@ -26,6 +28,9 @@ __all__ = [
 
 ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")
 CRUD_BASE = "fastsprout.actions.service.datas.implementation.service.DataS"
+SERVICE_BASE = "fastsprout.actions.service.simple_service.Service"
+ACTION_BASE = "fastsprout.actions.action.class_action.Action"
+FACADE_BASE = "fastsprout.modular.implementation.facade.Facade"
 RANK = {name: index for index, name in enumerate(ORDER)}
 NAMESPACE = ("fastsprout", "interfaces")
 ROUTER_PATHS = {
@@ -217,6 +222,26 @@ def service_decorated(node: nodes.ClassDef | nodes.FunctionDef) -> bool:
     return node.decorators is not None and any(
         service_decorator(*decorator_path(decorator))
         for decorator in node.decorators.nodes
+    )
+
+
+def is_service(node: nodes.ClassDef) -> bool:
+    try:
+        ancestors = tuple(node.ancestors())
+    except AstroidError:
+        ancestors = ()
+    bases = {ancestor.qname() for ancestor in ancestors}
+    bases.update(
+        inferred.qname()
+        for cls in (node, *ancestors)
+        for base in cls.bases
+        if isinstance(base, nodes.Subscript)
+        and isinstance(inferred := safe_infer(base.value), nodes.ClassDef)
+    )
+    return not bases.intersection({ACTION_BASE, FACADE_BASE}) and (
+        SERVICE_BASE in bases
+        or CRUD_BASE in bases
+        or any(service_decorated(cls) for cls in (node, *ancestors))
     )
 
 
