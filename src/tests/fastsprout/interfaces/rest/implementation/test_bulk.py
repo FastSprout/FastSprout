@@ -164,11 +164,12 @@ async def test_bulk_create_includes_configured_joins() -> None:
             ]
 
 
-async def test_bulk_route_conflict_is_reported() -> None:
+@pytest.mark.parametrize("route", ["/products/bulk"])
+async def test_bulk_route_conflict_is_reported(route: str) -> None:
     # given
     @rest
     class ProductsService(DataS[ProductEntity]):
-        @rest.post("/products/bulk")
+        @rest.post(route)
         async def duplicate(self, request: ResultSchema) -> ResultSchema:
             return request
 
