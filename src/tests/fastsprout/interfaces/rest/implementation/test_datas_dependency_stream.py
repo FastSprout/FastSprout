@@ -8,7 +8,7 @@ from functools import partial
 import pytest
 from httpx import ASGITransport, AsyncClient
 from starlette.requests import ClientDisconnect
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
@@ -37,9 +37,34 @@ async def audit_dependency(events: list[str]) -> AsyncIterator[None]:
         events.append(f"close:{value}")
 
 
+class Middleware:
+    def __init__(
+        self,
+        app: ASGIApp,
+        events: list[str],
+        observations: list[tuple[str, list[str]]],
+    ) -> None:
+        self.app = app
+        self.events = events
+        self.observations = observations
+
+    async def __call__(
+        self, scope: Scope, receive: Receive, send: Send
+    ) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        self.observations.append(("enter", self.events.copy()))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.observations.append(("exit", self.events.copy()))
+
+
 @pytest.mark.parametrize("fails", [False, True])
 async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
     events: list[str] = []
+    middleware_events: list[tuple[str, list[str]]] = []
 
     @rest
     class ItemsService(DataS[ItemEntity]):
@@ -73,7 +98,11 @@ async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
         direct_events = events.copy()
 
         events.clear()
-        async with TestRest(api.asgi(Boot(api))) as client:
+        app = api.asgi(Boot(api))
+        app.add_middleware(
+            Middleware, events=events, observations=middleware_events
+        )
+        async with TestRest(app) as client:
             expectation = (
                 pytest.raises(FastSproutError, match="stream failed")
                 if fails
@@ -107,6 +136,7 @@ async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
             "close:0",
         ]
     )
+    assert middleware_events == [("enter", []), ("exit", http_events)]
 
 
 async def test_datas_stream_closes_on_http_disconnect() -> None:
