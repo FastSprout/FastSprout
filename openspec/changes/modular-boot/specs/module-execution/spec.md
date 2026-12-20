@@ -443,6 +443,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **WHEN** a REST action returns an iterator with a declared item type
 - **THEN** FastAPI streams JSON Lines and documents the item type in OpenAPI
 - **AND** the action's dependencies remain available while the iterator is open
+- **AND** a yielding service field remains available while a coroutine-returned iterator is consumed, closes without an exception on success, and receives streaming or background failures
+- **AND** returning an existing iterator from a direct action preserves its identity
 - **AND** disconnecting closes both the iterator and its invocation resources
 - **AND** a synchronous iterator with `close()` is closed after completion, disconnect, or cancellation
 

@@ -8,7 +8,7 @@ from collections.abc import (
     Callable,
     Iterator,
 )
-from contextlib import AsyncExitStack, aclosing, asynccontextmanager
+from contextlib import AsyncExitStack, aclosing, asynccontextmanager, suppress
 from contextvars import ContextVar
 from functools import wraps
 from inspect import Signature, signature
@@ -225,6 +225,7 @@ async def response_items(
 @asynccontextmanager
 async def response_stream(
     iterator: AsyncGenerator[object, None],
+    completed: list[bool] | None = None,
 ) -> AsyncGenerator[AsyncGenerator[object, None], None]:
     try:
         yield iterator
@@ -235,6 +236,10 @@ async def response_stream(
             except StopAsyncIteration:
                 return
         raise
+    else:
+        if completed and completed[0]:
+            with CancelScope(shield=True), suppress(StopAsyncIteration):
+                await anext(iterator)
     finally:
         with CancelScope(shield=True):
             await iterator.aclose()
@@ -261,11 +266,13 @@ def stream_endpoint(
 ) -> Callable[..., AsyncGenerator[object, None]]:
     @wraps(call)
     async def dispatch(**values: object) -> AsyncGenerator[object, None]:
+        completed = [False]
         iterator = await stream_exits.get().enter_async_context(
-            response_stream(response_items(call, **values))
+            response_stream(response_items(call, **values), completed)
         )
         async for item in iterator:
             if item is STREAM_FINISHED:
+                completed[0] = True
                 break
             yield item
 
