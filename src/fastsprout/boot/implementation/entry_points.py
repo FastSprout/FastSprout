@@ -13,6 +13,7 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
 from fastsprout.boot.constants import (
+    ENTRY_POINTS_FILE,
     IMPLEMENTATION_ENTRY_POINT,
     MODULE_ENTRY_POINT,
 )
@@ -25,14 +26,13 @@ __all__ = [
     "EntryPointError",
     "distribution_name",
     "has_contract_metadata",
+    "invalid_header",
     "known_module",
     "module_entry_points",
     "provided_extras",
+    "read_contracts",
     "requirements",
 ]
-
-ENTRY_POINTS_FILE = "entry_points.txt"
-
 type EntryPointError = tuple[
     Literal["contract", "implementation", "entry-point"], TypeError | ValueError
 ]
@@ -167,10 +167,10 @@ def module_entry_points(
             if entry.name.isprintable() and entry.value.isprintable()
         ), ("entry-point", error)
     except (TypeError, ValueError):
-        content = distribution.read_text(ENTRY_POINTS_FILE)
-        if content is None:
+        text = distribution.read_text(ENTRY_POINTS_FILE)
+        if text is None:
             raise
-    return read_module_groups(distribution, content)
+    return read_module_groups(distribution, text)
 
 
 def check_recorded_entry_points(

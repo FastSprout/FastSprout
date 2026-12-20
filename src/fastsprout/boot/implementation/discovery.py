@@ -25,6 +25,7 @@ from .entry_points import (
     provided_extras,
     requirements,
 )
+from .selected_header import validate_selected_header
 
 __all__ = ["ModuleGraph"]
 
@@ -39,14 +40,20 @@ class Package(NamedTuple):
     metadata_error: UnicodeDecodeError | None
 
 
-def module_packages() -> tuple[
-    dict[str, list[Package]], list[Package], dict[str, EntryPointError]
-]:
+def module_packages(
+    selected: Sequence[Module],
+) -> tuple[dict[str, list[Package]], list[Package], dict[str, EntryPointError]]:
     packages: dict[str, list[Package]] = {}
     unnamed: list[Package] = []
     unreadable: dict[str, EntryPointError] = {}
+    facades = {
+        (facade.__module__, facade.__qualname__)
+        for module in selected
+        if isinstance(facade := getattr(module, "facade", None), type)
+    }
     for distribution in metadata.distributions():
         entries, entry_point_error = module_entry_points(distribution)
+        validate_selected_header(distribution, facades)
         name, metadata_error = (
             distribution_name(distribution)
             if has_contract_metadata(entries, entry_point_error)
@@ -139,7 +146,9 @@ class ModuleGraph:
         self.unnamed: list[Package]
         self.unreadable: dict[str, EntryPointError]
         self.packages, self.unnamed, self.unreadable = (
-            module_packages() if selected else ({}, [], {})
+            module_packages((*selected, *internal))
+            if selected
+            else ({}, [], {})
         )
         self.modules: dict[type[Facadeable], Module] = {}
         for module in selected:
