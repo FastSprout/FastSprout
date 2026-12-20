@@ -1,6 +1,9 @@
 """Match selected facades to contracts under damaged entry-point headers."""
 
 import importlib.metadata as metadata
+import sys
+from collections.abc import Sequence
+from inspect import getattr_static
 
 from packaging.utils import canonicalize_name
 
@@ -30,16 +33,27 @@ def damaged_contract_text(content: str) -> str:
 
 
 def matches_facade(
-    entry: metadata.EntryPoint, selected: set[tuple[str, str]]
+    entry: metadata.EntryPoint, selected: Sequence[type[object]]
 ) -> bool:
     try:
-        return (entry.module, entry.attr) in selected
+        module, attr = entry.module, entry.attr
     except AttributeError:
         return False
+    if attr is None:
+        return False
+    if any(
+        (facade.__module__, facade.__qualname__) == (module, attr)
+        for facade in selected
+    ):
+        return True
+    target: object = sys.modules.get(module)
+    for name in attr.split("."):
+        target = getattr_static(target, name, None)
+    return any(target is facade for facade in selected)
 
 
 def validate_selected_header(
-    distribution: metadata.Distribution, selected: set[tuple[str, str]]
+    distribution: metadata.Distribution, selected: Sequence[type[object]]
 ) -> None:
     try:
         content = distribution.read_text(ENTRY_POINTS_FILE) or ""

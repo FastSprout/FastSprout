@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -139,6 +140,39 @@ async def test_damaged_unrelated_contract_does_not_import_its_target(
     await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
 
     assert "poison_module" not in sys.modules
+
+
+async def test_damaged_contract_for_reexported_selected_facade_fails(
+    installed_modules: Path,
+) -> None:
+    manifest = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    manifest.write_text("[fastsprout.modules] trailing\na = example_b:A\n")
+    load_installed_module("example_b")
+    selected = load_installed_module("example_a")
+
+    with pytest.raises(
+        FastSproutError, match="Invalid module contract metadata in example-a"
+    ):
+        await Boot(AdapterWithoutFacadeLookup(selected.module)).run()
+
+    assert selected.events == []
+
+
+@pytest.mark.parametrize("target", ["dynamic_module:Missing", "dynamic_module"])
+async def test_damaged_unrelated_contract_does_not_read_dynamic_attributes(
+    installed_modules: Path, monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    manifest = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    manifest.write_text(f"[fastsprout.modules] trailing\na = {target}\n")
+    module = ModuleType("dynamic_module")
+
+    def fail_on_access(name: str) -> object:
+        raise AssertionError(f"Unexpected dynamic attribute access: {name}")
+
+    module.__getattr__ = fail_on_access
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+
+    await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
 
 
 async def test_rest_rejects_a_selected_facade_with_a_damaged_header(

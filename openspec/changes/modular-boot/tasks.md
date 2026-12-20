@@ -43,6 +43,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
   Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved.
 - [x] Reject a directly selected facade when a damaged contract header still contains its exact module and qualified name, without importing unrelated malformed entries.
+- [x] Detect a selected facade re-exported by an already-loaded module in a damaged contract without importing targets or invoking dynamic attribute hooks.
 - [x] 3.5e Reject an unclosed required FastSprout entry-point header with trailing text when no contract is readable, without blocking unrelated modules or confusing similarly named entry-point groups.
 - [x] 3.5f Report an unclosed contract or implementation header in a required package even when another contract entry is readable.
 - [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.

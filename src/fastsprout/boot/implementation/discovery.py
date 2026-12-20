@@ -46,11 +46,11 @@ def module_packages(
     packages: dict[str, list[Package]] = {}
     unnamed: list[Package] = []
     unreadable: dict[str, EntryPointError] = {}
-    facades = {
-        (facade.__module__, facade.__qualname__)
+    facades = tuple(
+        facade
         for module in selected
         if isinstance(facade := getattr(module, "facade", None), type)
-    }
+    )
     for distribution in metadata.distributions():
         entries, entry_point_error = module_entry_points(distribution)
         validate_selected_header(distribution, facades)
