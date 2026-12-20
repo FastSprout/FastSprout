@@ -1,0 +1,79 @@
+"""Check direct coroutine actions that cannot keep dependencies alive."""
+
+from pathlib import Path
+
+from tests.tools.test_pylint import lint
+
+
+def test_direct_returned_stream_with_yield_dependency(package: Path) -> None:
+    source = package / "stream.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "async def async_resource():\n"
+        "    yield 1\n"
+        "async def items():\n"
+        "    yield 1\n"
+        "@action\n"
+        "async def action_stream(value=Depends(resource)):\n"
+        "    return items()\n"
+        "@rest.query\n"
+        "async def endpoint(*, value=Depends(async_resource)):\n"
+        "    return items()\n"
+        "async def consume(args, kwargs):\n"
+        "    await action_stream()\n"
+        "    await endpoint()\n"
+        "    await action_stream(1)\n"
+        "    await endpoint(value=1)\n"
+        "    await action_stream(*args)\n"
+        "    await endpoint(**kwargs)\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 17),
+        ("unmanaged-yield-stream", 18),
+    ]
+
+
+def test_managed_generators_and_unknown_calls_are_not_reported(
+    package: Path,
+) -> None:
+    source = package / "valid_stream.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "async def items():\n"
+        "    yield 1\n"
+        "@rest.query\n"
+        "async def endpoint(value=Depends(resource)):\n"
+        "    yield value\n"
+        "@action\n"
+        "async def safe(value=Depends(resource)):\n"
+        "    return value\n"
+        "@action\n"
+        "async def dynamic(value=Depends(resource)):\n"
+        "    return unknown()\n"
+        "@action\n"
+        "async def ordinary(value=1):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def custom(value=object()):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def inferred(value=Depends()):\n"
+        "    return items()\n"
+        "async def consume(args, kwargs):\n"
+        "    endpoint()\n"
+        "    await safe()\n"
+        "    await dynamic()\n"
+        "    await dynamic(*args, **kwargs)\n"
+        "    await ordinary()\n"
+        "    await custom()\n"
+        "    await inferred()\n"
+    )
+    assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")

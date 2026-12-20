@@ -10,7 +10,7 @@ from pylint.typing import MessageDefinitionTuple
 
 from .interface_decorators import inherited_bases, is_service, service_decorated
 
-__all__ = ["SyncDependencyCallChecker"]
+__all__ = ["SyncDependencyCallChecker", "dependency_provider"]
 
 
 def async_provider(provider: nodes.NodeNG) -> bool:

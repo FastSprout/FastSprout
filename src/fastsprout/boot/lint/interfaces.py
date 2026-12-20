@@ -26,6 +26,7 @@ from .interface_decorators import (
     needs_action,
     rest_mode,
 )
+from .returned_stream import ReturnedStreamChecker
 from .sync_dependency_calls import SyncDependencyCallChecker
 
 __all__ = ["InterfaceOrderChecker", "register"]
@@ -280,3 +281,4 @@ class InterfaceOrderChecker(BaseChecker):
 def register(linter: PyLinter) -> None:
     linter.register_checker(InterfaceOrderChecker(linter))
     linter.register_checker(SyncDependencyCallChecker(linter))
+    linter.register_checker(ReturnedStreamChecker(linter))

@@ -141,6 +141,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Close a nested action's yielding field dependency before the outer action continues for eager results.
   - [x] Reject a direct coroutine action that returns an async iterable after resolving a yielding dependency; close its resources and preserve the original iterable. Managed REST responses and generator actions retain their resources through consumption.
   - [ ] Report statically identifiable direct calls that return an async iterable after resolving a yielding dependency, without rejecting managed REST streams.
+  - [x] Report direct calls with an omitted yielding parameter when a decorated coroutine returns a statically identifiable async generator; respect explicit arguments and leave dynamic calls unresolved.
   - [x] Verify that an action returning an existing async generator without a yielding dependency preserves the exact generator object.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
   - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
