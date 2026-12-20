@@ -202,6 +202,7 @@ enable = [
     "reserved-bulk-route",
     "invalid-datas-chunk-size",
     "invalid-datas-operations",
+    "invalid-rest-selection-target",
     "invalid-datas-dependencies",
     "invalid-datas-page-schema",
     "invalid-datas-schema",

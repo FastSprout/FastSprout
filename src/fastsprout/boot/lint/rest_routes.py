@@ -19,6 +19,11 @@ from .interface_decorators import (
     interface_name,
     rest_mode,
 )
+from .rest_selection import (
+    RestSelectionTargetChecker,
+    datas_declaration,
+    rest_selection_value,
+)
 
 __all__ = ["register"]
 
@@ -107,35 +112,6 @@ def service_methods(node: nodes.ClassDef) -> list[nodes.FunctionDef]:
         )
         seen.update(cls.locals)
     return result
-
-
-def datas_declaration(decorators: list[nodes.NodeNG]) -> nodes.Call | None:
-    for decorator in decorators:
-        call = configured_decorator(decorator)
-        if call is not None:
-            path, reexport = decorator_path(call)
-            if interface_name(path, reexport) == "rest" and path[-1:] == (
-                "datas",
-            ):
-                return call
-    return None
-
-
-def rest_selection_value(decorator: nodes.NodeNG) -> nodes.NodeNG | None:
-    call = configured_decorator(decorator)
-    if call is None:
-        return None
-    path, reexport = decorator_path(call)
-    if interface_name(path, reexport) != "rest" or path[-1:] == ("datas",):
-        return None
-    return next(
-        (
-            keyword.value
-            for keyword in call.keywords
-            if keyword.arg == "operations"
-        ),
-        None,
-    )
 
 
 def rest_selection(node: nodes.ClassDef) -> set[str] | None:
@@ -253,3 +229,4 @@ class ReservedBulkRouteChecker(BaseChecker):
 
 def register(linter: PyLinter) -> None:
     linter.register_checker(ReservedBulkRouteChecker(linter))
+    linter.register_checker(RestSelectionTargetChecker(linter))

@@ -123,6 +123,24 @@ def test_generated_project_checks_datas_chunk_size(
     assert ":5:" not in checked.stdout
 
 
+def test_generated_project_checks_rest_selection_target(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.interfaces.rest import rest\n"
+        "@rest(operations={'get'})\n"
+        "class PricesService: pass\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":2:1: E9535:" in checked.stdout
+
+
 def test_generated_project_checks_datas_operations(
     project: Path, module_case: ModuleCase
 ) -> None:

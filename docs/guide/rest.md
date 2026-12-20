@@ -407,6 +407,8 @@ Use `@rest(operations={"get", "list"})` to expose only those DataS operations
 through REST. This selection also applies to overridden CRUD methods; custom
 actions remain available. It does not change the service's own operations or
 enable operations disabled by `DataS.options(...)`.
+Pylint reports `invalid-rest-selection-target` when this selection is applied
+to a function or a class that it can identify as not being a DataS service.
 
 Configure the create, update, and PATCH inputs on the service:
 

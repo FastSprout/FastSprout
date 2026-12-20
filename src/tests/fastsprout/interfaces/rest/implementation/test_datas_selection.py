@@ -231,10 +231,10 @@ async def test_excluded_bulk_route_can_be_used_by_a_custom_action() -> None:
 
 def test_rest_selection_requires_datas_service() -> None:
     # when
-    with pytest.raises(FastSproutError) as group_error:
+    class InvalidService: ...
 
-        @rest(operations={"get"})
-        class InvalidService: ...
+    with pytest.raises(FastSproutError) as group_error:
+        rest(operations={"get"})(InvalidService)
 
     async def not_a_group() -> CountSchema:
         return CountSchema(count=1)

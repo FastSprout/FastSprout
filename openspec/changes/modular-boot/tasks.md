@@ -346,6 +346,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
     - [x] Select REST DataS operations with `@rest(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
+    - [x] Report statically identifiable non-DataS REST selection targets in Pylint, including aliases and inherited classes; keep unknown targets unresolved.
   - [x] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
     - [x] Report statically known invalid chunk sizes in `DataS.options(...)` and DataS constructors through Pylint, including aliases and inherited services; enable the rule in generated projects.
     - [x] Apply the same chunk-size check to `@rest.datas(...)` and aliases of configured decorators.

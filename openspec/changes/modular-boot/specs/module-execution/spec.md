@@ -244,6 +244,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** other custom actions remain available through their REST declarations
 - **AND** the service's native operations and settings remain unchanged
 - **AND** invalid operation names or collections are reported by type checking, Pylint, and runtime validation
+- **AND** Pylint reports a statically identifiable function or non-DataS class used as the selection target
 
 #### Scenario: Static checks validate a DataS declaration
 - **WHEN** a project checks a DataS service and its options
