@@ -49,6 +49,29 @@ def yielding_dependency(value: nodes.NodeNG | None) -> bool:
     return target is not None and known_generator(target, action=False)
 
 
+def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
+    for decorator in action.decorators.nodes if action.decorators else ():
+        path, _ = decorator_path(decorator)
+        if not (
+            isinstance(decorator, nodes.Call)
+            and path[:2] == ("fastsprout", "actions")
+            and path[-1] == "action"
+        ):
+            continue
+        for keyword in decorator.keywords:
+            if (
+                keyword.arg == "dependencies"
+                and isinstance(keyword.value, nodes.List | nodes.Tuple)
+                and any(
+                    yielding_dependency(item)
+                    for item in keyword.value.elts
+                    if isinstance(item, nodes.NodeNG)
+                )
+            ):
+                return True
+    return False
+
+
 def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
     returns = [
         item
@@ -178,7 +201,8 @@ class ReturnedStreamChecker(BaseChecker):
             and not target.is_generator()
             and returns_generator(target)
             and (
-                resolves_yield(target, node, bound=bound)
+                decorator_has_yield(target)
+                or resolves_yield(target, node, bound=bound)
                 or (
                     bound
                     and (owner := fresh_service(node)) is not None
