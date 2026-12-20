@@ -23,6 +23,7 @@ from fastsprout.core.depends.providers import (
     check_group_owner,
     use_group_provider,
 )
+from fastsprout.core.depends.signature import closure_namespace
 from fastsprout.core.depends.stream.action import StaticStreamAction
 
 read_annotations: Callable[
@@ -153,7 +154,9 @@ def is_invocation_dependency(
     if isinstance(provider, type):
         return is_plain_class(provider)
     try:
-        result = signature(provider, eval_str=True).return_annotation
+        result = signature(
+            provider, locals=closure_namespace(provider), eval_str=True
+        ).return_annotation
     except (NameError, TypeError, ValueError):
         return True
     return getattr_static(result, "__action_group__", False) is not True

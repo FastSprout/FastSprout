@@ -18,10 +18,20 @@ from .providers import partial_target
 
 __all__ = [
     "LazySignature",
+    "closure_namespace",
     "first_parameter",
     "resolve_signature_in_order",
     "signature_hints",
 ]
+
+
+def closure_namespace(function: object) -> dict[str, object]:
+    if not (inspect.isfunction(function) or inspect.ismethod(function)):
+        return {}
+    try:
+        return dict(inspect.getclosurevars(function).nonlocals)
+    except ValueError:
+        return {}
 
 
 class LazySignature:
@@ -56,10 +66,11 @@ def signature_hints(
     signature: inspect.Signature,
     supplied: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
-    localns = receiver_namespace(source, signature, supplied or {})
     explicit = signature_owner(source)
     if isinstance(original, partial):
         original = inspect.unwrap(partial_target(original))
+    localns = closure_namespace(original)
+    localns.update(receiver_namespace(source, signature, supplied or {}))
     if getattr(explicit, "__signature__", None) is None:
         filtered = without_unavailable_supplied(
             original, supplied or {}, localns
@@ -94,7 +105,7 @@ def resolve_signature_hints(
     original: object,
     declared: Mapping[str, object],
     supplied: Mapping[str, object],
-    localns: dict[str, type],
+    localns: dict[str, object],
     missing: set[str],
 ) -> dict[str, object]:
 
@@ -115,7 +126,7 @@ def resolve_signature_hints(
 
 def resolve_signature_in_order(
     original: object,
-    annotations: FunctionType,
+    annotations: Callable[[], None],
     declared: Mapping[str, object],
     supplied: Mapping[str, object],
     localns: Mapping[str, object],
