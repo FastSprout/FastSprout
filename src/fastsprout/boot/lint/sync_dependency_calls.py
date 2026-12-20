@@ -12,6 +12,7 @@ from .interface_decorators import inherited_bases, is_service, service_decorated
 
 __all__ = [
     "SyncDependencyCallChecker",
+    "dependency_call",
     "dependency_provider",
     "is_dependency_marker",
     "provider_function",

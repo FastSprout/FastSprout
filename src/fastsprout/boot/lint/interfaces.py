@@ -11,6 +11,7 @@ from pylint.typing import MessageDefinitionTuple
 from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
 
+from .group_factory import GroupFactoryChecker
 from .interface_decorators import (
     CRUD_BASE,
     RANK,
@@ -282,3 +283,4 @@ def register(linter: PyLinter) -> None:
     linter.register_checker(InterfaceOrderChecker(linter))
     linter.register_checker(SyncDependencyCallChecker(linter))
     linter.register_checker(ReturnedStreamChecker(linter))
+    linter.register_checker(GroupFactoryChecker(linter))

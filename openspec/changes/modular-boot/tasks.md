@@ -137,6 +137,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Keep ordinary explicitly selected class providers dormant as well, while preserving class factories that construct nested groups.
   - [x] Demonstrate a request-aware class dependency on a REST service in the runnable examples and generated documentation.
   - [x] Defer annotated service dependencies until invocation. Discover nested groups from factories with an explicit action group return type.
+  - [x] Report statically identifiable group factories without their concrete return type; avoid guessing when factories cannot be inferred.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
   - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.
