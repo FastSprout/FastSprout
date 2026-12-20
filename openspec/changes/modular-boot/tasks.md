@@ -413,6 +413,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Resolve `Context(...)` inside native security providers and providers nested under Core `Depends`, sharing invocation context with the action and cleaning up resources.
     - [x] Keep Core generator dependencies in native security cached and open through streaming responses; close them on both security rejection and successful completion.
     - [x] Accept FastSprout `Context()` and `Depends()` defaults in Ruff for generated projects without disabling checks for other function-call defaults.
+  - [x] Compare native function- and request-scoped dependencies around a streamed response. Both close in the same order as FastAPI.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
     Nested and specialized generic aliases of FastAPI parameter declarations retain their locations, aliases, and constraints in generated routes and OpenAPI.
