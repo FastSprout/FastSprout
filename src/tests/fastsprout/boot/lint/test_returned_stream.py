@@ -77,3 +77,31 @@ def test_managed_generators_and_unknown_calls_are_not_reported(
         "    await inferred()\n"
     )
     assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+
+def test_method_calls_respect_bound_receiver_and_explicit_values(
+    package: Path,
+) -> None:
+    source = package / "method_stream.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "async def items():\n"
+        "    yield 1\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    @rest.query\n"
+        "    async def stream(self, value=Depends(resource)):\n"
+        "        return items()\n"
+        "async def consume():\n"
+        "    items_service = ItemsService()\n"
+        "    await items_service.stream()\n"
+        "    await items_service.stream(1)\n"
+        "    await items_service.stream(value=1)\n"
+        "    await ItemsService.stream(items_service, 1)\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 14)
+    ]

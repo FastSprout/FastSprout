@@ -1,6 +1,7 @@
 """Detect direct actions returning streams with yielding dependencies."""
 
 import astroid.nodes as nodes
+from astroid.bases import BoundMethod, UnboundMethod
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -39,7 +40,9 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
     return isinstance(source, nodes.AsyncFunctionDef) and source.is_generator()
 
 
-def resolves_yield(action: nodes.AsyncFunctionDef, call: nodes.Call) -> bool:
+def resolves_yield(
+    action: nodes.AsyncFunctionDef, call: nodes.Call, *, bound: bool
+) -> bool:
     if any(isinstance(arg, nodes.Starred) for arg in call.args) or any(
         keyword.arg is None for keyword in call.keywords
     ):
@@ -49,7 +52,7 @@ def resolves_yield(action: nodes.AsyncFunctionDef, call: nodes.Call) -> bool:
     offset = len(arguments) - len(defaults)
     provided = {keyword.arg for keyword in call.keywords}
     return any(
-        index >= len(call.args)
+        index >= len(call.args) + bound
         and argument.name not in provided
         and yielding_dependency(default)
         for index, (argument, default) in enumerate(
@@ -81,12 +84,15 @@ class ReturnedStreamChecker(BaseChecker):
     @only_required_for_messages("unmanaged-yield-stream")
     def visit_call(self, node: nodes.Call) -> None:
         target = safe_infer(node.func)
+        bound = isinstance(target, BoundMethod)
+        while isinstance(target, UnboundMethod):
+            target = target._proxied
         if (
             isinstance(target, nodes.AsyncFunctionDef)
             and service_decorated(target)
             and not target.is_generator()
             and returns_generator(target)
-            and resolves_yield(target, node)
+            and resolves_yield(target, node, bound=bound)
         ):
             self.add_message(
                 "unmanaged-yield-stream", node=node, args=(target.name,)
