@@ -1,18 +1,18 @@
 from collections.abc import Sequence
-from typing import Annotated, overload
+from typing import Annotated, Unpack, overload
 
 from annotated_types import Ge
 from typing_extensions import TypeVar
 
 from fastsprout.core import (
     Depends,
-    IdentificatorType,
     Schema,
     Undefined,
     UndefinedType,
 )
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutTypeError
+from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.consts import DEFAULT_ITERATION_CHUNK_SIZE
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
@@ -22,9 +22,13 @@ from fastsprout.data.utils.iterable import check_chunk_size
 from ...simple_service import Service
 from ..protocols import DataSable
 from ..protocols.joinable import Joinable
+from ..protocols.owners import ConfiguredCreateOwnable
 from ..types import (
     DataSConfiguration,
+    DataSCreateConfiguration,
+    DataSCreatePatchConfiguration,
     DataSOperation,
+    DataSOptionParameters,
     DataSPatchConfiguration,
     Page,
     SchemaSetting,
@@ -90,58 +94,69 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     def options[
         Source: Entitieable,
         Read: Valuable | Entitieable,
+        Create: Schema | Entitieable,
         Patch: Schema | Entitieable,
     ](
         *,
+        create_schema: type[Create],
         patch_schema: type[Patch],
-        dependencies: Sequence[DependsClass] | None = None,
-        operations: frozenset[DataSOperation] | None = None,
-        chunk_size: Annotated[int, Ge(1)] | None = None,
-        joins: tuple[Joinable[Source], ...] | None = None,
-        page: type[Page[Read]] | None = None,
+        **options: Unpack[DataSOptionParameters[Source, Read]],
+    ) -> DataSCreatePatchConfiguration[Source, Read, Create, Patch]: ...
+
+    @staticmethod
+    @overload
+    def options[
+        Source: Entitieable,
+        Read: Valuable | Entitieable,
+        Create: Schema | Entitieable,
+    ](
+        *,
+        create_schema: type[Create],
+        patch_schema: UndefinedType | None = Undefined,
+        **options: Unpack[DataSOptionParameters[Source, Read]],
+    ) -> DataSCreateConfiguration[Source, Read, Create]: ...
+
+    @staticmethod
+    @overload
+    def options[
+        Source: Entitieable,
+        Read: Valuable | Entitieable,
+        Patch: Schema | Entitieable,
+    ](
+        *,
+        create_schema: UndefinedType | None = Undefined,
+        patch_schema: type[Patch],
+        **options: Unpack[DataSOptionParameters[Source, Read]],
     ) -> DataSPatchConfiguration[Source, Read, Patch]: ...
 
     @staticmethod
     @overload
     def options[Source: Entitieable, Read: Valuable | Entitieable](
         *,
+        create_schema: UndefinedType | None = Undefined,
         patch_schema: UndefinedType | None = Undefined,
-        dependencies: Sequence[DependsClass] | None = None,
-        operations: frozenset[DataSOperation] | None = None,
-        chunk_size: Annotated[int, Ge(1)] | None = None,
-        joins: tuple[Joinable[Source], ...] | None = None,
-        page: type[Page[Read]] | None = None,
+        **options: Unpack[DataSOptionParameters[Source, Read]],
     ) -> DataSConfiguration[Source, Read]: ...
 
     @staticmethod
     def options[Source: Entitieable, Read: Valuable | Entitieable](
         *,
-        patch_schema: SchemaSetting[
-            Schema | Entitieable[IdentificatorType, object]
-        ] = Undefined,
+        create_schema: SchemaSetting[Schema | EntityVisibility] = Undefined,
+        patch_schema: SchemaSetting[object] = Undefined,
         dependencies: Sequence[DependsClass] | None = None,
         operations: frozenset[DataSOperation] | None = None,
         chunk_size: Annotated[int, Ge(1)] | None = None,
         joins: tuple[Joinable[Source], ...] | None = None,
         page: type[Page[Read]] | None = None,
     ) -> DataSConfiguration[Source, Read]:
-        if isinstance(patch_schema, type):
-            return DataSPatchConfiguration(
-                dependencies=dependencies,
-                operations=operations,
-                chunk_size=chunk_size,
-                joins=joins,
-                page=page,
-                patch_schema=patch_schema,
-                patch_type=patch_schema,
-            )
-        return DataSConfiguration(
+        return configuration.configure_options(
+            create_schema=create_schema,
+            patch_schema=patch_schema,
             dependencies=dependencies,
             operations=operations,
             chunk_size=chunk_size,
             joins=joins,
             page=page,
-            patch_schema=patch_schema,
         )
 
     @overload
@@ -201,6 +216,11 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         if page is not None:
             self.page_schema = page
         check_page(self.page_schema)
+        selected_create = (
+            self.config.create_schema
+            if isinstance(create, UndefinedType)
+            else create
+        )
         selected_patch = (
             self.config.patch_schema
             if isinstance(patch, UndefinedType)
@@ -208,12 +228,10 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         )
         overrides: dict[
             str,
-            SchemaSetting[
-                R | C | U | P | Schema | Entitieable[IdentificatorType, object]
-            ],
+            SchemaSetting[R | C | U | P | Schema | EntityVisibility],
         ] = {
             "read_schema": read,
-            "create_schema": create,
+            "create_schema": selected_create,
             "update_schema": update,
             "patch_schema": selected_patch,
         }
@@ -228,12 +246,28 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         super().__init_subclass__()
         configuration.inherit_entity(cls, DataS)
 
+    @overload
+    async def create[Configured: Schema | Entitieable](
+        self: ConfiguredCreateOwnable[E, R, Configured],
+        entity: E | Configured,
+        datar: DataR = Depends(),
+    ) -> R: ...
+
+    @overload
     async def create(
         self: "DataS[E, R, C, U, P, UndefinedType]",
         entity: E | C,
         datar: DataR = Depends(),
+    ) -> R: ...
+
+    async def create[Configured: Schema | Entitieable](
+        self: "ConfiguredCreateOwnable[E, R, Configured] | DataS[E, R, C, U, P, UndefinedType]",
+        entity: E | C | Configured,
+        datar: DataR = Depends(),
     ) -> R:
-        return await commands.create(self, entity, datar)
+        return await commands.create_entity(
+            self, self.create_schema, entity, datar
+        )
 
     update = update
     patch = patch

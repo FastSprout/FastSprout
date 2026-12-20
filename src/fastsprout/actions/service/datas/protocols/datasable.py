@@ -16,15 +16,13 @@ from fastsprout.core.types import AnyIterable, LazyAwait
 from fastsprout.data.capabilities.query import BaseQuery
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
-from fastsprout.data.streams.protocols import (
-    AsyncCommonStreamable,
-)
+from fastsprout.data.streams.protocols import AsyncCommonStreamable
 from fastsprout.data.types import MapperCallable, Valuable
 
 from ..types import DataSOperation, Page
+from .createable import Createable
 from .owners import (
     ConfiguredPatchOwnable,
-    CreateOwnable,
     EntityOwnable,
     PageOwnable,
     PatchOwnable,
@@ -49,7 +47,9 @@ CreateSetting = TypeVar(
 )
 
 
-class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
+class DataSable(
+    Createable[E, R, C, CreateSetting], Protocol[E, R, C, U, P, CreateSetting]
+):
     entity: type[E]
     read_schema: type[R]
     create_schema: type[C]
@@ -59,12 +59,6 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
     operations: frozenset[DataSOperation]
     dependencies: Sequence[DependsClass]
     chunk_size: Annotated[int, Ge(1)]
-
-    async def create(
-        self: "DataSable[E, R, C, U, P, UndefinedType]",
-        entity: E | C,
-        datar: DataR = ...,
-    ) -> R: ...
 
     @overload
     async def update(
@@ -111,14 +105,6 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
     async def upsert(
         self: EntityOwnable[E, R], entity: E, datar: DataR = ...
     ) -> R: ...
-
-    def bulk_create(
-        self: CreateOwnable[E, R, C],
-        entities: AnyIterable[E | C],
-        /,
-        *,
-        datar: DataR = ...,
-    ) -> AsyncCommonStreamable[R]: ...
 
     @overload
     def bulk_update(
@@ -280,14 +266,7 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         datar: DataR = ...,
     ) -> AsyncGenerator[O, None]: ...
 
-    def join[
-        Other: Entitieable,
-        Left,
-        Right,
-        Key: Hashable,
-        LeftOrm,
-        RightOrm,
-    ](
+    def join[Other: Entitieable, Left, Right, Key: Hashable, LeftOrm, RightOrm](
         self: QueryOwnable[E, R],
         query: BaseQuery[E, Left],
         other: BaseQuery[Other, Right],

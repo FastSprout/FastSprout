@@ -1,22 +1,40 @@
 """Configure CRUD schemas and enabled operations."""
 
 import inspect
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import wraps
-from typing import TYPE_CHECKING, get_args, get_origin
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    TypedDict,
+    cast,
+    get_args,
+    get_origin,
+)
 
-from fastsprout.core import IdentificatorType, Schema, UndefinedType
+from annotated_types import Ge
+
+from fastsprout.core import IdentificatorType, Schema, Undefined, UndefinedType
+from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutAttributeError
+from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
+from ..protocols.joinable import Joinable
 from ..schemas import configure_schemas, read_source
 from ..types import (
     DATAS_OPERATIONS,
+    DataSConfiguration,
+    DataSCreateConfiguration,
+    DataSCreatePatchConfiguration,
     DataSOperation,
+    DataSPatchConfiguration,
+    Page,
     SchemaSetting,
     check_joins,
     check_operations,
+    check_schema,
 )
 
 if TYPE_CHECKING:
@@ -25,11 +43,64 @@ if TYPE_CHECKING:
 __all__ = [
     "DATAS_OPERATIONS",
     "ENTITY_ATTRIBUTE",
+    "configure_options",
     "configure_service",
     "inherit_entity",
 ]
 
 ENTITY_ATTRIBUTE = "entity_type"
+
+
+class DataSOptionValues[Source: Entitieable, Read: Valuable | Entitieable](
+    TypedDict
+):
+    dependencies: Sequence[DependsClass] | None
+    operations: frozenset[DataSOperation] | None
+    chunk_size: int | None
+    joins: tuple[Joinable[Source], ...] | None
+    page: type[Page[Read]] | None
+    create_schema: SchemaSetting[Schema | EntityVisibility]
+    patch_schema: SchemaSetting[Schema | Entitieable[IdentificatorType, object]]
+
+
+def configure_options[Source: Entitieable, Read: Valuable | Entitieable](
+    *,
+    create_schema: SchemaSetting[Schema | EntityVisibility] = Undefined,
+    patch_schema: SchemaSetting[object] = Undefined,
+    dependencies: Sequence[DependsClass] | None = None,
+    operations: frozenset[DataSOperation] | None = None,
+    chunk_size: Annotated[int, Ge(1)] | None = None,
+    joins: tuple[Joinable[Source], ...] | None = None,
+    page: type[Page[Read]] | None = None,
+) -> DataSConfiguration[Source, Read]:
+    values: DataSOptionValues[Source, Read] = {
+        "dependencies": dependencies,
+        "operations": operations,
+        "chunk_size": chunk_size,
+        "joins": joins,
+        "page": page,
+        "create_schema": create_schema,
+        "patch_schema": cast(
+            "SchemaSetting[Schema | Entitieable[IdentificatorType, object]]",
+            patch_schema,
+        ),
+    }
+    check_schema("patch_schema", patch_schema)
+    if isinstance(create_schema, type) and issubclass(
+        create_schema, (Schema, Entitieable)
+    ):
+        if isinstance(patch_schema, type) and issubclass(
+            patch_schema, (Schema, Entitieable)
+        ):
+            return DataSCreatePatchConfiguration(
+                **values, create_type=create_schema, patch_type=patch_schema
+            )
+        return DataSCreateConfiguration(**values, create_type=create_schema)
+    if isinstance(patch_schema, type) and issubclass(
+        patch_schema, (Schema, Entitieable)
+    ):
+        return DataSPatchConfiguration(**values, patch_type=patch_schema)
+    return DataSConfiguration(**values)
 
 
 def guard_action[**Args, Result](
@@ -69,9 +140,7 @@ def configure_service[
     self: "DataS[E, R, C, U, P, CreateSetting]",
     overrides: Mapping[
         str,
-        SchemaSetting[
-            R | C | U | P | Schema | Entitieable[IdentificatorType, object]
-        ],
+        SchemaSetting[R | C | U | P | Schema | EntityVisibility],
     ],
     operations: frozenset[DataSOperation] | None,
 ) -> None:

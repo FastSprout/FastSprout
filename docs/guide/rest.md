@@ -396,16 +396,22 @@ from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
 
-Configure the PATCH input on the service:
+Configure the create and PATCH inputs on the service:
 
 ```python
 @rest
 class BooksService(DataS[BookEntity]):
-    config = DataS.options(patch_schema=BookPatchSchema)
+    config = DataS.options(
+        create_schema=BookCreateSchema,
+        patch_schema=BookPatchSchema,
+    )
 ```
 
-The same schema is accepted by `self.patch(id, payload)` in custom service
-methods and by the generated PATCH endpoints.
+The create schema applies to `self.create(payload)`, `self.bulk_create(...)`,
+and the generated POST endpoints. The patch schema applies to
+`self.patch(id, payload)`, `self.bulk_patch(...)`, and the PATCH endpoints.
+See the [create schema example](../learn/examples/interfaces/rest/6-crud/7-create-schema.md)
+for a runnable service.
 
 Item PUT replaces the fields present in the request and keeps omitted fields.
 For example, `{"title": "Dune Messiah"}` changes the title without resetting
@@ -432,7 +438,7 @@ entries.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-For `read_schema`, `create_schema`, or `update_schema`, use `@rest.datas(...)`
+For `read_schema` or `update_schema`, use `@rest.datas(...)`
 and pass the entity as its first positional argument.
 The decorator accepts `read_schema`, `create_schema`, `update_schema`,
 `patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.

@@ -10,10 +10,12 @@ from fastsprout.core.types import AnyIterable
 from fastsprout.core.types.protocols.identificable import Identificatable
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
+from fastsprout.data.streams.protocols import AsyncCommonStreamable
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.iterable import achain
 
 from ..protocols.owners import (
+    ConfiguredCreateOwnable,
     ConfiguredPatchOwnable,
     CreateOwnable,
     EntityOwnable,
@@ -37,7 +39,9 @@ __all__ = [
     "bulk_patch",
     "bulk_update",
     "bulk_upsert",
+    "check_create_schema",
     "create",
+    "create_entity",
     "delete",
     "delete_by_query",
     "patch",
@@ -53,14 +57,50 @@ U = TypeVar("U", bound=Schema | Entitieable, default=E)
 P = TypeVar("P", bound=Schema | Entitieable, default=E)
 
 
+@overload
+async def create(
+    self: ConfiguredCreateOwnable[E, R, C],
+    entity: E | C,
+    datar: DataR = Depends(),
+) -> R: ...
+
+
+@overload
 async def create(
     self: CreateOwnable[E, R, C], entity: E | C, datar: DataR = Depends()
+) -> R: ...
+
+
+async def create(
+    self: ConfiguredCreateOwnable[E, R, C] | CreateOwnable[E, R, C],
+    entity: E | C,
+    datar: DataR = Depends(),
 ) -> R:
-    payload = await prepare_new_entity(
-        self.entity, self.create_schema, entity, datar
-    )
+    return await create_entity(self, self.create_schema, entity, datar)
+
+
+async def create_entity(
+    self: EntityOwnable[E, R],
+    schema: type[object],
+    entity: Schema | EntityVisibility,
+    datar: DataR,
+) -> R:
+    schema = check_create_schema(schema)
+    payload = await prepare_new_entity(self.entity, schema, entity, datar)
     created = await datar.ability(self.entity).create(payload)
     return project_read(created, self.read_schema)
+
+
+def check_create_schema(
+    schema: type[object],
+) -> type[Schema | EntityVisibility]:
+    if not isinstance(schema, type) or not issubclass(
+        schema, (Schema, Entitieable)
+    ):
+        raise FastSproutTypeError(
+            "create_schema must be a Schema or entity type"
+        )
+    return schema
 
 
 @overload
@@ -171,18 +211,39 @@ async def upsert(
     return project_read(result, self.read_schema)
 
 
-@batch_stream
-async def bulk_create(
+@overload
+def bulk_create(
+    self: ConfiguredCreateOwnable[E, R, C],
+    entities: AnyIterable[E | C],
+    /,
+    *,
+    datar: DataR = Depends(),
+) -> AsyncCommonStreamable[R]: ...
+
+
+@overload
+def bulk_create(
     self: CreateOwnable[E, R, C],
     entities: AnyIterable[E | C],
     /,
     *,
     datar: DataR = Depends(),
+) -> AsyncCommonStreamable[R]: ...
+
+
+@batch_stream
+async def bulk_create(
+    self: ConfiguredCreateOwnable[E, R, C] | CreateOwnable[E, R, C],
+    entities: AnyIterable[E | C],
+    /,
+    *,
+    datar: DataR = Depends(),
 ) -> list[R]:
+    schema = check_create_schema(self.create_schema)
     relations: dict[int, EntityVisibility] = {}
     prepared: list[E] = [
         await prepare_new_entity(
-            self.entity, self.create_schema, entity, datar, relations=relations
+            self.entity, schema, entity, datar, relations=relations
         )
         async for entity in achain(entities)
     ]

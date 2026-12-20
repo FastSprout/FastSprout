@@ -24,7 +24,7 @@ __all__ = [
 ]
 
 
-async def prepare_new_entity[E: Entitieable, C: Schema | Entitieable](
+async def prepare_new_entity[E: Entitieable, C: Schema | EntityVisibility](
     source: type[E],
     schema: type[C],
     entity: C,

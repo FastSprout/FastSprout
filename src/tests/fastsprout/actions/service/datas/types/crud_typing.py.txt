@@ -209,6 +209,43 @@ async def check_configured_patch(identifier: UUID, hero: Hero) -> None:
     service.bulk_patch([(identifier, HeroCreate(name="Batman"))])  # error: reportCallIssue, reportArgumentType; mypy: list-item|call-overload
 
 
+class ConfiguredCreateHeroesService(DataS[Hero]):
+    config = DataS.options(create_schema=HeroCreate, patch_schema=HeroPatch)
+
+    async def create_hero(self, payload: HeroCreate) -> Hero:
+        return await self.create(payload)
+
+    async def check(self, identifier: UUID, payload: HeroCreate) -> None:
+        assert_type(await self.create(payload), Hero)
+        assert_type(self.bulk_create([payload]), AsyncCommonStreamable[Hero])
+        assert_type(await self.patch(identifier, HeroPatch(score=1)), Hero)
+        await self.create(HeroPatch(score=1))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+        self.bulk_create([HeroPatch(score=1)])  # error: reportCallIssue, reportArgumentType; mypy: list-item|call-overload
+
+
+async def check_configured_create() -> None:
+    service = ConfiguredCreateHeroesService()
+    assert_type(await service.create(HeroCreate(name="Batman")), Hero)
+    assert_type(service.bulk_create([HeroCreate(name="Batman")]), AsyncCommonStreamable[Hero])
+    await service.create(HeroPatch(score=1))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+
+
+class ConfiguredMemoryService(DataS[MemoryEntity]):
+    config = DataS.options(create_schema=MemoryInput)
+
+    async def create_memory(self, payload: MemoryInput) -> MemoryEntity:
+        assert_type(self.bulk_create([payload]), AsyncCommonStreamable[MemoryEntity])
+        await self.create(HeroPatch(score=1))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+        return await self.create(payload)
+
+
+class ConfiguredMemoryEntityService(DataS[MemoryEntity]):
+    config = DataS.options(create_schema=MemoryEntity)
+
+    async def create_memory(self, entity: MemoryEntity) -> MemoryEntity:
+        return await self.create(entity)
+
+
 DataS.options(chunk_size="500")  # error: reportArgumentType; mypy: arg-type|call-overload
 DataS.options(chunk_siz=500)  # error: reportCallIssue; mypy: call-arg|call-overload
 DataS.options(operations=frozenset({"not-an-operation"}))  # error: reportArgumentType; mypy: arg-type

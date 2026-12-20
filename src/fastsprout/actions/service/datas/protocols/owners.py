@@ -4,11 +4,13 @@ from annotated_types import Ge
 
 from fastsprout.core import IdentificatorType, Schema
 from fastsprout.core.depends.invocation import DependencyOwnable
+from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 
 from ..types import Page
 
 __all__ = [
+    "ConfiguredCreateOwnable",
     "ConfiguredPatchOwnable",
     "CreateOwnable",
     "EntityOwnable",
@@ -34,6 +36,23 @@ class EntityOwnable[E, R](QueryOwnable[E, R], DependencyOwnable, Protocol):
 
 class CreateOwnable[E, R, C](EntityOwnable[E, R], Protocol):
     create_schema: type[C]
+
+
+class CreateConfigurationable[C: Schema | Entitieable](Protocol):
+    @property
+    def create_type(self) -> type[C]: ...
+
+
+class ConfiguredCreateOwnable[
+    E,
+    R,
+    C: Schema | Entitieable,
+](EntityOwnable[E, R], Protocol):
+    @property
+    def create_schema(self) -> type[Schema | EntityVisibility]: ...
+
+    @property
+    def config(self) -> CreateConfigurationable[C]: ...
 
 
 class UpdateOwnable[E, R, U](EntityOwnable[E, R], Protocol):

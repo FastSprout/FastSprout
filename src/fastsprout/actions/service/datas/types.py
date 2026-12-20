@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, ClassVar, Generic, Literal, get_args
+from typing import Annotated, ClassVar, Generic, Literal, TypedDict, get_args
 
+from annotated_types import Ge
 from pydantic import ConfigDict
 from pydantic import Field as PydanticField
 from typing_extensions import TypeVar
@@ -19,6 +20,7 @@ from fastsprout.core import (
 )
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.exceptions import FastSproutTypeError
+from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.iterable import check_chunk_size
@@ -28,7 +30,10 @@ from .protocols.joinable import Joinable
 __all__ = [
     "DATAS_OPERATIONS",
     "DataSConfiguration",
+    "DataSCreateConfiguration",
+    "DataSCreatePatchConfiguration",
     "DataSOperation",
+    "DataSOptionParameters",
     "DataSPatchConfiguration",
     "Page",
     "SchemaSetting",
@@ -37,6 +42,7 @@ __all__ = [
     "check_joins",
     "check_operations",
     "check_page",
+    "check_schema",
 ]
 
 type DataSOperation = Literal[
@@ -135,7 +141,7 @@ def check_page[R](page: type[Page[R]]) -> None:
 
 def check_schema(
     name: str,
-    schema: SchemaSetting[Schema | Entitieable[IdentificatorType, object]],
+    schema: SchemaSetting[object],
 ) -> None:
     if schema is None or isinstance(schema, UndefinedType):
         return
@@ -145,6 +151,16 @@ def check_schema(
         raise FastSproutTypeError(
             f"{name} must be a Schema or entity type; got {schema!r}"
         )
+
+
+class DataSOptionParameters[Source: Entitieable, Read: Valuable | Entitieable](
+    TypedDict, total=False
+):
+    dependencies: Sequence[DependsClass] | None
+    operations: frozenset[DataSOperation] | None
+    chunk_size: Annotated[int, Ge(1)] | None
+    joins: tuple[Joinable[Source], ...] | None
+    page: type[Page[Read]] | None
 
 
 ConfigEntity = TypeVar("ConfigEntity", bound=Entitieable)
@@ -163,6 +179,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
     patch_schema: SchemaSetting[
         Schema | Entitieable[IdentificatorType, object]
     ] = Undefined
+    create_schema: SchemaSetting[Schema | EntityVisibility] = Undefined
 
     def __post_init__(self) -> None:
         if self.dependencies is not None:
@@ -175,6 +192,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
         if self.page is not None:
             check_page(self.page)
         check_schema("patch_schema", self.patch_schema)
+        check_schema("create_schema", self.create_schema)
 
 
 ConfigPatch = TypeVar(
@@ -191,3 +209,32 @@ class DataSPatchConfiguration(
     Generic[ConfigEntity, ConfigRead, ConfigPatch],
 ):
     patch_type: type[ConfigPatch]
+
+
+ConfigCreate = TypeVar(
+    "ConfigCreate",
+    bound=Schema | Entitieable,
+    default=ConfigEntity,
+    covariant=True,
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSCreateInfo[InfoCreate: Schema | Entitieable]:
+    create_type: type[InfoCreate]
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSCreateConfiguration(
+    DataSConfiguration[ConfigEntity, ConfigRead],
+    DataSCreateInfo[ConfigCreate],
+    Generic[ConfigEntity, ConfigRead, ConfigCreate],
+): ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class DataSCreatePatchConfiguration(
+    DataSPatchConfiguration[ConfigEntity, ConfigRead, ConfigPatch],
+    DataSCreateInfo[ConfigCreate],
+    Generic[ConfigEntity, ConfigRead, ConfigCreate, ConfigPatch],
+): ...
