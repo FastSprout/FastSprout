@@ -105,3 +105,36 @@ def test_method_calls_respect_bound_receiver_and_explicit_values(
     assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
         ("unmanaged-yield-stream", 14)
     ]
+
+
+def test_fresh_service_with_yield_field_is_reported(package: Path) -> None:
+    source = package / "field_stream.py"
+    source.write_text(
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource():\n"
+        "    yield 1\n"
+        "async def items():\n"
+        "    yield 1\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    resource = Depends(resource)\n"
+        "    @rest.query\n"
+        "    async def stream(self):\n"
+        "        return items()\n"
+        "class SafeService(ItemsService):\n"
+        "    resource = None\n"
+        "class CustomizedService(ItemsService):\n"
+        "    def __init__(self): pass\n"
+        "async def consume(service):\n"
+        "    await ItemsService().stream()\n"
+        "    await SafeService().stream()\n"
+        "    await CustomizedService().stream()\n"
+        "    await service.stream()\n"
+        "    fresh = ItemsService()\n"
+        "    await fresh.stream()\n"
+    )
+    assert lint(source, "--disable=all", "--enable=unmanaged-yield-stream") == [
+        ("unmanaged-yield-stream", 18),
+        ("unmanaged-yield-stream", 23),
+    ]

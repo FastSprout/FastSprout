@@ -8,7 +8,7 @@ from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
-from .interface_decorators import service_decorated
+from .interface_decorators import inherited_bases, is_service, service_decorated
 from .sync_dependency_calls import dependency_provider
 
 __all__ = ["ReturnedStreamChecker"]
@@ -68,6 +68,61 @@ def resolves_yield(
     )
 
 
+def assigned_value(name: nodes.Name) -> nodes.NodeNG | None:
+    _, bindings = name.lookup(name.name)
+    if (
+        len(bindings) == 1
+        and isinstance(binding := bindings[0], nodes.AssignName)
+        and isinstance(
+            statement := binding.parent, nodes.Assign | nodes.AnnAssign
+        )
+    ):
+        return statement.value
+    return None
+
+
+def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
+    if not isinstance(call.func, nodes.Attribute):
+        return None
+    receiver: nodes.NodeNG | None = call.func.expr
+    if isinstance(receiver, nodes.Name):
+        receiver = assigned_value(receiver)
+    if not (
+        isinstance(receiver, nodes.Call)
+        and isinstance(owner := safe_infer(receiver.func), nodes.ClassDef)
+        and is_service(owner)
+        and owner.metaclass() is None
+    ):
+        return None
+    bases = (owner, *inherited_bases(owner))
+    if any(
+        ("__new__" in base.locals or "__init__" in base.locals)
+        and base.qname() != "builtins.object"
+        for base in bases
+    ):
+        return None
+    return owner
+
+
+def service_has_yield(owner: nodes.ClassDef) -> bool:
+    seen: set[str] = set()
+    for base in (owner, *inherited_bases(owner)):
+        for name, bindings in base.locals.items():
+            if name in seen:
+                continue
+            seen.add(name)
+            if (
+                len(bindings) == 1
+                and isinstance(binding := bindings[0], nodes.AssignName)
+                and isinstance(
+                    statement := binding.parent, nodes.Assign | nodes.AnnAssign
+                )
+                and yielding_dependency(statement.value)
+            ):
+                return True
+    return False
+
+
 class ReturnedStreamChecker(BaseChecker):
     name = "fastsprout-returned-stream"
 
@@ -92,7 +147,14 @@ class ReturnedStreamChecker(BaseChecker):
             and service_decorated(target)
             and not target.is_generator()
             and returns_generator(target)
-            and resolves_yield(target, node, bound=bound)
+            and (
+                resolves_yield(target, node, bound=bound)
+                or (
+                    bound
+                    and (owner := fresh_service(node)) is not None
+                    and service_has_yield(owner)
+                )
+            )
         ):
             self.add_message(
                 "unmanaged-yield-stream", node=node, args=(target.name,)
