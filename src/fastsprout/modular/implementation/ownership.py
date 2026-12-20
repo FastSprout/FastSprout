@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static, signature
 from types import MemberDescriptorType, ModuleType
+from typing import get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
 from fastsprout.actions.action.function_action import (
@@ -154,9 +155,12 @@ def is_invocation_dependency(
     if isinstance(provider, type):
         return is_plain_class(provider)
     try:
+        localns = closure_namespace(provider)
         result = signature(
-            provider, locals=closure_namespace(provider), eval_str=True
+            provider, locals=localns, eval_str=True
         ).return_annotation
+        if isinstance(result, str):
+            result = get_type_hints(provider, localns=localns).get("return")
     except (NameError, TypeError, ValueError):
         return True
     return getattr_static(result, "__action_group__", False) is not True
