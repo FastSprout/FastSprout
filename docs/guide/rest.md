@@ -171,7 +171,8 @@ at `/redoc`, and schema at `/openapi.json` relative to its mount.
 Two modules can expose the same method and route. Within one mount, each method
 and OpenAPI path template must be unique. Parameter names and converters do not
 distinguish OpenAPI operations. Routes with a `:path` catch-all are registered
-after ordinary routes.
+after ordinary routes. Among routes with the same number of parameters, typed
+converters such as `:int` are registered before unconstrained string parameters.
 FastAPI generates these from the action's Python types, validation constraints,
 and docstrings.
 On Python 3.14, a method named `list` with a `list[...]` annotation can fail
