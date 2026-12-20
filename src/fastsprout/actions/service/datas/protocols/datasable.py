@@ -5,7 +5,6 @@ from collections.abc import AsyncGenerator, Hashable, Sequence
 from typing import Annotated, Protocol, overload
 
 from annotated_types import Ge
-from typing_extensions import TypeVar
 
 from fastsprout.core import IdentificatorType, Schema, UndefinedType
 from fastsprout.core.depends import DependsClass
@@ -16,40 +15,28 @@ from fastsprout.core.types import AnyIterable, LazyAwait
 from fastsprout.data.capabilities.query import BaseQuery
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
-from fastsprout.data.streams.protocols import AsyncCommonStreamable
-from fastsprout.data.types import MapperCallable, Valuable
+from fastsprout.data.streams.protocols import (
+    AsyncCommonStreamable,
+)
+from fastsprout.data.types import MapperCallable
 
 from ..types import DataSOperation, Page
-from .createable import Createable
 from .owners import (
+    ConfiguredCreateOwnable,
     ConfiguredPatchOwnable,
+    CreateOwnable,
     EntityOwnable,
     PageOwnable,
     PatchOwnable,
     QueryOwnable,
     UpdateOwnable,
 )
+from .typevars import C, ConfiguredC, ConfiguredP, CreateSetting, E, P, R, U
 
 __all__ = ["DataSable"]
 
-E = TypeVar("E", bound=Entitieable)
-R = TypeVar("R", bound=Valuable | Entitieable, default=E)
-C = TypeVar("C", bound=Schema | Entitieable, default=E)
-U = TypeVar("U", bound=Schema | Entitieable, default=E)
-P = TypeVar("P", bound=Schema | Entitieable, default=E)
-ConfiguredP = TypeVar("ConfiguredP", bound=Schema | Entitieable)
 
-CreateSetting = TypeVar(
-    "CreateSetting",
-    bound=UndefinedType | None,
-    default=UndefinedType,
-    covariant=True,
-)
-
-
-class DataSable(
-    Createable[E, R, C, CreateSetting], Protocol[E, R, C, U, P, CreateSetting]
-):
+class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
     entity: type[E]
     read_schema: type[R]
     create_schema: type[C]
@@ -59,6 +46,20 @@ class DataSable(
     operations: frozenset[DataSOperation]
     dependencies: Sequence[DependsClass]
     chunk_size: Annotated[int, Ge(1)]
+
+    @overload
+    async def create(
+        self: ConfiguredCreateOwnable[E, R, ConfiguredC],
+        entity: E | ConfiguredC,
+        datar: DataR = ...,
+    ) -> R: ...
+
+    @overload
+    async def create(
+        self: "DataSable[E, R, C, U, P, UndefinedType]",
+        entity: E | C,
+        datar: DataR = ...,
+    ) -> R: ...
 
     @overload
     async def update(
@@ -105,6 +106,24 @@ class DataSable(
     async def upsert(
         self: EntityOwnable[E, R], entity: E, datar: DataR = ...
     ) -> R: ...
+
+    @overload
+    def bulk_create(
+        self: ConfiguredCreateOwnable[E, R, ConfiguredC],
+        entities: AnyIterable[E | ConfiguredC],
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
+
+    @overload
+    def bulk_create(
+        self: CreateOwnable[E, R, C],
+        entities: AnyIterable[E | C],
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
 
     @overload
     def bulk_update(

@@ -17,11 +17,14 @@ from astroid.util import safe_infer
 
 from fastsprout.actions import Action
 
+from .interface_decorators import imported_symbol
+
 __all__ = [
     "ReexportSource",
     "action_decorated",
     "dependency_facade",
     "facade_reexport",
+    "group_has_action",
     "interface_decorated",
     "is_facade_class",
     "reexport_source",
@@ -46,27 +49,6 @@ class ReexportSource(NamedTuple):
     receiver: nodes.NodeNG
     member: str
     expression: nodes.NodeNG
-
-
-def imported_symbol(node: nodes.NodeNG, module: str, symbol: str) -> bool:
-    if isinstance(node, nodes.Attribute):
-        return (
-            node.attrname == symbol
-            and isinstance(source := safe_infer(node.expr), nodes.Module)
-            and source.name == module
-        )
-    if not isinstance(node, nodes.Name):
-        return False
-    _, bindings = node.lookup(node.name)
-    return (
-        len(bindings) == 1
-        and isinstance(binding := bindings[0], nodes.ImportFrom)
-        and binding.modname == module
-        and any(
-            original == symbol and (alias or original) == node.name
-            for original, alias in binding.names
-        )
-    )
 
 
 def literal_getattr(call: nodes.Call) -> str | None:
@@ -184,8 +166,25 @@ def group_has_action(group: nodes.ClassDef, member: str) -> bool:
         return False
     for owner in hierarchy:
         if methods := owner.locals.get(member):
-            return all(group_method(method) for method in methods)
+            implementations = [
+                method for method in methods if not overload_stub(method)
+            ]
+            return bool(implementations) and all(
+                group_method(method) for method in implementations
+            )
     return False
+
+
+def overload_stub(node: object) -> bool:
+    return (
+        isinstance(node, nodes.FunctionDef | nodes.AsyncFunctionDef)
+        and node.decorators is not None
+        and any(
+            imported_symbol(decorator, module, "overload")
+            for decorator in node.decorators.nodes
+            for module in ("typing", "typing_extensions")
+        )
+    )
 
 
 def group_method(node: object) -> bool:

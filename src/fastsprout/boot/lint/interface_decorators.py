@@ -13,6 +13,7 @@ __all__ = [
     "ROUTER_PATHS",
     "configured_decorator",
     "decorator_path",
+    "imported_symbol",
     "inferred_bases",
     "inherited_bases",
     "inherits_datas",
@@ -32,6 +33,27 @@ ROUTER_PATHS = {
     ("fastapi", "APIRouter"),
     ("fastapi", "routing", "APIRouter"),
 }
+
+
+def imported_symbol(node: nodes.NodeNG, module: str, symbol: str) -> bool:
+    if isinstance(node, nodes.Attribute):
+        return (
+            node.attrname == symbol
+            and isinstance(source := safe_infer(node.expr), nodes.Module)
+            and source.name == module
+        )
+    if not isinstance(node, nodes.Name):
+        return False
+    _, bindings = node.lookup(node.name)
+    return (
+        len(bindings) == 1
+        and isinstance(binding := bindings[0], nodes.ImportFrom)
+        and binding.modname == module
+        and any(
+            original == symbol and (alias or original) == node.name
+            for original, alias in binding.names
+        )
+    )
 
 
 def configured_decorator(decorator: nodes.NodeNG) -> nodes.Call | None:
