@@ -362,7 +362,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Resolve security present at registration, including module settings, native request inputs, OAuth scopes, WebSockets, and streaming resource cleanup.
     - [x] Preserve Core and native override boundaries and Core caching, including `use_cache=False` before a cached dependency.
     - [x] Detect security introduced by a Core override after registration when the original provider has no native security. Verify nested overrides, request and WebSocket actions, Core and native override isolation, caching, and stream cleanup; startup overrides also appear in OpenAPI. As in FastAPI, overrides added after registration do not change OpenAPI.
-  - [ ] Resolve arbitrary module-owned Core dependencies nested inside a native FastAPI security provider while preserving native overrides and OpenAPI security metadata.
+  - [x] Resolve arbitrary module-owned Core dependencies nested inside a native FastAPI security provider while preserving native overrides and OpenAPI security metadata. Verified twelve nested providers with module settings and both Core and native overrides.
     - [x] Resolve direct module settings dependencies when a Core provider accepts `Request` or a path parameter, preserving native overrides and other native dependencies.
     - [x] Resolve direct module settings dependencies in a native `Security` provider while preserving security scopes, OpenAPI, and native overrides.
     - [x] Resolve direct Core dependencies registered or overridden by the module at startup in native security providers; honor later Core and FastAPI overrides for those dependencies.
