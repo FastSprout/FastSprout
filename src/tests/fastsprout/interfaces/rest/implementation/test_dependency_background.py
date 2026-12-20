@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import nullcontext
 from functools import partial
@@ -10,11 +11,112 @@ from httpx import ASGITransport, AsyncClient
 import fastsprout.interfaces.rest.implementation.stream as stream_implementation
 from fastsprout.actions import action
 from fastsprout.boot import Boot
+from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
 from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
 
 from .stream_background.fixtures import trace_stream
+
+
+async def close_after_yield(events: list[str]) -> AsyncIterator[str]:
+    try:
+        yield "open"
+    finally:
+        events.append("closed")
+
+
+async def test_created_tasks_cannot_use_field_after_response() -> None:
+    events: list[str] = []
+    during = asyncio.Event()
+    after = asyncio.Event()
+    pending: list[asyncio.Task[None]] = []
+
+    @rest
+    class PricesService:
+        state = ActionDepends(partial(close_after_yield, events))
+
+        @rest.query
+        async def values(self) -> StreamingResponseSchema:
+            async def read_during() -> None:
+                await during.wait()
+                events.append(self.state)
+
+            async def read_after() -> None:
+                await after.wait()
+                with pytest.raises(FastSproutError):
+                    _ = self.state
+                events.append("unavailable")
+
+            first = asyncio.create_task(read_during())
+            pending.append(asyncio.create_task(read_after()))
+
+            async def body() -> AsyncIterator[str]:
+                during.set()
+                await first
+                yield "ok"
+
+            return StreamingResponseSchema(body())
+
+    class Catalog(Facade):
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+    async with TestRest(api.asgi(Boot(api))) as client:
+        response = await client.get("/api/catalog/v0/prices")
+        after.set()
+        await pending[0]
+
+    assert response.text == "ok"
+    assert events == ["open", "closed", "unavailable"]
+
+
+async def test_nested_stream_keeps_created_task_field_until_close() -> None:
+    events: list[str] = []
+    gate = asyncio.Event()
+    ready = asyncio.Event()
+    after = asyncio.Event()
+    pending: list[asyncio.Task[None]] = []
+    seen: list[str] = []
+
+    class PriceSchema(BaseSchema):
+        value: str
+
+    @rest
+    class PricesService:
+        state = ActionDepends(partial(close_after_yield, events))
+
+        @action
+        async def inner(self) -> AsyncIterator[PriceSchema]:
+            async def read() -> None:
+                await gate.wait()
+                seen.append(self.state)
+                ready.set()
+                await after.wait()
+                with pytest.raises(FastSproutError):
+                    _ = self.state
+
+            pending.append(asyncio.create_task(read()))
+
+            async def values() -> AsyncIterator[PriceSchema]:
+                await ready.wait()
+                yield PriceSchema(value=seen[0])
+
+            return values()
+
+        @action
+        async def outer(self) -> list[PriceSchema]:
+            values = await self.inner()
+            gate.set()
+            return [value async for value in values]
+
+    result = await PricesService().outer()
+    after.set()
+    await pending[0]
+    assert [value.value for value in result] == ["open"]
+    assert events == ["closed", "closed"]
 
 
 async def test_response_stream_allows_generator_to_handle_error() -> None:

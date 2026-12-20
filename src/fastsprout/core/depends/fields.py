@@ -23,6 +23,12 @@ __all__ = [
 ]
 
 type FieldKey = tuple[int, int]
+
+
+class FieldValues(dict[FieldKey, object]):
+    retained: bool = False
+
+
 field_values: ContextVar[dict[FieldKey, object] | None] = ContextVar(
     "fastsprout_dependency_fields", default=None
 )
@@ -85,6 +91,10 @@ def retain_field_resources(
         and resources.parent is not None
         and (deferred or isinstance(result, (AsyncIterable, Iterator)))
     ):
+        values = field_values.get()
+        if not deferred and isinstance(values, FieldValues):
+            values.retained = True
+            resources.parent.callback(values.clear)
         # shortcut: cleanup follows the outer action, until iterators own it.
         resources.parent.push_async_exit(resources.pop_all())
 
@@ -123,16 +133,22 @@ def field_scope(
     owner: object | None = None, *, retain: bool = False
 ) -> Iterator[dict[FieldKey, object]]:
     parent = field_values.get()
-    values = dict(parent or {})
+    values = (
+        parent if retain and parent is not None else FieldValues(parent or {})
+    )
     if owner is not None:
         clear_owner_fields(values, owner)
     token = field_values.set(values)
     try:
         yield values
-        if retain and parent is not None and owner is not None:
-            copy_owner_fields(owner, values, parent)
     finally:
         field_values.reset(token)
+        if (
+            isinstance(values, FieldValues)
+            and values is not parent
+            and not values.retained
+        ):
+            values.clear()
 
 
 def field_value(owner: object, field: object) -> tuple[bool, object]:
