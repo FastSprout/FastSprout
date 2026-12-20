@@ -17,6 +17,7 @@ from fastsprout.core.types import Chunk
 from .bindings import current_bindings, dependency_bindings, provider_key
 from .fields import (
     action_field_resources,
+    field_retention,
     field_scope,
     field_value,
     prepare_thread_fields,
@@ -134,7 +135,7 @@ def with_dependencies[**P, R](
         ctx.receiver = (
             owner if method or bound_owner is not None else ctx.receiver
         )
-        with use_group_provider(owner):
+        with use_group_provider(owner), field_retention(owner) as deferred:
             inherited = (
                 owner.dependencies
                 if isinstance(owner, DependencyOwnable)
@@ -156,7 +157,7 @@ def with_dependencies[**P, R](
                 provider_key(inject_depends.provider(dependency, None))
                 for dependency in checks
             } | ctx.field_providers
-            with field_scope(None if skip_fields else owner):
+            with field_scope(None if skip_fields else owner, retain=deferred):
                 async with (
                     async_invocation_scope(),
                     action_field_resources(
@@ -181,7 +182,9 @@ def with_dependencies[**P, R](
                                 owner, (field for field, _, _ in fields)
                             )
                         result = await function(*bound.args, **bound.kwargs)
-                        retain_field_resources(resources, result)
+                        retain_field_resources(
+                            resources, result, deferred=deferred
+                        )
                         return result
 
     return call

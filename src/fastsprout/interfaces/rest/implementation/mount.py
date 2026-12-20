@@ -37,14 +37,14 @@ from .configuration import (
     success_status,
 )
 from .deferred_core import deferred_endpoint
-from .execution import crud_endpoint
+from .execution import crud_endpoint, response_endpoint
 from .handler_docs import handler_errors
 from .path_validation import native_registration, prepare_route
 from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
 from .routes import RouteSpec, route_for
-from .stream import response_endpoint, stream_endpoint, stream_resources
+from .stream import stream_endpoint, stream_resources
 from .versioned import VersionedFastAPI, VersionedRouter
 
 __all__ = ["mount_actions"]
@@ -208,7 +208,8 @@ def versioned_app(
                 else response_endpoint(
                     crud_endpoint(call)
                     if CRUD_ACTION in action.bindings
-                    else call
+                    else call,
+                    action.action,
                 ),
                 status_code=route.status_code,
                 response_class=route.response_class,

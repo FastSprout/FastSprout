@@ -21,6 +21,7 @@ from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import StreamingResponse
 
+from fastsprout.core.depends.fields import field_scope
 from fastsprout.core.depends.scope import (
     separate_cache,
     stream_invocation_scope,
@@ -45,8 +46,8 @@ from .request_scope import (
 )
 
 __all__ = [
-    "response_endpoint",
     "response_resources",
+    "retain_body",
     "stream_endpoint",
     "stream_resources",
 ]
@@ -74,7 +75,7 @@ async def response_resources(
             tuple(map(int, version.split("."))) >= (2, 4)
         )
         try:
-            with separate_cache():
+            with separate_cache(), field_scope():
                 yield
         finally:
             inline_response.reset(token)
@@ -94,20 +95,6 @@ async def shielded_resources() -> AsyncGenerator[AsyncExitStack, None]:
         else:
             scope.shield = True
             await exits.aclose()
-
-
-def response_endpoint(
-    call: Callable[..., Awaitable[object]],
-) -> Callable[..., Awaitable[object]]:
-    @wraps(call)
-    async def dispatch(**values: object) -> object:
-        result = await call(**values)
-        if isinstance(result, StreamingResponse):
-            retain_body(result)
-        return result
-
-    publish_signature(dispatch, signature(call))
-    return dispatch
 
 
 def retain_body(response: StreamingResponse) -> None:

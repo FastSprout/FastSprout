@@ -8,13 +8,16 @@ from typing import get_type_hints
 
 from fastapi.params import Depends, Security
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import StreamingResponse
 
+from fastsprout.core.depends.fields import deferred_field_owner
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
     with_dependencies,
 )
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
+from fastsprout.core.depends.protocols import DependencyFieldsOwnable
 from fastsprout.core.depends.providers import (
     group_provider,
     is_hashable,
@@ -23,6 +26,9 @@ from fastsprout.core.depends.providers import (
 from fastsprout.core.depends.resolver import DependencyResolvable
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
+from fastsprout.interfaces.common.implementation.contract import (
+    publish_signature,
+)
 
 from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
@@ -38,13 +44,37 @@ from .providers import (
     resolvable_dependency,
     wrap_provider,
 )
+from .stream import retain_body
 
 __all__ = [
     "adapt_request_provider",
     "crud_endpoint",
     "invoke_action",
     "prepare_route_parameter",
+    "response_endpoint",
 ]
+
+
+def response_endpoint(
+    call: Callable[..., Awaitable[object]], native: Callable[..., object]
+) -> Callable[..., Awaitable[object]]:
+    owner = getattr(native, "__self__", getattr(native, "binding_owner", None))
+
+    @wraps(call)
+    async def dispatch(**values: object) -> object:
+        token = deferred_field_owner.set(
+            owner if isinstance(owner, DependencyFieldsOwnable) else None
+        )
+        try:
+            result = await call(**values)
+        finally:
+            deferred_field_owner.reset(token)
+        if isinstance(result, StreamingResponse):
+            retain_body(result)
+        return result
+
+    publish_signature(dispatch, signature(call))
+    return dispatch
 
 
 def threaded_action(

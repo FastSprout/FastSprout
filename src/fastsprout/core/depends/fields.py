@@ -5,10 +5,13 @@ from collections.abc import AsyncIterable, AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
+from .protocols import DependencyFieldsOwnable
 from .scope import InvocationResources, dependency_resources
 
 __all__ = [
     "action_field_resources",
+    "deferred_field_owner",
+    "field_retention",
     "field_scope",
     "field_value",
     "prepare_thread_fields",
@@ -21,6 +24,21 @@ type FieldKey = tuple[int, int]
 field_values: ContextVar[dict[FieldKey, object] | None] = ContextVar(
     "fastsprout_dependency_fields", default=None
 )
+deferred_field_owner: ContextVar[DependencyFieldsOwnable | None] = ContextVar(
+    "fastsprout_deferred_field_owner", default=None
+)
+
+
+@contextmanager
+def field_retention(owner: object | None) -> Iterator[bool]:
+    if owner is None or owner is not deferred_field_owner.get():
+        yield False
+        return
+    token = deferred_field_owner.set(None)
+    try:
+        yield True
+    finally:
+        deferred_field_owner.reset(token)
 
 
 @asynccontextmanager
@@ -46,12 +64,12 @@ async def action_field_resources(
 
 
 def retain_field_resources(
-    resources: InvocationResources | None, result: object
+    resources: InvocationResources | None, result: object, *, deferred: bool
 ) -> None:
     if (
         resources is not None
         and resources.parent is not None
-        and isinstance(result, (AsyncIterable, Iterator))
+        and (deferred or isinstance(result, (AsyncIterable, Iterator)))
     ):
         # shortcut: cleanup follows the outer action, until iterators own it.
         resources.parent.push_async_exit(resources.pop_all())
@@ -77,14 +95,21 @@ def clear_owner_fields(values: dict[FieldKey, object], owner: object) -> None:
 
 @contextmanager
 def field_scope(
-    owner: object | None = None,
+    owner: object | None = None, *, retain: bool = False
 ) -> Iterator[dict[FieldKey, object]]:
-    values = dict(field_values.get() or {})
+    parent = field_values.get()
+    values = dict(parent or {})
     if owner is not None:
         clear_owner_fields(values, owner)
     token = field_values.set(values)
     try:
         yield values
+        if retain and parent is not None and owner is not None:
+            parent.update(
+                (key, value)
+                for key, value in values.items()
+                if key[0] == id(owner)
+            )
     finally:
         field_values.reset(token)
 

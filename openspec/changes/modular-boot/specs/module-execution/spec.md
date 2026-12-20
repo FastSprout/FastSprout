@@ -330,6 +330,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas
 - **AND** action dependencies remain available until FastAPI finishes the response and its background tasks
+- **AND** a service's yielding field remains available through `self` during a streamed response or background task, closes once after the response, and receives failures
+- **AND** concurrent requests keep their own field values, and eager nested actions still close their own dependencies before returning
 - **AND** independent action calls within the request retain separate dependency caches
 - **AND** concurrently processed requests retain separate FastAPI dependency caches
 - **AND** a returned file response supports native byte ranges and keeps action dependencies open until the file is sent
