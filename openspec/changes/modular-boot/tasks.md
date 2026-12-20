@@ -141,6 +141,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Discover groups returned by factories whose local return type is a forward reference, including their REST routes.
   - [x] Resolve quoted factory return types with postponed annotation evaluation.
   - [x] Discover groups returned with `Annotated` factory return types.
+  - [x] Demonstrate a nested service created by a typed dependency factory in the REST examples.
   - [x] Report statically identifiable calls from an async action to a synchronous action of the same service when the service has an async field dependency.
   - [x] Recognize async callable instances and bound methods used as service field dependencies in the same static check, without rejecting synchronous providers or class constructors.
   - [x] Report the same invalid call from any async function when the target service instance can be inferred statically.

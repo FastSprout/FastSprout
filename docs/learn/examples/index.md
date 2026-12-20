@@ -175,6 +175,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [5. Service Field](interfaces/rest/5-dependencies/5-service-field.md)
     - [6. Class Dependency](interfaces/rest/5-dependencies/6-class-dependency.md)
     - [7. Middleware](interfaces/rest/5-dependencies/7-middleware.md)
+    - [8. Service Factory](interfaces/rest/5-dependencies/8-service-factory.md)
   - **6. CRUD**
     - [1. CRUD](interfaces/rest/6-crud/1-crud.md)
     - [2. CRUD Join](interfaces/rest/6-crud/2-crud-join.md)

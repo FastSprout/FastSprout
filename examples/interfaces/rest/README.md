@@ -59,6 +59,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [05_dependencies/05_service_field.py](05_dependencies/05_service_field.py) | Share a dependency across the actions of a service. |
 | [05_dependencies/06_class_dependency.py](05_dependencies/06_class_dependency.py) | Inject a request-aware class into a service. |
 | [05_dependencies/07_middleware.py](05_dependencies/07_middleware.py) | Observe an action result before its dependency closes. |
+| [05_dependencies/08_service_factory.py](05_dependencies/08_service_factory.py) | Create a nested service with a typed dependency factory. |
 
 ## 6. CRUD
 
