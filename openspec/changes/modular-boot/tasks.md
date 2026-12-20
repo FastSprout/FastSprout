@@ -149,6 +149,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Apply the same check to bound and unbound service methods, accounting for the receiver and explicit dependency overrides.
   - [x] Recognize an async generator returned from another method of the same service.
   - [x] Recognize yielding dependency functions, bound methods, and callable instances, including inherited `__call__` implementations.
+  - [x] Apply yielding-stream and async-field checks to `Middleware` and its subclasses as dependency markers.
   - [x] Leave decorated generator providers unresolved when their decorators may change the result, while recognizing static generator methods.
   - [x] Leave generator sources unresolved when an unknown decorator may turn them into another type.
   - [x] Report calls on freshly constructed services with a statically identifiable yielding dependency field, while leaving customized construction and unknown receivers unresolved.

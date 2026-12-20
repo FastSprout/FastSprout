@@ -13,6 +13,7 @@ from .interface_decorators import inherited_bases, is_service, service_decorated
 __all__ = [
     "SyncDependencyCallChecker",
     "dependency_provider",
+    "is_dependency_marker",
     "provider_function",
 ]
 
@@ -39,12 +40,21 @@ def async_provider(provider: nodes.NodeNG) -> bool:
     return isinstance(provider_function(provider), nodes.AsyncFunctionDef)
 
 
+def is_dependency_marker(value: nodes.NodeNG) -> bool:
+    marker = safe_infer(value)
+    if isinstance(marker, nodes.FunctionDef):
+        return marker.qname() == "fastsprout.core.depends.marker.Depends"
+    return isinstance(marker, nodes.ClassDef) and any(
+        base.qname() == "fastsprout.core.depends.marker.FastSproutDepends"
+        for base in (marker, *inherited_bases(marker))
+    )
+
+
 def dependency_call(statement: nodes.NodeNG) -> nodes.Call | None:
     if not (
         isinstance(statement, nodes.Assign | nodes.AnnAssign)
         and isinstance(value := statement.value, nodes.Call)
-        and isinstance(marker := safe_infer(value.func), nodes.FunctionDef)
-        and marker.qname() == "fastsprout.core.depends.marker.Depends"
+        and is_dependency_marker(value.func)
     ):
         return None
     return value

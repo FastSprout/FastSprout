@@ -15,7 +15,11 @@ from .interface_decorators import (
     service_decorated,
     service_decorator,
 )
-from .sync_dependency_calls import dependency_provider, provider_function
+from .sync_dependency_calls import (
+    dependency_provider,
+    is_dependency_marker,
+    provider_function,
+)
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
 
@@ -38,11 +42,7 @@ def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
 def yielding_dependency(value: nodes.NodeNG | None) -> bool:
     if not isinstance(value, nodes.Call):
         return False
-    marker = safe_infer(value.func)
-    if not (
-        isinstance(marker, nodes.FunctionDef)
-        and marker.qname() == "fastsprout.core.depends.marker.Depends"
-    ):
+    if not is_dependency_marker(value.func):
         return False
     provider = dependency_provider(value)
     target = None if provider is None else provider_function(provider)

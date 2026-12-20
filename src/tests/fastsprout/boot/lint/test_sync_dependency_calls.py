@@ -9,7 +9,11 @@ from tests.tools.test_pylint import lint
 
 @pytest.mark.parametrize(
     ("receiver", "field"),
-    [("self", "Depends(audit)"), ("service", "Depends(dependency=audit)")],
+    [
+        ("self", "Depends(audit)"),
+        ("service", "Depends(dependency=audit)"),
+        ("self", "Middleware(audit, on_result=print)"),
+    ],
 )
 def test_nested_sync_action_with_async_field_is_reported(
     package: Path, receiver: str, field: str
@@ -17,7 +21,7 @@ def test_nested_sync_action_with_async_field_is_reported(
     # given
     source = package / "service.py"
     source.write_text(
-        "from fastsprout.core import Depends\n"
+        "from fastsprout.core import Depends, Middleware\n"
         "from fastsprout.interfaces.rest import rest\n"
         "async def audit(): return 1\n"
         "@rest\n"
