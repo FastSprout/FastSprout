@@ -444,3 +444,24 @@ def mixed_schema_configuration[
     settings: Mapping[str, SchemaSetting[R | C | U | P]],
 ) -> None:
     assert_type(configure_schemas(service, entity, settings), frozenset[DataSOperation])
+
+
+class ConfiguredUpdateHeroesService(DataS[Hero]):
+    config = DataS.options(create_schema=HeroCreate, update_schema=HeroPatch, patch_schema=HeroPatch)
+
+    async def check_update(self, identifier: UUID) -> None:
+        assert_type(await self.update(identifier, HeroPatch(score=1)), Hero)
+        assert_type(self.bulk_update([(identifier, HeroPatch(score=1))]), AsyncCommonStreamable[Hero])
+        await self.update(identifier, HeroCreate(name="Batman"))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+        self.bulk_update([(identifier, HeroCreate(name="Batman"))])  # error: reportCallIssue, reportArgumentType; mypy: list-item|call-overload
+
+
+class OnlyUpdateHeroesService(DataS[Hero]):
+    config = DataS.options(update_schema=HeroPatch)
+
+    async def check_update(self, identifier: UUID) -> None:
+        assert_type(await self.update(identifier, HeroPatch(score=1)), Hero)
+        await self.create(HeroCreate(name="Batman"))  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+
+
+DataS.options(update_schema=str)  # error: reportCallIssue, reportArgumentType; mypy: type-var|call-overload

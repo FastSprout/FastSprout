@@ -10,6 +10,7 @@ __all__ = [
     "C",
     "ConfiguredC",
     "ConfiguredP",
+    "ConfiguredU",
     "CreateSetting",
     "E",
     "P",
@@ -24,6 +25,7 @@ U = TypeVar("U", bound=Schema | Entitieable, default=E)
 P = TypeVar("P", bound=Schema | Entitieable, default=E)
 ConfiguredC = TypeVar("ConfiguredC", bound=Schema | Entitieable)
 ConfiguredP = TypeVar("ConfiguredP", bound=Schema | Entitieable)
+ConfiguredU = TypeVar("ConfiguredU", bound=Schema | Entitieable)
 CreateSetting = TypeVar(
     "CreateSetting",
     bound=UndefinedType | None,

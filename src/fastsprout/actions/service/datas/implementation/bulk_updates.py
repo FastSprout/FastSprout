@@ -16,6 +16,7 @@ from fastsprout.data.utils.iterable import achain
 
 from ..protocols.owners import (
     ConfiguredPatchOwnable,
+    ConfiguredUpdateOwnable,
     EntityOwnable,
     PatchOwnable,
     QueryOwnable,
@@ -30,6 +31,17 @@ E = TypeVar("E", bound=Entitieable)
 R = TypeVar("R", bound=Valuable | Entitieable, default=E)
 U = TypeVar("U", bound=Schema | Entitieable, default=E)
 P = TypeVar("P", bound=Schema | Entitieable, default=E)
+
+
+@overload
+def bulk_update(
+    self: ConfiguredUpdateOwnable[E, R, U],
+    entities: AnyIterable[tuple[IdentificatorType, E | U]],
+    /,
+    *,
+    datar: DataR = Depends(),
+    partial: bool = False,
+) -> AsyncCommonStreamable[R]: ...
 
 
 @overload
@@ -55,7 +67,7 @@ def bulk_update(
 
 @batch_stream
 async def bulk_update(
-    self: UpdateOwnable[E, R, U],
+    self: ConfiguredUpdateOwnable[E, R, U] | UpdateOwnable[E, R, U],
     entities: AnyIterable[E | tuple[IdentificatorType, E | U]],
     /,
     *,

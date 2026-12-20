@@ -67,6 +67,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [06_crud/05_custom_action.py](06_crud/05_custom_action.py) | Add a custom action alongside the generated CRUD routes. |
 | [06_crud/06_bulk_create.py](06_crud/06_bulk_create.py) | Create, update, patch, upsert, and delete books in batches. |
 | [06_crud/07_create_schema.py](06_crud/07_create_schema.py) | Validate CRUD creation with a dedicated schema. |
+| [06_crud/08_update_schema.py](06_crud/08_update_schema.py) | Validate CRUD updates with a dedicated schema. |
 
 ## 7. Streaming
 

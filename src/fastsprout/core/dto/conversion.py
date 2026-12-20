@@ -95,7 +95,7 @@ def prepare_create[E: Schema | EntityVisibility, C: Schema | EntityVisibility](
 def prepare_update[E: Schema | EntityVisibility, U: Schema | EntityVisibility](
     source: type[E],
     schema: type[U],
-    data: E | U,
+    data: Schema | EntityVisibility,
     stored: E,
     *,
     partial: bool = False,

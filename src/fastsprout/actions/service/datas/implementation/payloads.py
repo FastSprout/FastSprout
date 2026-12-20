@@ -47,11 +47,11 @@ async def find_entity[E: Entitieable](
     )
 
 
-async def prepare_write[E: Entitieable, T: Schema | Entitieable](
+async def prepare_write[E: Entitieable](
     source: type[E],
     key: IdentificatorType,
-    data: T,
-    schema: type[T],
+    data: Schema | EntityVisibility,
+    schema: type[Schema | EntityVisibility],
     datar: DataR,
     *,
     partial: bool = False,

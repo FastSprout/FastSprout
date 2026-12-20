@@ -396,22 +396,26 @@ from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
 
-Configure the create and PATCH inputs on the service:
+Configure the create, update, and PATCH inputs on the service:
 
 ```python
 @rest
 class BooksService(DataS[BookEntity]):
     config = DataS.options(
         create_schema=BookCreateSchema,
+        update_schema=BookUpdateSchema,
         patch_schema=BookPatchSchema,
     )
 ```
 
 The create schema applies to `self.create(payload)`, `self.bulk_create(...)`,
-and the generated POST endpoints. The patch schema applies to
+and the generated POST endpoints. The update schema applies to
+`self.update(id, payload)`, `self.bulk_update(...)`, and the PUT endpoints.
+The patch schema applies to
 `self.patch(id, payload)`, `self.bulk_patch(...)`, and the PATCH endpoints.
-See the [create schema example](../learn/examples/interfaces/rest/6-crud/7-create-schema.md)
-for a runnable service.
+See the runnable [create schema](../learn/examples/interfaces/rest/6-crud/7-create-schema.md)
+and [update schema](../learn/examples/interfaces/rest/6-crud/8-update-schema.md)
+examples.
 
 Item PUT replaces the fields present in the request and keeps omitted fields.
 For example, `{"title": "Dune Messiah"}` changes the title without resetting

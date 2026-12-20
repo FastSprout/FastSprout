@@ -12,6 +12,7 @@ from ..types import Page
 __all__ = [
     "ConfiguredCreateOwnable",
     "ConfiguredPatchOwnable",
+    "ConfiguredUpdateOwnable",
     "CreateOwnable",
     "EntityOwnable",
     "PageOwnable",
@@ -57,6 +58,21 @@ class ConfiguredCreateOwnable[
 
 class UpdateOwnable[E, R, U](EntityOwnable[E, R], Protocol):
     update_schema: type[U]
+
+
+class UpdateConfigurationable[U: Schema | Entitieable](Protocol):
+    @property
+    def update_type(self) -> type[U]: ...
+
+
+class ConfiguredUpdateOwnable[E, R, U: Schema | Entitieable](
+    EntityOwnable[E, R], Protocol
+):
+    @property
+    def update_schema(self) -> type[Schema | EntityVisibility]: ...
+
+    @property
+    def config(self) -> UpdateConfigurationable[U]: ...
 
 
 class PatchOwnable[E, R, P](EntityOwnable[E, R], Protocol):

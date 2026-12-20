@@ -179,6 +179,7 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [5. Custom Action](interfaces/rest/6-crud/5-custom-action.md)
     - [6. Bulk Create](interfaces/rest/6-crud/6-bulk-create.md)
     - [7. Create Schema](interfaces/rest/6-crud/7-create-schema.md)
+    - [8. Update Schema](interfaces/rest/6-crud/8-update-schema.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
     - [2. Server Sent Events](interfaces/rest/7-streaming/2-server-sent-events.md)

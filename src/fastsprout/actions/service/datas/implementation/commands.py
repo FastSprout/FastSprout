@@ -17,6 +17,7 @@ from fastsprout.data.utils.iterable import achain
 from ..protocols.owners import (
     ConfiguredCreateOwnable,
     ConfiguredPatchOwnable,
+    ConfiguredUpdateOwnable,
     CreateOwnable,
     EntityOwnable,
     PatchOwnable,
@@ -111,6 +112,18 @@ async def update(
 
 @overload
 async def update(
+    self: ConfiguredUpdateOwnable[E, R, U],
+    entity: IdentificatorType,
+    data: E | U,
+    /,
+    *,
+    datar: DataR = Depends(),
+    partial: bool = False,
+) -> R: ...
+
+
+@overload
+async def update(
     self: UpdateOwnable[E, R, U],
     entity: IdentificatorType,
     data: E | U,
@@ -122,7 +135,7 @@ async def update(
 
 
 async def update(
-    self: UpdateOwnable[E, R, U],
+    self: ConfiguredUpdateOwnable[E, R, U] | UpdateOwnable[E, R, U],
     entity: E | IdentificatorType,
     data: E | U | None = None,
     /,

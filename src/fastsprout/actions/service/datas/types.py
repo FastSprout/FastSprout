@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, ClassVar, Generic, Literal, TypedDict, get_args
+from typing import (
+    Annotated,
+    ClassVar,
+    Generic,
+    Literal,
+    Never,
+    TypedDict,
+    get_args,
+)
 
 from annotated_types import Ge
 from pydantic import ConfigDict
@@ -19,7 +27,9 @@ from fastsprout.core import (
     dataclass,
 )
 from fastsprout.core.depends import DependsClass
-from fastsprout.core.exceptions import FastSproutTypeError
+from fastsprout.core.exceptions import (
+    FastSproutTypeError,
+)
 from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
@@ -29,12 +39,17 @@ from .protocols.joinable import Joinable
 
 __all__ = [
     "DATAS_OPERATIONS",
+    "ConfigEntity",
+    "ConfigRead",
     "DataSConfiguration",
     "DataSCreateConfiguration",
     "DataSCreatePatchConfiguration",
     "DataSOperation",
     "DataSOptionParameters",
     "DataSPatchConfiguration",
+    "OptionCreate",
+    "OptionPatch",
+    "OptionUpdate",
     "Page",
     "SchemaSetting",
     "WriteOperation",
@@ -180,6 +195,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
         Schema | Entitieable[IdentificatorType, object]
     ] = Undefined
     create_schema: SchemaSetting[Schema | EntityVisibility] = Undefined
+    update_schema: SchemaSetting[Schema | EntityVisibility] = Undefined
 
     def __post_init__(self) -> None:
         if self.dependencies is not None:
@@ -193,6 +209,7 @@ class DataSConfiguration(Generic[ConfigEntity, ConfigRead]):
             check_page(self.page)
         check_schema("patch_schema", self.patch_schema)
         check_schema("create_schema", self.create_schema)
+        check_schema("update_schema", self.update_schema)
 
 
 ConfigPatch = TypeVar(
@@ -238,3 +255,17 @@ class DataSCreatePatchConfiguration(
     DataSCreateInfo[ConfigCreate],
     Generic[ConfigEntity, ConfigRead, ConfigCreate, ConfigPatch],
 ): ...
+
+
+OptionCreate = TypeVar(
+    "OptionCreate", bound=Schema | Entitieable, default=Never, covariant=True
+)
+OptionUpdate = TypeVar(
+    "OptionUpdate",
+    bound=Schema | Entitieable,
+    default=ConfigEntity,
+    covariant=True,
+)
+OptionPatch = TypeVar(
+    "OptionPatch", bound=Schema | Entitieable, default=Never, covariant=True
+)
