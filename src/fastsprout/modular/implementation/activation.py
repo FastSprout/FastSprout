@@ -173,6 +173,12 @@ async def module_scope(
         dependency_bindings(None),
     ):
 
+        def rollback() -> None:
+            if not module_resources.ready:
+                provider.rollback()
+
+        resources.callback(rollback)
+
         async def close(
             exc_type: type[BaseException] | None,
             exc: BaseException | None,

@@ -54,7 +54,6 @@ current_group: ContextVar[GroupBinding | None] = ContextVar(
     "fastsprout_current_group", default=None
 )
 
-
 group_providers: dict[int, GroupBinding] = {}
 
 
@@ -104,11 +103,7 @@ def unbind_group_provider(
     group: object, provider: Callable[[], "DependencyInjector"]
 ) -> None:
     binding = group_providers.get(id(group))
-    if (
-        binding is not None
-        and binding[0]() is group
-        and binding[1]() is provider
-    ):
+    if binding and binding[0]() is group and binding[1]() is provider:
         del group_providers[id(group)]
 
 
@@ -209,6 +204,11 @@ class ModuleProvider:
     def close(self) -> None:
         self.closing = None
         self.injector = None
+
+    def rollback(self) -> None:
+        for key, (_, owner) in tuple(group_providers.items()):
+            if owner() is self:
+                del group_providers[key]
 
     @contextmanager
     def suspend(self, close: StreamClose) -> Iterator[None]:
