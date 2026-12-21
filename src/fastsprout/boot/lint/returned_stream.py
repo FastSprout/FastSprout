@@ -16,6 +16,7 @@ from .dependency_resources import (
 )
 from .interface_decorators import (
     decorator_path,
+    imported_symbol,
     inherited_bases,
     is_service,
     service_decorated,
@@ -74,10 +75,18 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
 
 
 def resolves_yield(
-    action: nodes.AsyncFunctionDef, call: nodes.Call, *, bound: bool
+    action: nodes.AsyncFunctionDef,
+    call: nodes.Call,
+    bound: bool,
+    partials: list[nodes.Call],
 ) -> bool:
-    if any(isinstance(arg, nodes.Starred) for arg in call.args) or any(
-        keyword.arg is None for keyword in call.keywords
+    args = [*call.args, *(arg for part in partials for arg in part.args[1:])]
+    keywords = [
+        *call.keywords,
+        *(key for part in partials for key in part.keywords),
+    ]
+    if any(isinstance(arg, nodes.Starred) for arg in args) or any(
+        keyword.arg is None for keyword in keywords
     ):
         return False
     arguments = [*(action.args.posonlyargs or ()), *(action.args.args or ())]
@@ -87,9 +96,9 @@ def resolves_yield(
     ]
     defaults = action.args.defaults or ()
     offset = len(arguments) - len(defaults)
-    provided = {keyword.arg for keyword in call.keywords}
+    provided = {keyword.arg for keyword in keywords}
     return any(
-        index >= len(call.args) + bound
+        index >= len(args) + bound
         and argument.name not in provided
         and parameter_yields(default, annotation)
         for index, (argument, default, annotation) in enumerate(
@@ -125,11 +134,9 @@ def assigned_value(name: nodes.Name) -> nodes.NodeNG | None:
 
 
 def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
-    action = (
-        assigned_value(call.func)
-        if isinstance(call.func, nodes.Name)
-        else call.func
-    )
+    action, _ = partial_target(call.func)
+    if isinstance(action, nodes.Name):
+        action = assigned_value(action)
     receiver: nodes.NodeNG | None = (
         action.expr if isinstance(action, nodes.Attribute) else None
     )
@@ -153,6 +160,7 @@ def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
 
 
 def final_service(call: nodes.Call) -> nodes.ClassDef | None:
+    action = partial_target(call.func)[0]
     if not isinstance(scope := call.scope(), nodes.FunctionDef):
         return None
     owner = scope.parent
@@ -160,8 +168,8 @@ def final_service(call: nodes.Call) -> nodes.ClassDef | None:
         isinstance(owner, nodes.ClassDef)
         and is_service(owner)
         and (args := scope.args.posonlyargs or scope.args.args)
-        and isinstance(call.func, nodes.Attribute)
-        and isinstance(receiver := call.func.expr, nodes.Name)
+        and isinstance(action, nodes.Attribute)
+        and isinstance(receiver := action.expr, nodes.Name)
         and receiver.lookup(receiver.name)[1] == [args[0]]
         and owner.decorators
         and any(
@@ -194,7 +202,8 @@ def service_has_yield(owner: nodes.ClassDef) -> bool:
 
 
 def declared_method(call: nodes.Call) -> nodes.AsyncFunctionDef | None:
-    if not isinstance(call.func, nodes.Attribute):
+    action, _ = partial_target(call.func)
+    if not isinstance(action, nodes.Attribute):
         return None
     owner = fresh_service(call)
     if owner is None:
@@ -207,9 +216,9 @@ def declared_method(call: nodes.Call) -> nodes.AsyncFunctionDef | None:
         return None
     definitions = next(
         (
-            base.locals[call.func.attrname]
+            base.locals[action.attrname]
             for base in bases
-            if call.func.attrname in base.locals
+            if action.attrname in base.locals
         ),
         None,
     )
@@ -227,6 +236,25 @@ def declared_method(call: nodes.Call) -> nodes.AsyncFunctionDef | None:
     return None
 
 
+def partial_target(expr: nodes.NodeNG) -> tuple[nodes.NodeNG, list[nodes.Call]]:
+    partials: list[nodes.Call] = []
+    while (
+        isinstance(expr, nodes.Call)
+        and isinstance(expr.func, nodes.Name)
+        and imported_symbol(expr.func, "functools", "partial")
+        and expr.args
+    ):
+        arguments = [*expr.args[1:], *(kw.value for kw in expr.keywords)]
+        if any(
+            decorator_path(argument)[0] == ("functools", "Placeholder")
+            for argument in arguments
+        ):
+            return expr, []
+        partials.append(expr)
+        expr = expr.args[0]
+    return expr, partials
+
+
 class ReturnedStreamChecker(BaseChecker):
     name = "fastsprout-returned-stream"
 
@@ -242,7 +270,8 @@ class ReturnedStreamChecker(BaseChecker):
 
     @only_required_for_messages("unmanaged-yield-stream")
     def visit_call(self, node: nodes.Call) -> None:
-        target = safe_infer(node.func)
+        expression, partials = partial_target(node.func)
+        target = safe_infer(expression)
         bound = isinstance(target, BoundMethod)
         if target is None or target is Uninferable:
             method = declared_method(node)
@@ -257,7 +286,7 @@ class ReturnedStreamChecker(BaseChecker):
             and (typed_stream(target) or returns_generator(target))
             and (
                 decorator_has_yield(target)
-                or resolves_yield(target, node, bound=bound)
+                or resolves_yield(target, node, bound=bound, partials=partials)
                 or (
                     bound
                     and (owner := fresh_service(node) or final_service(node))
