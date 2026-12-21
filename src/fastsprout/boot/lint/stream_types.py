@@ -3,6 +3,7 @@
 from typing import Annotated
 
 import astroid.nodes as nodes
+from astroid.bases import Proxy
 from astroid.builder import extract_node
 from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
@@ -55,20 +56,67 @@ def type_alias(name: nodes.Name) -> nodes.TypeAlias | None:
     return None
 
 
+def alias_arguments(
+    alias: nodes.TypeAlias, annotation: object
+) -> dict[int, object]:
+    params = alias.type_params
+    if not params:
+        return {}
+    if not isinstance(annotation, nodes.Subscript):
+        return {}
+    arguments = (
+        annotation.slice.elts
+        if isinstance(annotation.slice, nodes.Tuple)
+        else [annotation.slice]
+    )
+    if len(params) != len(arguments) or not all(
+        isinstance(param, nodes.TypeVar) for param in params
+    ):
+        return {}
+    return {
+        id(param.name): argument
+        for param, argument in zip(params, arguments, strict=True)
+        if isinstance(param, nodes.TypeVar)
+    }
+
+
+def type_argument(
+    name: nodes.Name, arguments: dict[int, object]
+) -> object | None:
+    _, bindings = name.lookup(name.name)
+    return arguments.get(id(bindings[0])) if len(bindings) == 1 else None
+
+
+def expand_alias(
+    alias: nodes.TypeAlias,
+    annotation: object,
+    arguments: dict[int, object],
+    seen: set[int],
+) -> object | None:
+    if id(alias) in seen:
+        return None
+    seen.add(id(alias))
+    arguments.update(alias_arguments(alias, annotation))
+    return alias.value
+
+
 def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
-    annotation = stream_annotation(action)
+    annotation: object = stream_annotation(action)
     seen: set[int] = set()
-    while annotation is not None:
+    arguments: dict[int, object] = {}
+    while isinstance(annotation, nodes.NodeNG | Proxy):
         name = (
             annotation.value
             if isinstance(annotation, nodes.Subscript)
             else annotation
         )
+        if isinstance(name, nodes.Name) and (
+            value := type_argument(name, arguments)
+        ):
+            annotation = value
+            continue
         if isinstance(name, nodes.Name) and (alias := type_alias(name)):
-            if id(alias) in seen:
-                return False
-            seen.add(id(alias))
-            annotation = alias.value
+            annotation = expand_alias(alias, annotation, arguments, seen)
             continue
         declared = safe_infer(name)
         if (
