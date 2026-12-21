@@ -422,6 +422,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** Core dependencies declared in service or method options use the owning module's settings and providers, retain native request dependencies and overrides, and close yielding resources after the response
 - **AND** native route security dependencies and their later overrides resolve nested Core dependencies with the owning module's settings while retaining OAuth scopes and OpenAPI security
 - **AND** supported FastAPI security schemes, credentials, OAuth forms, and scopes are importable from the REST interface as the original FastAPI objects
+- **AND** native request parameter markers can be imported from the REST interface without importing FastAPI directly
 - **AND** route authorization and its action share their module-owned context and release it after the response
 - **AND** actions used as route dependencies resolve module settings without exposing them as request parameters, and service methods remain bound to their service instance
 - **AND** a method dependency can be overridden through its service class in Python, HTTP and WebSocket; inherited and static actions retain class-visible overrides

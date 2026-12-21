@@ -499,6 +499,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify API-key security against native FastAPI for header, cookie, and query keys with and without `auto_error`, including missing keys and OpenAPI security schemes.
   - [x] Verify HTTP Basic security against native FastAPI with and without `auto_error`, including missing, malformed, and valid credentials and OpenAPI security schemes.
   - [x] Export FastAPI security schemes, credentials, OAuth forms, and scopes through REST; verify native identity, typing, and a runnable HTTP Basic example on Python 3.12-3.14 with FastAPI 0.141.0 and 0.168.3.
+  - [x] Export native body, cookie, file, and path markers through REST; verify their identity, validation, and a runnable cookies example on Python 3.12-3.14 with FastAPI 0.141.0 and 0.168.3.
   - [x] Compare HTTP Digest and OpenID Connect with native FastAPI for missing, empty, mismatched and valid authorization, with and without `auto_error`; verify response headers and OpenAPI on FastAPI 0.141.1 and 0.168.3.
   - [x] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
     - [x] Resolve security present at registration, including module settings, native request inputs, OAuth scopes, WebSockets, and streaming resource cleanup.

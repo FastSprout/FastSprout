@@ -2,19 +2,33 @@
 
 from typing import Annotated
 
+import fastapi
 import pytest
-from fastapi import Cookie
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Field
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import Body, Cookie, File, Path, Rest, rest
 from fastsprout.modular import Facade, Module
 
 
 class CookieSchema(BaseSchema):
     session_token: Field[str] = Field(alias="session-token", min_length=3)
     user_id: int
+
+
+def test_request_markers_keep_fastapi_identity() -> None:
+    # given
+    native = (fastapi.Body, fastapi.Cookie, fastapi.File, fastapi.Path)
+
+    # when
+    exported = (Body, Cookie, File, Path)
+
+    # then
+    assert all(
+        actual is expected
+        for actual, expected in zip(exported, native, strict=True)
+    )
 
 
 @pytest.mark.parametrize(

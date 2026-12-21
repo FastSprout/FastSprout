@@ -4,13 +4,13 @@ from io import BytesIO
 from typing import Annotated
 
 import pytest
-from fastapi import Body, FastAPI, File
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from starlette.datastructures import UploadFile as NativeUploadFile
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, UploadFile, rest
+from fastsprout.interfaces.rest import Body, File, Rest, UploadFile, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 

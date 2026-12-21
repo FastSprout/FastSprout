@@ -316,6 +316,9 @@ type in OpenAPI.
 Use `fastsprout.core.Depends` for dependencies, including those that need the
 HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
+`Body`, `Cookie`, `File`, and `Path` are available from the same package for
+native FastAPI parameter declarations. See the
+[cookies example](../learn/examples/interfaces/rest/3-requests/6-cookies.md).
 Security schemes such as `HTTPBasic`, `OAuth2PasswordBearer`, and
 `APIKeyHeader` are also available from `fastsprout.interfaces.rest`.
 See the [HTTP Basic example](../learn/examples/interfaces/rest/10-security/7-basic.md).

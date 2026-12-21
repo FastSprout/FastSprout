@@ -3,7 +3,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 
 import pytest
-from fastapi import FastAPI, Form, Path
+from fastapi import FastAPI, Form
 from httpx import ASGITransport, AsyncClient
 from pydantic import (
     AliasChoices,
@@ -16,7 +16,7 @@ from pydantic import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, UploadFile, rest
+from fastsprout.interfaces.rest import Path, Rest, UploadFile, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
