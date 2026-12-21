@@ -124,3 +124,36 @@ def test_fresh_service_from_factory_method(
     assert [symbol for symbol, _ in messages] == (
         ["fresh-facade-service"] if reported else []
     )
+
+
+@pytest.mark.parametrize(
+    ("body", "reported"),
+    [
+        ("@property\n    def read(self): return Read()", True),
+        ("@cached_property\n    def read(self): return Read()", True),
+        ("@property\n    def read(self): return make()", True),
+        ("@property\n    def read(self): return self._read", False),
+        ("@property\n    def read(self): return Singleton()", False),
+        ("@property\n    def read(self): return object()", False),
+    ],
+)
+def test_fresh_action_in_structural_facade_property(
+    package: Path, body: str, reported: bool
+) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from functools import cached_property\n"
+        "from fastsprout.actions import Action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Singleton(Read):\n"
+        "    def __new__(cls): return shared\n"
+        "def make(): return Read()\n"
+        "class Catalog:\n"
+        f"    {body}\n"
+        "Module(Catalog)\n"
+    )
+    messages = lint(source, "--disable=all", "--enable=fresh-facade-service")
+    assert [symbol for symbol, _ in messages] == (
+        ["fresh-facade-service"] if reported else []
+    )

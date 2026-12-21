@@ -34,6 +34,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
   - [x] Report directly constructed services in properties of statically identifiable structural facades passed to `Module`; retain stored properties and properties on `Facade` subclasses.
+  - [x] Report class actions constructed by those properties or their statically identifiable factories, without rejecting stored actions or constructors with unknown identity.
   - [x] Follow unambiguous local aliases of constructed services in those properties; leave existing, reassigned, and cyclic values unresolved.
   - [x] Detect constructed services in reachable conditional returns and assignment expressions without looping on cyclic aliases.
   - [x] Detect services constructed by a plain synchronous factory in a structural facade property; leave generators, asynchronous and mixed-result factories unresolved.

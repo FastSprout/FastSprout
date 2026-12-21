@@ -87,12 +87,12 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** accessing the property preserves the returned group's identity
 - **AND** activation does not evaluate unrelated properties
 
-#### Scenario: A structural facade property constructs a service
-- **WHEN** a structurally typed facade passed to `Module` constructs an action group directly in a property
-- **THEN** the linter reports the declaration when the facade and group are statically identifiable
-- **AND** it follows unambiguous local aliases of the constructed group
+#### Scenario: A structural facade property constructs an action or service
+- **WHEN** a structurally typed facade passed to `Module` constructs a class action or action group directly in a property
+- **THEN** the linter reports the declaration when the facade and capability are statically identifiable
+- **AND** it follows unambiguous local aliases of the constructed capability
 - **AND** it checks reachable branches of a conditional return and assignment expressions
-- **AND** it follows a plain synchronous factory when all its explicit returns construct a group
+- **AND** it follows a plain synchronous factory when all its explicit returns construct an action or group
 - **AND** it recognizes standard static and class methods called on their class
 - **AND** it leaves other decorated, asynchronous, generator, and mixed-result factories unresolved
 - **AND** a property returning an existing group remains valid

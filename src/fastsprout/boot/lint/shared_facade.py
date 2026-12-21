@@ -14,7 +14,7 @@ from .interface_decorators import (
     service_decorator,
 )
 
-__all__ = ["class_capability"]
+__all__ = ["class_capability", "constructed_capability"]
 
 
 def known_metaclass(target: nodes.ClassDef) -> bool:

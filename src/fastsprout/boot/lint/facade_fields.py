@@ -18,7 +18,7 @@ from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
 from .returned_stream import assigned_value
-from .shared_facade import class_capability
+from .shared_facade import class_capability, constructed_capability
 
 __all__ = ["FacadeFieldsChecker"]
 
@@ -60,15 +60,15 @@ def returned_values(
             yield value
 
 
-def constructs_group(value: nodes.NodeNG | None) -> bool:
+def constructs_capability(value: nodes.NodeNG | None) -> bool:
     return (
         isinstance(value, nodes.Call)
         and isinstance(service := safe_infer(value.func), nodes.ClassDef)
-        and is_service(service)
+        and (is_service(service) or constructed_capability(value))
     )
 
 
-def constructs_group_in_factory(value: nodes.NodeNG | None) -> bool:
+def constructs_capability_in_factory(value: nodes.NodeNG | None) -> bool:
     if not isinstance(value, nodes.Call):
         return False
     if isinstance(value.func, nodes.Attribute) and isinstance(
@@ -93,12 +93,12 @@ def constructs_group_in_factory(value: nodes.NodeNG | None) -> bool:
         if result.scope() is factory
         for item in returned_values(result.value, factory)
     ]
-    return bool(values) and all(constructs_group(item) for item in values)
+    return bool(values) and all(constructs_capability(item) for item in values)
 
 
-def constructs_service(method: nodes.FunctionDef) -> bool:
+def constructs_fresh_capability(method: nodes.FunctionDef) -> bool:
     return any(
-        constructs_group(value) or constructs_group_in_factory(value)
+        constructs_capability(value) or constructs_capability_in_factory(value)
         for result in method.nodes_of_class(nodes.Return)
         if result.scope() is method
         for value in returned_values(result.value, method)
@@ -152,9 +152,9 @@ class FacadeFieldsChecker(BaseChecker):
                 "Declare the service at module scope or provide a service instance.",
             ),
             "E9542": (
-                "Structural facade property %s constructs a new service",
+                "Structural facade property %s constructs a new action or service",
                 "fresh-facade-service",
-                "Store the service in the facade instead of constructing it in a property.",
+                "Store the action or service in the facade instead of constructing it in a property.",
             ),
             "E9543": (
                 "Structural facade property %s exposes a class-shared action or service",
@@ -177,7 +177,7 @@ class FacadeFieldsChecker(BaseChecker):
             location = method if method.root() is node.root() else node
             if self.linter.is_message_enabled(
                 "fresh-facade-service"
-            ) and constructs_service(method):
+            ) and constructs_fresh_capability(method):
                 self.add_message(
                     "fresh-facade-service", node=location, args=(method.name,)
                 )
