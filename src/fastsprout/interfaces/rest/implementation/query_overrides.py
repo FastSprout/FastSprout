@@ -1,6 +1,6 @@
 """Keep query schemas intact when FastAPI rebuilds dependencies."""
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import partial, update_wrapper
@@ -14,7 +14,7 @@ from fastapi.exceptions import (
     RequestValidationError,
     WebSocketRequestValidationError,
 )
-from fastapi.params import Query
+from fastapi.params import Depends, Query
 from fastapi.routing import APIRoute, APIRouter, APIWebSocketRoute
 from starlette._utils import is_async_callable
 from starlette.concurrency import run_in_threadpool
@@ -96,6 +96,14 @@ def native_target(
     return target
 
 
+def core_target(
+    core: CoreSecurityDependency, overrides: dict[Dependency, Dependency]
+) -> Dependency:
+    if core.route and (replacement := overrides.get(core.source)) is not None:
+        return adapt_request_provider(replacement, core.owner, overrides)
+    return resolve_core_override(core, overrides)
+
+
 class QueryOverrides:
     def __init__(
         self,
@@ -136,7 +144,7 @@ class QueryOverrides:
                 return self.get(original.func, original.func)
             return original
         if isinstance(core, CoreSecurityDependency):
-            target = resolve_core_override(core, overrides)
+            target = core_target(core, overrides)
         else:
             target = overrides.get(original)
             if target is None:
@@ -164,9 +172,21 @@ def collect_core_dependencies(
 
 @contextmanager
 def scoped_core_overrides(
-    router: APIRouter, handler: Callable[..., object]
+    router: APIRouter,
+    handler: Callable[..., object],
+    dependencies: Sequence[Depends] = (),
 ) -> Iterator[None]:
     tracked = list(core_roots(handler))
+    tracked.extend(
+        tag
+        for dependency in dependencies
+        if isinstance(
+            tag := getattr(
+                dependency.dependency, CORE_SECURITY_ATTRIBUTE, None
+            ),
+            CoreSecurityDependency,
+        )
+    )
     additions = getattr(handler, DEFERRED_CORE_ATTRIBUTE, ())
     tracked.extend(
         item.tag for item in additions if isinstance(item, DeferredCore)

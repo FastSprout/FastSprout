@@ -29,6 +29,7 @@ __all__ = [
     "CORE_SECURITY_ATTRIBUTE",
     "CoreSecurityDependency",
     "adapt_core_security",
+    "adapt_route_dependency",
     "core_override_active",
     "prepare_core_security",
     "resolve_core_override",
@@ -52,6 +53,7 @@ class CoreSecurityDependency:
     deferred: bool = False
     exposed: bool = False
     initial_native: bool = False
+    route: bool = False
 
 
 class CoreProvider(partial[object]):
@@ -88,6 +90,34 @@ def tag_core(target: Provider, tag: CoreSecurityDependency) -> Provider:
     return wrapped
 
 
+def adapt_core_dependency(
+    marker: FastSproutDepends,
+    annotation: object,
+    owner: object,
+    overridden: Container[Provider],
+    visited: frozenset[ProviderKey],
+    cache: ProviderCache | None,
+    *,
+    route: bool = False,
+) -> Depends | None:
+    child = marker.dependency or annotation
+    if not callable(child):
+        return None
+    target = effective_provider(marker, annotation, owner)
+    safe = core_safe(child, owner)
+    tag = CoreSecurityDependency(
+        child, owner, marker, annotation, target, safe, route=route
+    )
+    adapted = (
+        module_dependency(marker, annotation, owner)
+        if safe
+        else adapt_core_security(
+            target, owner, overridden, visited=visited, cache=cache
+        )
+    )
+    return Depends(tag_core(adapted, tag), use_cache=marker.use_cache)
+
+
 def adapt_core_parameter(
     parameter: Parameter,
     marker: FastSproutDepends | DependencyResolvable,
@@ -99,24 +129,25 @@ def adapt_core_parameter(
 ) -> Parameter:
     if isinstance(marker, DependencyResolvable):
         return resolvable_dependency(parameter, marker, annotation, owner)
-    child = marker.dependency or annotation
-    if not callable(child):
-        return parameter
-    target = effective_provider(marker, annotation, owner)
-    safe = core_safe(child, owner)
-    tag = CoreSecurityDependency(child, owner, marker, annotation, target, safe)
-    adapted = (
-        module_dependency(marker, annotation, owner)
-        if safe
-        else adapt_core_security(
-            target, owner, overridden, visited=visited, cache=cache
-        )
+    adapted = adapt_core_dependency(
+        marker, annotation, owner, overridden, visited, cache
     )
-    return replace_dependency(
-        parameter,
-        marker,
-        Depends(tag_core(adapted, tag), use_cache=marker.use_cache),
+    return (
+        replace_dependency(parameter, marker, adapted)
+        if adapted is not None
+        else parameter
     )
+
+
+def adapt_route_dependency(marker: Depends, owner: object) -> Depends:
+    if not isinstance(marker, FastSproutDepends) or not callable(
+        marker.dependency
+    ):
+        return marker
+    adapted = adapt_core_dependency(
+        marker, Parameter.empty, owner, (), frozenset(), None, route=True
+    )
+    return adapted or marker
 
 
 def adapt_security_parameter(
