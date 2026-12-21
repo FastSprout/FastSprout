@@ -120,6 +120,20 @@ def shared_property(method: nodes.FunctionDef, facade: nodes.ClassDef) -> bool:
     )
 
 
+def has_custom_configuration(node: nodes.Call) -> bool:
+    return any(
+        keyword.arg is None
+        or (
+            keyword.arg == "configure"
+            and not (
+                isinstance(keyword.value, nodes.Const)
+                and keyword.value.value is None
+            )
+        )
+        for keyword in node.keywords
+    )
+
+
 def facade_properties(facade: nodes.ClassDef) -> Iterator[nodes.FunctionDef]:
     seen: set[str] = set()
     for owner in (facade, *inherited_bases(facade)):
@@ -171,6 +185,7 @@ class FacadeFieldsChecker(BaseChecker):
             and constructor.qname() == MODULE_CLASS
             and (facade := call_facade(node)) is not None
             and not is_facade_class(facade, set())
+            and not has_custom_configuration(node)
         ):
             return
         for method in facade_properties(facade):

@@ -195,3 +195,35 @@ def test_unresolvable_metaclass_is_not_treated_as_known(
 
     monkeypatch.setattr(target, "metaclass", fail)
     assert not class_capability(target, "read")
+
+
+@pytest.mark.parametrize(
+    ("configuration", "reported"),
+    [
+        ("", True),
+        (", configure=None", True),
+        (", configure=configure", False),
+        (", **options", False),
+    ],
+)
+@pytest.mark.parametrize("fresh", [False, True])
+def test_configured_facade_provider_is_not_guessed(
+    package: Path, configuration: str, reported: bool, fresh: bool
+) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import Action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Catalog:\n"
+        "    _read = Read()\n"
+        "    @property\n"
+        f"    def read(self): return {'Read()' if fresh else 'self._read'}\n"
+        "def configure(injector): pass\n"
+        f"Module(Catalog{configuration})\n"
+    )
+    symbol = "fresh-facade-service" if fresh else "shared-facade-action"
+    messages = lint(source, "--disable=all", f"--enable={symbol}")
+    assert [message for message, _ in messages] == (
+        [symbol] if reported else []
+    )
