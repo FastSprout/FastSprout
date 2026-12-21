@@ -57,7 +57,17 @@ class PricesFacade(Facade):
 
 
 @pytest.mark.asyncio
-async def test_method_and_service_dependencies_both_run() -> None:
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("both", ["authorize", "authorize", "audit"]),
+        ("empty", ["authorize", "authorize"]),
+        ("none", ["authorize", "authorize"]),
+    ],
+)
+async def test_method_dependencies_keep_service_authorization(
+    mode: str, expected: list[str]
+) -> None:
     # given
     calls: list[str] = []
 
@@ -69,9 +79,11 @@ async def test_method_and_service_dependencies_both_run() -> None:
     async def audit() -> None:
         calls.append("audit")
 
+    dependencies = {"both": [Depends(audit)], "empty": [], "none": None}[mode]
+
     @rest(dependencies=[Depends(authorize)])
     class CatalogService:
-        @rest.get("/price", dependencies=[Depends(audit)])
+        @rest.get("/price", dependencies=dependencies)
         async def price(self) -> int:
             return 12
 
@@ -98,7 +110,7 @@ async def test_method_and_service_dependencies_both_run() -> None:
     # then
     assert denied.status_code == 401
     assert allowed.json() == 12
-    assert calls == ["authorize", "authorize", "audit"]
+    assert calls == expected
     assert schema["paths"]["/price"]["get"]["parameters"][0]["name"] == "token"
 
 
@@ -217,6 +229,11 @@ async def test_route_configuration_inherits_and_overrides() -> None:
             assert "/prices/health" not in schema["paths"]
             assert (
                 await client.get("/api/prices/v0/prices/health")
+            ).status_code == 422
+            assert (
+                await client.get(
+                    "/api/prices/v0/prices/health", headers={"x-token": "yes"}
+                )
             ).json() == {"healthy": True}
             assert (
                 await client.get("/api/prices/v0/prices/calculate?quantity=2")
