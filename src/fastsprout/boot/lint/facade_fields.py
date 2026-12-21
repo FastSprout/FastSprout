@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 
 import astroid.nodes as nodes
+from astroid.bases import BoundMethod, Instance
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -12,6 +13,7 @@ from pylint.checkers.utils import (
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
+from .dependency_resources import known_decorators
 from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
@@ -68,11 +70,19 @@ def constructs_group(value: nodes.NodeNG | None) -> bool:
 def constructs_group_in_factory(value: nodes.NodeNG | None) -> bool:
     if not isinstance(value, nodes.Call):
         return False
+    if isinstance(value.func, nodes.Attribute) and isinstance(
+        safe_infer(value.func.expr), Instance
+    ):
+        return False
     factory = safe_infer(value.func)
+    if isinstance(factory, BoundMethod) and isinstance(
+        factory.bound, nodes.ClassDef
+    ):
+        factory = factory._proxied
     if (
         not isinstance(factory, nodes.FunctionDef)
         or isinstance(factory, nodes.AsyncFunctionDef)
-        or factory.decorators is not None
+        or not known_decorators(factory, action=False)
         or factory.is_generator()
     ):
         return False

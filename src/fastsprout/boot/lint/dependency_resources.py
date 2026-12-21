@@ -15,7 +15,12 @@ from .sync_dependency_calls import (
     provider_function,
 )
 
-__all__ = ["known_generator", "parameter_yields", "yielding_dependency"]
+__all__ = [
+    "known_decorators",
+    "known_generator",
+    "parameter_yields",
+    "yielding_dependency",
+]
 
 
 def known_decorators(target: nodes.FunctionDef, *, action: bool) -> bool:
