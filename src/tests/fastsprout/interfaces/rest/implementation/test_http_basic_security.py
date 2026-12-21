@@ -4,12 +4,16 @@ from typing import Annotated
 
 import pytest
 from fastapi import FastAPI, Security
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import (
+    HTTPBasic,
+    HTTPBasicCredentials,
+    Rest,
+    rest,
+)
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 

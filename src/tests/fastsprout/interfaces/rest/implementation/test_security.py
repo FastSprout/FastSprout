@@ -3,19 +3,20 @@ from typing import Annotated
 
 import pytest
 from fastapi import Depends, FastAPI, Header, HTTPException, Security
-from fastapi.security import (
+from httpx import ASGITransport, AsyncClient
+
+from fastsprout.boot import Boot
+from fastsprout.interfaces.rest import (
     APIKeyCookie,
     APIKeyHeader,
     APIKeyQuery,
     HTTPAuthorizationCredentials,
     HTTPBearer,
     OAuth2PasswordBearer,
+    Rest,
     SecurityScopes,
+    rest,
 )
-from httpx import ASGITransport, AsyncClient
-
-from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 

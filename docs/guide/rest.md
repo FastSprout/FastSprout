@@ -316,6 +316,9 @@ type in OpenAPI.
 Use `fastsprout.core.Depends` for dependencies, including those that need the
 HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
+Security schemes such as `HTTPBasic`, `OAuth2PasswordBearer`, and
+`APIKeyHeader` are also available from `fastsprout.interfaces.rest`.
+See the [HTTP Basic example](../learn/examples/interfaces/rest/10-security/7-basic.md).
 Security providers can also use module settings through `Depends()`; see the
 [security settings example](../learn/examples/interfaces/rest/10-security/2-security-settings.md).
 Core dependencies nested in `Security` can be overridden by their module. A

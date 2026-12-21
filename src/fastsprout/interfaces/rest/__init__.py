@@ -8,6 +8,9 @@ from .declaration import rest
 from .protocols import Serveable
 
 __all__ = [
+    "APIKeyCookie",
+    "APIKeyHeader",
+    "APIKeyQuery",
     "APIRouter",
     "BackgroundTasks",
     "CORSMiddleware",
@@ -15,16 +18,26 @@ __all__ = [
     "FastAPI",
     "Form",
     "HTTPAuthorizationCredentials",
+    "HTTPBasic",
+    "HTTPBasicCredentials",
     "HTTPBearer",
+    "HTTPDigest",
     "HTTPException",
     "Header",
     "JSONResponse",
+    "OAuth2",
+    "OAuth2AuthorizationCodeBearer",
+    "OAuth2PasswordBearer",
+    "OAuth2PasswordRequestForm",
+    "OAuth2PasswordRequestFormStrict",
+    "OpenIdConnect",
     "PlainTextResponseSchema",
     "Query",
     "Request",
     "ResponseSchema",
     "Rest",
     "Security",
+    "SecurityScopes",
     "Serveable",
     "ServerSentEventSchema",
     "StreamingResponseSchema",
@@ -48,7 +61,23 @@ if TYPE_CHECKING:
     )
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse
-    from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+    from fastapi.security import (
+        APIKeyCookie,
+        APIKeyHeader,
+        APIKeyQuery,
+        HTTPAuthorizationCredentials,
+        HTTPBasic,
+        HTTPBasicCredentials,
+        HTTPBearer,
+        HTTPDigest,
+        OAuth2,
+        OAuth2AuthorizationCodeBearer,
+        OAuth2PasswordBearer,
+        OAuth2PasswordRequestForm,
+        OAuth2PasswordRequestFormStrict,
+        OpenIdConnect,
+        SecurityScopes,
+    )
     from fastapi.sse import EventSourceResponse
 
     from .exceptions import HTTPException
@@ -65,8 +94,26 @@ else:
     exports = {
         "Rest": ".implementation",
         "HTTPException": ".exceptions",
-        "HTTPAuthorizationCredentials": "fastapi.security",
-        "HTTPBearer": "fastapi.security",
+        **dict.fromkeys(
+            (
+                "APIKeyCookie",
+                "APIKeyHeader",
+                "APIKeyQuery",
+                "HTTPAuthorizationCredentials",
+                "HTTPBasic",
+                "HTTPBasicCredentials",
+                "HTTPBearer",
+                "HTTPDigest",
+                "OAuth2",
+                "OAuth2AuthorizationCodeBearer",
+                "OAuth2PasswordBearer",
+                "OAuth2PasswordRequestForm",
+                "OAuth2PasswordRequestFormStrict",
+                "OpenIdConnect",
+                "SecurityScopes",
+            ),
+            "fastapi.security",
+        ),
         "CORSMiddleware": "fastapi.middleware.cors",
         "EventSourceResponse": "fastapi.sse",
         "JSONResponse": "fastapi.responses",
