@@ -202,7 +202,8 @@ def test_unresolvable_metaclass_is_not_treated_as_known(
     [
         ("", True),
         (", configure=None", True),
-        (", configure=configure", False),
+        (", configure=configure", True),
+        (", configure=unknown", False),
         (", **options", False),
     ],
 )
@@ -224,6 +225,62 @@ def test_configured_facade_provider_is_not_guessed(
     )
     symbol = "fresh-facade-service" if fresh else "shared-facade-action"
     messages = lint(source, "--disable=all", f"--enable={symbol}")
+    assert [message for message, _ in messages] == (
+        [symbol] if reported else []
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "reported"),
+    [
+        ("injector.dependency_providers[Other] = provider", True),
+        ("injector.dependency_providers[provider] = lambda: None", True),
+        ("injector.dependency_overrides[Other] = lambda: None", True),
+        ("injector.dependency_overrides[Catalog] = provider", False),
+        ("injector.dependency_providers[Alias] = provider", False),
+        ("injector.dependency_providers[replaced] = provider", False),
+        ("injector.dependency_providers[Replaced] = provider", False),
+        ("injector.dependency_providers[unknown] = provider", False),
+        ("injector.dependency_providers[DynamicKey] = provider", False),
+        ("injector.other[Other] = provider", False),
+        ("injector.dependency_providers[Other] = make()", False),
+        ("change(injector)", False),
+    ],
+)
+@pytest.mark.parametrize("fresh", [False, True])
+def test_independent_configuration_preserves_property_diagnostics(
+    package: Path, body: str, reported: bool, fresh: bool
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import Action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Other: pass\n"
+        "class Meta(type): pass\n"
+        "class DynamicKey(metaclass=Meta): pass\n"
+        "class Catalog:\n"
+        "    _read = Read()\n"
+        "    @property\n"
+        f"    def read(self): return {'Read()' if fresh else 'self._read'}\n"
+        "Alias = Catalog\n"
+        "def provider(): return None\n"
+        "def replace(value): return Catalog\n"
+        "@replace\n"
+        "def replaced(): pass\n"
+        "@replace\n"
+        "class Replaced: pass\n"
+        "def configure(injector):\n"
+        f"    {body}\n"
+        "Module(Catalog, configure=configure)\n"
+    )
+    symbol = "fresh-facade-service" if fresh else "shared-facade-action"
+
+    # when
+    messages = lint(source, "--disable=all", f"--enable={symbol}")
+
+    # then
     assert [message for message, _ in messages] == (
         [symbol] if reported else []
     )

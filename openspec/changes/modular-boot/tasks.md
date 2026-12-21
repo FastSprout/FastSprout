@@ -42,6 +42,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Report a service constructed by `functools.cached_property` on a structural facade as well as an ordinary property; keep the facade and service identities unchanged.
   - [x] Report a statically identifiable action or service shared through a structural facade's class attribute and exposed by a property. Leave instance overrides and dynamic attribute behavior unresolved.
   - [x] Leave structural facade properties unresolved when module configuration may replace the facade instance, avoiding a false positive for custom providers.
+  - [x] Retain the same property diagnostics when statically identifiable module configuration only registers providers for other dependencies.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.

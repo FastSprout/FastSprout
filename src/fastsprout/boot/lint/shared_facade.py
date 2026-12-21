@@ -14,7 +14,11 @@ from .interface_decorators import (
     service_decorator,
 )
 
-__all__ = ["class_capability", "constructed_capability"]
+__all__ = [
+    "class_capability",
+    "constructed_capability",
+    "independent_configuration",
+]
 
 
 def known_metaclass(target: nodes.ClassDef) -> bool:
@@ -28,6 +32,56 @@ def known_metaclass(target: nodes.ClassDef) -> bool:
         )
     return isinstance(meta, nodes.ClassDef) and meta.qname() == (
         f"{type(Protocol).__module__}.{type(Protocol).__qualname__}"
+    )
+
+
+def independent_assignment(
+    statement: nodes.NodeNG, argument: str, facade: nodes.ClassDef
+) -> bool:
+    if isinstance(statement, nodes.Pass):
+        return True
+    if not (
+        isinstance(statement, nodes.Assign)
+        and len(statement.targets) == 1
+        and isinstance(target := statement.targets[0], nodes.Subscript)
+        and isinstance(registry := target.value, nodes.Attribute)
+        and isinstance(registry.expr, nodes.Name)
+        and registry.expr.name == argument
+        and registry.attrname
+        in {"dependency_providers", "dependency_overrides"}
+        and isinstance(statement.value, nodes.Name | nodes.Lambda | nodes.Const)
+    ):
+        return False
+    key = safe_infer(target.slice)
+    return (
+        isinstance(key, nodes.ClassDef | nodes.FunctionDef)
+        and key.decorators is None
+        and key.qname() != facade.qname()
+        and (not isinstance(key, nodes.ClassDef) or known_metaclass(key))
+    )
+
+
+def independent_configuration(
+    value: nodes.NodeNG, facade: nodes.ClassDef
+) -> bool:
+    if isinstance(value, nodes.Const) and value.value is None:
+        return True
+    config = safe_infer(value)
+    if not (
+        isinstance(config, nodes.FunctionDef)
+        and not isinstance(config, nodes.AsyncFunctionDef)
+        and config.decorators is None
+        and (
+            arguments := [
+                *(config.args.posonlyargs or ()),
+                *(config.args.args or ()),
+            ]
+        )
+    ):
+        return False
+    return all(
+        independent_assignment(statement, arguments[0].name, facade)
+        for statement in config.body
     )
 
 

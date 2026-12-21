@@ -18,7 +18,11 @@ from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
 from .returned_stream import assigned_value
-from .shared_facade import class_capability, constructed_capability
+from .shared_facade import (
+    class_capability,
+    constructed_capability,
+    independent_configuration,
+)
 
 __all__ = ["FacadeFieldsChecker"]
 
@@ -120,15 +124,12 @@ def shared_property(method: nodes.FunctionDef, facade: nodes.ClassDef) -> bool:
     )
 
 
-def has_custom_configuration(node: nodes.Call) -> bool:
+def has_custom_configuration(node: nodes.Call, facade: nodes.ClassDef) -> bool:
     return any(
         keyword.arg is None
         or (
             keyword.arg == "configure"
-            and not (
-                isinstance(keyword.value, nodes.Const)
-                and keyword.value.value is None
-            )
+            and not independent_configuration(keyword.value, facade)
         )
         for keyword in node.keywords
     )
@@ -185,7 +186,7 @@ class FacadeFieldsChecker(BaseChecker):
             and constructor.qname() == MODULE_CLASS
             and (facade := call_facade(node)) is not None
             and not is_facade_class(facade, set())
-            and not has_custom_configuration(node)
+            and not has_custom_configuration(node, facade)
         ):
             return
         for method in facade_properties(facade):
