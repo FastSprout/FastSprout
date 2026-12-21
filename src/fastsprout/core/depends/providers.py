@@ -104,7 +104,7 @@ def unbind_group_provider(
 ) -> None:
     binding = group_providers.get(id(group))
     if binding and binding[0]() is group and binding[1]() is provider:
-        del group_providers[id(group)]
+        group_providers.pop(id(group), None)
 
 
 def group_provider(
@@ -206,9 +206,9 @@ class ModuleProvider:
         self.injector = None
 
     def rollback(self) -> None:
-        for key, (_, owner) in tuple(group_providers.items()):
-            if owner() is self:
-                del group_providers[key]
+        for reference, owner in tuple(group_providers.values()):
+            if owner() is self and (group := reference()) is not None:
+                unbind_group_provider(group, self)
 
     @contextmanager
     def suspend(self, close: StreamClose) -> Iterator[None]:
