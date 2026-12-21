@@ -261,6 +261,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** modules of the same major can expose the same method and path under their own mounts
 - **AND** two documented routes in the same module and major cannot share an HTTP method and OpenAPI path template, even if parameters have different names or converters
 - **AND** a generated `:path` catch-all is registered after ordinary routes
+- **AND** an integer converter is registered before an overlapping float converter on an otherwise matching path
 - **AND** Modular uses installed distribution metadata or the nearest source project's static version for inline modules
 - **AND** Boot does not start REST for an exposed action without a valid module version
 

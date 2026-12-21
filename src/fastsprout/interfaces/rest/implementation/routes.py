@@ -10,7 +10,7 @@ from typing import NamedTuple, get_args
 from fastapi import status
 from fastapi._compat import field_annotation_is_scalar
 from fastapi.params import Body, Depends, Param, ParamTypes, Path
-from starlette.convertors import PathConvertor, StringConvertor
+from starlette.convertors import FloatConvertor, PathConvertor, StringConvertor
 from starlette.responses import Response
 from starlette.routing import compile_path
 
@@ -48,7 +48,7 @@ class RouteSpec(NamedTuple):
     path: str
     contract: ActionContract
     pattern: str
-    path_priority: tuple[bool, int, int]
+    path_priority: tuple[bool, int, int, int]
     status_code: int | None = None
     response_class: type[Response] | None = None
     options: RouteOptions | None = None
@@ -69,7 +69,6 @@ def endpoint(
         for parameter in parameters
         if parameter.kind == Parameter.POSITIONAL_ONLY
     ]
-
     native_positional = [
         parameter.name
         for parameter in signature(native).parameters.values()
@@ -293,6 +292,7 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
             any(isinstance(item, PathConvertor) for item in params.values()),
             len(params),
             sum(type(item) is StringConvertor for item in params.values()),
+            sum(type(item) is FloatConvertor for item in params.values()),
         ),
         status_code=status_number(code),
         response_class=response_class,

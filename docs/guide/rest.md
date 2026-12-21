@@ -173,6 +173,8 @@ and OpenAPI path template must be unique. Parameter names and converters do not
 distinguish OpenAPI operations. Routes with a `:path` catch-all are registered
 after ordinary routes. Among routes with the same number of parameters, typed
 converters such as `:int` are registered before unconstrained string parameters.
+For otherwise matching paths, `:int` is registered before `:float`, which also
+accepts integers.
 FastAPI generates these from the action's Python types, validation constraints,
 and docstrings.
 On Python 3.14, a method named `list` with a `list[...]` annotation can fail

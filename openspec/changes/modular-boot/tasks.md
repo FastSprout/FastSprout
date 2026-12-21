@@ -278,6 +278,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.1l Expose an existing action through a static facade field and REST without a forwarding function.
 - [x] 7.1l1 Bind externally defined class methods and static streams exposed through facade fields without allowing business methods in the facade.
 - [ ] 7.2 Implement the FastAPI REST adapter's automatic registration for explicitly included modules and public group/subset/use-case declarations; verify real requests call the same native actions with their existing schemas, DI, and middleware and require no hand-written forwarding endpoints.
+  - [x] Register an integer path converter before an overlapping float converter on an otherwise matching path, including when the float route is hidden from OpenAPI.
   - [x] Register a typed path converter before an unconstrained string converter with the same parameter count, so a hidden generic route cannot shadow the typed route.
   - [x] Report an unassigned facade field with a directly named function-local service annotation through Pylint when postponed evaluation would silently omit the field; leave explicit instances and unrelated typing-only fields alone.
   - [x] Retain service field values and yielding dependencies through streamed and ordinary REST responses and their background tasks, including failures and disconnects, while isolating concurrent requests and closing eager nested actions on return.
