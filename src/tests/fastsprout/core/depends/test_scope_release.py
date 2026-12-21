@@ -1,19 +1,23 @@
 """Closed scopes release dependencies even if their context was copied."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack
 from contextvars import copy_context
 from sys import getswitchinterval, setswitchinterval
 from threading import Barrier, Event, Thread
+from time import sleep
 from weakref import ref
 
 import pytest
 
+import fastsprout.core.depends.providers as providers
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends.providers import (
     ModuleProvider,
     bind_group_provider,
     current_provider,
+    group_provider,
     has_group_provider,
     provider_scope,
     use_group_provider,
@@ -175,3 +179,90 @@ def test_concurrent_rollbacks_are_idempotent() -> None:
 
     # then
     assert not has_group_provider(groups[0])
+
+
+def test_concurrent_modules_cannot_both_claim_a_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    class Group:
+        pass
+
+    group = Group()
+    owners = (
+        ModuleProvider(DependencyInjector()),
+        ModuleProvider(DependencyInjector()),
+    )
+    barrier = Barrier(2)
+    check = providers.check_group_owner
+
+    def slow_check(
+        target: object, owner: Callable[[], DependencyInjector], field: str
+    ) -> None:
+        check(target, owner, field)
+        sleep(0.02)
+
+    monkeypatch.setattr(providers, "check_group_owner", slow_check)
+
+    def claim(owner: ModuleProvider) -> bool:
+        barrier.wait(timeout=5)
+        try:
+            bind_group_provider(group, owner, "group")
+        except FastSproutError:
+            return False
+        return True
+
+    # when
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(claim, owners))
+
+    # then
+    assert sorted(outcomes) == [False, True]
+
+
+def test_rollback_cannot_remove_a_new_owner() -> None:
+    # given
+    class Group:
+        pass
+
+    group = Group()
+    first, second = (
+        ModuleProvider(DependencyInjector()),
+        ModuleProvider(DependencyInjector()),
+    )
+    bind_group_provider(group, first, "group")
+    paused, resume, finished = Event(), Event(), Event()
+    calls = 0
+
+    class PausedReference(ref[ModuleProvider]):
+        def __call__(self) -> ModuleProvider | None:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                paused.set()
+                if not resume.wait(5):
+                    raise FastSproutError("Rollback was not resumed")
+            return super().__call__()
+
+    reference, _ = providers.group_providers[id(group)]
+    providers.group_providers[id(group)] = (reference, PausedReference(first))
+
+    def rebind() -> None:
+        first.rollback()
+        bind_group_provider(group, second, "group")
+        finished.set()
+
+    # when
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        old = executor.submit(first.rollback)
+        try:
+            assert paused.wait(5)
+            new = executor.submit(rebind)
+            assert not finished.wait(0.1)
+        finally:
+            resume.set()
+        old.result(timeout=5)
+        new.result(timeout=5)
+
+    # then
+    assert group_provider(group) is second
