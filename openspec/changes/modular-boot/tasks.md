@@ -173,6 +173,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recognize local PEP 695 aliases that declare `Annotated` async iterable return types, including forward, nested and quoted aliases and generic item types, without following recursive aliases indefinitely.
   - [x] Resolve type arguments through nested local generic aliases, including `Annotated[T, ...]`, while keeping non-stream arguments and unsupported variadic substitutions unresolved.
   - [x] Follow PEP 695 aliases through statically resolvable imports and re-exports, including module attributes and generic aliases; leave missing and cyclic imports unresolved.
+  - [x] Resolve repeated generic aliases in their caller's type-argument scope while stopping recursive alias cycles.
   - [x] Apply the same check to bound and unbound service methods, accounting for the receiver and explicit dependency overrides.
   - [x] Recognize an async generator returned from another method of the same service.
   - [x] Recognize yielding dependency functions, bound methods, and callable instances, including inherited `__call__` implementations.

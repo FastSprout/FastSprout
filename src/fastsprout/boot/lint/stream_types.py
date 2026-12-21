@@ -1,6 +1,6 @@
 """Recognize async stream return annotations without evaluating them."""
 
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import astroid.nodes as nodes
 from astroid.bases import Proxy
@@ -15,6 +15,14 @@ STREAM_TYPES = {
     for module in ("typing", "_collections_abc")
     for name in ("AsyncIterable", "AsyncIterator", "AsyncGenerator")
 }
+
+
+class AliasScope(NamedTuple):
+    """An annotation and the scope where it was supplied."""
+
+    annotation: object
+    arguments: dict[int, "AliasScope"]
+    active: frozenset[int]
 
 
 def shadowed(name: nodes.Name, action: nodes.AsyncFunctionDef) -> bool:
@@ -89,11 +97,12 @@ def type_alias(name: nodes.Name | nodes.Attribute) -> nodes.TypeAlias | None:
 
 
 def alias_arguments(
-    alias: nodes.TypeAlias, annotation: object
-) -> dict[int, object]:
+    alias: nodes.TypeAlias, scope: AliasScope
+) -> dict[int, AliasScope]:
     params = alias.type_params
     if not params:
         return {}
+    annotation = scope.annotation
     if not isinstance(annotation, nodes.Subscript):
         return {}
     arguments = (
@@ -106,51 +115,46 @@ def alias_arguments(
     ):
         return {}
     return {
-        id(param.name): argument
+        id(param.name): AliasScope(argument, scope.arguments, scope.active)
         for param, argument in zip(params, arguments, strict=True)
         if isinstance(param, nodes.TypeVar)
     }
 
 
 def type_argument(
-    name: nodes.Name, arguments: dict[int, object]
-) -> object | None:
+    name: nodes.Name, arguments: dict[int, AliasScope]
+) -> AliasScope | None:
     _, bindings = name.lookup(name.name)
     return arguments.get(id(bindings[0])) if len(bindings) == 1 else None
 
 
-def expand_alias(
-    alias: nodes.TypeAlias,
-    annotation: object,
-    arguments: dict[int, object],
-    seen: set[int],
-) -> object | None:
-    if id(alias) in seen:
-        return None
-    seen.add(id(alias))
-    arguments.update(alias_arguments(alias, annotation))
-    return alias.value
+def expand_alias(alias: nodes.TypeAlias, scope: AliasScope) -> AliasScope:
+    if id(alias) in scope.active:
+        return AliasScope(None, scope.arguments, scope.active)
+    return AliasScope(
+        alias.value,
+        scope.arguments | alias_arguments(alias, scope),
+        scope.active | {id(alias)},
+    )
 
 
 def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
-    annotation: object = stream_annotation(action)
-    seen: set[int] = set()
-    arguments: dict[int, object] = {}
-    while isinstance(annotation, nodes.NodeNG | Proxy):
+    scope = AliasScope(stream_annotation(action), {}, frozenset())
+    while isinstance(annotation := scope.annotation, nodes.NodeNG | Proxy):
         name = (
             annotation.value
             if isinstance(annotation, nodes.Subscript)
             else annotation
         )
         if isinstance(name, nodes.Name) and (
-            value := type_argument(name, arguments)
+            value := type_argument(name, scope.arguments)
         ):
-            annotation = value
+            scope = value
             continue
         if isinstance(name, nodes.Name | nodes.Attribute) and (
             alias := type_alias(name)
         ):
-            annotation = expand_alias(alias, annotation, arguments, seen)
+            scope = expand_alias(alias, scope)
             continue
         declared = safe_infer(name)
         if (
@@ -161,7 +165,7 @@ def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
             and declared.qname()
             == f"{Annotated.__module__}.{Annotated.__qualname__}"
         ):
-            annotation = annotation.slice.elts[0]
+            scope = scope._replace(annotation=annotation.slice.elts[0])
             continue
         return (
             isinstance(declared, nodes.ClassDef)
