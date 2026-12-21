@@ -173,6 +173,25 @@ def test_callable_action_retains_dependency_annotations() -> None:
     assert additions[0].name == "value"
 
 
+def test_deferred_parameters_preserve_unresolved_annotation() -> None:
+    # given
+    def action() -> None: ...
+
+    action.__annotations__["return"] = "MissingType"
+    contract = ActionContract(
+        "profile", None, Signature(), (), Operation.QUERY, None
+    )
+
+    # when
+    result, additions = deferred_core.deferred_parameters(
+        action, contract, None
+    )
+
+    # then
+    assert result is contract
+    assert not additions
+
+
 def test_uninspectable_nested_dependency_is_left_to_fastapi() -> None:
     parameter = Parameter(
         "value", Parameter.KEYWORD_ONLY, annotation=42, default=Depends()

@@ -532,6 +532,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Show explicit `@rest.put` and `@rest.delete` actions in a runnable example.
     - [x] Distinguish demo OAuth2 tokens from identity-provider validation in examples and generated docs.
     - [x] Explain the purpose of REST and its relationship to Actions, Modular, Boot, and Common in the REST guide.
+    - [x] Verify legacy builtins and unresolved REST annotations on Python 3.12-3.14, including coverage on 3.14.
     An action and its native dependency receive the same response object. Status, headers, and cookies set by either match FastAPI.
     Cookie schemas preserve explicit aliases, validation, accepted input names and OpenAPI parameters compared with native FastAPI.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
