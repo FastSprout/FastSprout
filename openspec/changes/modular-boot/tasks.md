@@ -529,6 +529,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Resolve native OAuth2 forms nested in Core dependencies with module settings and document the form body in OpenAPI.
     - [x] Add runnable REST examples and generated documentation for request markers and the public API key, OAuth2, OpenID Connect, and HTTP Digest security helpers.
     - [x] Show both `UploadFile` and `ValidedUploadFile` in executable upload examples.
+    - [x] Show explicit `@rest.put` and `@rest.delete` actions in a runnable example.
     An action and its native dependency receive the same response object. Status, headers, and cookies set by either match FastAPI.
     Cookie schemas preserve explicit aliases, validation, accepted input names and OpenAPI parameters compared with native FastAPI.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
