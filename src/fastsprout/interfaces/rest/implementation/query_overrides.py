@@ -32,7 +32,7 @@ from .core_security import (
 )
 from .deferred_core import DEFERRED_CORE_ATTRIBUTE, DeferredCore
 from .execution import adapt_request_provider
-from .nested_security import core_roots, route_core_roots
+from .nested_security import core_native_override, core_roots, route_core_roots
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
 from .query_models import prepare_query_model
@@ -104,7 +104,8 @@ def native_target(
 def core_target(
     core: CoreSecurityDependency, overrides: dict[Dependency, Dependency]
 ) -> Dependency:
-    if core.route and (replacement := overrides.get(core.source)) is not None:
+    replacement = core_native_override(core, overrides) if core.route else None
+    if replacement is not None:
         return adapt_request_provider(replacement, core.owner, overrides)
     return resolve_core_override(core, overrides)
 
@@ -145,7 +146,10 @@ class QueryOverrides:
             isinstance(core, CoreSecurityDependency)
             and core.deferred
             and (
-                (not core.root and core.source in overrides)
+                (
+                    not core.root
+                    and core_native_override(core, overrides) is not None
+                )
                 or not core_override_active(core)
             )
         ):

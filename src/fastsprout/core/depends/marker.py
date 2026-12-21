@@ -3,7 +3,7 @@
 import typing
 from collections.abc import Callable
 from contextlib import suppress
-from inspect import Parameter, isfunction, unwrap
+from inspect import Parameter, getattr_static, isfunction, unwrap
 from typing import TYPE_CHECKING, Annotated, TypeAliasType, get_origin
 
 from fastsprout.core.types.aliases import resolve_alias, resolve_type_parameters
@@ -17,11 +17,49 @@ __all__ = [
     "DependsClass",
     "FastSproutDepends",
     "Middleware",
+    "class_method_dependencies",
     "dependency_marker",
     "method_dependency",
 ]
 
 METHOD_DEPENDENCY = "__fastsprout_method_dependency__"
+
+
+def wraps_provider(member: object, provider: Callable[..., object]) -> bool:
+    if not callable(member):
+        return False
+    try:
+        return unwrap(member, stop=lambda value: value is provider) is provider
+    except ValueError:
+        return False
+
+
+def class_method_dependencies(
+    provider: Callable[..., object], receiver: object
+) -> tuple[Callable[..., object], ...]:
+    try:
+        source = unwrap(provider)
+    except ValueError:
+        return ()
+    if source is provider or not isfunction(source):
+        return ()
+    name = source.__name__
+    if not wraps_provider(getattr_static(type(receiver), name, None), provider):
+        name = next(
+            (
+                candidate
+                for owner in type(receiver).__mro__
+                for candidate, member in vars(owner).items()
+                if wraps_provider(member, provider)
+            ),
+            name,
+        )
+    return tuple(
+        member
+        for owner in type(receiver).__mro__
+        if wraps_provider(getattr_static(owner, name, None), provider)
+        and callable(member := getattr(owner, name))
+    )
 
 
 def bound_local_member(
@@ -32,11 +70,7 @@ def bound_local_member(
     bind = getattr(member, "__get__", None)
     if not callable(bind):
         return None
-    try:
-        source = unwrap(member, stop=lambda value: value is provider)
-    except ValueError:
-        return None
-    if source is not provider:
+    if not wraps_provider(member, provider):
         return None
     bound = bind(receiver, type(receiver))
     return bound if callable(bound) else None

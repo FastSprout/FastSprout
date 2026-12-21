@@ -8,7 +8,11 @@ from inspect import Parameter, signature
 from fastapi.params import Depends
 from fastapi.security.base import SecurityBase
 
-from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
+from fastsprout.core.depends.marker import (
+    FastSproutDepends,
+    class_method_dependencies,
+    dependency_marker,
+)
 from fastsprout.core.depends.providers import is_hashable
 
 from .core_security import (
@@ -27,10 +31,27 @@ from .providers import (
 
 __all__ = [
     "adapt_route_dependency",
+    "core_native_override",
     "core_roots",
     "route_core_roots",
     "track_core_parameter",
 ]
+
+
+def core_native_override(
+    core: CoreSecurityDependency,
+    overrides: dict[Callable[..., object], Callable[..., object]],
+) -> Callable[..., object] | None:
+    for source in (
+        core.source,
+        *class_method_dependencies(core.source, core.owner),
+    ):
+        if (
+            is_hashable(source)
+            and (replacement := overrides.get(source)) is not None
+        ):
+            return replacement
+    return None
 
 
 def adapt_route_dependency(marker: Depends, owner: object) -> Depends:

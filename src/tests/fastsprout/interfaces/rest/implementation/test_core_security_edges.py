@@ -12,7 +12,10 @@ import fastsprout.interfaces.rest.implementation.deferred_core as deferred_core
 import fastsprout.interfaces.rest.implementation.nested_security as nested_security
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.core.depends.marker import FastSproutDepends
+from fastsprout.core.depends.marker import (
+    FastSproutDepends,
+    class_method_dependencies,
+)
 from fastsprout.interfaces.common import Operation
 from fastsprout.interfaces.common.implementation.contract import ActionContract
 from fastsprout.interfaces.rest import Rest, Security, rest
@@ -199,3 +202,4 @@ def test_cyclic_provider_wrapper_keeps_its_call_method() -> None:
 
     # then
     assert target is RecursiveProvider.__call__
+    assert class_method_dependencies(provider, object()) == ()

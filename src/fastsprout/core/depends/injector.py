@@ -12,6 +12,7 @@ from .marker import (
     Dependency,
     Depends,
     DependsClass,
+    class_method_dependencies,
     dependency_marker,
     method_dependency,
 )
@@ -53,11 +54,18 @@ class DependencyInjector:
             )
         if has_provider_owner(dependency):
             return dependency
-        provider = registered_provider(
-            dependency, provider_injectors(self, ambient=self is inject_depends)
-        )
         scope = bindings.binding_scope.get()
         receiver = None if scope is None else scope.receiver
+        aliases = (
+            class_method_dependencies(dependency, receiver)
+            if receiver is not None
+            else ()
+        )
+        provider = registered_provider(
+            dependency,
+            provider_injectors(self, ambient=self is inject_depends),
+            aliases,
+        )
         return method_dependency(provider, receiver)
 
     def dependency_key[**P, R](

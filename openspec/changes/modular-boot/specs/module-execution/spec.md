@@ -422,6 +422,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** native route security dependencies and their later overrides resolve nested Core dependencies with the owning module's settings while retaining OAuth scopes and OpenAPI security
 - **AND** route authorization and its action share their module-owned context and release it after the response
 - **AND** actions used as route dependencies resolve module settings without exposing them as request parameters, and service methods remain bound to their service instance
+- **AND** a method dependency can be overridden through its service class in Python, HTTP and WebSocket; inherited and static actions retain class-visible overrides
 - **AND** options absent from the method are inherited from its nearest enclosing service
 - **AND** `status_code` and `response_class` may be configured on a service or query and overridden on a method
 - **AND** explicit `None` clears an inherited status or response class while an omitted value inherits it

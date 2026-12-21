@@ -6,9 +6,15 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import HTTPException, Request, Rest, rest
+from fastsprout.interfaces.rest import (
+    HTTPException,
+    Request,
+    Rest,
+    WebSocket,
+    rest,
+)
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestClient, TestRest
 
 
 class ServiceSettings(BaseSettings):
@@ -182,3 +188,49 @@ async def test_method_dependency_closes_resource_after_response(
     # then
     assert response.status_code == (418 if fail else 200)
     assert events == ["open:module", "auth:module", "action", "close:module"]
+
+
+def test_websocket_method_dependency_uses_its_service() -> None:
+    # given
+    calls: list[tuple[str, int]] = []
+
+    @rest
+    class ChatService:
+        @action
+        async def authorize(
+            self, settings: ServiceSettings = Depends()
+        ) -> None:
+            calls.append((settings.label, id(self)))
+
+        @rest.websocket("/chat", dependencies=[Depends(authorize)])
+        async def chat(self, websocket: WebSocket) -> None:
+            calls.append(("endpoint", id(self)))
+            await websocket.accept()
+            await websocket.close()
+
+    class Catalog(Facade):
+        chat: ChatService
+
+    async def override(settings: ServiceSettings = Depends()) -> None:
+        calls.append((f"override:{settings.label}", 0))
+
+    api = Rest()
+    api.include(Module(Catalog, ServiceSettings(label="module")))
+    app = api.asgi(Boot(api))
+
+    # when
+    with TestClient(app) as client:
+        with client.websocket_connect("/api/catalog/v0/chat"):
+            pass
+        app.dependency_overrides[ChatService.authorize] = override
+        with client.websocket_connect("/api/catalog/v0/chat"):
+            pass
+
+    # then
+    assert len(calls) == 4
+    assert calls == [
+        ("module", calls[0][1]),
+        ("endpoint", calls[0][1]),
+        ("override:module", 0),
+        ("endpoint", calls[0][1]),
+    ]
