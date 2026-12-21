@@ -43,17 +43,49 @@ def stream_annotation(action: nodes.AsyncFunctionDef) -> nodes.NodeNG | None:
     return annotation
 
 
-def type_alias(name: nodes.Name) -> nodes.TypeAlias | None:
-    _, bindings = name.lookup(name.name)
-    if not bindings:
-        bindings = name.scope().locals.get(name.name, [])
-    if (
-        len(bindings) == 1
-        and isinstance(binding := bindings[0], nodes.AssignName)
-        and isinstance(alias := binding.parent, nodes.TypeAlias)
+def imported_binding(
+    binding: nodes.ImportFrom, name: str
+) -> tuple[str, object] | None:
+    try:
+        name = binding.real_name(name)
+        module = binding.do_import_module()
+    except AstroidError:
+        return None
+    bindings = module.locals.get(name, [])
+    return (name, bindings[0]) if len(bindings) == 1 else None
+
+
+def imported_alias(binding: object, name: str) -> nodes.TypeAlias | None:
+    seen: set[int] = set()
+    while isinstance(binding, nodes.ImportFrom):
+        if id(binding) in seen:
+            return None
+        seen.add(id(binding))
+        if (result := imported_binding(binding, name)) is None:
+            return None
+        name, binding = result
+    if isinstance(binding, nodes.AssignName) and isinstance(
+        alias := binding.parent, nodes.TypeAlias
     ):
         return alias
     return None
+
+
+def type_alias(name: nodes.Name | nodes.Attribute) -> nodes.TypeAlias | None:
+    if isinstance(name, nodes.Name):
+        local_name = name.name
+        _, bindings = name.lookup(local_name)
+        if not bindings:
+            bindings = name.scope().locals.get(local_name, [])
+    else:
+        local_name = name.attrname
+        module = safe_infer(name.expr)
+        if not isinstance(module, nodes.Module):
+            return None
+        bindings = module.locals.get(local_name, [])
+    return (
+        imported_alias(bindings[0], local_name) if len(bindings) == 1 else None
+    )
 
 
 def alias_arguments(
@@ -115,7 +147,9 @@ def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
         ):
             annotation = value
             continue
-        if isinstance(name, nodes.Name) and (alias := type_alias(name)):
+        if isinstance(name, nodes.Name | nodes.Attribute) and (
+            alias := type_alias(name)
+        ):
             annotation = expand_alias(alias, annotation, arguments, seen)
             continue
         declared = safe_infer(name)
