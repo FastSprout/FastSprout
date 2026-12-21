@@ -36,6 +36,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Verify the linter detects re-exporting another facade's private group through a field or property without importing provider code. Runtime ownership of that private group remains open.
+- [x] Report statically identifiable group re-exports between inline `Module(...)` declarations, while leaving undeclared facade classes alone.
 - [x] 3.4f Allow independent hosts to configure an internal dependency without global mutation, an extra adapter, or exposing the dependency through the consumer's adapter; verify concurrent hosts use different settings.
 - [x] 3.5 Validate missing dependencies and cycles before side effects, start dependencies first, and unwind in reverse order; tests cover absent distributions, missing local providers, cycles, and partial startup failure. Malformed entry-point handling is tracked separately in 3.5d.
 - [x] 3.5a Report malformed dependency metadata as a FastSprout error before activation; verified by the boot-invalid-dependency-metadata change.
