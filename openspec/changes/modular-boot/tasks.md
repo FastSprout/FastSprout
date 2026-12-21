@@ -60,6 +60,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.
 - [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
   Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
+  - [x] Bind a class action stored privately on a structural facade instance and exposed through a property without evaluating the property or changing the action's identity. Preserve foreign private references and roll back ownership after failed activation.
 - [x] 3.6a Report a statically identifiable direct service action call after its `async with Module(...)` context has closed; leave unknown or reassigned facades to runtime checks.
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.
 - [x] Reject access to a public unannotated group through a closed facade, whether or not the group was accessed before shutdown.

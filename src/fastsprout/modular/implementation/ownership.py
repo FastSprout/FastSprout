@@ -53,7 +53,7 @@ __all__ = [
     "is_public_capability",
     "is_typed_property",
     "namespace_conflict",
-    "private_groups",
+    "private_members",
 ]
 
 
@@ -226,15 +226,15 @@ def slot_value(owner: object, slot: MemberDescriptorType) -> object:
         return None
 
 
-def private_groups(owner: object) -> Iterator[tuple[str, object]]:
+def private_members(owner: object) -> Iterator[tuple[str, object]]:
     members = class_members(owner)
     dictionary = members.get("__dict__")
     if isinstance(dictionary, GetSetDescriptorType):
         members.update(dictionary.__get__(owner, type(owner)))
-    for name, member in members.items():
-        if name.startswith("_") and isinstance(member, MemberDescriptorType):
+    for name in (name for name in members if name.startswith("_")):
+        if isinstance(member := members[name], MemberDescriptorType):
             member = slot_value(owner, member)
-        if name.startswith("_") and is_native_group(member):
+        if is_native_group(member) or isinstance(member, Action):
             yield name, member
 
 

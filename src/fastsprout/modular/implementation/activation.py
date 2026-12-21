@@ -7,13 +7,14 @@ from contextlib import (
     asynccontextmanager,
 )
 from contextvars import ContextVar
-from inspect import isawaitable, iscoroutine
+from inspect import getattr_static, isawaitable, iscoroutine
 from types import TracebackType
 from weakref import ref
 
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings
 
+from fastsprout.actions.action import Action
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.bindings import dependency_bindings
@@ -43,7 +44,7 @@ from .ownership import (
     check_action_members,
     declared_fields,
     has_native_receiver,
-    private_groups,
+    private_members,
 )
 from .resources import ModuleResources
 
@@ -132,10 +133,15 @@ def bind_facade_receiver(
         bind_group_provider(facade, provider, name)
 
 
-def bind_private_groups(
+def bind_private_members(
     facade: Facadeable, provider: ModuleProvider, rollback: ExitStack
 ) -> None:
-    for field, group in private_groups(facade):
+    for field, group in private_members(facade):
+        if (
+            isinstance(group, Action)
+            and getattr_static(type(facade), field, None) is group
+        ):
+            continue
         try:
             ref(group)
         except TypeError:
@@ -150,7 +156,7 @@ def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
     name = type(facade).__qualname__
     with ExitStack() as rollback:
         if not isinstance(facade, Facade):
-            bind_private_groups(facade, provider, rollback)
+            bind_private_members(facade, provider, rollback)
         for field in declared_fields(facade):
             group = getattr(facade, field, None)
             bound = bind_public_member(group, provider, f"{name}.{field}")

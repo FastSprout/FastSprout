@@ -74,6 +74,12 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** the group uses its module's settings and cannot be re-exported by another module
 - **AND** the same rules apply when the property is inherited
 
+#### Scenario: A structural facade property exposes a stored class action
+- **WHEN** a structural facade returns a class action stored privately on its instance through a property
+- **THEN** the action retains its identity and uses its module's settings
+- **AND** activation does not evaluate the property
+- **AND** a saved action rejects calls after the module closes before resolving dependencies
+
 #### Scenario: A property creates its group on access
 - **WHEN** a typed read-only property on a `Facade` subclass creates an action group each time it is accessed
 - **THEN** calls through each returned group use the owning module's settings
