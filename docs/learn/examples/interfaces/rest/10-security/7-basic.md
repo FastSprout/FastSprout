@@ -1,4 +1,4 @@
-# 7. HTTP Basic
+# 7. Basic
 
 <!-- example-source: examples/interfaces/rest/10_security/07_basic.py -->
 

@@ -1,8 +1,8 @@
-# 5. Optional upload
+# 5. Optional Upload
 
 <!-- example-source: examples/interfaces/rest/03_requests/05_optional_upload.py -->
 
-Accept a multipart document or omit the request body.
+Accept an optional document as a multipart upload.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
