@@ -103,3 +103,41 @@ async def test_main_namespace_uses_its_script_name(
     api.include(Module.from_namespace("__main__"))
     async with TestRest(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/status")).json() == 1
+
+
+async def test_partial_stream_does_not_hide_its_namespace_action(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    namespace = ModuleType("catalog")
+    namespace.__file__ = str(tmp_path / "catalog.py")
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.1.0"\n')
+    exec(
+        "from collections.abc import AsyncIterator\n"
+        "from functools import partial\n"
+        "from fastsprout.core import BaseSchema\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade\n"
+        "class ItemSchema(BaseSchema):\n"
+        "    name: str\n"
+        "@rest.query\n"
+        "async def stream(key: str) -> AsyncIterator[ItemSchema]:\n"
+        "    yield ItemSchema(name=key)\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    values = staticmethod(rest.query(partial(stream, 'fixed')))\n"
+        "class Public(Facade):\n"
+        "    items: ItemsService\n",
+        vars(namespace),
+    )
+    monkeypatch.setitem(sys.modules, "catalog", namespace)
+    api = Rest()
+    api.include(Module(namespace.Public))
+
+    async with TestRest(api.asgi(Boot(api))) as client:
+        direct = await client.get("/api/public/v0/stream/one")
+        partial_response = await client.get("/api/public/v0/items")
+
+    assert direct.status_code == 200
+    assert direct.json() == {"name": "one"}
+    assert partial_response.status_code == 200
+    assert partial_response.json() == {"name": "fixed"}

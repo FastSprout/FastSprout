@@ -910,6 +910,15 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.
 
+#### Scenario: An action returns a service stream
+- **WHEN** an action returns a service's async generator without resolving a yielding dependency
+- **THEN** the caller receives the same generator object
+- **AND** service field dependencies can use the outer action's arguments after it returns within the same module
+- **AND** concurrent invocations retain their own arguments
+- **AND** arguments are not inherited across module boundaries
+- **AND** the decorated callable is a function returning an async generator, rather than an async generator function
+- **AND** a separately declared stream remains available when a service also exposes a partially bound version
+
 #### Scenario: An action stops a nested DataS stream
 - **WHEN** an action consuming a DataS stream fails, is closed early, or its REST client disconnects
 - **THEN** the nested stream and its dependencies close before the action's dependencies

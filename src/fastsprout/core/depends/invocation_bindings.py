@@ -1,6 +1,7 @@
 """Bind provider cache keys to a single action invocation."""
 
 from collections.abc import Callable, Sequence
+from contextvars import Context
 from inspect import (
     BoundArguments,
     Signature,
@@ -13,13 +14,25 @@ from uuid import UUID, uuid4
 from fastsprout.core.types import Chunk
 from fastsprout.core.types.protocols.ables import Hashable
 
-from .bindings import current_bindings, provider_key
+from .bindings import (
+    BindingScope,
+    binding_scope,
+    current_bindings,
+    provider_key,
+)
 from .errors import DependencyTypeError
 from .injector import inject_depends
 from .protocols import DependencyBindable
 from .providers import current_provider, uses_receiver
 
-__all__ = ["InvocationBindings", "inherit_field_bindings"]
+__all__ = ["InvocationBindings", "capture_bindings", "inherit_field_bindings"]
+
+
+def capture_bindings() -> Context:
+    context = Context()
+    if (bindings := current_bindings()) is not None:
+        context.run(binding_scope.set, BindingScope(bindings))
+    return context
 
 
 def inherit_field_bindings(

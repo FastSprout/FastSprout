@@ -10,7 +10,7 @@ from collections.abc import (
     Sequence,
 )
 from functools import partial, wraps
-from inspect import Signature, isasyncgenfunction, signature
+from inspect import Signature, signature
 from typing import TypeGuard
 
 from fastsprout.core.types import Chunk
@@ -30,7 +30,11 @@ from .fields import (
     stream_result_scope,
 )
 from .injector import inject_depends
-from .invocation_bindings import InvocationBindings, inherit_field_bindings
+from .invocation_bindings import (
+    InvocationBindings,
+    capture_bindings,
+    inherit_field_bindings,
+)
 from .marker import DependsClass
 from .protocols import DependencyFieldsOwnable, DependencyOwnable
 from .providers import use_group_provider
@@ -41,7 +45,7 @@ from .resource_tracking import (
 )
 from .scope import async_invocation_scope, stream_invocation_scope
 from .signature import LazySignature
-from .stream import prepare_stream_source
+from .stream import STREAM_MARKER, is_dependency_stream, prepare_stream_source
 from .stream.worker import (
     STREAM_SOURCE,
     STREAM_WRAPPER,
@@ -68,16 +72,7 @@ __all__ = [
     "with_dependencies",
 ]
 
-STREAM_MARKER = "__fastsprout_dependency_stream__"
 SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
-
-
-def is_dependency_stream(
-    value: object,
-) -> TypeGuard[Callable[..., AsyncGenerator[object, None]]]:
-    return isasyncgenfunction(value) and bool(
-        getattr(value, STREAM_MARKER, False)
-    )
 
 
 def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
@@ -288,7 +283,8 @@ def stream_dependencies[**P, T](
                 owner,
                 next(iter(parameters.parameters), "") if receiver else "self",
             )
-        )
+        ),
+        capture=capture_bindings,
     )
     vars(wrapped)[STREAM_MARKER] = True
     vars(wrapped)[STREAM_SOURCE] = function

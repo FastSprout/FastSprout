@@ -205,7 +205,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Report direct calls through the receiver of a `typing.final` service when a yielding field cannot be replaced by a typed subclass. Leave extensible services and reassigned receivers unresolved.
   - [x] Verify that an action returning an existing async generator without a yielding dependency preserves the exact generator object.
   - [x] Keep a service field's yielding dependency open through a REST coroutine-returned iterator, close it normally on success, and forward streaming and background failures.
-  - [ ] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
+  - [x] Preserve outer action arguments for service dependency fields when an async stream is returned and consumed after the outer action exits.
+    The returned generator keeps its identity; concurrent same-module calls retain separate arguments and module boundaries remain isolated. The decorated callable is a function returning an async generator. A partially bound stream in a service does not hide the separately declared stream.
 - [x] 5.3 Integrate middleware with adapters without bypassing or duplicating invocation boundaries; verify each boundary's execution count and DataS stream cleanup.
   Rechecked direct and REST invocation boundaries, nested request dependencies, DataS stream failures, and HTTP disconnects: 35 tests passed.
   - [x] Close active nested DataS streams before their parent on failure, early closure, and REST disconnect; preserve the original error, task ownership, and bounded tracking of streams without deferred work.

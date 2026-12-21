@@ -9,12 +9,49 @@ import pytest
 
 from fastsprout.core import Depends
 from fastsprout.core.depends.invocation import (
+    is_dependency_stream,
     is_sync_action,
     stream_dependencies,
     sync_dependencies,
     sync_generator_dependencies,
 )
 from fastsprout.core.depends.stream.action import StaticStreamAction
+
+
+def test_stream_detection_does_not_read_an_unrelated_object() -> None:
+    # given
+    class Value:
+        @property
+        def __func__(self) -> None:
+            pytest.fail("unrelated property was accessed")
+
+    # when
+    result = is_dependency_stream(Value())
+
+    # then
+    assert not result
+
+
+def test_stream_detection_does_not_read_an_unrelated_callable() -> None:
+    class Value:
+        @property
+        def __func__(self) -> None:
+            pytest.fail("unrelated property was accessed")
+
+        def __call__(self) -> None:
+            pass
+
+    assert not is_dependency_stream(Value())
+
+
+async def test_stream_detection_recognizes_bound_methods() -> None:
+    class Values:
+        @stream_dependencies
+        async def values(self) -> AsyncGenerator[int, None]:
+            yield 1
+
+    assert is_dependency_stream(Values.values)
+    assert is_dependency_stream(Values().values)
 
 
 class StreamResources:

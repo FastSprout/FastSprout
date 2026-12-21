@@ -1,6 +1,7 @@
 """Find loaded Python modules owned by an installed distribution."""
 
 from collections.abc import Iterable, Iterator
+from functools import partial
 from importlib.metadata import (
     Distribution,
     distributions,
@@ -20,9 +21,10 @@ from pydantic_settings import BaseSettings
 from fastsprout.core import FastSproutError
 
 from ..protocols import Facadeable, Moduleable
-from .ownership import namespace_conflict
+from .ownership import action_sources, namespace_conflict
 
 __all__ = [
+    "declared_action_sources",
     "loaded_children",
     "module_facades",
     "namespace_conflict",
@@ -30,6 +32,13 @@ __all__ = [
     "owned_namespaces",
     "package_namespaces",
 ]
+
+
+def declared_action_sources(value: object) -> Iterator[object]:
+    for source in action_sources(value):
+        yield source
+        if isinstance(source, partial):
+            return
 
 
 def loaded_children(namespace: ModuleType) -> tuple[ModuleType, ...]:

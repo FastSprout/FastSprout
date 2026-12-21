@@ -402,6 +402,11 @@ For direct Python calls, use a generator action when a `yield` dependency must
 stay open while streaming. A coroutine action that resolves such a dependency
 and returns an async iterable raises `FastSproutError`; it cannot transfer the
 dependency's lifetime to an existing object. REST manages response streams.
+When an action returns a service's generator without a yielding dependency,
+the caller receives the same generator, and service dependencies can use the
+outer action's arguments within the same module. Decorated generator actions use
+a function that returns an async generator, so `inspect.isasyncgenfunction`
+returns `False` for the decorated callable.
 Pylint reports statically identifiable direct calls as `unmanaged-yield-stream`;
 generated modules enable this check.
 See the [yield dependency example](../learn/examples/interfaces/rest/7-streaming/4-yield-dependency.md).

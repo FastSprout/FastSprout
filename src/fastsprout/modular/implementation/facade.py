@@ -6,7 +6,6 @@ from collections.abc import Callable
 from inspect import (
     getattr_static,
     getclosurevars,
-    isasyncgenfunction,
     isfunction,
     unwrap,
 )
@@ -25,6 +24,7 @@ from fastsprout.core.depends.providers import (
     group_provider,
     has_group_provider,
 )
+from fastsprout.core.depends.stream import is_async_stream
 from fastsprout.interfaces.common import bindings
 from fastsprout.interfaces.common.declaration import (
     prepare_class_method,
@@ -142,7 +142,7 @@ def prepare_facade_member(member: object, owner: type[object]) -> object:
             else prepare_static_method(member)
         )
     if (isfunction(member) and is_sync_action(member)) or (
-        isasyncgenfunction(member) and any(bindings(member))
+        is_async_stream(member) and any(bindings(member))
     ):
         if not defines_facade_action(member, owner):
             return (

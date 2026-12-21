@@ -41,6 +41,7 @@ from .scope import (
 
 __all__ = [
     "AsyncProviderCallable",
+    "BindingScope",
     "DependencyBindable",
     "MarkerReadable",
     "SyncProviderCallable",

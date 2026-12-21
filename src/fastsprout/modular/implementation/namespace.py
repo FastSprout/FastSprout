@@ -38,8 +38,9 @@ from fastsprout.interfaces.common.protocols.moduleable import (
 
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
-from .ownership import action_sources, bind_public_member, facade_annotations
+from .ownership import bind_public_member, facade_annotations
 from .package_discovery import (
+    declared_action_sources,
     loaded_children,
     module_facades,
     namespace_conflict,
@@ -232,7 +233,7 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
                 value, "__action_group__", False
             ):
                 pending.append(value)
-            sources = tuple(action_sources(value))
+            sources = tuple(declared_action_sources(value))
             omit.update(map(id, sources))
             omit.update(id(original_function(source)) for source in sources)
     return omit

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterable, Callable, Generator, Iterable
 from enum import StrEnum, auto
-from inspect import isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
+from inspect import iscoroutinefunction, isgeneratorfunction
 from typing import NamedTuple, cast, overload
 
 from fastsprout.actions.action import Action, action
@@ -22,6 +22,7 @@ from fastsprout.core.depends.invocation import (
     sync_generator_dependencies,
 )
 from fastsprout.core.depends.method import async_generator_method, sync_method
+from fastsprout.core.depends.stream import is_async_stream
 from fastsprout.core.depends.stream.action import (
     ClassStreamAction,
     StaticStreamAction,
@@ -130,7 +131,7 @@ def prepare_generator(
     target: Callable[..., object], *, owner: type[object] | None = None
 ) -> object:
     receiver = True if owner is not None else None
-    if isasyncgenfunction(target):
+    if is_async_stream(target):
         if is_original_stream(target):
             run = target
         else:
@@ -161,7 +162,7 @@ def prepare_static_stream(function: Callable[..., object]) -> object:
 
 def prepare_static_method(member: staticmethod[..., object]) -> object:
     function = member.__func__
-    if isasyncgenfunction(function):
+    if is_async_stream(function):
         action = prepare_static_stream(function)
     elif is_function_action(function):
         action = GroupFunctionAction(
@@ -194,7 +195,7 @@ def prepare_class_method[Owner, **P, R](
     original = member.__func__
     function = original.target if is_function_action(original) else original
     dependencies = original.dependencies if is_function_action(original) else ()
-    if isasyncgenfunction(function):
+    if is_async_stream(function):
         source = (
             getattr(function, STREAM_SOURCE)
             if is_original_stream(function)
@@ -223,7 +224,7 @@ def prepare_group_member(member: object, owner: type[object]) -> object:
         )
     if iscoroutinefunction(member):
         return MethodAction(member)
-    if isasyncgenfunction(member) or isgeneratorfunction(member):
+    if is_async_stream(member) or isgeneratorfunction(member):
         return prepare_generator(member, owner=owner)
     if is_sync_function(member):
         prepared = sync_dependencies(member, receiver=True)
@@ -265,7 +266,7 @@ def prepare_action(target: object, binding: Binding) -> object:
         target = prepare_group(target)
     elif iscoroutinefunction(target):
         target = action(target)
-    elif isasyncgenfunction(target) or isgeneratorfunction(target):
+    elif is_async_stream(target) or isgeneratorfunction(target):
         target = prepare_generator(target)
     elif is_sync_function(target):
         prepared = sync_dependencies(target)
