@@ -27,7 +27,7 @@ from tests.tools.test_pylint import lint
     [
         (
             "self.pricing",
-            "catalog.pricing",
+            "catalog._internal",
             [("foreign-module-action-group", 8)],
         ),
         (
@@ -155,7 +155,7 @@ from tests.tools.test_pylint import lint
         ("self._pricing", "catalog.quote", []),
         (
             "property",
-            "self._catalog.pricing",
+            "self._catalog._internal",
             [("foreign-module-action-group", 9)],
         ),
         ("property", "self._catalog.quote", [("foreign-module-action", 9)]),
@@ -236,6 +236,7 @@ def test_module_capability_reexport(
         "    unknown_property = property(lambda self: missing_value)\n"
         "    def __init__(self):\n"
         "        self.pricing = shared_pricing\n"
+        "        self._internal = Pricing()\n"
         "        self.invalid_group = InvalidPricing()\n"
         "        self.service = PricingService()\n"
         "        self.records = Records()\n"
