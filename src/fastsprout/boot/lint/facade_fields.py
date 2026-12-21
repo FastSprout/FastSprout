@@ -15,15 +15,30 @@ from pylint.typing import MessageDefinitionTuple
 from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
+from .returned_stream import assigned_value
 
 __all__ = ["FacadeFieldsChecker"]
+
+
+def returned_value(
+    value: nodes.NodeNG | None, method: nodes.FunctionDef
+) -> nodes.NodeNG | None:
+    seen: set[int] = set()
+    while isinstance(value, nodes.Name) and id(value) not in seen:
+        seen.add(id(value))
+        value = assigned_value(value)
+        if value is None or value.scope() is not method:
+            return None
+    return value
 
 
 def constructs_service(method: nodes.FunctionDef) -> bool:
     return any(
         result.scope() is method
-        and isinstance(result.value, nodes.Call)
-        and isinstance(service := safe_infer(result.value.func), nodes.ClassDef)
+        and isinstance(
+            value := returned_value(result.value, method), nodes.Call
+        )
+        and isinstance(service := safe_infer(value.func), nodes.ClassDef)
         and is_service(service)
         for result in method.nodes_of_class(nodes.Return)
     )

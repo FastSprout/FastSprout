@@ -103,6 +103,46 @@ def test_structural_facade_cannot_construct_a_service_in_a_property(
     assert messages == [("fresh-facade-service", 7)]
 
 
+def test_fresh_service_returned_through_local_aliases(package: Path) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Module\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "shared = PricingService()\n"
+        "class Catalog:\n"
+        "    @property\n"
+        "    def pricing(self):\n"
+        "        service = PricingService()\n"
+        "        alias = service\n"
+        "        return alias\n"
+        "class Stored:\n"
+        "    @property\n"
+        "    def pricing(self): return shared\n"
+        "class Reassigned:\n"
+        "    @property\n"
+        "    def pricing(self):\n"
+        "        service = PricingService()\n"
+        "        service = self._pricing\n"
+        "        return service\n"
+        "class Cycle:\n"
+        "    @property\n"
+        "    def pricing(self):\n"
+        "        first = second\n"
+        "        second = first\n"
+        "        return first\n"
+        "Module(Catalog)\n"
+        "Module(Stored)\n"
+        "Module(Reassigned)\n"
+        "Module(Cycle)\n"
+    )
+
+    assert lint(source, "--disable=all", "--enable=fresh-facade-service") == [
+        ("fresh-facade-service", 8)
+    ]
+
+
 def test_fresh_service_rule_respects_facade_and_property_boundaries(
     package: Path,
 ) -> None:

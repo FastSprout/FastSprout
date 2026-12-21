@@ -84,7 +84,9 @@ A facade SHALL expose selected native action groups, data services, and individu
 #### Scenario: A structural facade property constructs a service
 - **WHEN** a structurally typed facade passed to `Module` constructs an action group directly in a property
 - **THEN** the linter reports the declaration when the facade and group are statically identifiable
+- **AND** it follows unambiguous local aliases of the constructed group
 - **AND** a property returning an existing group remains valid
+- **AND** it does not guess reassigned or cyclic names
 
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
