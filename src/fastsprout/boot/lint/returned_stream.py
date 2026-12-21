@@ -1,6 +1,7 @@
 """Detect direct actions returning streams with yielding dependencies."""
 
 import astroid.nodes as nodes
+from astroid import Uninferable
 from astroid.bases import BoundMethod, UnboundMethod
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
@@ -18,6 +19,7 @@ from .interface_decorators import (
     inherited_bases,
     is_service,
     service_decorated,
+    service_decorator,
 )
 from .stream_types import typed_stream
 
@@ -191,6 +193,40 @@ def service_has_yield(owner: nodes.ClassDef) -> bool:
     return False
 
 
+def declared_method(call: nodes.Call) -> nodes.AsyncFunctionDef | None:
+    if not isinstance(call.func, nodes.Attribute):
+        return None
+    owner = fresh_service(call)
+    if owner is None:
+        return None
+    bases = (owner, *inherited_bases(owner))
+    if any(
+        "__getattribute__" in base.locals and base.qname() != "builtins.object"
+        for base in bases
+    ):
+        return None
+    definitions = next(
+        (
+            base.locals[call.func.attrname]
+            for base in bases
+            if call.func.attrname in base.locals
+        ),
+        None,
+    )
+    if (
+        definitions is not None
+        and len(definitions) == 1
+        and isinstance(method := definitions[0], nodes.AsyncFunctionDef)
+        and method.decorators
+        and all(
+            service_decorator(*decorator_path(decorator))
+            for decorator in method.decorators.nodes
+        )
+    ):
+        return method
+    return None
+
+
 class ReturnedStreamChecker(BaseChecker):
     name = "fastsprout-returned-stream"
 
@@ -208,6 +244,10 @@ class ReturnedStreamChecker(BaseChecker):
     def visit_call(self, node: nodes.Call) -> None:
         target = safe_infer(node.func)
         bound = isinstance(target, BoundMethod)
+        if target is None or target is Uninferable:
+            method = declared_method(node)
+            if method is not None:
+                target, bound = method, True
         while isinstance(target, UnboundMethod):
             target = target._proxied
         if (

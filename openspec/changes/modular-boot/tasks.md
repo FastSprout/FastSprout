@@ -189,6 +189,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Detect yielding resources reached through statically resolvable nested providers, including annotated and keyword-only dependencies; leave unknown decorators and cycles unresolved.
   - [x] Apply yielding-stream and async-field checks to `Middleware` and its subclasses as dependency markers.
   - [x] Report direct stream-returning actions with a yielding dependency declared in the action decorator, including middleware.
+  - [x] Keep this diagnostic for directly constructed services when static inference cannot resolve a configured action decorator; do not guess overridden attribute access or unknown decorators.
   - [x] Recognize statically assigned dependency markers and aliases in direct stream calls, without guessing reassigned or cyclic names.
   - [x] Leave decorated generator providers unresolved when their decorators may change the result, while recognizing static generator methods.
   - [x] Leave generator sources unresolved when an unknown decorator may turn them into another type.

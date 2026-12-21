@@ -5,6 +5,48 @@ from pathlib import Path
 from tests.tools.test_pylint import lint
 
 
+def test_configured_service_action_without_static_inference(
+    package: Path,
+) -> None:
+    source = package / "configured_service.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource(): yield 1\n"
+        "async def items(): yield 1\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    @action(dependencies=[Depends(resource)])\n"
+        "    async def stream(self): return items()\n"
+        "@rest\n"
+        "class ChildService(ItemsService): pass\n"
+        "def replace(function): return None\n"
+        "@rest\n"
+        "class DynamicService:\n"
+        "    def __getattribute__(self, name): return None\n"
+        "    @action(dependencies=[Depends(resource)])\n"
+        "    async def stream(self): return items()\n"
+        "@rest\n"
+        "class WrappedService:\n"
+        "    @replace\n"
+        "    @action(dependencies=[Depends(resource)])\n"
+        "    async def stream(self): return items()\n"
+        "async def consume():\n"
+        "    await ItemsService().stream()\n"
+        "    await ChildService().stream()\n"
+        "    await DynamicService().stream()\n"
+        "    await WrappedService().stream()\n"
+    )
+
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    assert messages == [
+        ("unmanaged-yield-stream", 24),
+        ("unmanaged-yield-stream", 25),
+    ]
+
+
 def test_decorator_dependencies_on_direct_calls(package: Path) -> None:
     # given
     source = package / "stream_decorator.py"
