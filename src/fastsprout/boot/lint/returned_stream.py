@@ -16,7 +16,7 @@ from .interface_decorators import (
     service_decorated,
     service_decorator,
 )
-from .stream_types import typed_stream
+from .stream_types import annotated_item, typed_stream
 from .sync_dependency_calls import (
     dependency_provider,
     is_dependency_marker,
@@ -99,6 +99,29 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
     return bool(returns)
 
 
+def parameter_yields(
+    default: nodes.NodeNG | None, annotation: nodes.NodeNG | None
+) -> bool:
+    if default is not None and not isinstance(default, nodes.Const):
+        return yielding_dependency(default)
+    return annotated_yields(annotation)
+
+
+def annotated_yields(annotation: nodes.NodeNG | None) -> bool:
+    if not (
+        isinstance(annotation, nodes.Subscript)
+        and isinstance(metadata := annotation.slice, nodes.Tuple)
+        and (item := annotated_item(annotation)) is not None
+    ):
+        return False
+    for value in reversed(metadata.elts[1:]):
+        if not isinstance(value, nodes.Const):
+            return isinstance(value, nodes.NodeNG) and yielding_dependency(
+                value
+            )
+    return annotated_yields(item)
+
+
 def resolves_yield(
     action: nodes.AsyncFunctionDef, call: nodes.Call, *, bound: bool
 ) -> bool:
@@ -107,21 +130,31 @@ def resolves_yield(
     ):
         return False
     arguments = [*(action.args.posonlyargs or ()), *(action.args.args or ())]
+    annotations = [
+        *(action.args.posonlyargs_annotations or ()),
+        *(action.args.annotations or ()),
+    ]
     defaults = action.args.defaults or ()
     offset = len(arguments) - len(defaults)
     provided = {keyword.arg for keyword in call.keywords}
     return any(
         index >= len(call.args) + bound
         and argument.name not in provided
-        and yielding_dependency(default)
-        for index, (argument, default) in enumerate(
-            zip(arguments[offset:], defaults, strict=True), start=offset
+        and parameter_yields(default, annotation)
+        for index, (argument, default, annotation) in enumerate(
+            zip(
+                arguments,
+                [*([None] * offset), *defaults],
+                annotations,
+                strict=True,
+            )
         )
     ) or any(
-        argument.name not in provided and yielding_dependency(default)
-        for argument, default in zip(
+        argument.name not in provided and parameter_yields(default, annotation)
+        for argument, default, annotation in zip(
             action.args.kwonlyargs or (),
             action.args.kw_defaults or (),
+            action.args.kwonlyargs_annotations or (),
             strict=True,
         )
     )

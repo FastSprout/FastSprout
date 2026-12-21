@@ -1,4 +1,4 @@
-"""Check yielding dependencies declared on action decorators."""
+"""Check yielding dependencies in action declarations."""
 
 from pathlib import Path
 
@@ -115,4 +115,90 @@ def test_yield_dependency_marker_aliases(package: Path) -> None:
         ("unmanaged-yield-stream", 17),
         ("unmanaged-yield-stream", 18),
         ("unmanaged-yield-stream", 19),
+    ]
+
+
+def test_annotated_yield_dependencies_on_direct_calls(package: Path) -> None:
+    # given
+    source = package / "annotated_stream.py"
+    source.write_text(
+        "from typing import Annotated\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource():\n    yield 1\n"
+        "def ordinary():\n    return 1\n"
+        "async def items():\n    yield 1\n"
+        "@action\n"
+        "async def stream(value: Annotated[int, Depends(resource)], /):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def named(*, value: Annotated[int, Depends(resource)] = 1):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def override(value: Annotated[int, Depends(resource)] = Depends(ordinary)):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def nested(value: Annotated[Annotated[int, Depends(resource)], 'info']):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def alternate(value: Annotated[int, Depends(resource), Depends(ordinary)]):\n"
+        "    return items()\n"
+        "@action\n"
+        "async def last(value: Annotated[int, Depends(ordinary), Depends(resource), 'info']):\n"
+        "    return items()\n"
+        "async def consume(args, kwargs):\n"
+        "    await stream()\n"
+        "    await named()\n"
+        "    await nested()\n"
+        "    await alternate()\n"
+        "    await last()\n"
+        "    await stream(1)\n"
+        "    await named(value=1)\n"
+        "    await override()\n"
+        "    await stream(*args)\n"
+        "    await named(**kwargs)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 29),
+        ("unmanaged-yield-stream", 30),
+        ("unmanaged-yield-stream", 31),
+        ("unmanaged-yield-stream", 33),
+    ]
+
+
+def test_annotated_yield_dependencies_on_service_methods(package: Path) -> None:
+    # given
+    source = package / "annotated_service.py"
+    source.write_text(
+        "from typing import Annotated\n"
+        "from fastsprout.core import Depends\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "def resource(): yield 1\n"
+        "async def items(): yield 1\n"
+        "@rest\n"
+        "class ItemsService:\n"
+        "    @rest.query\n"
+        "    async def stream(self, value: Annotated[int, Depends(resource)]): return items()\n"
+        "    @rest.query\n"
+        "    async def managed(self, value: Annotated[int, Depends(resource)]): yield value\n"
+        "async def consume():\n"
+        "    service = ItemsService()\n"
+        "    await service.stream()\n"
+        "    await service.stream(1)\n"
+        "    await ItemsService.stream(service)\n"
+        "    service.managed()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 14),
+        ("unmanaged-yield-stream", 16),
     ]

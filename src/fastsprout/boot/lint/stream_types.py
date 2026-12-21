@@ -9,7 +9,7 @@ from astroid.builder import extract_node
 from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 
-__all__ = ["typed_stream"]
+__all__ = ["annotated_item", "typed_stream"]
 
 STREAM_TYPES = {
     f"{module}.{name}"
