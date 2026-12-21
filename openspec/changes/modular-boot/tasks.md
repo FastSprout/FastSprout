@@ -57,6 +57,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.6a Report a statically identifiable direct service action call after its `async with Module(...)` context has closed; leave unknown or reassigned facades to runtime checks.
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.
 - [x] Reject access to a public unannotated group through a closed facade, whether or not the group was accessed before shutdown.
+  - [x] Bind existing private weak-referenceable groups in ordinary instance dictionaries or slots on structural facades without evaluating properties or custom field access; preserve foreign owners and roll back failed activation.
 - [ ] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
   Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
   Async stream exhaustion now catches bare `StopAsyncIteration` without rebuilding an unrelated exception group. Both SQLite DataS transformation paths preserve the original mixed cancellation/failure group for cleanup and the caller.

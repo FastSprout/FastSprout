@@ -21,7 +21,7 @@ from fastsprout.core.depends.invocation import (
     is_sync_action,
 )
 from fastsprout.core.depends.providers import (
-    bind_group_provider,
+    bind_unowned_group,
     group_provider,
     has_group_provider,
 )
@@ -175,7 +175,7 @@ def bind_private_group(facade: object, name: str, member: object) -> None:
         # shortcut: slotted groups remain unbound until ownership supports them.
         return
     if (provider := group_provider(facade)) is not None:
-        bind_group_provider(
+        bind_unowned_group(
             member, provider, f"{type(facade).__qualname__}.{name}"
         )
 

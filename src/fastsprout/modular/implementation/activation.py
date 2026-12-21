@@ -9,6 +9,7 @@ from contextlib import (
 from contextvars import ContextVar
 from inspect import isawaitable, iscoroutine
 from types import TracebackType
+from weakref import ref
 
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings
@@ -19,6 +20,7 @@ from fastsprout.core.depends.bindings import dependency_bindings
 from fastsprout.core.depends.providers import (
     ModuleProvider,
     bind_group_provider,
+    bind_unowned_group,
     current_provider,
     provider_scope,
     unbind_group_provider,
@@ -41,6 +43,7 @@ from .ownership import (
     check_action_members,
     declared_fields,
     has_native_receiver,
+    private_groups,
 )
 from .resources import ModuleResources
 
@@ -129,9 +132,25 @@ def bind_facade_receiver(
         bind_group_provider(facade, provider, name)
 
 
+def bind_private_groups(
+    facade: Facadeable, provider: ModuleProvider, rollback: ExitStack
+) -> None:
+    for field, group in private_groups(facade):
+        try:
+            ref(group)
+        except TypeError:
+            continue
+        if bind_unowned_group(
+            group, provider, f"{type(facade).__qualname__}.{field}"
+        ):
+            rollback.callback(unbind_group_provider, group, provider)
+
+
 def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
     name = type(facade).__qualname__
     with ExitStack() as rollback:
+        if not isinstance(facade, Facade):
+            bind_private_groups(facade, provider, rollback)
         for field in declared_fields(facade):
             group = getattr(facade, field, None)
             bound = bind_public_member(group, provider, f"{name}.{field}")

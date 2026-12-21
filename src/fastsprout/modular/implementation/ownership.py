@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static, signature
-from types import MemberDescriptorType, ModuleType
+from types import GetSetDescriptorType, MemberDescriptorType, ModuleType
 from typing import Annotated, get_origin, get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
@@ -52,6 +52,7 @@ __all__ = [
     "is_public_capability",
     "is_typed_property",
     "namespace_conflict",
+    "private_groups",
 ]
 
 
@@ -212,6 +213,25 @@ def class_members(value: object) -> dict[str, object]:
         for base in reversed(type(value).__mro__)
         for name, member in vars(base).items()
     }
+
+
+def slot_value(owner: object, slot: MemberDescriptorType) -> object:
+    try:
+        return slot.__get__(owner, type(owner))
+    except AttributeError:
+        return None
+
+
+def private_groups(owner: object) -> Iterator[tuple[str, object]]:
+    members = class_members(owner)
+    dictionary = members.get("__dict__")
+    if isinstance(dictionary, GetSetDescriptorType):
+        members.update(dictionary.__get__(owner, type(owner)))
+    for name, member in members.items():
+        if name.startswith("_") and isinstance(member, MemberDescriptorType):
+            member = slot_value(owner, member)
+        if name.startswith("_") and is_native_group(member):
+            yield name, member
 
 
 def has_native_receiver(value: object) -> bool:

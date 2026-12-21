@@ -22,6 +22,7 @@ __all__ = [
     "ProviderMap",
     "Resolution",
     "bind_group_provider",
+    "bind_unowned_group",
     "check_group_owner",
     "current_group",
     "current_provider",
@@ -103,6 +104,16 @@ def bind_group_provider(
     with group_lock:
         check_group_owner(group, provider, field)
         group_providers.setdefault(key, (group_ref, ref(provider)))
+
+
+def bind_unowned_group(
+    group: object, provider: Callable[[], "DependencyInjector"], field: str
+) -> bool:
+    with group_lock:
+        if has_group_provider(group):
+            return False
+        bind_group_provider(group, provider, field)
+        return True
 
 
 def unbind_group_provider(
