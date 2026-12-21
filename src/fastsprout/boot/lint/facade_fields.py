@@ -1,15 +1,53 @@
-"""Check whether facade service annotations are available at runtime."""
+"""Check facade service declarations for activation problems."""
+
+from collections.abc import Iterator
 
 import astroid.nodes as nodes
+from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import only_required_for_messages
+from pylint.checkers.utils import (
+    decorated_with_property,
+    only_required_for_messages,
+)
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
+from .namespace import MODULE_CLASS, call_facade
 
 __all__ = ["FacadeFieldsChecker"]
+
+
+def constructs_service(method: nodes.FunctionDef) -> bool:
+    return any(
+        result.scope() is method
+        and isinstance(result.value, nodes.Call)
+        and isinstance(service := safe_infer(result.value.func), nodes.ClassDef)
+        and is_service(service)
+        for result in method.nodes_of_class(nodes.Return)
+    )
+
+
+def fresh_properties(facade: nodes.ClassDef) -> Iterator[nodes.FunctionDef]:
+    seen: set[str] = set()
+    for owner in (facade, *inherited_bases(facade)):
+        for name, definitions in owner.locals.items():
+            if name in seen:
+                continue
+            seen.add(name)
+            method = next(
+                (
+                    item
+                    for item in definitions
+                    if isinstance(item, nodes.FunctionDef)
+                    and decorated_with_property(item)
+                    and constructs_service(item)
+                ),
+                None,
+            )
+            if method is not None:
+                yield method
 
 
 class FacadeFieldsChecker(BaseChecker):
@@ -23,7 +61,28 @@ class FacadeFieldsChecker(BaseChecker):
                 "local-facade-service",
                 "Declare the service at module scope or provide a service instance.",
             ),
+            "E9542": (
+                "Structural facade property %s constructs a new service",
+                "fresh-facade-service",
+                "Store the service in the facade instead of constructing it in a property.",
+            ),
         }
+
+    @only_required_for_messages("fresh-facade-service")
+    def visit_call(self, node: nodes.Call) -> None:
+        constructor = safe_infer(node.func)
+        if not (
+            isinstance(constructor, nodes.ClassDef)
+            and constructor.qname() == MODULE_CLASS
+            and (facade := call_facade(node)) is not None
+            and not is_facade_class(facade, set())
+        ):
+            return
+        for method in fresh_properties(facade):
+            location = method if method.root() is node.root() else node
+            self.add_message(
+                "fresh-facade-service", node=location, args=(method.name,)
+            )
 
     @only_required_for_messages("local-facade-service")
     def visit_annassign(self, node: nodes.AnnAssign) -> None:

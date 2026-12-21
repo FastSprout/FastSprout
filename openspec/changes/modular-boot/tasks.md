@@ -33,6 +33,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
+  - [x] Report directly constructed services in properties of statically identifiable structural facades passed to `Module`; retain stored properties and properties on `Facade` subclasses.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.

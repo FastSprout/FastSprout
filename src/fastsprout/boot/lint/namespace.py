@@ -24,7 +24,12 @@ from .namespace_imports import (
     same_project,
 )
 
-__all__ = ["NamespaceOwnershipChecker", "declared_facades"]
+__all__ = [
+    "MODULE_CLASS",
+    "NamespaceOwnershipChecker",
+    "call_facade",
+    "declared_facades",
+]
 
 MODULE_CLASS = "fastsprout.modular.implementation.module.Module"
 NAMESPACE_METHOD = f"{MODULE_CLASS}.from_namespace"

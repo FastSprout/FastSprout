@@ -6,6 +6,29 @@ from .conftest import ModuleCase
 from .test_quality import lint
 
 
+def test_generated_project_checks_fresh_facade_services(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Module\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Catalog:\n"
+        "    @property\n"
+        "    def pricing(self): return PricingService()\n"
+        "Module(Catalog)\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":7:4: E9542:" in checked.stdout
+
+
 def test_generated_project_rejects_dataclass_action(
     project: Path, module_case: ModuleCase
 ) -> None:

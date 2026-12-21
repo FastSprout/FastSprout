@@ -75,11 +75,16 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** the same rules apply when the property is inherited
 
 #### Scenario: A property creates its group on access
-- **WHEN** a typed read-only property creates an action group each time it is accessed
+- **WHEN** a typed read-only property on a `Facade` subclass creates an action group each time it is accessed
 - **THEN** calls through each returned group use the owning module's settings
 - **AND** saved groups cannot be called after that module closes
 - **AND** accessing the property preserves the returned group's identity
 - **AND** activation does not evaluate unrelated properties
+
+#### Scenario: A structural facade property constructs a service
+- **WHEN** a structurally typed facade passed to `Module` constructs an action group directly in a property
+- **THEN** the linter reports the declaration when the facade and group are statically identifiable
+- **AND** a property returning an existing group remains valid
 
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking

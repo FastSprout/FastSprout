@@ -76,3 +76,108 @@ def test_module_level_and_existing_facade_fields_are_allowed(
 
     # then
     assert not messages
+
+
+def test_structural_facade_cannot_construct_a_service_in_a_property(
+    package: Path,
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Module\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Catalog:\n"
+        "    @property\n"
+        "    def pricing(self) -> PricingService:\n"
+        "        return PricingService()\n"
+        "async def main():\n"
+        "    async with Module(Catalog): pass\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=fresh-facade-service")
+
+    # then
+    assert messages == [("fresh-facade-service", 7)]
+
+
+def test_fresh_service_rule_respects_facade_and_property_boundaries(
+    package: Path,
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from functools import cached_property\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Facade, Module as UseModule\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Stored:\n"
+        "    @property\n"
+        "    def pricing(self): return self._pricing\n"
+        "class Managed(Facade):\n"
+        "    @property\n"
+        "    def pricing(self): return PricingService()\n"
+        "class Base:\n"
+        "    @property\n"
+        "    def pricing(self): return PricingService()\n"
+        "class Overridden(Base):\n"
+        "    @property\n"
+        "    def pricing(self): return self._pricing\n"
+        "class Cached:\n"
+        "    @cached_property\n"
+        "    def pricing(self): return PricingService()\n"
+        "class Nested:\n"
+        "    @property\n"
+        "    def pricing(self):\n"
+        "        def factory(): return PricingService()\n"
+        "        return self._pricing\n"
+        "class Data:\n"
+        "    @property\n"
+        "    def name(self): return str()\n"
+        "UseModule(Stored)\n"
+        "UseModule(Managed)\n"
+        "UseModule(Overridden)\n"
+        "UseModule(Base)\n"
+        "UseModule(Cached)\n"
+        "UseModule(Nested)\n"
+        "UseModule(Data)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=fresh-facade-service")
+
+    # then
+    assert messages == [
+        ("fresh-facade-service", 14),
+        ("fresh-facade-service", 20),
+    ]
+
+
+def test_imported_structural_facade_is_reported_at_module_declaration(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.syspath_prepend(str(package))
+    (package / "foreign_catalog.py").write_text(
+        "from fastsprout.actions import action\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Catalog:\n"
+        "    @property\n"
+        "    def pricing(self): return PricingService()\n"
+    )
+    source = package / "catalog_module.py"
+    source.write_text(
+        "from fastsprout.modular import Module\n"
+        "from foreign_catalog import Catalog\n"
+        "Module(Catalog)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=fresh-facade-service")
+
+    # then
+    assert messages == [("fresh-facade-service", 3)]

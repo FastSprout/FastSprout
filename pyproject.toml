@@ -219,6 +219,7 @@ enable = [
     "foreign-module-action-group",
     "foreign-module-action",
     "local-facade-service",
+    "fresh-facade-service",
     "module-boundary",
     "ambiguous-module-action",
     "protocol-name",
