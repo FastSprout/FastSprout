@@ -2,6 +2,7 @@
 
 import importlib.metadata
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -13,47 +14,91 @@ from .conftest import load_installed_module
 from .test_discovery_regressions import AdapterWithoutFacadeLookup
 
 
-@pytest.mark.parametrize("required", [False, True])
-async def test_entry_point_read_failure(
-    installed_modules: Path, monkeypatch: pytest.MonkeyPatch, required: bool
+@pytest.fixture
+def unreadable_entry_points(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fail_on: int,
+    failure: Literal["io", "encoding", "unrelated"],
 ) -> None:
-    # given
-    class Inline(Facade):
-        pass
-
-    selected = (
-        load_installed_module("example_b").module
-        if required
-        else Module(Inline)
-    )
     original = importlib.metadata.PathDistribution.read_text
+    reads = 0
 
     def read_text(
         distribution: importlib.metadata.PathDistribution, filename: str
     ) -> str | None:
+        nonlocal reads
         if (
             filename == "entry_points.txt"
             and distribution.metadata.get("Name") == "example-a"
         ):
-            raise OSError("entry points unavailable")
+            reads += 1
+            if reads == fail_on:
+                if failure == "io":
+                    raise OSError("entry points unavailable")
+                text = original(distribution, filename) or ""
+                raw = (
+                    text.encode() + b"\n[console_scripts]\nitem = \xff\n"
+                    if failure == "unrelated"
+                    else b"\xff"
+                )
+                raise UnicodeDecodeError("utf-8", raw, 0, 1, "invalid")
         return original(distribution, filename)
 
     monkeypatch.setattr(
         importlib.metadata.PathDistribution, "read_text", read_text
     )
 
+
+@pytest.mark.parametrize(
+    ("fail_on", "selected_name"),
+    [(1, None), (1, "example_b"), (2, None), (2, "example_a")],
+)
+@pytest.mark.parametrize("failure", ["io", "encoding"])
+async def test_entry_point_read_failure(
+    unreadable_entry_points: None,
+    selected_name: Literal["example_a", "example_b"] | None,
+    failure: Literal["io", "encoding"],
+) -> None:
+    # given
+    class Inline(Facade):
+        pass
+
+    selected = (
+        Module(Inline)
+        if selected_name is None
+        else load_installed_module(selected_name).module
+    )
+
     # when
     cause: BaseException | None = None
-    if required:
+    if selected_name is None:
+        await Boot(AdapterWithoutFacadeLookup(selected)).run()
+    else:
         with pytest.raises(
             FastSproutError, match="entry-point metadata in example-a"
         ) as caught:
             await Boot(AdapterWithoutFacadeLookup(selected)).run()
         cause = caught.value.__cause__
-    else:
-        await Boot(AdapterWithoutFacadeLookup(selected)).run()
 
     # then
-    if required:
-        assert isinstance(cause, OSError)
+    if selected_name is not None:
+        assert isinstance(
+            cause, OSError if failure == "io" else UnicodeDecodeError
+        )
         assert load_installed_module("example_a").events == []
+
+
+@pytest.mark.parametrize("fail_on", [1, 2])
+@pytest.mark.parametrize("failure", ["unrelated"])
+async def test_unrelated_encoding_error_keeps_readable_contract(
+    unreadable_entry_points: None,
+) -> None:
+    # given
+    module = load_installed_module("example_a")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(module.module)).run()
+
+    # then
+    assert module.events == ["open", "init", "close"]
