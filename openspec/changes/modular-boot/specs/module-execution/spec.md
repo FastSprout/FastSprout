@@ -420,6 +420,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** an empty or `None` method dependency list does not remove service dependencies
 - **AND** Core dependencies declared in service or method options use the owning module's settings and providers, retain native request dependencies and overrides, and close yielding resources after the response
 - **AND** native route security dependencies and their later overrides resolve nested Core dependencies with the owning module's settings while retaining OAuth scopes and OpenAPI security
+- **AND** route authorization and its action share their module-owned context and release it after the response
 - **AND** options absent from the method are inherited from its nearest enclosing service
 - **AND** `status_code` and `response_class` may be configured on a service or query and overridden on a method
 - **AND** explicit `None` clears an inherited status or response class while an omitted value inherits it
