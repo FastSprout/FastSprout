@@ -78,18 +78,21 @@ def test_module_level_and_existing_facade_fields_are_allowed(
     assert not messages
 
 
+@pytest.mark.parametrize("decorator", ["property", "cached_property"])
 def test_structural_facade_cannot_construct_a_service_in_a_property(
     package: Path,
+    decorator: str,
 ) -> None:
     # given
     source = package / "catalog.py"
     source.write_text(
+        "from functools import cached_property\n"
         "from fastsprout.actions import action\n"
         "from fastsprout.modular import Module\n"
         "@action\n"
         "class PricingService: pass\n"
         "class Catalog:\n"
-        "    @property\n"
+        f"    @{decorator}\n"
         "    def pricing(self) -> PricingService:\n"
         "        return PricingService()\n"
         "async def main():\n"
@@ -100,7 +103,7 @@ def test_structural_facade_cannot_construct_a_service_in_a_property(
     messages = lint(source, "--disable=all", "--enable=fresh-facade-service")
 
     # then
-    assert messages == [("fresh-facade-service", 7)]
+    assert messages == [("fresh-facade-service", 8)]
 
 
 def test_fresh_service_returned_through_local_aliases(package: Path) -> None:

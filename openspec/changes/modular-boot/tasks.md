@@ -38,6 +38,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Detect constructed services in reachable conditional returns and assignment expressions without looping on cyclic aliases.
   - [x] Detect services constructed by a plain synchronous factory in a structural facade property; leave generators, asynchronous and mixed-result factories unresolved.
   - [x] Detect the same case through standard static and class methods called on their class; leave instance receivers and other decorators unresolved.
+  - [x] Report a service constructed by `functools.cached_property` on a structural facade as well as an ordinary property; keep the facade and service identities unchanged.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.
