@@ -326,6 +326,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** generic sequence aliases in explicit `Query` declarations accept repeated query values, including nullable aliases
 - **AND** generic aliases of uploaded files retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files
 - **AND** an unmarked `BaseSchema` request with top-level `UploadFile` fields is decoded and documented as multipart, while explicit request markers retain precedence
+- **AND** an unmarked upload schema with a default of `None` accepts its multipart fields, returns `None` when the body is absent, and documents the optional multipart body
 - **AND** an action accepts a single multipart file directly through FastSprout's dedicated `UploadFile` type, which implements the schema contract
 - **AND** explicit HTTP and WebSocket path parameters may be declared by FastAPI dependencies, including nested and route-level dependencies
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker

@@ -18,12 +18,9 @@ from fastapi import exceptions
 from fastapi._compat import (
     field_annotation_is_scalar,
     field_annotation_is_sequence,
-    is_uploadfile_or_nonable_uploadfile_annotation,
-    is_uploadfile_sequence_annotation,
-    sequence_types,
 )
 from fastapi.dependencies.models import Dependant
-from fastapi.params import Body, Depends, File, Param, Query
+from fastapi.params import Body, Depends, Param, Query
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from fastapi.security import SecurityScopes
 from pydantic import Field
@@ -36,12 +33,12 @@ from starlette.routing import BaseRoute
 
 from fastsprout.core.depends.marker import FastSproutDepends
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.core.schema import BaseSchema
 from fastsprout.core.types.aliases import (
     resolve_alias,
     resolve_type_parameters,
 )
 
+from .input_types import prepare_upload, resolve_input_type
 from .query_models import prepare_query_fields, prepare_query_model
 from .stream import response_resources
 
@@ -123,28 +120,6 @@ def scalar_input(annotation: object) -> bool:
     return infrastructure(annotation) or field_annotation_is_scalar(annotation)
 
 
-def resolve_input_type(
-    annotation: object, seen: frozenset[int] = frozenset()
-) -> object:
-    alias = get_origin(annotation) or annotation
-    if isinstance(alias, TypeAliasType):
-        if id(alias) in seen:
-            return annotation
-        seen = seen | {id(alias)}
-    value, generics, metadata = resolve_alias(annotation)
-    value = resolve_type_parameters(value, generics)
-    origin = get_origin(value)
-    if origin in (Union, UnionType):
-        value = Union[  # noqa: UP007
-            tuple(resolve_input_type(item, seen) for item in get_args(value))
-        ]
-    elif origin in sequence_types:
-        value = origin[
-            tuple(resolve_input_type(item, seen) for item in get_args(value))
-        ]
-    return Annotated[value, *metadata] if metadata else value
-
-
 def prepare_query(parameter: Parameter, marker: object) -> Parameter:
     annotation, _ = parameter_parts(parameter)
     if (
@@ -155,40 +130,6 @@ def prepare_query(parameter: Parameter, marker: object) -> Parameter:
         if field_annotation_is_sequence(cast(type, resolved)):
             return parameter.replace(annotation=resolved)
     return parameter
-
-
-def prepare_upload(parameter: Parameter, marker: object) -> Parameter:
-    location = parameter.default if marker is None else marker
-    if isinstance(location, Depends | FieldInfo) and not isinstance(
-        location, File
-    ):
-        return parameter
-    resolved = resolve_input_type(parameter.annotation)
-    value = (
-        get_args(resolved)[0] if get_origin(resolved) is Annotated else resolved
-    )
-    if upload_type(value):
-        return parameter.replace(annotation=resolved)
-    if not isinstance(location, File) and upload_schema(value):
-        return parameter.replace(annotation=Annotated[resolved, File()])
-    return parameter
-
-
-def upload_type(annotation: object) -> bool:
-    return is_uploadfile_or_nonable_uploadfile_annotation(
-        annotation
-    ) or is_uploadfile_sequence_annotation(annotation)
-
-
-def upload_schema(annotation: object) -> bool:
-    return (
-        isinstance(annotation, type)
-        and issubclass(annotation, BaseSchema)
-        and any(
-            upload_type(resolve_input_type(field.annotation))
-            for field in annotation.model_fields.values()
-        )
-    )
 
 
 def prepare_parameter(parameter: Parameter) -> Parameter:
