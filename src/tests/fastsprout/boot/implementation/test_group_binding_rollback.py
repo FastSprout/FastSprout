@@ -117,3 +117,33 @@ async def test_failed_facade_startup_releases_its_groups() -> None:
     # then
     assert cleaned == [7]
     assert values == (11, 11)
+
+
+async def test_failed_startup_releases_accessed_private_group() -> None:
+    # given
+    group = GroupService()
+    field = "_group"
+
+    class Broken(Facade):
+        def __init__(self) -> None:
+            setattr(self, field, group)
+
+    class Valid(Facade):
+        service: GroupService = group
+
+    async def fail(facade: Broken, provider: ModuleProvider) -> None:
+        assert getattr(facade, field) is group
+        raise FastSproutError("startup failed")
+
+    # when
+    with pytest.raises(FastSproutError, match="startup failed"):
+        async with AsyncExitStack() as resources:
+            await open_facade(
+                Module(Broken), DependencyInjector(), resources, on_ready=fail
+            )
+
+    async with Module(Valid, Settings(value=11)) as valid:
+        value = await valid.service.read()
+
+    # then
+    assert value == 11
