@@ -170,6 +170,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Recognize declared async iterable return types even when the stream source is dynamic, while ignoring synchronous iterator types.
   - [x] Recognize async iterable return types wrapped in `Annotated`, including nested annotations, and enable the direct-call diagnostic in generated projects.
   - [x] Recognize quoted async iterable return types without guessing malformed, unrelated, or locally shadowed annotations.
+  - [x] Recognize local PEP 695 aliases that declare `Annotated` async iterable return types, including forward, nested and quoted aliases and generic item types, without following recursive aliases indefinitely.
   - [x] Apply the same check to bound and unbound service methods, accounting for the receiver and explicit dependency overrides.
   - [x] Recognize an async generator returned from another method of the same service.
   - [x] Recognize yielding dependency functions, bound methods, and callable instances, including inherited `__call__` implementations.

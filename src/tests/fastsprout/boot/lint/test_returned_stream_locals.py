@@ -196,3 +196,105 @@ def test_final_service_reports_nested_stream_with_yield_field(
         ("unmanaged-yield-stream", 13),
         ("unmanaged-yield-stream", 31),
     ]
+
+
+def test_annotated_type_aliases_identify_returned_streams(
+    package: Path,
+) -> None:
+    # given
+    source = package / "stream_aliases.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "type Stream = Annotated[AsyncIterator[int], 'data']\n"
+        "type Nested = Stream\n"
+        "type Generic[T] = Annotated[AsyncIterator[T], 'data']\n"
+        "type Values = Annotated[list[int], 'data']\n"
+        "type Recursive = Recursive\n"
+        "type Forward = Later\n"
+        "type Later = Annotated[AsyncIterator[int], 'data']\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)) -> Stream: return unknown()\n"
+        "@action\n"
+        "async def nested(value=Depends(resource)) -> Nested: return unknown()\n"
+        "@action\n"
+        "async def generic(value=Depends(resource)) -> Generic[int]: return unknown()\n"
+        "@action\n"
+        "async def quoted(value=Depends(resource)) -> 'Stream': return unknown()\n"
+        "@action\n"
+        "async def forward(value=Depends(resource)) -> Forward: return unknown()\n"
+        "@action\n"
+        "async def values(value=Depends(resource)) -> Values: return unknown()\n"
+        "@action\n"
+        "async def recursive(value=Depends(resource)) -> Recursive: return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+        "    await nested()\n"
+        "    await generic()\n"
+        "    await quoted()\n"
+        "    await forward()\n"
+        "    await values()\n"
+        "    await recursive()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 28),
+        ("unmanaged-yield-stream", 29),
+        ("unmanaged-yield-stream", 30),
+        ("unmanaged-yield-stream", 31),
+        ("unmanaged-yield-stream", 32),
+    ]
+
+
+def test_stream_alias_in_function_body_does_not_change_annotation(
+    package: Path,
+) -> None:
+    # given
+    source = package / "shadowed_alias.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "type Result = list[int]\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)) -> Result:\n"
+        "    type Result = Annotated[AsyncIterator[int], 'data']\n"
+        "    return unknown()\n"
+        "async def consume(): await stream()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert not messages
+
+
+def test_generic_action_stream_annotation_is_reported(package: Path) -> None:
+    # given
+    source = package / "generic_action.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        "async def stream[T](value=Depends(resource)) -> AsyncIterator[T]:\n"
+        "    return unknown()\n"
+        "async def consume(): await stream()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [("unmanaged-yield-stream", 8)]

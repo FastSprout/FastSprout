@@ -1,11 +1,7 @@
 """Detect direct actions returning streams with yielding dependencies."""
 
-from typing import Annotated
-
 import astroid.nodes as nodes
 from astroid.bases import BoundMethod, UnboundMethod
-from astroid.builder import extract_node
-from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -20,6 +16,7 @@ from .interface_decorators import (
     service_decorated,
     service_decorator,
 )
+from .stream_types import typed_stream
 from .sync_dependency_calls import (
     dependency_provider,
     is_dependency_marker,
@@ -27,12 +24,6 @@ from .sync_dependency_calls import (
 )
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
-
-STREAM_TYPES = {
-    f"{module}.{name}"
-    for module in ("typing", "_collections_abc")
-    for name in ("AsyncIterable", "AsyncIterator", "AsyncGenerator")
-}
 
 
 def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
@@ -82,48 +73,6 @@ def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
             ):
                 return True
     return False
-
-
-def stream_annotation(action: nodes.AsyncFunctionDef) -> nodes.NodeNG | None:
-    annotation = action.returns
-    if isinstance(annotation, nodes.Const) and isinstance(
-        annotation.value, str
-    ):
-        try:
-            annotation = extract_node(f"({annotation.value})")
-        except AstroidError:
-            return None
-        if not isinstance(annotation, nodes.NodeNG):
-            return None
-        if any(
-            name.name in action.locals
-            for name in annotation.nodes_of_class(nodes.Name)
-        ):
-            return None
-        annotation.parent = action
-    return annotation
-
-
-def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
-    annotation = stream_annotation(action)
-    while (
-        isinstance(annotation, nodes.Subscript)
-        and isinstance(annotation.slice, nodes.Tuple)
-        and len(annotation.slice.elts) > 1
-        and isinstance(
-            base := safe_infer(annotation.value),
-            nodes.ClassDef | nodes.FunctionDef,
-        )
-        and base.qname() == f"{Annotated.__module__}.{Annotated.__qualname__}"
-    ):
-        annotation = annotation.slice.elts[0]
-    if isinstance(annotation, nodes.Subscript):
-        annotation = annotation.value
-    declared = safe_infer(annotation) if annotation is not None else None
-    return (
-        isinstance(declared, nodes.ClassDef)
-        and declared.qname() in STREAM_TYPES
-    )
 
 
 def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
