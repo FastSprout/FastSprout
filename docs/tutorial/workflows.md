@@ -1,6 +1,6 @@
 # 7. Connect actions in a workflow
 
-Reuse `prepare_task` to check and trim the title. Then pass its `TaskDraft`
+Reuse `prepare_task` to check and trim the title. Then pass its `TaskDraftSchema`
 to a second action that returns a draft with an uppercase title.
 Save this program as `docs_src/tutorial/workflows.py`.
 
@@ -24,8 +24,8 @@ WRITE DOCUMENTATION
 
 ## Follow the result through the steps
 
-`Workflow(prepare_task)` starts with an action that takes `NewTask` and returns
-`TaskDraft`. `.then(uppercase_title)` connects that result to the next action's
+`Workflow(prepare_task)` starts with an action that takes `NewTaskSchema` and returns
+`TaskDraftSchema`. `.then(uppercase_title)` connects that result to the next action's
 input. Their types remain available to the type checker.
 
 Calling the workflow returns an async generator. Iteration starts execution,

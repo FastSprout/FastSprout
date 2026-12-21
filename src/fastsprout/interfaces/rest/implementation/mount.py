@@ -36,13 +36,16 @@ from .configuration import (
     route_signature,
     success_status,
 )
-from .execution import crud_endpoint
+from .deferred_core import deferred_endpoint
+from .execution import crud_endpoint, response_endpoint
 from .handler_docs import handler_errors
-from .path_validation import native_registration, validate_path
+from .nested_security import adapt_route_dependency
+from .path_validation import native_registration, prepare_route
+from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
-from .routes import RouteSpec, endpoint, route_for
-from .stream import response_endpoint, stream_endpoint, stream_resources
+from .routes import RouteSpec, route_for
+from .stream import stream_endpoint, stream_resources
 from .versioned import VersionedFastAPI, VersionedRouter
 
 __all__ = ["mount_actions"]
@@ -68,7 +71,7 @@ def last_api_route(app: FastAPI, previous: int) -> APIRoute:
         route := app.routes[-1], APIRoute
     ):
         raise FastSproutError("REST registration did not create an API route")
-    validate_path(route)
+    prepare_route(route)
     return route
 
 
@@ -140,6 +143,17 @@ def validate_openapi_operations(app: FastAPI) -> None:
             documented.add(key)
 
 
+def adapt_route_options(route: RouteSpec, owner: object) -> RouteSpec:
+    options = (route.options or {}).copy()
+    dependencies = options.get("dependencies")
+    if not dependencies:
+        return route
+    options["dependencies"] = [
+        adapt_route_dependency(dependency, owner) for dependency in dependencies
+    ]
+    return route._replace(options=options)
+
+
 def versioned_app(
     major: int, routes: list[RouteEntry], parent: FastAPI
 ) -> FastAPI:
@@ -178,36 +192,53 @@ def versioned_app(
     for action, route in sorted(
         routes, key=lambda entry: entry[1].path_priority
     ):
-        call = endpoint(action.action, route.contract)
-        if route.method is None:
-            key = ("WEBSOCKET", route.pattern)
-            if key in registered:
-                raise FastSproutError(f"Duplicate WebSocket route {route.path}")
-            registered.add(key)
-            previous = len(app.routes)
-            register_websocket(app, route, call)
-            if len(app.routes) <= previous:
-                raise FastSproutError(
-                    "REST registration did not create an API route"
-                )
-            validate_path(app.routes[-1])
-            continue
-        register_route(
-            app,
-            registered,
-            route.method,
-            route.path,
-            route.pattern,
-            stream_endpoint(call, route.contract.stream_item)
-            if route.contract.stream_item is not None
-            else response_endpoint(
-                crud_endpoint(call) if CRUD_ACTION in action.bindings else call
-            ),
-            status_code=route.status_code,
-            response_class=route.response_class,
-            errors=partial(handler_errors, action.action, app),
-            options=route.options or {},
+        call = deferred_endpoint(action.action, route.contract)
+        owner = getattr(
+            action.action,
+            "__self__",
+            getattr(action.action, "binding_owner", None),
         )
+        route = adapt_route_options(route, owner)
+        with scoped_core_overrides(
+            app.router,
+            call,
+            (route.options or {}).get("dependencies") or (),
+            owner,
+        ):
+            if route.method is None:
+                key = ("WEBSOCKET", route.pattern)
+                if key in registered:
+                    raise FastSproutError(
+                        f"Duplicate WebSocket route {route.path}"
+                    )
+                registered.add(key)
+                previous = len(app.routes)
+                register_websocket(app, route, call)
+                if len(app.routes) <= previous:
+                    raise FastSproutError(
+                        "REST registration did not create an API route"
+                    )
+                prepare_route(app.routes[-1])
+                continue
+            register_route(
+                app,
+                registered,
+                route.method,
+                route.path,
+                route.pattern,
+                stream_endpoint(call, route.contract.stream_item, action.action)
+                if route.contract.stream_item is not None
+                else response_endpoint(
+                    crud_endpoint(call)
+                    if CRUD_ACTION in action.bindings
+                    else call,
+                    action.action,
+                ),
+                status_code=route.status_code,
+                response_class=route.response_class,
+                errors=partial(handler_errors, action.action, app),
+                options=route.options or {},
+            )
     validate_openapi_operations(app)
     return app
 

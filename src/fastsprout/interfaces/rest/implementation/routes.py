@@ -10,14 +10,13 @@ from typing import NamedTuple, get_args
 from fastapi import status
 from fastapi._compat import field_annotation_is_scalar
 from fastapi.params import Body, Depends, Param, ParamTypes, Path
-from starlette.convertors import PathConvertor
+from starlette.convertors import FloatConvertor, PathConvertor, StringConvertor
 from starlette.responses import Response
 from starlette.routing import compile_path
 
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import BoundAction, Operation
-from fastsprout.interfaces.common.binding import bindings
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
@@ -26,20 +25,20 @@ from fastsprout.interfaces.common.implementation.contract import (
     action_contract,
     publish_signature,
 )
-from fastsprout.interfaces.common.implementation.validation import (
-    validate_group,
-)
 
 from ..declaration import RouteBinding, RouteOptions
 from ..rules import valid_rest_stack
+from ..selection import selected_action
 from ..status import HttpStatus
 from .configuration import response_defaults, route_options
 from .execution import invoke_action, prepare_route_parameter
+from .group_dependencies import native_group_dependencies
 from .path_validation import (
     infrastructure_parameter,
     parameter_parts,
     query_alias,
 )
+from .providers import ProviderKey, shared_dependency
 
 __all__ = ["RouteSpec", "endpoint", "path_name", "route_for"]
 
@@ -49,7 +48,7 @@ class RouteSpec(NamedTuple):
     path: str
     contract: ActionContract
     pattern: str
-    path_priority: tuple[bool, int]
+    path_priority: tuple[bool, int, int, int]
     status_code: int | None = None
     response_class: type[Response] | None = None
     options: RouteOptions | None = None
@@ -70,7 +69,6 @@ def endpoint(
         for parameter in parameters
         if parameter.kind == Parameter.POSITIONAL_ONLY
     ]
-
     native_positional = [
         parameter.name
         for parameter in signature(native).parameters.values()
@@ -210,29 +208,23 @@ def status_number(name: HttpStatus | None) -> int | None:
     raise FastSproutError(f"Unknown REST HTTP status {name!r}")
 
 
-def validate_action_group(action: BoundAction) -> None:
-    owner = getattr(action.action, "binding_owner", None)
-    if owner is None:
-        owner = getattr(action.action, "__self__", None)
-    if (
-        owner is not None
-        and any(group.identity == id(owner) for group in action.groups)
-        and any(
-            isinstance(item, RouteBinding) for item in bindings(type(owner))
-        )
-    ):
-        validate_group(type(owner), native_binding=RouteBinding, strict=True)
-
-
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
-    if binding is None:
+    if binding is None or not selected_action(action):
         return None
-    validate_action_group(action)
+    cache: dict[ProviderKey, Callable[..., object]] = {}
+    core_cache: dict[ProviderKey, Callable[..., object]] = {}
     contract = action_contract(
         action,
         prepare=partial(
             prepare_route_parameter,
+            cache=cache,
+            core_cache=core_cache,
+            owner=getattr(
+                action.action,
+                "__self__",
+                getattr(action.action, "binding_owner", None),
+            ),
             path_names=findall(
                 r"\{(\w+)(?=[:}])", prefix + (binding.path or "")
             ),
@@ -242,6 +234,14 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
             isinstance(marker, Depends)
             and not isinstance(marker, FastSproutDepends)
         ),
+    )
+    contract = contract._replace(
+        signature=contract.signature.replace(
+            parameters=[
+                shared_dependency(parameter, cache)
+                for parameter in contract.signature.parameters.values()
+            ]
+        )
     )
     path = binding.path
     if path is not None and not path.startswith("/"):
@@ -274,6 +274,12 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
         else None,
     )
     options = route_options(action)
+    native_dependencies = native_group_dependencies(action)
+    if native_dependencies:
+        options["dependencies"] = (
+            *native_dependencies,
+            *(options.get("dependencies") or ()),
+        )
     code, response_class = response_defaults(action, binding)
     return RouteSpec(
         None
@@ -285,6 +291,8 @@ def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
         (
             any(isinstance(item, PathConvertor) for item in params.values()),
             len(params),
+            sum(type(item) is StringConvertor for item in params.values()),
+            sum(type(item) is FloatConvertor for item in params.values()),
         ),
         status_code=status_number(code),
         response_class=response_class,

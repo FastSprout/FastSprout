@@ -79,19 +79,20 @@ async def test_dependency_explicitly_requests_an_extra(
     assert first.events == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=FastSproutError,
-    reason="Installed metadata does not identify a selected root extra",
-)
-async def test_runtime_extra_activates_dependency_configuration(
-    installed_modules: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("base_declared", [False, True])
+async def test_runtime_extra_requires_a_base_dependency(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    base_declared: bool,
 ) -> None:
+    # given
     info = installed_modules / "example_b-1.0.dist-info" / "METADATA"
     info.write_text(
         info.read_text().replace(
             "Requires-Dist: example-a>=1\n",
-            'Provides-Extra: runtime\nRequires-Dist: example-a>=1; extra == "runtime"\n',
+            "Provides-Extra: runtime\n"
+            + ("Requires-Dist: example-a>=1\n" if base_declared else "")
+            + 'Requires-Dist: example-a>=1; extra == "runtime"\n',
         )
     )
     first = load_installed_module("example_a")
@@ -111,6 +112,14 @@ async def test_runtime_extra_activates_dependency_configuration(
         async def __call__(self, host: Hostable) -> None:
             assert host.get(second.Public).result == "AB"
 
-    await Boot(Adapter()).run()
+    # when
+    if base_declared:
+        await Boot(Adapter()).run()
+    else:
+        with pytest.raises(FastSproutError, match="not a declared dependency"):
+            await Boot(Adapter()).run()
 
-    assert first.events == ["configured", "open", "init", "close"]
+    # then
+    assert first.events == (
+        ["configured", "open", "init", "close"] if base_declared else []
+    )

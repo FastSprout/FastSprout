@@ -30,6 +30,7 @@ from .modular_actions import (
     reexport_source,
     stored_dependency,
 )
+from .namespace import declared_facades
 
 __all__ = ["ModuleBoundaryChecker", "module_contract_entries"]
 
@@ -286,7 +287,10 @@ class ModuleBoundaryChecker(BaseChecker):
             return
         if self.facades is None:
             self.facades = facade_names(self.entries)
-        if {owner.qname(), dependency.qname()} <= self.facades and (
+        facades = self.facades | {
+            item.qname() for item in declared_facades(node.root())
+        }
+        if {owner.qname(), dependency.qname()} <= facades and (
             message := facade_reexport(dependency, name, member)
         ):
             self.add_message(

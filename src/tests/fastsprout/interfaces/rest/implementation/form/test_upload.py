@@ -3,12 +3,12 @@ from io import BytesIO
 from typing import Annotated
 
 import pytest
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, Form, UploadFile
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, TypeAdapter
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import File, Rest, rest
 from fastsprout.interfaces.rest import UploadFile as ActionUploadFile
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest

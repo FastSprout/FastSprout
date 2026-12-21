@@ -5,6 +5,8 @@ from pydantic.dataclasses import dataclass as pyd_dataclass
 from fastsprout.core.decorators.typed_fields import typed_fields
 from fastsprout.core.fields import Field
 
+from .dataclass import reject_action_dataclass
+
 __all__ = [
     "typed_pyd_dataclass",
     "typed_pydantic_dataclass",
@@ -27,6 +29,7 @@ def typed_pydantic_dataclass[C](cls: type[C]) -> type[C]:
         User(field_int="not int", field_str="x")  # raises ValidationError
     """
 
+    reject_action_dataclass(cls)
     return cast(type[C], pyd_dataclass(typed_fields(cls)))
 
 

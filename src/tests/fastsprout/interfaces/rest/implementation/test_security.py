@@ -2,18 +2,23 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 import pytest
-from fastapi import Depends, Header, HTTPException, Security
-from fastapi.security import (
-    HTTPAuthorizationCredentials,
-    HTTPBearer,
-    OAuth2PasswordBearer,
-    SecurityScopes,
-)
+from fastapi import Depends, FastAPI, Header, HTTPException, Security
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import (
+    APIKeyCookie,
+    APIKeyHeader,
+    APIKeyQuery,
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+    OAuth2PasswordBearer,
+    Rest,
+    SecurityScopes,
+    rest,
+)
 from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
 
 
 @pytest.mark.asyncio
@@ -185,3 +190,73 @@ async def test_app_dependencies_apply_to_versioned_actions() -> None:
     assert denied.status_code == 401
     assert allowed.json() is True
     assert schema["paths"]["/health"]["get"]["security"] == [{"HTTPBearer": []}]
+
+
+class TestAPIKeySecurity:
+    @pytest.mark.parametrize("location", ["header", "cookie", "query"])
+    @pytest.mark.parametrize("auto_error", [True, False])
+    @pytest.mark.asyncio
+    async def test_native_key_security(
+        self, location: str, auto_error: bool
+    ) -> None:
+        # given
+        schemes = {
+            "header": APIKeyHeader,
+            "cookie": APIKeyCookie,
+            "query": APIKeyQuery,
+        }
+        scheme = schemes[location](name="access-key", auto_error=auto_error)
+
+        async def token(
+            value: Annotated[str | None, Security(scheme)],
+        ) -> str | None:
+            return value
+
+        native = FastAPI()
+        native.get("/token")(token)
+        exposed = rest.query(token)
+
+        class Public(Facade):
+            token: Callable[..., Awaitable[str | None]] = exposed
+
+        api = Rest()
+        api.include(Module(Public))
+        app = api.asgi(Boot(api))
+        headers = {
+            "header": {"access-key": "secret"},
+            "cookie": {"cookie": "access-key=secret"},
+            "query": {},
+        }[location]
+        params = {"access-key": "secret"} if location == "query" else {}
+
+        # when
+        async with TestRest(native) as reference, TestRest(app) as client:
+            expected = [
+                await reference.get("/token"),
+                await reference.get("/token", headers=headers, params=params),
+            ]
+            actual = [
+                await client.get("/api/public/v0/token"),
+                await client.get(
+                    "/api/public/v0/token", headers=headers, params=params
+                ),
+            ]
+            expected_schema = (await reference.get("/openapi.json")).json()
+            actual_schema = (
+                await client.get("/api/public/v0/openapi.json")
+            ).json()
+
+        # then
+        assert [
+            (response.status_code, response.json()) for response in actual
+        ] == [(response.status_code, response.json()) for response in expected]
+        assert actual[1].status_code == 200
+        assert actual[1].json() == "secret"
+        assert (
+            actual_schema["components"]["securitySchemes"]
+            == expected_schema["components"]["securitySchemes"]
+        )
+        assert (
+            actual_schema["paths"]["/token"]["get"]["security"]
+            == expected_schema["paths"]["/token"]["get"]["security"]
+        )

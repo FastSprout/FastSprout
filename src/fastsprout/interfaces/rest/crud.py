@@ -3,52 +3,39 @@
 from collections.abc import Awaitable, Callable, Iterator
 from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
-from typing import NamedTuple
 
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, ValidationError, create_model
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service import DataS
 from fastsprout.actions.service.datas import Page
 from fastsprout.actions.service.datas.join import declared_joins
-from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core import Depends, Schema, UndefinedType
+from fastsprout.core.action import CallableActionable
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
-from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
 from ..common import ActionGroup, Binding, BoundAction, bindings
 from ..common.implementation.contract import group_name, publish_signature
-from .crud_schema import CrudRead, convert_body, projected_model, read_model
+from .bulk import bulk_action
+from .crud_routes import ROUTES, CrudRoute
+from .crud_schema import (
+    CrudBodyError,
+    CrudRead,
+    convert_body,
+    projected_model,
+    read_model,
+)
+from .selection import selected_operations
 from .status import HttpStatus
 
 __all__ = ["CRUD_ACTION", "crud_actions"]
 
 CRUD_ACTION = Binding()
-
-
-class CrudRoute(NamedTuple):
-    operation: DataSOperation
-    method: HTTPMethod
-    item: bool
-    schema: str | None = None
-    status: HttpStatus | None = None
-
-
-ROUTES = (
-    CrudRoute("list", HTTPMethod.GET, False),
-    CrudRoute(
-        "create", HTTPMethod.POST, False, "create_schema", "HTTP_201_CREATED"
-    ),
-    CrudRoute("get", HTTPMethod.GET, True),
-    CrudRoute("update", HTTPMethod.PUT, True, "update_schema"),
-    CrudRoute("patch", HTTPMethod.PATCH, True, "patch_schema"),
-    CrudRoute("delete", HTTPMethod.DELETE, True, status="HTTP_204_NO_CONTENT"),
-)
 
 
 def resource_path(groups: tuple[ActionGroup, ...]) -> str:
@@ -73,16 +60,37 @@ def body_schema[
         return None
     configured = getattr(service, operation.schema)
     if configured is entity:
-        names = field_names(service.entity, "write")
+        names = field_names(service.entity, "write") | (
+            {"id"} if operation.operation == "bulk_upsert" else set()
+        )
     elif issubclass(configured, DTO):
         names = field_names(configured, "write")
     elif issubclass(configured, BaseModel):
-        return configured
+        return configured_body_schema(configured, operation)
     else:
         raise FastSproutError(
             f"REST CRUD {operation.operation} requires a validated body schema"
         )
-    return projected_model(entity, names, operation.operation.capitalize())
+    return projected_model(
+        entity,
+        names,
+        operation.schema.removesuffix("_schema").capitalize(),
+        optional_fields=operation.operation in {"update", "bulk_update"}
+        or (operation.operation == "bulk_patch" and configured is entity),
+    )
+
+
+def configured_body_schema(
+    configured: type[BaseModel], operation: CrudRoute
+) -> type[BaseModel]:
+    if operation.operation not in {"update", "bulk_update"}:
+        return configured
+    return projected_model(
+        configured,
+        frozenset(configured.model_fields),
+        "Update",
+        optional_fields=True,
+    )
 
 
 def route_signature(
@@ -129,6 +137,20 @@ def page_schema[Item](
     return model
 
 
+async def invoke_crud(
+    call: Callable[..., Awaitable[object]],
+    args: list[object],
+    *,
+    partial: bool,
+) -> object:
+    if not partial:
+        return await call(*args)
+    try:
+        return await call(*args, partial=True)
+    except ValidationError as error:
+        raise CrudBodyError(error) from error
+
+
 def route_action[
     Entity: Entitieable,
     Read: Valuable | Entitieable,
@@ -136,14 +158,16 @@ def route_action[
     Update: Schema | Entitieable,
     Patch: Schema | Entitieable,
     CreateMode: UndefinedType | None,
-    Key: IdentificatorType,
 ](
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     operation: CrudRoute,
     body: type[BaseModel] | None,
-    read: CrudRead[Entity, Key],
+    read: CrudRead[Entity],
     key: object,
-) -> FunctionAction[..., object]:
+) -> CallableActionable[..., object]:
+    bulk = bulk_action(service, operation.operation, body, read, key)
+    if bulk is not None:
+        return bulk
     call: Callable[..., Awaitable[object]] = getattr(
         service, operation.operation
     )
@@ -158,9 +182,10 @@ def route_action[
         payload = values.pop("body", None)
         datar = values.pop("datar", None)
         args = list(values.values())
+        partial = operation.operation == "update"
         if isinstance(payload, BaseModel):
-            args.append(convert_body(payload, configured))
-        result = await call(*args)
+            args.append(convert_body(payload, configured, partial=partial))
+        result = await invoke_crud(call, args, partial=partial)
         if result is None or (deletes and result == 0):
             raise FastSproutLookupError("Resource not found")
         return (
@@ -194,10 +219,15 @@ def enabled_routes[
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     route_type: type[Binding],
 ) -> Iterator[CrudRoute]:
+    selected = selected_operations(type(service))
     for entry in ROUTES:
         native = getattr_static(type(service), entry.operation)
-        if entry.operation not in service.operations or any(
-            isinstance(binding, route_type) for binding in bindings(native)
+        if (
+            entry.operation not in service.operations
+            or (selected is not None and entry.operation not in selected)
+            or any(
+                isinstance(binding, route_type) for binding in bindings(native)
+            )
         ):
             continue
         if (
@@ -216,29 +246,26 @@ def crud_actions(
 ) -> Iterator[BoundAction]:
     if not isinstance(owner, DataS):
         raise FastSproutError("@rest.datas requires a DataS service")
+    routes = tuple(enabled_routes(owner, route_type))
+    if not routes:
+        return
     entity = owner.entity
     if not issubclass(entity, BaseModel):
         raise FastSproutError("REST CRUD requires a validated DataS entity")
     readable = field_names(owner.read_schema, "read")
     joins = declared_joins(owner.joins, owner.entity, readable)
-    model = (
+    read = CrudRead(
         read_model(entity, readable, joins)
         if joins
-        else projected_model(entity, readable, "Read")
+        else projected_model(entity, readable, "Read"),
+        joins,
     )
-    read = CrudRead(model, joins)
     path = resource_path(groups)
     key = entity.model_fields["id"].annotation
-    for entry in enabled_routes(owner, route_type):
+    for entry in routes:
         body = body_schema(owner, entity, entry)
-        action = route_action(
-            owner,
-            entry,
-            body,
-            read,
-            key,
-        )
-        url = f"{path}/{{id}}" if entry.item else path
+        action = route_action(owner, entry, body, read, key)
+        url = f"{path}/{{id}}" if entry.item else f"{path}{entry.suffix}"
         yield BoundAction(
             action,
             entry.operation,

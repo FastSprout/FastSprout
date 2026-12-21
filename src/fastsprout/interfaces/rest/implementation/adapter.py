@@ -6,9 +6,12 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import ContextVar
 from functools import partial, wraps
+from inspect import isawaitable
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request, Response
+from starlette._utils import is_async_callable
+from starlette.concurrency import run_in_threadpool
 from starlette.routing import BaseRoute
 
 from fastsprout.core.exceptions import FastSproutError
@@ -40,30 +43,40 @@ class Rest(ModuleSelection):
     """Expose actions and API docs under `/api/{module}/v{major}` by default."""
 
     def __init__(
-        self, *, prefix: str = "/api", serve: Serveable | None = None
+        self,
+        *,
+        prefix: str = "/api",
+        serve: Serveable | None = None,
+        configure: Callable[[FastAPI], None] | None = None,
     ) -> None:
         super().__init__()
         if prefix and not prefix.startswith("/"):
             raise FastSproutError(f"REST prefix must start with /: {prefix!r}")
         self.prefix: str = prefix.rstrip("/")
         self.serve_application = serve
+        self.configure = configure
         self.error_handlers: dict[
             type[Exception], Callable[[Request, Exception], Awaitable[Response]]
         ] = {}
 
-    def exception_handler[E: Exception, R: Response](
+    def exception_handler[E: Exception, R: Response | Awaitable[Response]](
         self, error_type: type[E]
-    ) -> Callable[[Callable[[E], Awaitable[R]]], Callable[[E], Awaitable[R]]]:
-        """Register an async handler that receives the exception."""
+    ) -> Callable[[Callable[[E], R]], Callable[[E], R]]:
+        """Register a handler that receives the exception."""
 
         def register(
-            handler: Callable[[E], Awaitable[R]],
-        ) -> Callable[[E], Awaitable[R]]:
+            handler: Callable[[E], R],
+        ) -> Callable[[E], R]:
             @wraps(handler)
             async def dispatch(request: Request, error: Exception) -> Response:
                 if not isinstance(error, error_type):
                     raise error
-                return await handler(error)
+                result = (
+                    handler(error)
+                    if is_async_callable(handler)
+                    else await run_in_threadpool(handler, error)
+                )
+                return await result if isawaitable(result) else result
 
             self.error_handlers[error_type] = dispatch
             return handler
@@ -71,6 +84,8 @@ class Rest(ModuleSelection):
         return register
 
     def configure_app(self, app: RootFastAPI) -> RootFastAPI:
+        if self.configure is not None:
+            self.configure(app)
         for error, handler in self.error_handlers.items():
             app.add_exception_handler(error, handler)
         return app

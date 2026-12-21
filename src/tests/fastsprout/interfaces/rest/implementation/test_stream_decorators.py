@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import aclosing
 from functools import wraps
 
 import pytest
@@ -12,6 +13,22 @@ from fastsprout.modular import Facade, Module
 
 class NumberSchema(BaseSchema):
     value: int
+
+
+@pytest.mark.asyncio
+async def test_exposed_generator_receives_sent_values() -> None:
+    @rest.query
+    async def values() -> AsyncGenerator[NumberSchema, NumberSchema]:
+        sent = yield NumberSchema(value=1)
+        yield sent
+
+    class Public(Facade):
+        stream = values
+
+    async with Module(Public) as public:
+        async with aclosing(public.stream()) as stream:
+            assert (await anext(stream)).value == 1
+            assert (await stream.asend(NumberSchema(value=2))).value == 2
 
 
 def trace_stream(

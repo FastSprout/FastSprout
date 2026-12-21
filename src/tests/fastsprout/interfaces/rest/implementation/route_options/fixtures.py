@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 from fastsprout.interfaces.rest import rest
-from fastsprout.modular import Facade
+from fastsprout.modular import Facade, Module
 
 
 @rest(tags=["inner"], description="Inner description")
@@ -53,3 +53,7 @@ class ItemsFacade(Facade):
 
     def __init__(self) -> None:
         self.items = ItemsService()
+
+
+nested_module = Module(NestedFacade)
+items_module = Module(ItemsFacade)

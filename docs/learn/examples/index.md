@@ -154,6 +154,9 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **1. Decorators**
     - [1. Action](interfaces/rest/1-decorators/1-action.md)
     - [2. Service](interfaces/rest/1-decorators/2-service.md)
+    - [3. Facade](interfaces/rest/1-decorators/3-facade.md)
+    - [4. Selected Methods](interfaces/rest/1-decorators/4-selected-methods.md)
+    - [5. Http Methods](interfaces/rest/1-decorators/5-http-methods.md)
   - **2. Routing**
     - [1. Nested Routes](interfaces/rest/2-routing/1-nested-routes.md)
     - [2. Path Parameter](interfaces/rest/2-routing/2-path-parameter.md)
@@ -162,6 +165,11 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [2. Query](interfaces/rest/3-requests/2-query.md)
     - [3. Form](interfaces/rest/3-requests/3-form.md)
     - [4. Upload](interfaces/rest/3-requests/4-upload.md)
+    - [5. Optional Upload](interfaces/rest/3-requests/5-optional-upload.md)
+    - [6. Cookies](interfaces/rest/3-requests/6-cookies.md)
+    - [7. Body](interfaces/rest/3-requests/7-body.md)
+    - [8. File](interfaces/rest/3-requests/8-file.md)
+    - [9. Path Marker](interfaces/rest/3-requests/9-path-marker.md)
   - **4. Responses**
     - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
     - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
@@ -169,12 +177,28 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
     - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)
     - [3. Service Dependency](interfaces/rest/5-dependencies/3-service-dependency.md)
+    - [4. Request Settings](interfaces/rest/5-dependencies/4-request-settings.md)
+    - [5. Service Field](interfaces/rest/5-dependencies/5-service-field.md)
+    - [6. Class Dependency](interfaces/rest/5-dependencies/6-class-dependency.md)
+    - [7. Middleware](interfaces/rest/5-dependencies/7-middleware.md)
+    - [8. Service Factory](interfaces/rest/5-dependencies/8-service-factory.md)
+    - [9. Route Settings](interfaces/rest/5-dependencies/9-route-settings.md)
   - **6. CRUD**
     - [1. CRUD](interfaces/rest/6-crud/1-crud.md)
     - [2. CRUD Join](interfaces/rest/6-crud/2-crud-join.md)
     - [3. Custom CRUD](interfaces/rest/6-crud/3-custom-crud.md)
+    - [4. Pagination](interfaces/rest/6-crud/4-pagination.md)
+    - [5. Custom Action](interfaces/rest/6-crud/5-custom-action.md)
+    - [6. Bulk Create](interfaces/rest/6-crud/6-bulk-create.md)
+    - [7. Create Schema](interfaces/rest/6-crud/7-create-schema.md)
+    - [8. Update Schema](interfaces/rest/6-crud/8-update-schema.md)
+    - [9. Read Schema](interfaces/rest/6-crud/9-read-schema.md)
+    - [10. Selected Operations](interfaces/rest/6-crud/10-selected-operations.md)
   - **7. Streaming**
     - [1. Stream](interfaces/rest/7-streaming/1-stream.md)
+    - [2. Server Sent Events](interfaces/rest/7-streaming/2-server-sent-events.md)
+    - [3. Raw Stream](interfaces/rest/7-streaming/3-raw-stream.md)
+    - [4. Yield Dependency](interfaces/rest/7-streaming/4-yield-dependency.md)
   - **8. Websocket**
     - [1. Websocket](interfaces/rest/8-websocket/1-websocket.md)
   - **9. Application**
@@ -185,6 +209,21 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [5. Multiple Modules](interfaces/rest/9-application/5-multiple-modules.md)
   - **10. Security**
     - [1. Bearer](interfaces/rest/10-security/1-bearer.md)
+    - [2. Security Settings](interfaces/rest/10-security/2-security-settings.md)
+    - [3. Module Dependency](interfaces/rest/10-security/3-module-dependency.md)
+    - [4. Callable Dependency](interfaces/rest/10-security/4-callable-dependency.md)
+    - [5. Core Dependency](interfaces/rest/10-security/5-core-dependency.md)
+    - [6. Security Context](interfaces/rest/10-security/6-security-context.md)
+    - [7. Basic](interfaces/rest/10-security/7-basic.md)
+    - [8. API Key Header](interfaces/rest/10-security/8-api-key-header.md)
+    - [9. API Key Query](interfaces/rest/10-security/9-api-key-query.md)
+    - [10. API Key Cookie](interfaces/rest/10-security/10-api-key-cookie.md)
+    - [11. Oauth2 Password](interfaces/rest/10-security/11-oauth2-password.md)
+    - [12. Oauth2 Authorization Code](interfaces/rest/10-security/12-oauth2-authorization-code.md)
+    - [13. Openid Connect](interfaces/rest/10-security/13-openid-connect.md)
+    - [14. Http Digest](interfaces/rest/10-security/14-http-digest.md)
+    - [15. Oauth2](interfaces/rest/10-security/15-oauth2.md)
+    - [16. Oauth2 Password Forms](interfaces/rest/10-security/16-oauth2-password-forms.md)
 
 ## Testing
 

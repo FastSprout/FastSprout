@@ -44,6 +44,8 @@ Interface declarations SHALL support function actions, classes decorated with `@
 #### Scenario: A group annotation uses Python class scope
 - **WHEN** a deferred method annotation resolves a name in its class
 - **THEN** interface declaration preserves Python's resolution and its errors
+- **AND** an async method assigned from another class keeps its original class scope
+- **AND** annotation metadata is not evaluated again when the action is invoked or exposed through REST
 
 #### Scenario: A group uses another receiver name
 - **WHEN** a group method uses a receiver name other than `self`
@@ -53,10 +55,35 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** bound methods and streams use their module's settings even when called from a fresh task context
 - **AND** a static async generator resolves its dependencies
 
+#### Scenario: A local group quotes its receiver type
+- **WHEN** a bound group method annotates its receiver with its locally defined class name
+- **THEN** native and REST invocation resolve that type from the receiver and use the module's settings
+- **AND** other resolvable annotations are retained without evaluating their metadata twice
+
+#### Scenario: An already supplied argument has an unavailable type name
+- **WHEN** a function argument's string annotation contains an unavailable simple type name and the caller supplies its value
+- **THEN** dependency injection keeps the argument and resolves the remaining annotations once
+- **AND** an unavailable unsupplied type or an error in annotation metadata still raises
+- **AND** an explicitly supplied signature controls which annotations are resolved
+- **AND** annotations are resolved in declaration order, so an earlier annotation can make a later type available without repeated metadata evaluation
+- **AND** a module-less `ForwardRef` to a simple type name follows the same rules
+- **AND** an explicitly module-owned `ForwardRef` resolves in its specified module
+
+#### Scenario: An action group refers to a type declared later
+- **WHEN** a group method has string annotations and a later simple type name is unavailable at declaration
+- **THEN** earlier annotations are resolved in order without repeating their metadata
+- **AND** other unavailable nested type names remain declarable
+- **AND** a type introduced by earlier metadata is validated and metadata errors remain visible
+- **AND** the same ordering applies when the only unavailable type is inside a generic or union, while `no_type_check` still avoids annotation evaluation
+- **AND** an error raised by a generic type's own code is not treated as an unresolved type
+- **AND** an explicitly supplied method signature follows the same ordering and controls which annotations are resolved
+- **AND** conditional type expressions follow the same ordering, preserving errors from condition names distinct from unavailable type names
+
 #### Scenario: An individual action method uses another receiver name
 - **WHEN** an async method decorated with `@action` uses a receiver name other than `self`
 - **THEN** Python binds the instance at runtime whether or not its class is an action group
 - **AND** separately declared action fields and static methods remain unbound
+- **AND** mypy and Pyright accept a bound method with a schema input and reject an incompatible input, including when REST declares it
 
 #### Scenario: An async class method belongs to a module
 - **WHEN** an interface declares a group with an async class method
@@ -80,13 +107,56 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **AND** an existing interface-declared generator retains its declaration
 
 ### Requirement: Ready adapters register declared capabilities automatically
-Modular SHALL discover interface-declared native actions in included modules independently of their facades. Boot SHALL pass bound actions and their declarations to interface adapters. Adapters SHALL register matching declarations using the shared action contract, without requiring forwarding implementations or facade registrations.
+Modular SHALL discover interface-declared native actions in included modules independently of their facades. Boot SHALL pass bound actions and their declarations to interface adapters. Adapters SHALL register matching declarations using the shared action contract, without requiring forwarding implementations or facade registrations. The linter SHALL diagnose statically identifiable ambiguous action ownership before startup.
 
 #### Scenario: A REST adapter registers an included module
 - **WHEN** REST includes catalog and Boot activates the configured adapter's modules
 - **THEN** catalog's REST-declared actions are registered as endpoints invoking those native actions, whether or not they appear in its facade
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
+
+#### Scenario: An included module depends on another module
+- **WHEN** an included module's REST action uses an installed dependency's facade
+- **THEN** Boot activates the dependency and the action uses it
+- **AND** the dependency's routes are not published unless it is included
+- **AND** the action does not need to be exported from the included module's facade
+
+#### Scenario: An action has no unambiguous module owner
+- **WHEN** more than one module is declared in the same Python module
+- **AND** an interface-declared action is not owned by any of their facades
+- **THEN** the linter reports the ambiguous action
+- **AND** startup does not raise an ownership error
+- **AND** the action is not registered for an arbitrary module
+
+#### Scenario: An installed module's action is defined in another file
+- **WHEN** an interface-declared action is already loaded from a Python file owned by the module's installed distribution
+- **THEN** the adapter registers it with the module's settings, independently of its public facade
+- **AND** discovery does not import unrelated files from the distribution
+- **AND** actions without a unique owner are not registered for an arbitrary module
+- **AND** statically identifiable ownership conflicts are reported by the linter
+- **AND** editable installations use their local project metadata when source files are absent from the distribution record
+
+#### Scenario: An installed module has no facade
+- **WHEN** REST starts a namespace selected without a facade
+- **THEN** the route prefix uses the version of the distribution owning its source, including editable installations
+- **AND** unrelated distributions do not determine the version
+- **AND** multiple distributions owning the same source produce a FastSprout error
+- **AND** a Python namespace package without `__init__.py` uses its project or distribution version
+- **AND** multiple project or distribution owners of that namespace produce a FastSprout error
+
+#### Scenario: A facade-free package has loaded action files
+- **WHEN** a selected package has interface actions in already loaded submodules within its package directories
+- **THEN** those actions use the selected module's settings, name and version
+- **AND** discovery does not import unreferenced files or include files outside the package directories
+- **AND** actions with competing module declarations are not assigned an arbitrary owner
+- **AND** overlapping selected namespaces raise a FastSprout error instead of exposing an action twice
+- **AND** an imported module object retained by its external facade's namespace or an external parent package does not create an ambiguity
+- **AND** a shared parent package re-exporting a locally declared module does not hide the ambiguity
+
+#### Scenario: Facades and actions are declared in separate files
+- **WHEN** installed package files each declare a module facade and its own interface actions
+- **THEN** each action belongs to the facade declared in its file
+- **AND** including one module does not publish the other module's actions
 
 #### Scenario: An existing action opts into REST
 - **WHEN** a public facade field holds a callable implementing a Core action contract with an explicit REST declaration
@@ -108,39 +178,79 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** multiple direct actions append their names
 - **AND** a flat action's first required scalar input becomes the path key with its declared name, and its other scalar inputs remain in the query
 - **AND** action query names use kebab-case by default, with explicit FastAPI `Query` aliases taking precedence
+- **AND** fields of a schema passed through `Query()` use kebab-case by default without requiring explicit field aliases, while explicitly configured aliases remain valid
+- **AND** the schema's existing input aliases also remain accepted, OpenAPI shows the kebab-case names, and before validators receive the schema's existing input names
+- **AND** these names and validation errors remain consistent when FastAPI rebuilds overridden dependencies
 - **AND** an explicit route template keeps its declared spelling
 - **AND** generic aliases of models and collections use the request body, including nullable aliases, while scalar aliases follow scalar routing
 - **AND** nested services add name segments without inserting path keys
 - **AND** REST maps the common operation semantics to HTTP methods without inferring safe reads from arbitrary action names
 
+#### Scenario: An action receives native HTTP headers
+- **WHEN** a REST action declares FastAPI headers with default conversion, disabled underscore conversion, or explicit aliases
+- **THEN** requests, validation errors, and OpenAPI use the same header names as native FastAPI
+
 #### Scenario: REST generates routes for a DataS service
-- **WHEN** a selected service declares `@rest.datas(BookEntity, ...)`
+- **WHEN** a selected `DataS[BookEntity]` service declares `@rest`
 - **THEN** REST exposes its enabled list, create, get, update, and delete operations under the service path
 - **AND** REST uses the entity's identifier type and the service's configured read and write schemas
 - **AND** default request and response schemas filter fields according to entity visibility
-- **AND** the declaration uses a named FastSprout entity to construct a DataS service
-- **AND** the `rest-datas-declaration` rule requires the entity as the first positional argument and DataS settings as decorator keywords
+- **AND** the service declares DataS settings through `config = DataS.options(...)`, independently of its interfaces
 - **AND** a configured patch schema exposes a PATCH route calling the enabled DataS patch operation
 - **AND** the declaration accepts read, create, update and patch schemas, pagination, dependencies, operations, chunk size and joins
+- **AND** existing `DataSable` type annotations remain compatible
+- **AND** configuring or constructing a DataS service rejects a chunk size that is not a positive integer
+- **AND** configuring or constructing a DataS service rejects unknown operation names
+- **AND** configuring or constructing a DataS service rejects invalid dependency markers
+- **AND** configuring or constructing a DataS service rejects joins missing Joinable members while accepting structural implementations
+- **AND** configuring or constructing a DataS service rejects pagination models that are not Page subclasses
 - **AND** a REST binding on an overridden operation replaces its generated route
 - **AND** explicit actions can coexist with the generated routes
 - **AND** custom service routes use `@rest` decorators, and Pylint rejects native `APIRouter` declarations and route registration in services while allowing a custom router at the application level
 - **AND** `joins = (Join(BookEntity.author_id, AuthorEntity, name="author"),)` adds a nested author to generated GET, POST, PUT, and configured PATCH responses and replaces `author_id` with `author.id` in those responses
+- **AND** invalid join names, source fields, and target models raise a FastSprout error while REST prepares the routes
 - **AND** generated write requests use the configured DataS write schemas, and DELETE returns no content
 - **AND** REST loads the target's readable fields with one batched lookup per join declaration and returns null for missing related rows
 
+#### Scenario: A DataS service configures a read DTO
+- **WHEN** a service declares `DataS[BookEntity, BookRead]` and `DataS.options(read_schema=BookRead)`
+- **THEN** direct operations returning records use `BookRead` and REST uses its readable fields
+- **AND** a constructor override is accepted when its type matches the explicitly declared read type
+- **AND** a service that allows multiple read types declares a result type covering each of them
+
+#### Scenario: PUT replaces only supplied fields
+- **WHEN** a client sends one or more writable fields to the generated item PUT route
+- **THEN** CRUD replaces those fields and preserves omitted fields without requiring a separate update schema
+- **AND** request validation and OpenAPI preserve each field's type, constraints, aliases and nullability
+
+#### Scenario: REST publishes bulk CRUD operations
+- **WHEN** a selected DataS service enables bulk operations
+- **THEN** REST exposes bulk create, update, patch, and delete on its `/bulk` path using the corresponding HTTP methods
+- **AND** `POST /bulk/upsert` creates or updates records, while `PUT /bulk` updates existing records
+- **AND** route validation reports conflicts with the reserved bulk path
+- **AND** Pylint reports statically identifiable conflicts before execution and respects disabled operations and explicit overrides
+- **AND** generated routes retain the service's validation, dependencies, and configured schemas
+
 #### Scenario: An interface exposes a DataS service
 - **WHEN** FastSprout provides an interface for exposing a DataS service, including REST, Web, CLI, TUI, Events, MCP, and gRPC
-- **THEN** the interface SHALL use `.datas` as its public declaration for that service
+- **THEN** its usual interface declaration SHALL expose the service's existing actions
 - **AND** a service exposed through multiple interfaces SHALL declare its entity and DataS settings once
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
+#### Scenario: REST selects DataS operations independently
+- **WHEN** a DataS service declares `@rest(operations={"get", "list"})`
+- **THEN** REST exposes only those enabled DataS operations, including overrides
+- **AND** other custom actions remain available through their REST declarations
+- **AND** the service's native operations and settings remain unchanged
+- **AND** invalid operation names or collections are reported by type checking, Pylint, and runtime validation
+- **AND** Pylint reports a statically identifiable function or non-DataS class used as the selection target
+
 #### Scenario: Static checks validate a DataS declaration
-- **WHEN** a project checks its interface `.datas` declarations
-- **THEN** Pyright and mypy SHALL accept valid declarations and report invalid entity types, schema types, operation names, and decorator arguments using the public type signatures
+- **WHEN** a project checks a DataS service and its options
+- **THEN** Pyright and mypy SHALL accept valid declarations and report invalid entity types, schema types, operation names, and option arguments using the public type signatures
 - **AND** these type checks SHALL work without custom type-checker plugins or forks
-- **AND** Pylint SHALL report missing entity declarations, DataS settings placed in the service body, explicit DataS inheritance on a decorated service, and conflicting service settings declared more than once
+- **AND** Pylint SHALL report misspelled option arguments and conflicting service settings
 
 #### Scenario: REST publishes routes and OpenAPI by module and major
 - **WHEN** Boot includes REST actions from modules with package versions `1.7.3` and `2.0.0rc1`
@@ -151,6 +261,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** modules of the same major can expose the same method and path under their own mounts
 - **AND** two documented routes in the same module and major cannot share an HTTP method and OpenAPI path template, even if parameters have different names or converters
 - **AND** a generated `:path` catch-all is registered after ordinary routes
+- **AND** an integer converter is registered before an overlapping float converter on an otherwise matching path
 - **AND** Modular uses installed distribution metadata or the nearest source project's static version for inline modules
 - **AND** Boot does not start REST for an exposed action without a valid module version
 
@@ -174,6 +285,11 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a dependency or field default combined with an incompatible `Annotated` FastAPI marker fails with a FastSprout error before serving
 - **AND** OpenAPI includes any declared security scheme
 - **AND** OAuth2 scopes reach `SecurityScopes` and appear in the operation's OpenAPI security requirements
+- **AND** API keys in headers, cookies, or query parameters retain FastAPI's missing-key behavior, optional authentication, and OpenAPI security schemes
+- **AND** HTTP Basic credentials retain FastAPI's validation, optional authentication, authentication challenge, and OpenAPI security scheme
+- **AND** a FastSprout dependency containing native security receives its request-scoped values without losing module-owned dependencies or security documentation
+- **AND** Core dependencies nested inside a native security provider use the active module's settings and dependency providers
+- **AND** a Core provider accepting `Request` retains its module-owned dependencies
 - **AND** FastSprout dependencies remain resolved by the action runtime
 - **AND** `use_cache=False` invokes the dependency again while cached values remain isolated per request
 - **AND** replacing the application's dependency override mapping affects subsequent HTTP and WebSocket requests
@@ -210,17 +326,24 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** generic sequence aliases in explicit `Query` declarations accept repeated query values, including nullable aliases
 - **AND** generic aliases of uploaded files retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files
 - **AND** an unmarked `BaseSchema` request with top-level `UploadFile` fields is decoded and documented as multipart, while explicit request markers retain precedence
+- **AND** an unmarked upload schema with a default of `None` accepts its multipart fields, returns `None` when the body is absent, and documents the optional multipart body
+- **AND** inferred multipart schemas retain `Annotated` field metadata and validators for required and optional uploads
 - **AND** an action accepts a single multipart file directly through FastSprout's dedicated `UploadFile` type, which implements the schema contract
 - **AND** explicit HTTP and WebSocket path parameters may be declared by FastAPI dependencies, including nested and route-level dependencies
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas
 - **AND** action dependencies remain available until FastAPI finishes the response and its background tasks
+- **AND** a service's yielding field remains available through `self` during a streamed response or background task, closes once after the response, and receives failures
+- **AND** background tasks scheduled by a streaming action can read its service fields, with separate values for concurrent requests
+- **AND** service field access through `self` does not return values from a closed resource scope, while tasks using an active response or nested stream can still read them
+- **AND** concurrent requests keep their own field values, and eager nested actions still close their own dependencies before returning
 - **AND** independent action calls within the request retain separate dependency caches
 - **AND** concurrently processed requests retain separate FastAPI dependency caches
 - **AND** a returned file response supports native byte ranges and keeps action dependencies open until the file is sent
 - **AND** an incompatible response type and no-body status fail at startup with a FastSprout error identifying the route and status
 - **AND** a response annotation that FastAPI cannot use fails at startup with a FastSprout error identifying the route and preserving the original cause
 - **AND** multipart requests support multiple files and form values, and uploaded files close after the response
+- **AND** OAuth2 form providers nested in Core dependencies receive validated request fields while module settings remain available
 - **AND** configured application and router body limits and multipart form limits apply to versioned routes when supported by FastAPI
 
 #### Scenario: An HTTP action fails
@@ -245,7 +368,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a configured OpenAPI URL applies to each versioned schema and its documentation pages
 - **AND** versioned applications work with supported FastAPI versions that do not provide the legacy `extra` attribute
 - **AND** exception handlers configured or replaced before serving apply to versioned actions
-- **AND** an async handler registered with `Rest.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
+- **AND** a synchronous or asynchronous handler registered with `Rest.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
+- **AND** synchronous handlers run in a worker thread without blocking the event loop
 - **AND** removing a default exception handler before serving retains FastAPI and Starlette's fallback behavior
 - **AND** OpenAPI detects statically declared response statuses from the active server error handler, respecting FastAPI's handler registration order, specific handlers, and debug mode
 - **AND** version-specific exception handlers can be overridden or removed without changing the parent application
@@ -292,7 +416,17 @@ Modular SHALL discover interface-declared native actions in included modules ind
 
 #### Scenario: A service configures its FastAPI routes
 - **WHEN** a service uses `@rest(tags=["prices"])` and a method uses `@rest.query(summary="Calculate price", tags=["quotes"])`
-- **THEN** the method's supplied options replace the corresponding service options
+- **THEN** the method's supplied options replace the corresponding service options, except for dependencies
+- **AND** service and method dependencies both run when both are supplied
+- **AND** an empty or `None` method dependency list does not remove service dependencies
+- **AND** nested HTTP and WebSocket actions retain all enclosing service dependencies, in outer-to-inner order, even when their own dependency list is empty or `None`
+- **AND** Core dependencies declared in service or method options use the owning module's settings and providers, retain native request dependencies and overrides, and close yielding resources after the response
+- **AND** native route security dependencies and their later overrides resolve nested Core dependencies with the owning module's settings while retaining OAuth scopes and OpenAPI security
+- **AND** supported FastAPI security schemes, credentials, OAuth forms, and scopes are importable from the REST interface as the original FastAPI objects
+- **AND** native request parameter markers can be imported from the REST interface without importing FastAPI directly
+- **AND** route authorization and its action share their module-owned context and release it after the response
+- **AND** actions used as route dependencies resolve module settings without exposing them as request parameters, and service methods remain bound to their service instance
+- **AND** a method dependency can be overridden through its service class in Python, HTTP and WebSocket; inherited and static actions retain class-visible overrides
 - **AND** options absent from the method are inherited from its nearest enclosing service
 - **AND** `status_code` and `response_class` may be configured on a service or query and overridden on a method
 - **AND** explicit `None` clears an inherited status or response class while an omitted value inherits it
@@ -328,6 +462,9 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **WHEN** a REST action returns an iterator with a declared item type
 - **THEN** FastAPI streams JSON Lines and documents the item type in OpenAPI
 - **AND** the action's dependencies remain available while the iterator is open
+- **AND** a yielding service field remains available while a coroutine-returned iterator is consumed, closes without an exception on success, and receives streaming or background failures
+- **AND** a direct coroutine action returns an existing iterator unchanged when it has no yielding dependency
+- **AND** a direct coroutine action that resolves a yielding dependency and returns an async iterable raises a FastSprout error and closes the dependency
 - **AND** disconnecting closes both the iterator and its invocation resources
 - **AND** a synchronous iterator with `close()` is closed after completion, disconnect, or cancellation
 
@@ -382,6 +519,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 #### Scenario: An action chooses a native streaming response
 - **WHEN** a REST binding selects FastAPI's `EventSourceResponse` or `StreamingResponse`
 - **THEN** FastAPI streams the action's iterator using the selected response format
+- **AND** application code can import `EventSourceResponse`, `ServerSentEventSchema`, and `StreamingResponseSchema` from `fastsprout.interfaces.rest`
 - **AND** SSE is documented in OpenAPI
 - **AND** SSE events retain their data, type, ID, and retry interval
 - **AND** when an action returns a `StreamingResponse`, its dependencies stay open until sending completes or disconnects, and an async body with `aclose()` closes first
@@ -551,10 +689,16 @@ Public native action calls SHALL select their module's invocation scope before r
 - **THEN** it uses the owning module's settings without additional declarations
 - **AND** the same ownership and closed-module rules apply
 
+#### Scenario: An action or service is declared as a dataclass
+- **WHEN** a statically identifiable dataclass is also an action, action group, or service
+- **THEN** the linter reports the invalid declaration regardless of decorator order or dataclass options, including inherited dataclasses
+- **AND** FastSprout's action, interface and dataclass decorators reject the combination when it is visible to them
+- **AND** dataclasses used for schemas and other data remain valid
+
 #### Scenario: An action group has a subclass hook
 - **WHEN** an action group inherits a class that requires arguments in its subclass hook
-- **THEN** decorating the group preserves the original class
-- **AND** does not invoke that hook again
+- **THEN** automatically adapting the group does not invoke that hook again
+- **AND** later user-defined subclasses still invoke the hook normally
 
 #### Scenario: An action group survives its finalizer
 - **WHEN** a slotted group remains reachable after its own finalizer runs
@@ -697,6 +841,10 @@ Public native action calls SHALL select their module's invocation scope before r
 - **WHEN** a linter reports a statically identifiable call after module shutdown
 - **THEN** it identifies the invalid call's source location
 - **AND** runtime checks remain authoritative without the linter
+- **AND** a direct service action call after `async with Module(...)` is reported when the facade and service types are known
+- **AND** the same check recognizes saved groups and bound actions when their assignments are unambiguous
+- **AND** unknown or reassigned facade values are not guessed
+- **AND** a test explicitly asserting the failure with `pytest.raises` remains valid
 
 ### Requirement: Nested calls preserve context without sharing independent requests
 Nested local calls SHALL retain the appropriate typed invocation context. Independent concurrent requests and hosts SHALL isolate context values and provider caches, with cleanup after success, failure, and cancellation.
@@ -719,13 +867,76 @@ Nested local calls SHALL retain the appropriate typed invocation context. Indepe
 ### Requirement: Middleware has a defined invocation boundary
 Module middleware SHALL run in a deterministic order around invocation results, errors, and cancellation, and SHALL always clean up entered resources. Adapter integration SHALL neither bypass nor duplicate the same middleware boundary.
 
+#### Scenario: Observe the native action result
+- **WHEN** a service field or action dependency declares `Middleware(provider, on_result=observe)`
+- **THEN** the existing dependency injector manages the provider, including overrides and cleanup
+- **AND** synchronous observers receive the native result in reverse declaration order before cleanup
+- **AND** generator actions signal normal exhaustion with `None` without buffering the stream
+- **AND** failures and cancellation unwind yielding providers without running success observers
+
+#### Scenario: A service declares middleware as a dependency field
+- **WHEN** a service declares `audit = Depends(audit)`
+- **THEN** each service action resolves that dependency for direct Python calls and interface calls
+- **AND** the same resolved value is available as `self.audit` during the action
+- **AND** a yielding dependency is entered and closed once around the action and its lazy results
+- **AND** an adapter SHALL NOT execute the same dependency a second time
+
+#### Scenario: Configure a dependency without publishing its routes
+- **WHEN** an adapter selects B and `Boot(adapter, modules=(a,))` supplies its installed dependency A
+- **THEN** only that host uses the supplied declaration of A and only B exposes routes
+- **AND** an unused internal declaration fails before activation
+
+#### Scenario: A service field uses a factory
+- **WHEN** a factory explicitly declares an action group as its return type
+- **THEN** discovery follows that group and registers its actions
+- **AND** other function providers remain dormant until an action runs, including async request dependencies
+
+#### Scenario: An explicit class dependency needs a request
+- **WHEN** a service declares an ordinary class provider with `Depends(Provider)`
+- **THEN** module discovery does not construct that provider
+- **AND** an interface request resolves it with the current request
+- **AND** class factories that construct nested action groups remain discoverable
+- **AND** a configured provider override that produces a nested action group remains discoverable
+
 #### Scenario: A nested invocation fails
 - **WHEN** B calls A and A raises a public error or the request is cancelled
 - **THEN** entered middleware unwinds in the defined order for both module boundaries
 - **AND** each boundary runs its cleanup exactly once
 
+#### Scenario: An eager nested action completes
+- **WHEN** a service action calls another action with a yielding field dependency
+- **THEN** the nested dependency closes before the outer action continues
+- **AND** a dependency shared by a field and a parameter resolves only once
+- **AND** a nested coroutine action cannot return an async iterable after resolving a yielding dependency
+
+#### Scenario: An async action calls a synchronous action with an async field dependency
+- **WHEN** an async function calls a synchronous action on a statically identifiable service with an async `Depends` field
+- **THEN** Pylint reports the call before execution
+- **AND** services supplied through statically identifiable `Depends` fields are recognized, including inherited fields
+- **AND** a simple string forward reference is resolved statically without evaluating it
+- **AND** an unresolved dynamic provider is not inferred from the field annotation
+- **AND** async functions, bound async methods, and async callable instances are recognized when their definitions can be inferred
+- **AND** synchronous providers and class constructors are not treated as async callable instances
+- **AND** an independently invoked synchronous endpoint remains allowed
+
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.
+
+#### Scenario: An action returns a service stream
+- **WHEN** an action returns a service's async generator without resolving a yielding dependency
+- **THEN** the caller receives the same generator object
+- **AND** service field dependencies can use the outer action's arguments after it returns within the same module
+- **AND** concurrent invocations retain their own arguments
+- **AND** arguments are not inherited across module boundaries
+- **AND** the decorated callable is a function returning an async generator, rather than an async generator function
+- **AND** a separately declared stream remains available when a service also exposes a partially bound version
+
+#### Scenario: An action stops a nested DataS stream
+- **WHEN** an action consuming a DataS stream fails, is closed early, or its REST client disconnects
+- **THEN** the nested stream and its dependencies close before the action's dependencies
+- **AND** a failure reaches both dependency scopes without being replaced
+- **AND** task-bound resources close in the task that acquired them
+- **AND** completed nested streams without deferred work do not accumulate in a long-lived parent
 
 #### Scenario: An unread router query outlives its context
 - **WHEN** a caller prepares a lazy query but does not consume it before leaving its DataR context

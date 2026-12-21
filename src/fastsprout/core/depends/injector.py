@@ -7,10 +7,12 @@ from uuid import UUID
 import fastsprout.core.depends.bindings as bindings
 
 from .errors import DependencyTypeError
+from .fields import NativeFieldValue, field_values
 from .marker import (
     Dependency,
     Depends,
     DependsClass,
+    class_method_dependencies,
     dependency_marker,
     method_dependency,
 )
@@ -43,7 +45,7 @@ class DependencyInjector:
     def provider(
         self, marker: DependsClass, annotation: object
     ) -> Callable[..., object]:
-        dependency = marker.dependency
+        dependency: object = marker.dependency
         if dependency is None:
             dependency = annotation
         if not callable(dependency):
@@ -52,11 +54,18 @@ class DependencyInjector:
             )
         if has_provider_owner(dependency):
             return dependency
-        provider = registered_provider(
-            dependency, provider_injectors(self, ambient=self is inject_depends)
-        )
         scope = bindings.binding_scope.get()
         receiver = None if scope is None else scope.receiver
+        aliases = (
+            class_method_dependencies(dependency, receiver)
+            if receiver is not None
+            else ()
+        )
+        provider = registered_provider(
+            dependency,
+            provider_injectors(self, ambient=self is inject_depends),
+            aliases,
+        )
         return method_dependency(provider, receiver)
 
     def dependency_key[**P, R](
@@ -149,6 +158,21 @@ class DependencyInjector:
         active: set[Resolution],
         supplied: inspect.BoundArguments | None = None,
     ) -> object:
+        current = bindings.current_bindings()
+        receiver = None if current is None else current.receiver
+        values = field_values.get()
+        if values and receiver is not None and isinstance(marker, DependsClass):
+            provider = marker.dependency or annotation
+            for (owner_id, _), value in values.items():
+                if (
+                    owner_id == id(receiver)
+                    and isinstance(value, NativeFieldValue)
+                    and value.depth > 1
+                    and value.provider is provider
+                ):
+                    return await value.get(
+                        use_cache=marker.use_cache, update=marker.use_cache
+                    )
         return await aresolve_provider(
             self, inject_depends, marker, annotation, cache, active, supplied
         )

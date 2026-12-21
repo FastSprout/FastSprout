@@ -1,4 +1,13 @@
-from .invocationable import DependencyBindable, DependencyOwnable
+from .invocationable import (
+    DependencyBindable,
+    DependencyFieldsOwnable,
+    DependencyOwnable,
+)
 from .receiverable import ReceiverDependencyable
 
-__all__ = ["DependencyBindable", "DependencyOwnable", "ReceiverDependencyable"]
+__all__ = [
+    "DependencyBindable",
+    "DependencyFieldsOwnable",
+    "DependencyOwnable",
+    "ReceiverDependencyable",
+]

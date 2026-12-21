@@ -6,14 +6,16 @@ from functools import partial
 from typing import cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
-from pydantic_core import ErrorDetails
+from pydantic_core import ErrorDetails, PydanticUndefined
 
-from fastsprout.actions import Join
 from fastsprout.actions.service.datas import Page
+from fastsprout.actions.service.datas.protocols.joinable import Joinable
+from fastsprout.core import Schema
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names
-from fastsprout.core.exceptions import FastSproutError
+from fastsprout.core.exceptions import FastSproutError, FastSproutTypeError
 from fastsprout.core.types.identificable import IdentificatorType
+from fastsprout.core.types.protocols.identificable import Identificatable
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
@@ -23,6 +25,7 @@ __all__ = [
     "convert_body",
     "projected_model",
     "read_model",
+    "related_entity",
 ]
 
 
@@ -33,13 +36,20 @@ class CrudBodyError(FastSproutError):
 
 
 def projected_model(
-    entity: type[BaseModel], names: frozenset[str], suffix: str
+    entity: type[BaseModel],
+    names: frozenset[str],
+    suffix: str,
+    *,
+    optional_fields: bool = False,
 ) -> type[BaseModel]:
-    fields: dict[str, tuple[object, object]] = {
-        name: (field.annotation, copy(field))
-        for name, field in entity.model_fields.items()
-        if name in names
-    }
+    fields: dict[str, tuple[object, object]] = {}
+    for name, field in entity.model_fields.items():
+        if name in names:
+            definition = copy(field)
+            if optional_fields:
+                definition.default = PydanticUndefined
+                definition.default_factory = lambda: PydanticUndefined
+            fields[name] = (field.annotation, definition)
     build_model = partial(
         create_model,
         f"{entity.__name__}{suffix}",
@@ -49,10 +59,16 @@ def projected_model(
     return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-def convert_body(payload: BaseModel, configured: type) -> object:
+def convert_body[T: Schema | Entitieable](
+    payload: BaseModel, configured: type[T], *, partial: bool = False
+) -> T:
     if isinstance(payload, configured):
         return payload
     if issubclass(configured, BaseModel) and not issubclass(configured, DTO):
+        if partial:
+            return configured.model_construct(
+                **payload.model_dump(exclude_unset=True, by_alias=True)
+            )
         try:
             return configured.model_validate(
                 payload.model_dump(exclude_unset=True, by_alias=True)
@@ -64,17 +80,19 @@ def convert_body(payload: BaseModel, configured: type) -> object:
     )
 
 
-def read_model[E: Entitieable, Key: IdentificatorType](
+def read_model[E: Entitieable](
     entity: type[BaseModel],
     readable: frozenset[str],
-    joins: tuple[Join[E, Key], ...],
+    joins: tuple[Joinable[E], ...],
 ) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for join in joins:
         name = join.name
         target = join.target
-        if (name in readable and name in entity.model_fields) or not issubclass(
-            target, BaseModel
+        if (
+            (name in readable and name in entity.model_fields)
+            or not isinstance(target, type)
+            or not issubclass(target, BaseModel)
         ):
             raise FastSproutError(f"Invalid REST CRUD join {name!r}")
         model = projected_model(
@@ -89,9 +107,22 @@ def read_model[E: Entitieable, Key: IdentificatorType](
     return cast(Callable[..., type[BaseModel]], build_model)(**fields)
 
 
-class CrudRead[E: Entitieable, Key: IdentificatorType]:
+def related_entity[E: Entitieable](
+    join: Joinable[E],
+    matches: dict[IdentificatorType, Entitieable[IdentificatorType, object]],
+    row: E,
+) -> Entitieable[IdentificatorType, object] | None:
+    key = join.field(row)
+    if key is None:
+        return None
+    if not isinstance(key, Identificatable):
+        raise FastSproutTypeError(f"Invalid key for DataS join {join.name!r}")
+    return matches.get(key)
+
+
+class CrudRead[E: Entitieable]:
     def __init__(
-        self, model: type[BaseModel], joins: tuple[Join[E, Key], ...]
+        self, model: type[BaseModel], joins: tuple[Joinable[E], ...]
     ) -> None:
         self.model = model
         self.joins = joins
@@ -124,9 +155,7 @@ class CrudRead[E: Entitieable, Key: IdentificatorType]:
             {
                 **{name: getattr(row, name) for name in fields},
                 **{
-                    join.name: matches.get(key)
-                    if (key := join.field(row)) is not None
-                    else None
+                    join.name: related_entity(join, matches, row)
                     for join, matches in related
                 },
             }

@@ -2,7 +2,6 @@
 
 import importlib.metadata as metadata
 import os
-import re
 from contextlib import suppress
 from csv import reader
 from io import StringIO
@@ -13,10 +12,17 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
 from fastsprout.boot.constants import (
+    ENTRY_POINTS_FILE,
     IMPLEMENTATION_ENTRY_POINT,
     MODULE_ENTRY_POINT,
 )
 from fastsprout.core import FastSproutError
+
+from .entry_point_headers import (
+    invalid_header,
+    module_encoding_is_damaged,
+    module_header_error,
+)
 
 if TYPE_CHECKING:
     from importlib.metadata._meta import SimplePath
@@ -25,16 +31,16 @@ __all__ = [
     "EntryPointError",
     "distribution_name",
     "has_contract_metadata",
+    "invalid_header",
     "known_module",
     "module_entry_points",
     "provided_extras",
+    "read_contracts",
     "requirements",
 ]
-
-ENTRY_POINTS_FILE = "entry_points.txt"
-
 type EntryPointError = tuple[
-    Literal["contract", "implementation", "entry-point"], TypeError | ValueError
+    Literal["contract", "implementation", "entry-point"],
+    OSError | TypeError | ValueError,
 ]
 
 
@@ -77,35 +83,12 @@ def read_contracts(
             distribution, module_entry_point_text(content, MODULE_ENTRY_POINT)
         ).entry_points
     except (TypeError, ValueError) as error:
-        contracts = FilteredEntryPoints(
-            distribution,
-            module_entry_point_text(
-                content, MODULE_ENTRY_POINT, assignments_only=True
-            ),
-        ).entry_points
+        text = module_entry_point_text(
+            content, MODULE_ENTRY_POINT, assignments_only=True
+        )
+        contracts = FilteredEntryPoints(distribution, text).entry_points
         return contracts, ("contract", error)
     return entries, None
-
-
-def invalid_header(content: str, group: str) -> bool:
-    return any(
-        re.fullmatch(
-            rf"\[{re.escape(group)}(?:\s+[^\]]*)?|\[{re.escape(group)}\].+",
-            line.strip(),
-        )
-        for line in content.splitlines()
-    )
-
-
-def module_header_error(content: str) -> EntryPointError | None:
-    groups: tuple[tuple[Literal["contract", "implementation"], str], ...] = (
-        ("contract", MODULE_ENTRY_POINT),
-        ("implementation", IMPLEMENTATION_ENTRY_POINT),
-    )
-    for kind, group in groups:
-        if invalid_header(content, group):
-            return kind, ValueError(f"Invalid {group} header")
-    return None
 
 
 def read_module_groups(
@@ -126,28 +109,20 @@ def read_module_groups(
     return metadata.EntryPoints((*contracts, *implementations)), None
 
 
-def module_encoding_is_damaged(content: str) -> bool:
-    relevant = True
-    for line in map(str.strip, content.splitlines()):
-        if re.search(r"[\udc80-\udcff]", line):
-            if relevant or line.startswith("["):
-                return True
-        elif line.startswith("["):
-            relevant = not line.endswith("]") or line[1:-1] in (
-                MODULE_ENTRY_POINT,
-                IMPLEMENTATION_ENTRY_POINT,
-            )
-    return False
-
-
 def selected_header_error(
     distribution: metadata.Distribution, entries: metadata.EntryPoints
 ) -> EntryPointError | None:
-    if entries.select(group=MODULE_ENTRY_POINT):
-        return module_header_error(
-            distribution.read_text(ENTRY_POINTS_FILE) or ""
-        )
-    return None
+    if not entries.select(group=MODULE_ENTRY_POINT):
+        return None
+    try:
+        content = distribution.read_text(ENTRY_POINTS_FILE)
+    except UnicodeDecodeError as error:
+        content = error.object.decode(error.encoding, errors="surrogateescape")
+        if module_encoding_is_damaged(content):
+            return "entry-point", error
+    except OSError as error:
+        return "entry-point", error
+    return module_header_error(content or "")
 
 
 def module_entry_points(
@@ -167,10 +142,10 @@ def module_entry_points(
             if entry.name.isprintable() and entry.value.isprintable()
         ), ("entry-point", error)
     except (TypeError, ValueError):
-        content = distribution.read_text(ENTRY_POINTS_FILE)
-        if content is None:
+        text = distribution.read_text(ENTRY_POINTS_FILE)
+        if text is None:
             raise
-    return read_module_groups(distribution, content)
+    return read_module_groups(distribution, text)
 
 
 def check_recorded_entry_points(

@@ -1,12 +1,13 @@
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
 from fastsprout.actions import DataS
 from fastsprout.core import Depends
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.testing.core import given, then, when
 
 from ...common import Record, RecordCreate, RecordPatch, RecordUpdate
@@ -75,6 +76,23 @@ async def test_rejected_dependency_stops_the_chain_and_write(
 
 
 class TestUntypedUpdate:
+    async def test_incomplete_update_in_process(self) -> None:
+        # given
+        service = DataS(Record)
+        invalid_update = cast(
+            Callable[[int], Awaitable[Record]], service.update
+        )
+
+        # when
+        with pytest.raises(FastSproutTypeError) as error:
+            await invalid_update(1)
+
+        # then
+        assert (
+            str(error.value)
+            == "Use update(entity) or update(identifier, payload)"
+        )
+
     @given("a caller supplying an identifier without an update payload")
     def client(self) -> str:
         return """

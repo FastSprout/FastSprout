@@ -1,12 +1,156 @@
-"""Recognize annotation forms without evaluating unresolved type names."""
+"""Recognize annotation forms and the namespace of bound receivers."""
 
 import ast
+import builtins
 import inspect
+import keyword
+import sys
 import typing
-from types import UnionType
-from typing import get_args, get_origin
+from collections.abc import Callable, Mapping
+from functools import partial
+from types import ModuleType, UnionType
+from typing import cast, get_args, get_origin
 
-__all__ = ["annotated_parts", "missing_type_member", "optional_hint"]
+__all__ = [
+    "annotated_parts",
+    "missing_type_member",
+    "optional_hint",
+    "receiver_namespace",
+    "signature_owner",
+    "simple_annotation_name",
+    "type_arguments",
+    "without_unavailable_supplied",
+]
+
+
+def without_unavailable_supplied(
+    target: object,
+    supplied: Mapping[str, object],
+    localns: Mapping[str, object],
+    *,
+    annotations: Mapping[str, object] | None = None,
+) -> dict[str, object] | None:
+    if not supplied or (
+        annotations is None and getattr(target, "__no_type_check__", False)
+    ):
+        return None
+    if annotations is None:
+        annotations = cast(
+            Mapping[str, object], getattr(target, "__annotations__", {}) or {}
+        )
+    globalns = getattr(target, "__globals__", {})
+    builtins_namespace = annotation_builtins(globalns)
+    if builtins_namespace is None:
+        return None
+    type_parameters = {
+        getattr(parameter, "__name__", None)
+        for parameter in getattr(target, "__type_params__", ())
+    }
+    unavailable = {
+        name
+        for name, annotation in annotations.items()
+        if name in supplied
+        and (identifier := simple_annotation_name(annotation)) is not None
+        and identifier not in globalns
+        and identifier not in localns
+        and identifier not in builtins_namespace
+        and identifier not in type_parameters
+    }
+    if not unavailable:
+        return None
+    return {
+        name: value
+        for name, value in annotations.items()
+        if name not in unavailable
+    }
+
+
+def annotation_builtins(
+    globalns: Mapping[str, object],
+) -> Mapping[str, object] | None:
+    namespace = (
+        vars(builtins)
+        if sys.version_info >= (3, 14)  # pragma: no cover
+        else globalns.get("__builtins__", builtins)
+    )
+    if isinstance(namespace, ModuleType):
+        return vars(namespace)
+    return namespace if isinstance(namespace, dict) else None
+
+
+def forward_ref_text(annotation: object) -> object:
+    if (
+        isinstance(annotation, typing.ForwardRef)
+        and annotation.__forward_module__ is None
+    ):
+        return annotation.__forward_arg__
+    return annotation
+
+
+def simple_annotation_name(annotation: object) -> str | None:
+    annotation = forward_ref_text(annotation)
+    if not isinstance(annotation, str):
+        return None
+    if annotation.startswith(("'", '"')):
+        try:
+            annotation = ast.literal_eval(annotation)
+        except (SyntaxError, ValueError):
+            return None
+    if (
+        isinstance(annotation, str)
+        and annotation.isidentifier()
+        and not keyword.iskeyword(annotation)
+    ):
+        return annotation
+    return None
+
+
+def receiver_namespace(
+    function: Callable[..., object],
+    signature: inspect.Signature,
+    supplied: Mapping[str, object],
+) -> dict[str, type]:
+    globalns = getattr(inspect.unwrap(function), "__globals__", {})
+    receiver = (
+        function.__self__
+        if inspect.ismethod(function)
+        else getattr(function, "binding_owner", None)
+    )
+    if receiver is not None:
+        owner = receiver if isinstance(receiver, type) else type(receiver)
+        return {
+            base.__name__: base
+            for base in owner.__mro__
+            if base.__module__ != "builtins" and base.__name__ not in globalns
+        }
+    parameter = next(iter(signature.parameters.values()), None)
+    if (
+        parameter is None
+        or parameter.name not in supplied
+        or not isinstance(parameter.annotation, str)
+    ):
+        return {}
+    return {
+        base.__name__: base
+        for base in type(supplied[parameter.name]).__mro__
+        if parameter.annotation == base.__name__
+        and base.__name__ not in globalns
+    }
+
+
+def signature_owner(source: Callable[..., object]) -> Callable[..., object]:
+    explicit = source
+    while True:
+        explicit = inspect.unwrap(
+            explicit,
+            stop=lambda item: getattr(item, "__signature__", None) is not None,
+        )
+        if (
+            not isinstance(explicit, partial)
+            or getattr(explicit, "__signature__", None) is not None
+        ):
+            return explicit
+        explicit = explicit.func
 
 
 def annotated_parts(
@@ -115,6 +259,8 @@ def type_arguments(
     match expression:
         case ast.BinOp(left=left, op=ast.BitOr(), right=right):
             return left, right
+        case ast.IfExp(body=body, orelse=alternative):
+            return body, alternative
         case ast.Subscript(value=form, slice=argument):
             return subscript_arguments(argument, typing_form(form, namespace))
         case _:

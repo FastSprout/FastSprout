@@ -11,7 +11,7 @@ from fastsprout.testing.interfaces import TestRest
 
 
 class PriceQuerySchema(BaseSchema):
-    price_limit: Field[int] = Field(ge=1, le=3, alias="price-limit")
+    price_limit: Field[int] = Field(ge=1, le=3)
 
 
 class PricesSchema(BaseSchema):

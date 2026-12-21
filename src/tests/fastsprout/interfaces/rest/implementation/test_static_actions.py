@@ -42,6 +42,7 @@ async def test_service_exposes_static_methods() -> None:
             return ValueSchema(value=2)
 
     @rest
+    # pylint: disable-next=missing-action-decorator
     class LocalCatalogService(BaseCatalog):
         # Exercise REST discovery through the class decorator.
         @staticmethod

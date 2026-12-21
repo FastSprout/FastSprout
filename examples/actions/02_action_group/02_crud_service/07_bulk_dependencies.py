@@ -54,10 +54,14 @@ def observe_backend(operation: str, datar: DataR) -> None:
         print("Backend:", operation)
 
 
+class HeroesService(DataS[HeroEntity]):
+    config = DataS.options(chunk_size=2, dependencies=[Depends(check_access)])
+
+
 context = DataR(
     dependencies=[Depends(validate_heroes), Depends(observe_backend)]
 )
-heroes = DataS(HeroEntity, chunk_size=2, dependencies=[Depends(check_access)])
+heroes = HeroesService()
 catalog = DataS(HeroEntity)
 
 

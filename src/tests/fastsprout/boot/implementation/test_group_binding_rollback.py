@@ -1,5 +1,8 @@
 """A failed Boot startup does not leave unrelated groups bound."""
 
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
+
 import pytest
 from pydantic_settings import BaseSettings
 
@@ -7,7 +10,9 @@ from fastsprout.actions import action
 from fastsprout.boot.implementation import Boot, ModuleSelection
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import DependencyInjector, Depends, FastSproutError
+from fastsprout.core.depends.providers import ModuleProvider
 from fastsprout.modular import Facade, Module
+from fastsprout.modular.implementation.activation import open_facade
 
 
 class Settings(BaseSettings):
@@ -66,3 +71,79 @@ async def test_failed_startup_releases_only_new_group_ownership() -> None:
     assert recovered == 11
     with pytest.raises(FastSproutError, match="closed"):
         await source.group.read()
+
+
+async def test_failed_facade_startup_releases_its_groups() -> None:
+    # given
+    field, property_group = GroupService(), GroupService()
+    cleaned: list[int] = []
+
+    class Broken(Facade):
+        group: GroupService = field
+
+        @property
+        def extra(self) -> GroupService:
+            return property_group
+
+    class Valid(Facade):
+        group: GroupService = field
+        extra: GroupService = property_group
+
+    async def fail(facade: Broken, provider: ModuleProvider) -> None:
+        assert facade.extra is property_group
+
+        async def cleanup() -> AsyncIterator[int]:
+            try:
+                yield 1
+            finally:
+                cleaned.append(await facade.group.read())
+
+        await provider().aresolve(Depends(cleanup), int)
+        raise FastSproutError("startup failed")
+
+    # when
+    with pytest.raises(FastSproutError, match="startup failed"):
+        async with AsyncExitStack() as resources:
+            await open_facade(
+                Module(Broken, Settings(value=7)),
+                DependencyInjector(),
+                resources,
+                on_ready=fail,
+            )
+
+    async with Module(Valid, Settings(value=11)) as valid:
+        values = await valid.group.read(), await valid.extra.read()
+
+    # then
+    assert cleaned == [7]
+    assert values == (11, 11)
+
+
+async def test_failed_startup_releases_accessed_private_group() -> None:
+    # given
+    group = GroupService()
+    field = "_group"
+
+    class Broken(Facade):
+        def __init__(self) -> None:
+            setattr(self, field, group)
+
+    class Valid(Facade):
+        service: GroupService = group
+
+    async def fail(facade: Broken, provider: ModuleProvider) -> None:
+        assert getattr(facade, field) is group
+        raise FastSproutError("startup failed")
+
+    # when
+    with pytest.raises(FastSproutError, match="startup failed"):
+        async with AsyncExitStack() as resources:
+            await open_facade(
+                Module(Broken), DependencyInjector(), resources, on_ready=fail
+            )
+
+    async with Module(Valid, Settings(value=11)) as valid:
+        value = await valid.service.read()
+
+    # then
+    assert value == 11

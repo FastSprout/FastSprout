@@ -45,6 +45,23 @@ async def test_named_receiver_preserves_settings_during_iteration() -> None:
         assert list(Prices.values(this=catalog.prices)) == ["owned"]
 
 
+async def test_local_receiver_annotation_preserves_module_settings() -> None:
+    class LocalPrices:
+        async def label(
+            this: "LocalPrices",  # noqa: N805
+            settings: Settings = Depends(),
+        ) -> str:
+            return settings.value
+
+    declare_action(LocalPrices, Binding())
+
+    class LocalCatalog(Facade):
+        prices: LocalPrices
+
+    async with Module(LocalCatalog, Settings(value="owned")) as catalog:
+        assert await catalog.prices.label() == "owned"
+
+
 @pytest.mark.parametrize("explicit", [False, True])
 async def test_cached_method_keeps_its_module_settings(explicit: bool) -> None:
     # given

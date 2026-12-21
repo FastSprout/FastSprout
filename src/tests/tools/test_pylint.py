@@ -26,6 +26,22 @@ def lint(path: Path, *options: str) -> list[tuple[str, int]]:
     return [(message.symbol, message.line) for message in reporter.messages]
 
 
+def test_datas_options_reject_misspelled_arguments(package: Path) -> None:
+    # given
+    path = package / "datas_options.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "DataS.options(chunk_size=500)\n"
+        "DataS.options(chunk_siz=500)\n"
+    )
+
+    # when
+    diagnostics = lint(path, "--disable=all", "--enable=unexpected-keyword-arg")
+
+    # then
+    assert diagnostics == [("unexpected-keyword-arg", 3)]
+
+
 @pytest.mark.parametrize(
     "code",
     [

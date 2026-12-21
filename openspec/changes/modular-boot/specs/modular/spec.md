@@ -74,12 +74,37 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** the group uses its module's settings and cannot be re-exported by another module
 - **AND** the same rules apply when the property is inherited
 
+#### Scenario: A structural facade property exposes a stored class action
+- **WHEN** a structural facade returns a class action stored privately on its instance through a property
+- **THEN** the action retains its identity and uses its module's settings
+- **AND** activation does not evaluate the property
+- **AND** a saved action rejects calls after the module closes before resolving dependencies
+
 #### Scenario: A property creates its group on access
-- **WHEN** a typed read-only property creates an action group each time it is accessed
+- **WHEN** a typed read-only property on a `Facade` subclass creates an action group each time it is accessed
 - **THEN** calls through each returned group use the owning module's settings
 - **AND** saved groups cannot be called after that module closes
 - **AND** accessing the property preserves the returned group's identity
 - **AND** activation does not evaluate unrelated properties
+
+#### Scenario: A structural facade property constructs an action or service
+- **WHEN** a structurally typed facade passed to `Module` constructs a class action or action group directly in a property
+- **THEN** the linter reports the declaration when the facade and capability are statically identifiable
+- **AND** it follows unambiguous local aliases of the constructed capability
+- **AND** it checks reachable branches of a conditional return and assignment expressions
+- **AND** it follows a plain synchronous factory when all its explicit returns construct an action or group
+- **AND** it recognizes standard static and class methods called on their class
+- **AND** it leaves other decorated, asynchronous, generator, and mixed-result factories unresolved
+- **AND** a property returning an existing group remains valid
+- **AND** it does not guess reassigned or cyclic names
+- **AND** it checks a statically identifiable configuration that only registers unrelated providers
+- **AND** it leaves configurations that may replace the facade and facades with an unknown metaclass unresolved
+
+#### Scenario: A structural facade property exposes a class-shared action
+- **WHEN** a property on a structural facade returns a statically identifiable action or service constructed as a class attribute
+- **THEN** the linter reports that the capability is shared between facade instances
+- **AND** it checks a statically identifiable configuration that only registers unrelated providers
+- **AND** an instance override, configuration that may replace the facade, unknown facade metaclass, or dynamically resolved attribute is left unresolved
 
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
@@ -172,10 +197,12 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **WHEN** a B action calls an A action through A's public facade
 - **THEN** the call remains valid and A's action uses A's settings
 
-#### Scenario: An annotated facade field exposes a group without weak-reference support
-- **WHEN** a module exposes an action group whose instance cannot be weakly referenced
-- **THEN** activation accepts the group and preserves its original type
-- **AND** the same ownership rules apply without lifecycle attributes
+#### Scenario: An annotated facade field exposes a slotted group
+- **WHEN** an action-group decorator receives a class without weak-reference support
+- **THEN** it returns a weak-referenceable subclass without a manual lifecycle declaration
+- **AND** instances retain the decorated class type and remain instances of the original class
+- **AND** the same ownership rules apply
+- **AND** an already weak-referenceable class retains its original identity
 
 ### Requirement: Structural contracts and standard help
 Public module and facade protocols SHALL support compatible implementations without FastSprout inheritance or a mandated facade constructor. Public API help SHALL be available through standard help() and __help__(), without an additional __docs__() contract or mandatory descriptive business operation.

@@ -280,7 +280,17 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 - **AND** `Boot.run()` waits for module cleanup before returning or propagating a failure
 
 ### Requirement: One Boot entry point starts selected modules and interfaces
-Boot SHALL provide a Typer CLI for selecting an execution mode and starting the application's interfaces under one Boot. The application SHALL declare its modules in Python code instead of requiring a module list in CLI arguments. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without requiring an application-specific FastAPI entrypoint. The application declaration and mode syntax are not yet fixed.
+Boot SHALL provide a Typer CLI to select an execution mode and start the application's interfaces under one Boot. The application SHALL declare its modules in Python code. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without an application-specific FastAPI entrypoint.
+
+#### Scenario: Select a configured execution mode
+- **WHEN** the application exports a mapping of execution mode names to configured `Boot` instances
+- **THEN** the CLI selects the import path and mode from options or the `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE` environment variables
+
+#### Scenario: Configure the REST server
+- **WHEN** a mode contains `RestBoot(api)`
+- **THEN** the CLI starts Gunicorn using `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` or explicitly supplied server settings
+- **AND** an optional `before_start` callback runs once before Gunicorn starts
+- **AND** `Rest(configure=...)` can configure native routes and application lifespan in each worker
 
 #### Scenario: Business code receives only module settings
 - **WHEN** Boot loads settings for an execution mode and activates a module

@@ -110,6 +110,30 @@ Installed modules expose lightweight facade entry points in `fastsprout.modules`
 and local declarations in `fastsprout.implementations`. Consumers import the
 public facade and contracts from `orders.facade`.
 
+## Select a mode from the CLI
+
+Declare named `Boot` instances in Python as shown in [modes.py](modes.py).
+Each adapter includes the modules it exposes. Boot starts their dependencies
+and shares module activation across the adapters in the selected mode.
+
+```bash
+fastsprout boot run --application examples.boot.modes:modes --mode console
+```
+
+The options can also be supplied through `FASTSPROUT_BOOT_APPLICATION` and
+`FASTSPROUT_BOOT_MODE`. Module settings stay with each module declaration.
+
 ## Serve a module over HTTP
 
-See the [REST examples](../interfaces/rest/README.md) for running a module with Gunicorn.
+Run [rest.py](rest.py) with Boot and Gunicorn from the repository root:
+
+```bash
+uv run --extra rest fastsprout boot run --application examples.boot.rest:modes --mode rest
+```
+
+Set `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` to configure the
+server. `Rest(configure=...)` configures the native FastAPI application in
+each worker. `RestBoot(api, before_start=...)` runs an optional synchronous
+callback once before Gunicorn starts its workers.
+
+See the [REST examples](../interfaces/rest/README.md) for request and response examples.

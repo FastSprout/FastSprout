@@ -8,7 +8,7 @@ from collections.abc import (
     Callable,
     Iterator,
 )
-from contextlib import AsyncExitStack, aclosing, asynccontextmanager
+from contextlib import AsyncExitStack, aclosing, asynccontextmanager, suppress
 from contextvars import ContextVar
 from functools import wraps
 from inspect import Signature, signature
@@ -21,6 +21,11 @@ from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import StreamingResponse
 
+from fastsprout.core.depends.fields import (
+    defer_field_owner,
+    field_scope,
+    managed_stream,
+)
 from fastsprout.core.depends.scope import (
     separate_cache,
     stream_invocation_scope,
@@ -45,8 +50,8 @@ from .request_scope import (
 )
 
 __all__ = [
-    "response_endpoint",
     "response_resources",
+    "retain_body",
     "stream_endpoint",
     "stream_resources",
 ]
@@ -74,7 +79,7 @@ async def response_resources(
             tuple(map(int, version.split("."))) >= (2, 4)
         )
         try:
-            with separate_cache():
+            with separate_cache(), field_scope():
                 yield
         finally:
             inline_response.reset(token)
@@ -94,20 +99,6 @@ async def shielded_resources() -> AsyncGenerator[AsyncExitStack, None]:
         else:
             scope.shield = True
             await exits.aclose()
-
-
-def response_endpoint(
-    call: Callable[..., Awaitable[object]],
-) -> Callable[..., Awaitable[object]]:
-    @wraps(call)
-    async def dispatch(**values: object) -> object:
-        result = await call(**values)
-        if isinstance(result, StreamingResponse):
-            retain_body(result)
-        return result
-
-    publish_signature(dispatch, signature(call))
-    return dispatch
 
 
 def retain_body(response: StreamingResponse) -> None:
@@ -203,7 +194,7 @@ async def stream_resources(
 
 @isolate_stream
 async def response_items(
-    call: Callable[..., Awaitable[object]], /, **values: object
+    call: Callable[..., Awaitable[object]], native: object, /, **values: object
 ) -> AsyncGenerator[object, None]:
     async with stream_invocation_scope(), AsyncExitStack() as exits:
         background = stream_background.get()
@@ -215,7 +206,8 @@ async def response_items(
 
         token = defer_stream_exit.set(RetentionScope(begin))
         exits.callback(defer_stream_exit.reset, token)
-        source = await stream_items(await call(**values), exits)
+        with managed_stream(native):
+            source = await stream_items(await call(**values), exits)
         async for item in source:
             yield item
         # Keep task-bound dependencies open until the response is complete.
@@ -225,6 +217,7 @@ async def response_items(
 @asynccontextmanager
 async def response_stream(
     iterator: AsyncGenerator[object, None],
+    completed: list[bool] | None = None,
 ) -> AsyncGenerator[AsyncGenerator[object, None], None]:
     try:
         yield iterator
@@ -235,6 +228,10 @@ async def response_stream(
             except StopAsyncIteration:
                 return
         raise
+    else:
+        if completed and completed[0]:
+            with CancelScope(shield=True), suppress(StopAsyncIteration):
+                await anext(iterator)
     finally:
         with CancelScope(shield=True):
             await iterator.aclose()
@@ -258,16 +255,20 @@ def stream_signature(call: Callable[..., object], item: object) -> Signature:
 def stream_endpoint(
     call: Callable[..., Awaitable[object]],
     item: object,
+    native: Callable[..., object],
 ) -> Callable[..., AsyncGenerator[object, None]]:
     @wraps(call)
     async def dispatch(**values: object) -> AsyncGenerator[object, None]:
+        completed = [False]
         iterator = await stream_exits.get().enter_async_context(
-            response_stream(response_items(call, **values))
+            response_stream(response_items(call, native, **values), completed)
         )
-        async for item in iterator:
-            if item is STREAM_FINISHED:
-                break
-            yield item
+        with defer_field_owner(native):
+            async for item in iterator:
+                if item is STREAM_FINISHED:
+                    completed[0] = True
+                    break
+                yield item
 
     publish_signature(dispatch, stream_signature(call, item))
     return dispatch

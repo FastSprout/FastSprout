@@ -139,6 +139,11 @@ class OrdersFacade(Facade):
     all_orders: Callable[..., Awaitable[bool]] = exposed_all_orders
 
 
+catalog_module = Module(CatalogFacade)
+other_module = Module(OtherFacade)
+orders_module = Module(OrdersFacade)
+
+
 class ActionCapture(ModuleSelection):
     result: tuple[bool, ...] = ()
 

@@ -6,11 +6,11 @@ from collections.abc import Callable
 from inspect import (
     getattr_static,
     getclosurevars,
-    isasyncgenfunction,
     isfunction,
     unwrap,
 )
 from typing import TYPE_CHECKING, ClassVar, get_origin, get_type_hints
+from weakref import ref
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import DependencyInjector, FastSproutError
@@ -19,7 +19,12 @@ from fastsprout.core.depends.invocation import (
     SyncFunctionAction,
     is_sync_action,
 )
-from fastsprout.core.depends.providers import group_provider
+from fastsprout.core.depends.providers import (
+    bind_unowned_group,
+    group_provider,
+    has_group_provider,
+)
+from fastsprout.core.depends.stream import is_async_stream
 from fastsprout.interfaces.common import bindings
 from fastsprout.interfaces.common.declaration import (
     prepare_class_method,
@@ -30,8 +35,8 @@ from fastsprout.interfaces.common.declaration import (
 from .ownership import (
     bind_public_member,
     facade_annotations,
+    is_native_group,
     is_public_capability,
-    is_typed_property,
 )
 
 __all__ = [
@@ -137,7 +142,7 @@ def prepare_facade_member(member: object, owner: type[object]) -> object:
             else prepare_static_method(member)
         )
     if (isfunction(member) and is_sync_action(member)) or (
-        isasyncgenfunction(member) and any(bindings(member))
+        is_async_stream(member) and any(bindings(member))
     ):
         if not defines_facade_action(member, owner):
             return (
@@ -159,6 +164,22 @@ def prepare_facade_members(facade: type[object]) -> None:
                 setattr(base, name, prepared)
 
 
+def bind_private_group(facade: object, name: str, member: object) -> None:
+    if not name.startswith("_") or not is_native_group(member):
+        return
+    if has_group_provider(member):
+        return
+    try:
+        ref(member)
+    except TypeError:
+        # shortcut: slotted groups remain unbound until ownership supports them.
+        return
+    if (provider := group_provider(facade)) is not None:
+        bind_unowned_group(
+            member, provider, f"{type(facade).__qualname__}.{name}"
+        )
+
+
 class Facade:
     """Expose a module's public namespace through standard Python help."""
 
@@ -172,16 +193,13 @@ class Facade:
     def __getattribute__(self, name: str) -> object:
         member = super().__getattribute__(name)
         if name.startswith("_") or not is_public_capability(member):
+            bind_private_group(self, name, member)
             return member
         if isinstance(member, FunctionAction):
             member = member.bind_owner(self)
             if member.bound_owner is self:
                 return member
-        descriptor = getattr_static(type(self), name, None)
-        if (
-            is_typed_property(descriptor)
-            and (provider := group_provider(self)) is not None
-        ):
+        if (provider := group_provider(self)) is not None:
             bind_public_member(
                 member, provider, f"{type(self).__qualname__}.{name}"
             )

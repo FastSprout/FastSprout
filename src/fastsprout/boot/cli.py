@@ -1,5 +1,7 @@
 """FastSprout's boot command line interface."""
 
+import asyncio
+import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -8,9 +10,10 @@ from typing import Annotated
 import typer
 from packaging.utils import canonicalize_name
 
-from fastsprout.core import FastSproutError
+from fastsprout.core import FastSproutError, ValidationError
 
 from .scaffold import Layer, ModuleDependency, generate_module
+from .startup import StartupSettings, current_startup, select_mode
 
 __all__ = ["boot", "new"]
 
@@ -29,6 +32,36 @@ boot.add_typer(modular_commands, name="modular")
 
 class CommandArgumentError(typer.BadParameter, FastSproutError):
     """Show a framework validation error as a Typer usage error."""
+
+
+@boot_commands.command()
+def run(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+) -> None:
+    """Start a project's configured execution mode."""
+    options: dict[str, str] = {}
+    if application is not None:
+        options["application"] = application
+    if mode is not None:
+        options["mode"] = mode
+    search_path = str(Path.cwd())
+    sys.path.insert(0, search_path)
+    try:
+        try:
+            settings = StartupSettings(**options)
+            selected = select_mode(settings)
+        except (FastSproutError, ValidationError) as error:
+            raise CommandArgumentError(str(error)) from error
+        token = current_startup.set(settings)
+        try:
+            asyncio.run(selected.run())
+        finally:
+            current_startup.reset(token)
+    finally:
+        sys.path.remove(search_path)
 
 
 @boot_commands.command()

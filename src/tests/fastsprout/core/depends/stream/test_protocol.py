@@ -3,18 +3,55 @@
 import asyncio
 from collections.abc import AsyncGenerator, AsyncIterable, Generator
 from contextlib import aclosing
-from typing import Self
+from typing import Self, cast
 
 import pytest
 
 from fastsprout.core import Depends
 from fastsprout.core.depends.invocation import (
+    is_dependency_stream,
     is_sync_action,
     stream_dependencies,
     sync_dependencies,
     sync_generator_dependencies,
 )
 from fastsprout.core.depends.stream.action import StaticStreamAction
+
+
+def test_stream_detection_does_not_read_an_unrelated_object() -> None:
+    # given
+    class Value:
+        @property
+        def __func__(self) -> None:
+            pytest.fail("unrelated property was accessed")
+
+    # when
+    result = is_dependency_stream(Value())
+
+    # then
+    assert not result
+
+
+def test_stream_detection_does_not_read_an_unrelated_callable() -> None:
+    class Value:
+        @property
+        def __func__(self) -> None:
+            pytest.fail("unrelated property was accessed")
+
+        def __call__(self) -> None:
+            pass
+
+    assert not is_dependency_stream(Value())
+
+
+async def test_stream_detection_recognizes_bound_methods() -> None:
+    class Values:
+        @stream_dependencies
+        async def values(self) -> AsyncGenerator[int, None]:
+            yield 1
+
+    assert is_dependency_stream(Values.values)
+    assert is_dependency_stream(Values().values)
 
 
 class StreamResources:
@@ -63,6 +100,43 @@ async def test_reused_static_stream_keeps_its_original_owner() -> None:
     # then
     assert reused is bound
     assert result == [7]
+
+
+async def test_sent_value_reaches_managed_async_generator() -> None:
+    # given
+    resources = StreamResources()
+
+    @stream_dependencies
+    async def values(
+        value: int = Depends(resources.resource),
+    ) -> AsyncGenerator[str, str]:
+        sent = yield str(value)
+        yield sent
+
+    # when
+    async with aclosing(cast(AsyncGenerator[str, str], values())) as stream:
+        first = await anext(stream)
+        second = await stream.asend("sent")
+        assert resources.events == ["open"]
+
+    # then
+    assert (first, second) == ("7", "sent")
+    assert resources.events == ["open", "close"]
+
+
+async def test_sent_value_after_error_reaches_generator() -> None:
+    @stream_dependencies
+    async def values() -> AsyncGenerator[str, str]:
+        try:
+            yield "ready"
+        except ValueError:
+            sent = yield "retry"
+            yield sent
+
+    async with aclosing(cast(AsyncGenerator[str, str], values())) as stream:
+        assert await anext(stream) == "ready"
+        assert await stream.athrow(ValueError("retry")) == "retry"
+        assert await stream.asend("sent") == "sent"
 
 
 def test_consumer_error_reaches_synchronous_generator() -> None:
@@ -158,6 +232,7 @@ async def test_consumer_error_closes_an_iterator_without_athrow(
 
     failure = ValueError("stop")
     async with aclosing(read()) as stream:
+        assert await anext(stream) == 7
         assert await anext(stream) == 7
         with pytest.raises(ValueError) as caught:
             await stream.athrow(failure)

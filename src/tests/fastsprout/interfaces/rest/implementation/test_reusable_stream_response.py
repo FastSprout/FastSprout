@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -28,7 +28,7 @@ async def test_reusable_stream_response_matches_native_fastapi(
             closed.append(True)
 
     native_response = StreamingResponse(Body())
-    generated_response = StreamingResponse(
+    generated_response = StreamingResponseSchema(
         CloseableBody() if closeable else Body()
     )
     native = FastAPI()
@@ -38,11 +38,11 @@ async def test_reusable_stream_response_matches_native_fastapi(
         return native_response
 
     @rest.query
-    async def exposed_items() -> StreamingResponse:
+    async def exposed_items() -> StreamingResponseSchema:
         return generated_response
 
     class Public(Facade):
-        items: Callable[..., Awaitable[StreamingResponse]] = exposed_items
+        items: Callable[..., Awaitable[StreamingResponseSchema]] = exposed_items
 
     api = Rest()
     api.include(Module(Public))

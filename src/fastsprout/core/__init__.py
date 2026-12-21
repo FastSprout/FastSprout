@@ -17,7 +17,7 @@ from .decorators import (
     typed_fields,
     typed_pyd_dataclass,
 )
-from .depends import DependencyInjector, Depends, inject_depends
+from .depends import DependencyInjector, Depends, Middleware, inject_depends
 from .dto import (
     ExtraReadDTO,
     ExtraReadWriteDTO,
@@ -72,6 +72,7 @@ __all__ = [
     "IDType",
     "IdentificatorType",
     "InternalField",
+    "Middleware",
     "PositiveInt",
     "PublicIDType",
     "PydanticField",

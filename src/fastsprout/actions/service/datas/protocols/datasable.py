@@ -1,63 +1,52 @@
 """Structural contract for data services and their schema-specific actions."""
 
-import builtins
-from collections.abc import AsyncGenerator, Hashable, Sequence
-from typing import Annotated, Protocol, overload
+from typing import Protocol, overload
 
-from annotated_types import Ge
-from typing_extensions import TypeVar
-
-from fastsprout.core import IdentificatorType, Schema, UndefinedType
-from fastsprout.core.depends import DependsClass
+from fastsprout.core import IdentificatorType, UndefinedType
 from fastsprout.core.fields.field_assigment import FieldAssignment
 from fastsprout.core.fields.field_predicate import FieldPredicate
-from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import AnyIterable, LazyAwait
 from fastsprout.data.capabilities.query import BaseQuery
-from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
 from fastsprout.data.streams.protocols import (
     AsyncCommonStreamable,
 )
-from fastsprout.data.types import MapperCallable, Valuable
 
-from ..types import DataSOperation, Page
+from .baseable import DataSBaseable
 from .owners import (
+    ConfiguredCreateOwnable,
+    ConfiguredPatchOwnable,
+    ConfiguredUpdateOwnable,
     CreateOwnable,
     EntityOwnable,
-    PageOwnable,
     PatchOwnable,
     QueryOwnable,
     UpdateOwnable,
 )
+from .typevars import (
+    C,
+    ConfiguredC,
+    ConfiguredP,
+    ConfiguredU,
+    CreateSetting,
+    E,
+    P,
+    R,
+    U,
+)
 
 __all__ = ["DataSable"]
 
-E = TypeVar("E", bound=Entitieable)
-R = TypeVar("R", bound=Valuable | Entitieable, default=E)
-C = TypeVar("C", bound=Schema | Entitieable, default=E)
-U = TypeVar("U", bound=Schema | Entitieable, default=E)
-P = TypeVar("P", bound=Schema | Entitieable, default=E)
 
-CreateSetting = TypeVar(
-    "CreateSetting",
-    bound=UndefinedType | None,
-    default=UndefinedType,
-    covariant=True,
-)
+class DataSable(DataSBaseable[E, R, C, U, P, CreateSetting], Protocol):
+    @overload
+    async def create(
+        self: ConfiguredCreateOwnable[E, R, ConfiguredC],
+        entity: E | ConfiguredC,
+        datar: DataR = ...,
+    ) -> R: ...
 
-
-class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
-    entity: type[E]
-    read_schema: type[R]
-    create_schema: type[C]
-    update_schema: type[U]
-    patch_schema: type[P]
-    page_schema: type[Page[R]]
-    operations: frozenset[DataSOperation]
-    dependencies: Sequence[DependsClass]
-    chunk_size: Annotated[int, Ge(1)]
-
+    @overload
     async def create(
         self: "DataSable[E, R, C, U, P, UndefinedType]",
         entity: E | C,
@@ -71,14 +60,37 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
 
     @overload
     async def update(
+        self: ConfiguredUpdateOwnable[E, R, ConfiguredU],
+        identifier: IdentificatorType,
+        data: E | ConfiguredU,
+        /,
+        *,
+        datar: DataR = ...,
+        partial: bool = False,
+    ) -> R: ...
+
+    @overload
+    async def update(
         self: UpdateOwnable[E, R, U],
         identifier: IdentificatorType,
         data: E | U,
         /,
         *,
         datar: DataR = ...,
+        partial: bool = False,
     ) -> R: ...
 
+    @overload
+    async def patch(
+        self: ConfiguredPatchOwnable[E, R, ConfiguredP],
+        identifier: IdentificatorType,
+        data: E | ConfiguredP,
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> R: ...
+
+    @overload
     async def patch(
         self: PatchOwnable[E, R, P],
         identifier: IdentificatorType,
@@ -98,12 +110,32 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         self: EntityOwnable[E, R], entity: E, datar: DataR = ...
     ) -> R: ...
 
+    @overload
+    def bulk_create(
+        self: ConfiguredCreateOwnable[E, R, ConfiguredC],
+        entities: AnyIterable[E | ConfiguredC],
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
+
+    @overload
     def bulk_create(
         self: CreateOwnable[E, R, C],
         entities: AnyIterable[E | C],
         /,
         *,
         datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
+
+    @overload
+    def bulk_update(
+        self: ConfiguredUpdateOwnable[E, R, ConfiguredU],
+        entities: AnyIterable[tuple[IdentificatorType, E | ConfiguredU]],
+        /,
+        *,
+        datar: DataR = ...,
+        partial: bool = False,
     ) -> AsyncCommonStreamable[R]: ...
 
     @overload
@@ -122,8 +154,19 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         /,
         *,
         datar: DataR = ...,
+        partial: bool = False,
     ) -> AsyncCommonStreamable[R]: ...
 
+    @overload
+    def bulk_patch(
+        self: ConfiguredPatchOwnable[E, R, ConfiguredP],
+        entities: AnyIterable[tuple[IdentificatorType, E | ConfiguredP]],
+        /,
+        *,
+        datar: DataR = ...,
+    ) -> AsyncCommonStreamable[R]: ...
+
+    @overload
     def bulk_patch(
         self: PatchOwnable[E, R, P],
         entities: AnyIterable[tuple[IdentificatorType, E | P]],
@@ -182,91 +225,3 @@ class DataSable(Protocol[E, R, C, U, P, CreateSetting]):
         *predicates: FieldPredicate[E],
         datar: DataR = ...,
     ) -> int: ...
-
-    async def get[Statement](
-        self: QueryOwnable[E, R],
-        identifier: IdentificatorType | BaseQuery[E, Statement],
-        datar: DataR = ...,
-    ) -> R | None: ...
-
-    async def exists[Statement](
-        self: QueryOwnable[E, R],
-        identifier: IdentificatorType | BaseQuery[E, Statement],
-        datar: DataR = ...,
-    ) -> bool: ...
-
-    async def count[Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement] | None = ...,
-        *,
-        datar: DataR = ...,
-    ) -> int: ...
-
-    async def list[Statement](
-        self: PageOwnable[E, R],
-        query: BaseQuery[E, Statement] | None = ...,
-        *,
-        datar: DataR = ...,
-    ) -> Page[R]: ...
-
-    async def find_first[Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement],
-        *,
-        datar: DataR = ...,
-    ) -> R | None: ...
-
-    async def find_exactly_one[Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement] | FieldPredicate[E],
-        *predicates: FieldPredicate[E],
-        datar: DataR = ...,
-    ) -> R: ...
-
-    async def find_all[Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement],
-        *,
-        datar: DataR = ...,
-    ) -> builtins.list[R]: ...
-
-    @overload
-    def stream[Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement],
-        *,
-        datar: DataR = ...,
-    ) -> AsyncCommonStreamable[R]: ...
-
-    @overload
-    def stream(
-        self: QueryOwnable[E, R],
-        query: FieldPredicate[E],
-        /,
-        *predicates: FieldPredicate[E],
-        datar: DataR = ...,
-    ) -> AsyncCommonStreamable[R]: ...
-
-    def map[O: Schema, Statement](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Statement],
-        mapper: MapperCallable[R, O],
-        *,
-        datar: DataR = ...,
-    ) -> AsyncGenerator[O, None]: ...
-
-    def join[
-        Other: Entitieable,
-        Left,
-        Right,
-        Key: Hashable,
-        LeftOrm,
-        RightOrm,
-    ](
-        self: QueryOwnable[E, R],
-        query: BaseQuery[E, Left],
-        other: BaseQuery[Other, Right],
-        *,
-        on: tuple[FieldRef[E, Key, LeftOrm], FieldRef[Other, Key, RightOrm]],
-        datar: DataR = ...,
-    ) -> AsyncGenerator[tuple[R, Other], None]: ...

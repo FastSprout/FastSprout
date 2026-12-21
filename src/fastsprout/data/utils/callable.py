@@ -1,6 +1,8 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from functools import wraps
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from functools import partial, wraps
 from inspect import isawaitable, iscoroutinefunction
 from typing import cast, overload
 
@@ -34,24 +36,44 @@ def resolve_any_callable(callable):
     return wrapper
 
 
+def running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+
+def run_synchronously[R](
+    callable: Callable[[], Awaitable[R]],
+    loop: asyncio.AbstractEventLoop | None = None,
+) -> R:
+    async def invoke() -> R:
+        return await callable()
+
+    running = running_loop()
+    if loop is not None and loop.is_running() and loop is not running:
+        return asyncio.run_coroutine_threadsafe(invoke(), loop).result()
+    if running is not None:
+
+        def run() -> R:
+            return asyncio.run(invoke())
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            return executor.submit(copy_context().run, run).result()
+    return asyncio.run(invoke())
+
+
 def resolve_callable_to_sync[**S, R](
     callable: Callable[S, Awaitable[R]],
     loop: asyncio.AbstractEventLoop | None = None,
 ) -> Callable[S, R]:
-    if not iscoroutinefunction(callable):
+    if not (
+        iscoroutinefunction(callable) or iscoroutinefunction(callable.__call__)
+    ):
         return cast(Callable[S, R], callable)
 
     @wraps(callable)
-    def sync_call(*args, **kwargs):
-        try:
-            local_loop = loop or asyncio.get_event_loop()
-            asyncio.set_event_loop(local_loop)
-            if local_loop.is_running():
-                return local_loop.run_in_executor(
-                    None, callable, *args, **kwargs
-                )
-        except RuntimeError:
-            return asyncio.run(callable(*args, **kwargs))
-        return asyncio.run(callable(*args, **kwargs))
+    def sync_call(*args: S.args, **kwargs: S.kwargs) -> R:
+        return run_synchronously(partial(callable, *args, **kwargs), loop)
 
-    return cast(Callable[S, R], sync_call)
+    return sync_call

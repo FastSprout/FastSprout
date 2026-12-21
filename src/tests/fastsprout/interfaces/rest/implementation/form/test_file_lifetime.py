@@ -3,12 +3,12 @@ from contextlib import nullcontext
 from typing import Annotated
 
 import pytest
-from fastapi import BackgroundTasks, FastAPI, File, UploadFile
+from fastapi import BackgroundTasks, FastAPI, UploadFile
 from fastapi.responses import StreamingResponse
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import File, Rest, rest
 from fastsprout.modular import Facade, Module
 
 

@@ -56,6 +56,7 @@ async def schema_inputs[E: Entitieable](
     assert_type(await service.create(entity), E)
     assert_type(await service.create(CreateInput(name="Batman")), E)
     assert_type(await service.update(identifier, UpdateInput(name="Batman")), E)
+    assert_type(await service.update(identifier, UpdateInput(name="Batman"), partial=True), E)
     assert_type(await service.patch(identifier, PatchInput()), E)
     assert_type(service.bulk_create([CreateInput(name="Batman")]), AsyncCommonStreamable[E])
     await service.create(UpdateInput(name="Batman"))  # error: reportArgumentType; mypy: arg-type

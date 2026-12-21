@@ -60,9 +60,9 @@ class TestRelationships:
         assert type(loaded.team.league) is LeagueEntity
         assert loaded.team.league.name == "World"
 
-    @pytest.mark.parametrize("partial", [False, True])
+    @pytest.mark.parametrize("operation", ["update", "patch", "partial_update"])
     async def test_update_persists_deep_relationship_changes(
-        self, team_records: DataS[TeamRecordEntity], partial: bool
+        self, team_records: DataS[TeamRecordEntity], operation: str
     ) -> None:
         # given
         created = await team_records.create(
@@ -83,8 +83,10 @@ class TestRelationships:
         loaded.team.name = "Outsiders"
         loaded.team.league.name = "International"
         # when
-        if partial:
+        if operation == "patch":
             await team_records.patch(loaded.id, loaded)
+        elif operation == "partial_update":
+            await team_records.update(loaded.id, loaded, partial=True)
         else:
             await team_records.update(loaded)
         found = await team_records.get(query)

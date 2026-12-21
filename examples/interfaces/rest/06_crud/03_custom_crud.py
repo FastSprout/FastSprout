@@ -42,17 +42,17 @@ def audit_price_change(operation: DataSOperation) -> None:
         print("Audit: patch")
 
 
-@rest.datas(
-    ProductEntity,
-    patch_schema=ProductPriceSchema,
-    dependencies=(Depends(audit_price_change),),
-)
-class ProductsService:
+@rest
+class ProductsService(DataS[ProductEntity]):
+    config = DataS.options(
+        patch_schema=ProductPriceSchema,
+        dependencies=(Depends(audit_price_change),),
+    )
+
     @rest.patch("/admin/products/price")
     async def change_price(
         self, request: ProductPriceChangeSchema
     ) -> ProductEntity:
-        assert isinstance(self, DataS)
         return await self.patch(
             request.product_id, ProductPriceSchema(price=request.price)
         )

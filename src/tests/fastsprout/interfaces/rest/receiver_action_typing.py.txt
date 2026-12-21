@@ -1,0 +1,21 @@
+from typing import Self, assert_type
+
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import rest
+
+
+class ValueSchema(BaseSchema):
+    value: int
+
+
+@rest
+class PricesService:
+    @rest.query
+    async def price(this: Self, request: ValueSchema) -> ValueSchema:
+        return request
+
+
+async def test() -> None:
+    service = PricesService()
+    assert_type(await service.price(ValueSchema(value=1)), ValueSchema)
+    await service.price("invalid")  # error: reportArgumentType; mypy: arg-type

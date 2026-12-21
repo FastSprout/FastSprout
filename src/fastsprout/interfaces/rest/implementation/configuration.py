@@ -137,8 +137,8 @@ def route_options(action: BoundAction) -> RouteOptions:
             inherited = options.get("dependencies")
             declared = item.route_options.get("dependencies")
             options.update(item.route_options)
-            if inherited and declared:
-                options["dependencies"] = (*inherited, *declared)
+            if inherited:
+                options["dependencies"] = (*inherited, *(declared or ()))
     return options
 
 

@@ -2,18 +2,19 @@
 
 from pathlib import Path
 from sys import stdlib_module_names
-from typing import ClassVar
 
-from astroid import nodes
+import astroid.nodes as nodes
 from astroid.exceptions import TooManyLevelsError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import in_type_checking_block
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
 ALLOWED_MODULES = frozenset({"asyncio", "fastsprout", "typing"})
 TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 IMPLEMENTATION_IMPORTS = {
+    "tools.pylint": frozenset({"astroid", "pylint"}),
     "fastsprout": frozenset({"typing_extensions"}),
     "fastsprout.actions": frozenset({"annotated_types", "pydantic"}),
     "fastsprout.boot": frozenset({"packaging", "pydantic_settings", "typer"}),
@@ -74,6 +75,7 @@ IMPLEMENTATION_IMPORTS = {
     "tests.fastsprout.testing.data": frozenset({"docker"}),
     "tests.fastsprout.testing.events": frozenset({"aiokafka"}),
     "tests.tools": frozenset({"pylint", "tools"}),
+    "tests.tools.test_interface_lint_resilience": frozenset({"astroid"}),
     "boot.local": frozenset({"service_b"}),
     "modular.module_service_a.src.tests": frozenset({"service_a"}),
     "modular.module_service_b.src.service_b": frozenset({"service_a"}),
@@ -95,13 +97,17 @@ def imported_modules(node: nodes.Import | nodes.ImportFrom) -> list[str]:
     if isinstance(node, nodes.Import):
         return [name for name, _ in node.names]
     try:
-        return [node.root().relative_to_absolute_name(node.modname, node.level)]
+        return [
+            node.root().relative_to_absolute_name(
+                node.modname or "", node.level
+            )
+        ]
     except TooManyLevelsError:
-        return ["." * (node.level or 0) + node.modname]
+        return ["." * (node.level or 0) + (node.modname or "")]
 
 
 def allowed_import(module: str, dependency: str) -> bool:
-    if module.partition(".")[0] in {"fastsprout", "tests"} and (
+    if module.partition(".")[0] in {"fastsprout", "tests", "tools"} and (
         dependency in stdlib_module_names
         or dependency == "annotationlib"  # Standard library since Python 3.14.
     ):
@@ -136,28 +142,31 @@ def is_local_module(node: nodes.Import | nodes.ImportFrom, name: str) -> bool:
 
 class ImportsChecker(BaseChecker):
     name = "fastsprout-imports"
-    msgs: ClassVar[dict[str, tuple[str, str, str]]] = {
-        "E9520": (
-            "Import %r is disallowed in this module",
-            "disallowed-import",
-            "Use asyncio, typing, fastsprout, or their submodules.",
-        ),
-        "C9521": (
-            "Move the import to module level",
-            "local-import",
-            "Keep imports at module level.",
-        ),
-        "C9522": (
-            "Use a module-level import instead of a dynamic import",
-            "lazy-import",
-            "Use explicit imports.",
-        ),
-        "E9526": (
-            "Use a concrete type instead of Any",
-            "explicit-any",
-            "Disallow Any from typing and typing_extensions.",
-        ),
-    }
+
+    def __init__(self, linter: PyLinter) -> None:
+        super().__init__(linter)
+        self.msgs: dict[str, MessageDefinitionTuple] = {
+            "E9520": (
+                "Import %r is disallowed in this module",
+                "disallowed-import",
+                "Use asyncio, typing, fastsprout, or their submodules.",
+            ),
+            "C9521": (
+                "Move the import to module level",
+                "local-import",
+                "Keep imports at module level.",
+            ),
+            "C9522": (
+                "Use a module-level import instead of a dynamic import",
+                "lazy-import",
+                "Use explicit imports.",
+            ),
+            "E9526": (
+                "Use a concrete type instead of Any",
+                "explicit-any",
+                "Disallow Any from typing and typing_extensions.",
+            ),
+        }
 
     def visit_import(self, node: nodes.Import | nodes.ImportFrom) -> None:
         parent = node.parent

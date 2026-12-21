@@ -2,15 +2,18 @@
 
 import asyncio
 
-from docs_src.data.common import Task, database
 from fastsprout.actions import DataS
 
-tasks = DataS(Task)
+from .common import TaskEntity, database
+
+tasks = DataS(TaskEntity)
 
 
 async def main() -> None:
     async with database():
-        created = await tasks.create(Task(id=1, title="Write documentation"))
+        created = await tasks.create(
+            TaskEntity(id=1, title="Write documentation")
+        )
         print("Created:", created.id, created.title)
         found = await tasks.get(created.id)
         if found is not None:

@@ -1,35 +1,26 @@
 """Declare and load related entities for DataS reads."""
 
 from collections.abc import Sequence
-from typing import Final, Protocol, cast
+from typing import Final, cast
 
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.fields.conditions import In
 from fastsprout.core.fields.field_predicate import FieldPredicate
-from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types.identificable import IdentificatorType
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
+from .protocols.joinable import Joinable, JoinFieldReadable
+
 __all__ = ["Join", "declared_joins"]
-
-
-class JoinFieldReadable[E, Key](Protocol):
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def entity_cls(self) -> type[E]: ...
-
-    def __call__(self, entity: E, /) -> Key | None: ...
 
 
 class Join[E: Entitieable, Key: IdentificatorType]:
     """Load entities referenced by a DataS field."""
 
-    def __init__[Orm, Resource](
+    def __init__[Resource](
         self,
-        field: FieldRef[E, Key, Orm] | FieldRef[E, Key | None, Orm],
+        field: JoinFieldReadable[E, Key],
         target: type[Entitieable[Key, Resource]],
         *,
         name: str,
@@ -54,19 +45,30 @@ class Join[E: Entitieable, Key: IdentificatorType]:
 
 
 def declared_joins[E: Entitieable](
-    joins: tuple[Join[E, IdentificatorType], ...],
+    joins: tuple[Joinable[E], ...],
     entity: type[E],
     readable: frozenset[str],
-) -> tuple[Join[E, IdentificatorType], ...]:
+) -> tuple[Joinable[E], ...]:
     names: set[str] = set()
     for join in joins:
         name = join.name
         field = join.field
-        if not name.isidentifier() or name.startswith("_") or name in names:
+        if (
+            not isinstance(name, str)
+            or not name.isidentifier()
+            or name.startswith("_")
+            or name in names
+        ):
             raise FastSproutError(
                 f"Invalid or duplicate DataS join name {name!r}"
             )
-        if field.entity_cls is not entity or field.name not in readable:
+        field_name = getattr(field, "name", None)
+        if (
+            not callable(field)
+            or getattr(field, "entity_cls", None) is not entity
+            or not isinstance(field_name, str)
+            or field_name not in readable
+        ):
             raise FastSproutError(
                 f"DataS join {name!r} requires a readable field on {entity.__name__}"
             )

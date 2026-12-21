@@ -7,7 +7,6 @@ from asyncio import (
     Queue,
     Task,
     create_task,
-    current_task,
     get_running_loop,
     wait,
 )
@@ -21,13 +20,12 @@ from collections.abc import (
 )
 from contextlib import (
     AbstractContextManager,
-    AsyncExitStack,
     aclosing,
     asynccontextmanager,
     contextmanager,
     nullcontext,
 )
-from contextvars import Context, ContextVar, copy_context
+from contextvars import Context, copy_context
 from functools import partial, wraps
 
 from fastsprout.core.exceptions import FastSproutError
@@ -35,6 +33,14 @@ from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.core.types.protocols.ables import ACloseable
 
 from ..providers import ModuleProvider, current_provider
+from .retention import (
+    ChildExit,
+    RetentionScope,
+    StreamExit,
+    active_scope,
+    defer_stream_exit,
+    stream_children,
+)
 
 __all__ = [
     "STREAM_SOURCE",
@@ -54,51 +60,6 @@ STREAM_WRAPPER = "__fastsprout_stream_wrapper__"
 
 class StreamEnd:
     """Iteration is finished, but its dependency scope is still open."""
-
-
-type StreamExit = Callable[[], AsyncExitStack | None]
-type StreamRetention = Callable[[], StreamExit | None]
-
-
-class RetentionScope:
-    def __init__(self, begin: StreamRetention) -> None:
-        self.begin = begin
-        self.owner: Task[object] | None = current_task()
-
-
-defer_stream_exit: ContextVar[RetentionScope | None] = ContextVar(
-    "defer_stream_exit", default=None
-)
-
-
-def active_scope() -> RetentionScope | None:
-    scope = defer_stream_exit.get()
-    return (
-        scope if scope is not None and scope.owner is current_task() else None
-    )
-
-
-@asynccontextmanager
-async def stream_children() -> AsyncIterator[None]:
-    parent = active_scope()
-    if parent is None:
-        yield
-        return
-    async with AsyncExitStack() as exits:
-
-        def begin() -> StreamExit | None:
-            retain = parent.begin()
-            return (
-                None
-                if retain is None
-                else (lambda: exits if retain() is not None else None)
-            )
-
-        token = defer_stream_exit.set(RetentionScope(begin))
-        try:
-            yield
-        finally:
-            defer_stream_exit.reset(token)
 
 
 @asynccontextmanager
@@ -125,14 +86,30 @@ def stream_retention() -> StreamExit | None:
 
 
 class InvocationStream[T]:
-    def __init__(self, iterator: AsyncGenerator[T, None]) -> None:
+    def __init__(
+        self, iterator: AsyncGenerator[T, None], captured: Context | None = None
+    ) -> None:
         self.iterator = iterator
         self.context: Context = copy_context()
+        if captured is not None:
+            for variable, value in captured.items():
+                self.context.run(variable.set, value)
         self.closed: bool = False
         self.commands: Queue[Callable[[], Awaitable[bool]] | None] = Queue(1)
-        self.task: Task[None] = create_task(
-            self.consume(active_scope()), context=self.context
+        parent = active_scope()
+        self.siblings: dict[ChildExit, None] | None = (
+            parent.children if parent is not None else None
         )
+        self.task: Task[None] = create_task(
+            self.consume(parent), context=self.context
+        )
+        if self.siblings is not None:
+            self.siblings[self.exit] = None
+
+    async def exit(
+        self, exc_type: object, error: BaseException | None, traceback: object
+    ) -> None:
+        await self.close(error)
 
     async def consume(self, retention: RetentionScope | None) -> None:
         if retention is not None:
@@ -193,6 +170,8 @@ class InvocationStream[T]:
         if self.closed:
             return
         self.closed = True
+        if self.siblings is not None:
+            self.siblings.pop(self.exit, None)
         try:
             if error is not None:
                 await self.throw(error)
@@ -260,36 +239,43 @@ def ignore_exhaustion() -> Iterator[None]:
         return
 
 
+async def iterate_captured_stream[T](
+    function: Callable[[], AsyncGenerator[T | StreamEnd, None]],
+    captured: Context,
+) -> AsyncGenerator[T, None]:
+    iterator = function()
+    retain = stream_retention()
+    stream = InvocationStream(iterator, captured)
+    retained = False
+    step = partial(iterator.asend, None)
+    try:
+        with ignore_exhaustion():
+            while not isinstance(item := await stream.resume(step), StreamEnd):
+                with stream.suspended():
+                    try:
+                        sent = yield item
+                        step = partial(iterator.asend, sent)
+                    except (
+                        Exception,
+                        BaseExceptionGroup,
+                        CancelledError,
+                    ) as error:
+                        step = partial(iterator.athrow, error)
+            retained = await retain_stream(retain, stream)
+    finally:
+        if not retained:
+            await stream.close()
+
+
 def isolate_stream[**P, T](
     function: Callable[P, AsyncGenerator[T | StreamEnd, None]],
+    *,
+    capture: Callable[[], Context] = Context,
 ) -> Callable[P, AsyncGenerator[T, None]]:
     @wraps(function)
-    async def iterate(
-        *args: P.args, **kwargs: P.kwargs
-    ) -> AsyncGenerator[T, None]:
-        iterator = function(*args, **kwargs)
-        retain = stream_retention()
-        stream = InvocationStream(iterator)
-        retained = False
-        step = partial(iterator.asend, None)
-        try:
-            with ignore_exhaustion():
-                while not isinstance(
-                    item := await stream.resume(step), StreamEnd
-                ):
-                    step = partial(iterator.asend, None)
-                    with stream.suspended():
-                        try:
-                            yield item
-                        except (
-                            Exception,
-                            BaseExceptionGroup,
-                            CancelledError,
-                        ) as error:
-                            step = partial(iterator.athrow, error)
-                retained = await retain_stream(retain, stream)
-        finally:
-            if not retained:
-                await stream.close()
+    def iterate(*args: P.args, **kwargs: P.kwargs) -> AsyncGenerator[T, None]:
+        return iterate_captured_stream(
+            partial(function, *args, **kwargs), capture()
+        )
 
     return iterate

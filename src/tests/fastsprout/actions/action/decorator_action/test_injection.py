@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from types import ModuleType
 from typing import Self
 
@@ -11,6 +11,22 @@ from fastsprout.testing.core import given, then, when
 @dataclass
 class Value(Schema):
     value: int
+
+
+async def test_returned_stream_keeps_its_identity() -> None:
+    async def values() -> AsyncGenerator[Value, None]:
+        yield Value(value=1)
+
+    original = values()
+
+    @action
+    async def get_values() -> AsyncGenerator[Value, None]:
+        return original
+
+    result = await get_values()
+    assert result is original
+    assert (await anext(result)).value == 1
+    await result.aclose()
 
 
 async def test_group_dependencies_follow_the_receiver_name() -> None:

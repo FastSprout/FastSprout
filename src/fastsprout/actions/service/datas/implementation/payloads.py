@@ -24,7 +24,7 @@ __all__ = [
 ]
 
 
-async def prepare_new_entity[E: Entitieable, C: Schema | Entitieable](
+async def prepare_new_entity[E: Entitieable, C: Schema | EntityVisibility](
     source: type[E],
     schema: type[C],
     entity: C,
@@ -47,17 +47,25 @@ async def find_entity[E: Entitieable](
     )
 
 
-async def prepare_write[E: Entitieable, T: Schema | Entitieable](
+async def prepare_write[E: Entitieable](
     source: type[E],
     key: IdentificatorType,
-    data: T,
-    schema: type[T],
+    data: Schema | EntityVisibility,
+    schema: type[Schema | EntityVisibility],
     datar: DataR,
     *,
     partial: bool = False,
+    merge_missing: bool = False,
 ) -> E:
     stored = await require_entity(source, key, datar)
-    payload: E = prepare_update(source, schema, data, stored, partial=partial)
+    payload: E = prepare_update(
+        source,
+        schema,
+        data,
+        stored,
+        partial=partial,
+        merge_missing=merge_missing,
+    )
     return await materialize(
         source, payload, datar, creating=False, stored=stored
     )

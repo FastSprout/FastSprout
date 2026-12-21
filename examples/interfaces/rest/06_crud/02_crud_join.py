@@ -6,7 +6,6 @@ from fastsprout.actions import DataS, Join
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
-    BaseSchema,
     DependencyInjector,
     Field,
     ReadField,
@@ -32,16 +31,11 @@ class BookEntity(SQLEntity[UUID]):
     author_id: Field[UUID | None] = Field(default=None)
 
 
-class BookTitlePatchSchema(BaseSchema):
-    title: str
-
-
-@rest.datas(
-    BookEntity,
-    patch_schema=BookTitlePatchSchema,
-    joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),),
-)
-class BooksService: ...
+@rest
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(
+        joins=(Join(BookEntity.author_id, AuthorEntity, name="author"),)
+    )
 
 
 def configure(injector: DependencyInjector) -> None:
@@ -64,14 +58,12 @@ async def main() -> None:
             item_path = f"{path}/{created.json()['id']}"
             replaced = await client.put(item_path, json=body)
             replaced.raise_for_status()
-            patched = await client.patch(item_path, json={"title": "Dune"})
-            patched.raise_for_status()
             listing = await client.get(path)
             listing.raise_for_status()
             response = await client.get(item_path)
             response.raise_for_status()
             item = response.json()
-            assert item == created.json() == replaced.json() == patched.json()
+            assert item == created.json() == replaced.json()
             assert listing.json()["items"] == [item]
             print(item["title"], "by", item["author"]["name"])
 

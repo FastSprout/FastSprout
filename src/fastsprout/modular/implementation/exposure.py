@@ -1,6 +1,6 @@
 """Select the native actions exposed through an active public facade."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import cache
 from importlib.metadata import Distribution
 from inspect import getattr_static, getfile
@@ -19,12 +19,8 @@ from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
 )
-from fastsprout.core.depends.providers import (
-    group_provider,
-)
-from fastsprout.core.depends.stream.action import (
-    StaticStreamAction,
-)
+from fastsprout.core.depends.providers import group_provider
+from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import (
     ActionGroup,
@@ -40,6 +36,7 @@ from .ownership import (
     class_members,
     declared_fields,
     facade_annotations,
+    is_invocation_dependency,
     is_native_group,
     is_typed_property,
 )
@@ -54,20 +51,44 @@ __all__ = [
 
 
 def source_version(facade: type[Facadeable] | ModuleType) -> object:
-    try:
-        source = Path(getfile(facade)).resolve()
-    except (OSError, TypeError):
+    project = module_project(facade)
+    if project is None:
         return None
-    for parent in source.parents:
+    try:
+        with project.open("rb") as file:
+            return load(file).get("project", {}).get("version")
+    except (OSError, ValueError, AttributeError) as error:
+        raise FastSproutError(
+            f"Invalid module metadata in {project}"
+        ) from error
+
+
+def module_project(facade: type[Facadeable] | ModuleType) -> Path | None:
+    projects = {source_project(source) for source in source_roots(facade)}
+    if len(projects) > 1:
+        raise FastSproutError(f"Ambiguous project for {facade.__name__}")
+    return next(iter(projects), None)
+
+
+def source_roots(facade: type[Facadeable] | ModuleType) -> Iterable[Path]:
+    try:
+        return (Path(getfile(facade)).resolve().parent,)
+    except (OSError, TypeError):
+        paths = (
+            vars(facade).get("__path__")
+            if isinstance(facade, ModuleType)
+            else None
+        )
+        if not isinstance(paths, Iterable):
+            return ()
+        return (Path(path).resolve() for path in paths if isinstance(path, str))
+
+
+def source_project(source: Path) -> Path | None:
+    for parent in (source, *source.parents):
         project = parent / "pyproject.toml"
         if project.is_file():
-            try:
-                with project.open("rb") as file:
-                    return load(file).get("project", {}).get("version")
-            except (OSError, ValueError, AttributeError) as error:
-                raise FastSproutError(
-                    f"Invalid module metadata in {project}"
-                ) from error
+            return project
     return None
 
 
@@ -116,13 +137,13 @@ def members(owner: object) -> Iterator[tuple[str, object]]:
         )
     )
     for name in names:
-        if not name.startswith("_") and not (
+        field = getattr_static(owner, name, None)
+        if isinstance(field, ActionGroupDependency) and (
             annotations.get(name, object()) in (None, type(None), "None")
-            and isinstance(
-                getattr_static(owner, name, None), ActionGroupDependency
-            )
+            or is_invocation_dependency(field, owner)
         ):
-            yield name, getattr(owner, name, None)
+            continue
+        yield name, getattr(owner, name, None)
 
 
 def action_bindings(
@@ -184,10 +205,11 @@ def group_path(
     owner: object,
     children: tuple[tuple[str, object], ...],
     groups: tuple[ActionGroup, ...],
+    generated: int = 0,
 ) -> tuple[ActionGroup, ...]:
     if not is_native_group(owner):
         return groups
-    count = sum(
+    count = generated + sum(
         is_native_action(member, owner, name) for name, member in children
     )
     return (
@@ -225,10 +247,18 @@ def actions(
             f"Cyclic public action group {type(owner).__qualname__}"
         )
     children = native_members(owner)
-    groups = group_path(owner, children, groups)
+    parent_groups = groups
+    groups = group_path(owner, children, parent_groups)
     declared = tuple(bindings(type(owner)))
     group_bindings = (*declared, *group_bindings)
-    yield from generated_actions(owner, groups, declared, group_bindings)
+    generated = tuple(
+        generated_actions(owner, groups, declared, group_bindings)
+    )
+    groups = group_path(owner, children, parent_groups, len(generated))
+    yield from (
+        action._replace(groups=(*groups, *action.groups[len(groups) :]))
+        for action in generated
+    )
     for name, member in children:
         if is_native_action(member, owner, name):
             source = (

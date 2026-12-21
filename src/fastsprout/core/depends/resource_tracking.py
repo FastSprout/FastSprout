@@ -1,7 +1,7 @@
 """Track cached values that depend on an invocation resource."""
 
 from asyncio import create_task, current_task
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterable, Callable, Iterator
 from contextlib import (
     AbstractAsyncContextManager,
     AbstractContextManager,
@@ -10,6 +10,8 @@ from contextlib import (
 from contextvars import Context, ContextVar
 from types import TracebackType
 
+from fastsprout.core.exceptions import FastSproutError
+
 __all__ = [
     "ContextAsyncResource",
     "ContextResource",
@@ -17,12 +19,39 @@ __all__ = [
     "resource_resolution",
     "resource_use",
     "resource_used",
+    "stream_errors",
+    "track_resource_use",
     "uses_resource",
+    "validate_stream_result",
 ]
 
 
 class ResourceUse:
     used = False
+
+
+@contextmanager
+def stream_errors() -> Iterator[list[FastSproutError]]:
+    errors: list[FastSproutError] = []
+    yield errors
+    if errors:
+        raise errors[0]
+
+
+def validate_stream_result(
+    result: object,
+    errors: list[FastSproutError],
+    *,
+    used: bool,
+    managed: bool,
+) -> None:
+    if used and isinstance(result, AsyncIterable) and not managed:
+        error = FastSproutError(
+            "A yield dependency cannot outlive an action returning a stream; "
+            "use a generator action"
+        )
+        errors.append(error)
+        raise error
 
 
 resource_use: ContextVar[ResourceUse | None] = ContextVar(
@@ -33,6 +62,18 @@ resource_use: ContextVar[ResourceUse | None] = ContextVar(
 def resource_used() -> None:
     if (use := resource_use.get()) is not None:
         use.used = True
+
+
+@contextmanager
+def track_resource_use() -> Iterator[ResourceUse]:
+    use = ResourceUse()
+    token = resource_use.set(use)
+    try:
+        yield use
+    finally:
+        resource_use.reset(token)
+        if use.used:
+            resource_used()
 
 
 def uses_resource[V](cache: dict[object, V], key: object) -> bool:

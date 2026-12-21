@@ -1,6 +1,8 @@
 import asyncio
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
+from threading import Event, Thread
 
 import pytest
 
@@ -107,3 +109,57 @@ def test_resolve_callable_to_sync_without_event_loop() -> None:
 
     # then
     assert result == 42
+
+
+async def test_sync_callable_executes_on_an_active_loop() -> None:
+    value = ContextVar("value", default=0)
+    value.set(21)
+
+    async def double() -> int:
+        return value.get() * 2
+
+    assert resolve_callable_to_sync(double)() == 42
+    assert (
+        resolve_callable_to_sync(double, loop=asyncio.get_running_loop())()
+        == 42
+    )
+
+
+async def test_sync_callable_propagates_errors_on_an_active_loop() -> None:
+    async def fail() -> int:
+        raise ValueError("failure")
+
+    with pytest.raises(ValueError, match="failure"):
+        resolve_callable_to_sync(fail)()
+
+
+async def test_sync_callable_accepts_an_async_callable_instance() -> None:
+    class Double:
+        async def __call__(self, value: int) -> int:
+            return value * 2
+
+    assert resolve_callable_to_sync(Double())(21) == 42
+
+
+def test_sync_callable_uses_running_loop_in_another_thread() -> None:
+    loop = asyncio.new_event_loop()
+    ready = Event()
+
+    def serve() -> None:
+        asyncio.set_event_loop(loop)
+        loop.call_soon(ready.set)
+        loop.run_forever()
+
+    thread = Thread(target=serve)
+    thread.start()
+    ready.wait()
+    try:
+
+        async def running_loop() -> asyncio.AbstractEventLoop:
+            return asyncio.get_running_loop()
+
+        assert resolve_callable_to_sync(running_loop, loop=loop)() is loop
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join()
+        loop.close()

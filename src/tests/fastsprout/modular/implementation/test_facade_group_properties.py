@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 import pytest
 
-from fastsprout.core import FastSproutError
+from fastsprout.actions import action
+from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core.depends.providers import use_group_provider
 from fastsprout.modular import Facade, Module
 
 from .test_native_group_settings import PricingService, Settings
+
+PRIVATE_PRICING = "_pricing"
+PRIVATE_SERVICE = "_service"
+
+
+def private_pricing(owner: object) -> PricingService:
+    value: object = getattr(owner, PRIVATE_PRICING)
+    assert isinstance(value, PricingService)
+    return value
 
 
 class Catalog(Facade):
@@ -63,6 +76,35 @@ async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
         assert await owned.price() == "catalog"
 
 
+async def test_public_group_is_owned_before_a_property_reexports_it() -> None:
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+
+        class Reexport(Facade):
+            @property
+            def pricing(self) -> PricingService:
+                return catalog.cached_pricing
+
+        async with Module(Reexport, Settings(label="consumer")) as consumer:
+            with pytest.raises(
+                FastSproutError, match=r"Reexport\.pricing.*already owned"
+            ):
+                _ = consumer.pricing
+
+        assert await catalog.pricing.price() == "catalog"
+
+
+@pytest.mark.parametrize("access_before_shutdown", [False, True])
+async def test_public_group_cannot_escape_a_closed_facade(
+    access_before_shutdown: bool,
+) -> None:
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+        if access_before_shutdown:
+            assert await catalog.cached_pricing.price() == "catalog"
+
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        _ = catalog.cached_pricing
+
+
 async def test_typed_property_can_return_a_new_group_each_time() -> None:
     class Factory(Facade):
         @property
@@ -76,3 +118,85 @@ async def test_typed_property_can_return_a_new_group_each_time() -> None:
 
     with pytest.raises(FastSproutError, match="activation is closed"):
         await first.price()
+
+
+@pytest.mark.parametrize("nested", [False, True])
+async def test_private_group_cannot_be_reexported(nested: bool) -> None:
+    # given
+    class PrivateCatalog(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, PricingService())
+
+    async with Module(PrivateCatalog, Settings(label="catalog")) as catalog:
+
+        class Consumer(Facade):
+            @property
+            def pricing(self) -> PricingService:
+                return private_pricing(catalog)
+
+        async with Module(Consumer, Settings(label="consumer")) as consumer:
+            # when
+            context = use_group_provider(catalog) if nested else nullcontext()
+            with context, pytest.raises(FastSproutError, match="already owned"):
+                _ = consumer.pricing
+
+        # then
+        assert await private_pricing(catalog).price() == "catalog"
+
+
+async def test_private_reference_keeps_foreign_group_owner() -> None:
+    # given
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+
+        class Consumer(Facade):
+            def __init__(self) -> None:
+                setattr(self, PRIVATE_PRICING, catalog.pricing)
+
+        # when
+        async with Module(Consumer, Settings(label="consumer")) as consumer:
+            result = await private_pricing(consumer).price()
+
+    # then
+    assert result == "catalog"
+
+
+async def test_private_group_can_be_read_before_activation() -> None:
+    # given
+    class PrivateCatalog(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, PricingService())
+
+    catalog = PrivateCatalog()
+    group = private_pricing(catalog)
+
+    # when
+    def configure(injector: DependencyInjector) -> None:
+        injector.dependency_providers[PrivateCatalog] = lambda: catalog
+
+    async with Module(
+        PrivateCatalog, Settings(label="catalog"), configure=configure
+    ):
+        same = group is private_pricing(catalog)
+        result = await private_pricing(catalog).price()
+
+    # then
+    assert same
+    assert result == "catalog"
+
+
+async def test_private_slotted_group_can_be_read_without_exposing_it() -> None:
+    # given
+    @action
+    class SlottedService:
+        __slots__ = ()
+
+    class CatalogWithPrivateGroup(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_SERVICE, SlottedService())
+
+    # when
+    async with Module(CatalogWithPrivateGroup) as catalog:
+        service: object = getattr(catalog, PRIVATE_SERVICE)
+
+    # then
+    assert type(service) is SlottedService

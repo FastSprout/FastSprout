@@ -3,6 +3,7 @@ from typing import Annotated
 
 import pytest
 from fastapi import Depends, WebSocket, exceptions
+from fastapi.params import Depends as DependencyMarker
 from fastapi.testclient import TestClient
 from starlette.responses import Response
 
@@ -76,7 +77,10 @@ def test_websocket_route_name_and_dependencies() -> None:
     assert calls == ["called"]
 
 
-def test_websocket_inherits_and_overrides_service_dependencies() -> None:
+@pytest.mark.parametrize("declared", [[], None])
+def test_websocket_inherits_and_overrides_service_dependencies(
+    declared: list[DependencyMarker] | None,
+) -> None:
     calls: list[str] = []
 
     async def dependency() -> None:
@@ -84,7 +88,9 @@ def test_websocket_inherits_and_overrides_service_dependencies() -> None:
 
     @rest(dependencies=[Depends(dependency)])
     class ChatService:
-        @rest.websocket("/with")
+        @rest.websocket(
+            "/with", dependencies=[Depends(lambda: calls.append("local"))]
+        )
         async def with_dependency(
             self, connection: Annotated[ChatConnectionSchema, Depends()]
         ) -> None:
@@ -92,7 +98,7 @@ def test_websocket_inherits_and_overrides_service_dependencies() -> None:
             await websocket.accept()
             await websocket.close()
 
-        @rest.websocket("/without", dependencies=[])
+        @rest.websocket("/without", dependencies=declared)
         async def without_dependency(
             self, connection: Annotated[ChatConnectionSchema, Depends()]
         ) -> None:
@@ -113,4 +119,4 @@ def test_websocket_inherits_and_overrides_service_dependencies() -> None:
             pass
         with client.websocket_connect("/api/public/v0/without"):
             pass
-    assert calls == ["inherited"]
+    assert calls == ["inherited", "local", "inherited"]

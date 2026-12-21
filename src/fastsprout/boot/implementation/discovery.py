@@ -21,10 +21,10 @@ from .entry_points import (
     distribution_name,
     has_contract_metadata,
     known_module,
-    module_entry_points,
     provided_extras,
     requirements,
 )
+from .selected_header import safe_entry_points, validate_selected_header
 
 __all__ = ["ModuleGraph"]
 
@@ -39,14 +39,20 @@ class Package(NamedTuple):
     metadata_error: UnicodeDecodeError | None
 
 
-def module_packages() -> tuple[
-    dict[str, list[Package]], list[Package], dict[str, EntryPointError]
-]:
+def module_packages(
+    selected: Sequence[Module],
+) -> tuple[dict[str, list[Package]], list[Package], dict[str, EntryPointError]]:
     packages: dict[str, list[Package]] = {}
     unnamed: list[Package] = []
     unreadable: dict[str, EntryPointError] = {}
+    facades = tuple(
+        facade
+        for module in selected
+        if isinstance(facade := getattr(module, "facade", None), type)
+    )
     for distribution in metadata.distributions():
-        entries, entry_point_error = module_entry_points(distribution)
+        entries, entry_point_error = safe_entry_points(distribution)
+        validate_selected_header(distribution, facades)
         name, metadata_error = (
             distribution_name(distribution)
             if has_contract_metadata(entries, entry_point_error)
@@ -132,15 +138,22 @@ def load_implementation(
 
 
 class ModuleGraph:
-    def __init__(self, selected: Sequence[Module]) -> None:
+    def __init__(
+        self, selected: Sequence[Module], internal: Sequence[Module] = ()
+    ) -> None:
         self.packages: dict[str, list[Package]]
         self.unnamed: list[Package]
         self.unreadable: dict[str, EntryPointError]
         self.packages, self.unnamed, self.unreadable = (
-            module_packages() if selected else ({}, [], {})
+            module_packages((*selected, *internal))
+            if selected
+            else ({}, [], {})
         )
         self.modules: dict[type[Facadeable], Module] = {}
         for module in selected:
+            self.select(module)
+        self.roots: tuple[type[Facadeable], ...] = tuple(self.modules)
+        for module in internal:
             self.select(module)
         self.owners: dict[type[Facadeable], set[str]] = {}
         self.edges: dict[type[Facadeable], set[type[Facadeable]]] = {}
@@ -260,8 +273,12 @@ class ModuleGraph:
         )
 
     def order(self) -> tuple[Module, ...]:
-        for facade in tuple(self.modules):
+        for facade in self.roots:
             self.visit(facade)
+        for facade in self.modules.keys() - self.edges.keys():
+            raise FastSproutError(
+                f"Unused internal module {facade.__qualname__}"
+            )
         try:
             return tuple(
                 self.modules[facade]

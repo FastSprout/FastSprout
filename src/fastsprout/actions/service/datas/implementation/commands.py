@@ -1,4 +1,3 @@
-from collections.abc import Iterable, Sequence
 from typing import overload
 
 from typing_extensions import TypeVar
@@ -16,13 +15,16 @@ from fastsprout.data.types import Valuable
 from fastsprout.data.utils.iterable import achain
 
 from ..protocols.owners import (
+    ConfiguredCreateOwnable,
+    ConfiguredPatchOwnable,
+    ConfiguredUpdateOwnable,
     CreateOwnable,
     EntityOwnable,
     PatchOwnable,
-    QueryOwnable,
     UpdateOwnable,
 )
 from .batches import batch_count, batch_stream
+from .bulk_updates import bulk_patch, bulk_update, bulk_upsert
 from .payloads import (
     find_entity,
     materialize,
@@ -38,7 +40,9 @@ __all__ = [
     "bulk_patch",
     "bulk_update",
     "bulk_upsert",
+    "check_create_schema",
     "create",
+    "create_entity",
     "delete",
     "delete_by_query",
     "patch",
@@ -54,19 +58,67 @@ U = TypeVar("U", bound=Schema | Entitieable, default=E)
 P = TypeVar("P", bound=Schema | Entitieable, default=E)
 
 
+@overload
+async def create(
+    self: ConfiguredCreateOwnable[E, R, C],
+    entity: E | C,
+    datar: DataR = Depends(),
+) -> R: ...
+
+
+@overload
 async def create(
     self: CreateOwnable[E, R, C], entity: E | C, datar: DataR = Depends()
+) -> R: ...
+
+
+async def create(
+    self: ConfiguredCreateOwnable[E, R, C] | CreateOwnable[E, R, C],
+    entity: E | C,
+    datar: DataR = Depends(),
 ) -> R:
-    payload = await prepare_new_entity(
-        self.entity, self.create_schema, entity, datar
-    )
+    return await create_entity(self, self.create_schema, entity, datar)
+
+
+async def create_entity(
+    self: EntityOwnable[E, R],
+    schema: type[object],
+    entity: Schema | EntityVisibility,
+    datar: DataR,
+) -> R:
+    schema = check_create_schema(schema)
+    payload = await prepare_new_entity(self.entity, schema, entity, datar)
     created = await datar.ability(self.entity).create(payload)
     return project_read(created, self.read_schema)
+
+
+def check_create_schema(
+    schema: type[object],
+) -> type[Schema | EntityVisibility]:
+    if not isinstance(schema, type) or not issubclass(
+        schema, (Schema, Entitieable)
+    ):
+        raise FastSproutTypeError(
+            "create_schema must be a Schema or entity type"
+        )
+    return schema
 
 
 @overload
 async def update(
     self: UpdateOwnable[E, R, U], entity: E, /, *, datar: DataR = Depends()
+) -> R: ...
+
+
+@overload
+async def update(
+    self: ConfiguredUpdateOwnable[E, R, U],
+    entity: IdentificatorType,
+    data: E | U,
+    /,
+    *,
+    datar: DataR = Depends(),
+    partial: bool = False,
 ) -> R: ...
 
 
@@ -78,22 +130,30 @@ async def update(
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> R: ...
 
 
 async def update(
-    self: UpdateOwnable[E, R, U],
+    self: ConfiguredUpdateOwnable[E, R, U] | UpdateOwnable[E, R, U],
     entity: E | IdentificatorType,
     data: E | U | None = None,
     /,
     *,
     datar: DataR = Depends(),
+    partial: bool = False,
 ) -> R:
     if isinstance(entity, self.entity) and data is None:
         prepared = await materialize(self.entity, entity, datar, creating=False)
     elif data is not None and isinstance(entity, Identificatable):
         prepared = await prepare_write(
-            self.entity, entity, data, self.update_schema, datar
+            self.entity,
+            entity,
+            data,
+            self.update_schema,
+            datar,
+            partial=partial,
+            merge_missing=partial,
         )
     else:
         raise FastSproutTypeError(
@@ -103,8 +163,30 @@ async def update(
     return project_read(updated, self.read_schema)
 
 
+@overload
+async def patch(
+    self: ConfiguredPatchOwnable[E, R, P],
+    identifier: IdentificatorType,
+    data: E | P,
+    /,
+    *,
+    datar: DataR = Depends(),
+) -> R: ...
+
+
+@overload
 async def patch(
     self: PatchOwnable[E, R, P],
+    identifier: IdentificatorType,
+    data: E | P,
+    /,
+    *,
+    datar: DataR = Depends(),
+) -> R: ...
+
+
+async def patch(
+    self: ConfiguredPatchOwnable[E, R, P] | PatchOwnable[E, R, P],
     identifier: IdentificatorType,
     data: E | P,
     /,
@@ -142,108 +224,44 @@ async def upsert(
     return project_read(result, self.read_schema)
 
 
-@batch_stream
-async def bulk_create(
+@overload
+def bulk_create(
+    self: ConfiguredCreateOwnable[E, R, C],
+    entities: AnyIterable[E | C],
+    /,
+    *,
+    datar: DataR = Depends(),
+) -> AsyncCommonStreamable[R]: ...
+
+
+@overload
+def bulk_create(
     self: CreateOwnable[E, R, C],
     entities: AnyIterable[E | C],
     /,
     *,
     datar: DataR = Depends(),
+) -> AsyncCommonStreamable[R]: ...
+
+
+@batch_stream
+async def bulk_create(
+    self: ConfiguredCreateOwnable[E, R, C] | CreateOwnable[E, R, C],
+    entities: AnyIterable[E | C],
+    /,
+    *,
+    datar: DataR = Depends(),
 ) -> list[R]:
+    schema = check_create_schema(self.create_schema)
     relations: dict[int, EntityVisibility] = {}
     prepared: list[E] = [
         await prepare_new_entity(
-            self.entity, self.create_schema, entity, datar, relations=relations
+            self.entity, schema, entity, datar, relations=relations
         )
         async for entity in achain(entities)
     ]
     created = await datar.ability(self.entity).bulk_create(prepared)
     return [project_read(entity, self.read_schema) for entity in created]
-
-
-@overload
-def bulk_update(
-    self: UpdateOwnable[E, R, U],
-    entities: AnyIterable[E],
-    /,
-    *,
-    datar: DataR = Depends(),
-) -> AsyncCommonStreamable[R]: ...
-
-
-@overload
-def bulk_update(
-    self: UpdateOwnable[E, R, U],
-    entities: AnyIterable[tuple[IdentificatorType, E | U]],
-    /,
-    *,
-    datar: DataR = Depends(),
-) -> AsyncCommonStreamable[R]: ...
-
-
-@batch_stream
-async def bulk_update(
-    self: UpdateOwnable[E, R, U],
-    entities: AnyIterable[E | tuple[IdentificatorType, E | U]],
-    /,
-    *,
-    datar: DataR = Depends(),
-) -> list[R]:
-    prepared: list[E] = []
-    async for item in achain(entities):
-        if isinstance(item, tuple):
-            key, data = item
-            entity = await prepare_write(
-                self.entity, key, data, self.update_schema, datar
-            )
-        else:
-            entity = await materialize(self.entity, item, datar, creating=False)
-        prepared.append(entity)
-    updated = await datar.ability(self.entity).bulk_update(prepared)
-    return ordered_results(self, prepared, updated)
-
-
-@batch_stream
-async def bulk_patch(
-    self: PatchOwnable[E, R, P],
-    entities: AnyIterable[tuple[IdentificatorType, E | P]],
-    /,
-    *,
-    datar: DataR = Depends(),
-) -> list[R]:
-    prepared = [
-        await prepare_write(
-            self.entity, key, data, self.patch_schema, datar, partial=True
-        )
-        async for key, data in achain(entities)
-    ]
-    updated = await datar.ability(self.entity).bulk_update(prepared)
-    return ordered_results(self, prepared, updated)
-
-
-@batch_stream
-async def bulk_upsert(
-    self: EntityOwnable[E, R],
-    entities: AnyIterable[E],
-    /,
-    *,
-    datar: DataR = Depends(),
-) -> list[R]:
-    prepared = [
-        await prepare_upsert(self.entity, entity, datar)
-        async for entity in achain(entities)
-    ]
-    results = await datar.ability(self.entity).bulk_upsert(prepared)
-    return ordered_results(self, prepared, results)
-
-
-def ordered_results(
-    self: QueryOwnable[E, R], prepared: Sequence[E], results: Iterable[E]
-) -> list[R]:
-    by_id = {entity.id: entity for entity in results}
-    return [
-        project_read(by_id[entity.id], self.read_schema) for entity in prepared
-    ]
 
 
 @batch_count

@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 import pytest
-from fastapi import Body, Cookie, Depends, Query, Request, Response
+from fastapi import Body, Cookie, Depends, FastAPI, Query, Request, Response
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, Field
 
@@ -108,16 +108,25 @@ async def test_native_dependency_cache_respects_use_cache_and_request_boundaries
 @pytest.mark.asyncio
 async def test_native_response_metadata_and_multiple_query_values() -> None:
     # given
-    @rest.post("/process")
-    async def exposed_process(
+    async def prepare(response: Response) -> Response:
+        response.headers["x-dependency"] = "yes"
+        response.set_cookie("dependency", "yes")
+        return response
+
+    async def process(
         response: Response,
+        prepared: Annotated[Response, Depends(prepare)],
         session: Annotated[str, Cookie()],
         values: Annotated[list[int], Query(min_length=1)],
     ) -> dict[str, object]:
         response.status_code = 201
         response.headers["x-session"] = session
         response.set_cookie("processed", "yes")
-        return {"total": sum(values)}
+        return {"total": sum(values), "same_response": response is prepared}
+
+    native = FastAPI()
+    native.post("/process")(process)
+    exposed_process = rest.post("/process")(process)
 
     class Public(Facade):
         process: Callable[..., Awaitable[dict[str, object]]] = exposed_process
@@ -125,26 +134,30 @@ async def test_native_response_metadata_and_multiple_query_values() -> None:
     api = Rest()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
+    url = "http://test"
+    headers = {"cookie": "session=abc"}
 
     # when
     async with (
         app.router.lifespan_context(app),
-        AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client,
+        AsyncClient(transport=ASGITransport(app=app), base_url=url) as client,
+        AsyncClient(transport=ASGITransport(app=native), base_url=url) as ref,
     ):
         result = await client.post(
-            "/api/public/v0/process?values=2&values=3",
-            headers={"cookie": "session=abc"},
+            "/api/public/v0/process?values=2&values=3", headers=headers
         )
         invalid = await client.post("/api/public/v0/process?values=2")
+        expected = await ref.post("/process?values=2&values=3", headers=headers)
         schema = (await client.get("/api/public/v0/openapi.json")).json()
 
     # then
-    assert result.status_code == 201
-    assert result.json() == {"total": 5}
-    assert result.headers["x-session"] == "abc"
-    assert result.cookies["processed"] == "yes"
+    assert result.status_code == expected.status_code == 201
+    assert result.json() == expected.json()
+    assert result.json() == {"total": 5, "same_response": True}
+    assert result.headers["x-session"] == expected.headers["x-session"] == "abc"
+    assert result.cookies["processed"] == expected.cookies["processed"] == "yes"
+    assert result.headers["x-dependency"] == expected.headers["x-dependency"]
+    assert result.cookies["dependency"] == expected.cookies["dependency"]
     assert invalid.status_code == 422
     assert {
         parameter["in"]

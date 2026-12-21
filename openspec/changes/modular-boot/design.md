@@ -66,16 +66,17 @@ Installed metadata takes precedence over the nearest source `pyproject.toml`.
 REST mounts one FastAPI sub-application per module and major under
 `/api/{module}/v{major}`.
 FastAPI generates Swagger, ReDoc, and OpenAPI for each mount.
-A `@rest.datas` declaration builds actions from the active DataS service's
-enabled operations, entity identifier, and configured schemas. REST serves
-these actions through the same module mount as explicit actions.
-All interfaces use `.datas` to expose DataS operations. A service shared across
-interfaces has one DataS configuration, and each interface declares the
-operations it exposes. An event binding explicitly identifies the event, the
-DataS operation, and how the event payload supplies its arguments.
-Public `.datas` signatures carry the argument types for Pyright and mypy.
-Pylint checks declaration structure, including configuration placement and
-conflicts between interface declarations.
+A DataS service inherits `DataS[Entity]` and declares its settings once with
+`config = DataS.options(...)`. An interface such as `@rest` exposes the
+service's existing actions without taking ownership of DataS configuration.
+An event binding explicitly identifies the event, the DataS operation, and how
+the event payload supplies its arguments. The options signature supports
+Pyright, mypy, Pylint, and editor completion.
+Existing `DataSable` type annotations remain compatible when schema settings
+are added.
+A configured read DTO uses an explicit `DataS[Entity, ReadDTO]` result type.
+For constructor overrides with different read types, the declared result type
+covers each allowed type.
 The `/api` prefix can be overridden. REST should retain native FastAPI request,
 response, dependency, application, and OpenAPI behavior without duplicating
 business actions. HTTP generator actions stream their results; WebSockets use
@@ -142,7 +143,7 @@ Provider bindings use an optional module-owned configure(injector: DependencyInj
 
 Future runtime acceptance must cover direct service methods, aliases, individual use cases, saved methods after shutdown, context nesting, independent hosts, cancellation, and actual DataS lazy results. These behaviors belong to their pending tasks rather than to protocol-only completion.
 
-Native group ownership follows instance identity. The binding must preserve the group's type, keep saved groups inactive after shutdown, and avoid retaining unreachable groups or injectors. Ordinary slotted groups must work without a manual weak-reference or lifecycle declaration. Structural slotted objects that cannot be weakly referenced remain an ownership acceptance case.
+Native group ownership follows instance identity. The binding must keep saved groups inactive after shutdown and avoid retaining unreachable groups or injectors. When an action-group decorator receives a slotted class without weak-reference support, it returns a weak-referenceable subclass automatically; instances retain the decorated class type and remain instances of the original class. The framework does not repeat subclass hooks while adapting the class, and later user-defined subclasses invoke those hooks normally. Already weak-referenceable classes retain their original identity. Instances created from the original class before decoration cannot be adapted retroactively.
 
 Individual function actions have a separate ownership constraint: a class attribute or read-only facade property can expose the same function action from two independent activations. Saved actions invoked from one context must still select their respective owners. A binding around the action's call is insufficient when the action is injected as a dependency: its own arguments must be resolved inside the owner's provider scope, before the call starts.
 
@@ -209,7 +210,7 @@ Start with distribution and public-facade views. JSON is a candidate, not an acc
 
 ## Unified startup and project documentation
 
-The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application declaration and mode syntax remain to be designed.
+The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application exports a mapping of execution mode names to configured `Boot` instances. `fastsprout boot run --application package.config:modes --mode name` selects the mapping entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. The selected Boot retains its existing shared activation and shutdown behavior. REST modes use `RestBoot(api)` in the same mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `Rest(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
 
 Modules already accept a settings class or an explicit instance. Activation constructs the class and validates required values. Tests can pass an explicit instance. Actions, Service and DataS receive those settings through module-scoped dependency injection.
 

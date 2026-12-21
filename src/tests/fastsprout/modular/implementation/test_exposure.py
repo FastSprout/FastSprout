@@ -1,6 +1,5 @@
 """Public actions carry lazily resolved package-version metadata."""
 
-from collections.abc import Awaitable, Callable
 from importlib.metadata import Distribution
 from pathlib import Path
 
@@ -8,19 +7,24 @@ import pytest
 
 import fastsprout.modular.implementation.exposure as exposure
 from fastsprout.actions import action
-from fastsprout.core import FastSproutError
+from fastsprout.core import BaseSchema, Depends, FastSproutError
+from fastsprout.core.depends import inject_depends
 from fastsprout.interfaces.common import Operation, operation
 from fastsprout.interfaces.common.declaration import OperationBinding
 from fastsprout.modular import Facade
 
 
+class PriceSchema(BaseSchema):
+    amount: int
+
+
 @action
-async def price() -> int:
-    return 12
+async def price() -> PriceSchema:
+    return PriceSchema(amount=12)
 
 
 class Catalog(Facade):
-    price: Callable[[], Awaitable[int]] = price
+    price = price
 
 
 def major_version(distribution: Distribution | None = None) -> int | None:
@@ -33,11 +37,12 @@ def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
     # given
     @action
     class PricesService:
+        @staticmethod
         @operation(Operation.QUERY)
         @operation(Operation.QUERY)
         @action
-        async def read(self) -> int:
-            return 12
+        async def read() -> PriceSchema:
+            return PriceSchema(amount=12)
 
     class Public(Facade):
         prices: PricesService = PricesService()
@@ -51,6 +56,78 @@ def test_public_group_action_keeps_only_explicit_operation_bindings() -> None:
         for binding in item.bindings
         if isinstance(binding, OperationBinding)
     ] == [Operation.QUERY, Operation.QUERY]
+
+
+def test_dependency_fields_can_expose_nested_groups() -> None:
+    class ItemsBase:
+        pass
+
+    @action
+    class ItemsService(ItemsBase):
+        pass
+
+    def provide_items() -> ItemsService:
+        return ItemsService()
+
+    def deferred() -> object:
+        raise AssertionError
+
+    deferred.__annotations__["return"] = "UnknownRequestType"
+
+    @action
+    class OrdersService:
+        deferred_value: object = Depends(deferred)
+        direct: ItemsService = Depends()
+        provided: ItemsBase = Depends(provide_items)
+
+    members = dict(exposure.members(OrdersService()))
+
+    assert "deferred_value" not in members
+    assert isinstance(members["direct"], ItemsService)
+    assert isinstance(members["provided"], ItemsService)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_dependency_class_can_construct_nested_group(explicit: bool) -> None:
+    class ItemsFactory:
+        def __new__(cls) -> "ItemsFactory":
+            return object.__new__(ItemsService)
+
+    @action
+    class ItemsService(ItemsFactory):
+        pass
+
+    @action
+    class OrdersService:
+        items: ItemsFactory = Depends(ItemsFactory) if explicit else Depends()
+
+    members = dict(exposure.members(OrdersService()))
+
+    assert isinstance(members["items"], ItemsService)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_class_dependency_override_can_expose_group(
+    monkeypatch: pytest.MonkeyPatch, explicit: bool
+) -> None:
+    class ItemsBase:
+        pass
+
+    @action
+    class ItemsService(ItemsBase):
+        pass
+
+    monkeypatch.setitem(
+        inject_depends.dependency_overrides, ItemsBase, ItemsService
+    )
+
+    @action
+    class OrdersService:
+        items: ItemsBase = Depends(ItemsBase) if explicit else Depends()
+
+    assert isinstance(
+        dict(exposure.members(OrdersService()))["items"], ItemsService
+    )
 
 
 @pytest.mark.parametrize(

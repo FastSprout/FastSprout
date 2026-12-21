@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.pylint.imports import allowed_import
+
 from .test_pylint import lint
 
 
@@ -78,6 +80,20 @@ def test_native_rest_dependency_is_allowed_only_in_its_layer(
 
 
 @pytest.mark.parametrize(
+    ("module", "allowed"),
+    [
+        ("fastsprout.interfaces.rest.implementation.execution", False),
+        ("fastsprout.interfaces.rest.implementation.routes", False),
+        ("examples.interfaces.rest.request", False),
+    ],
+)
+def test_settings_import_is_forbidden_in_rest_implementation_and_examples(
+    module: str, allowed: bool
+) -> None:
+    assert allowed_import(module, "pydantic_settings") is allowed
+
+
+@pytest.mark.parametrize(
     ("source", "expected"),
     [
         ("from typing import Any\n", [("explicit-any", 1)]),
@@ -139,4 +155,22 @@ def test_type_import_is_allowed_at_module_level(tmp_path: Path) -> None:
 
     assert lint(path, "--disable=all", "--enable=local-import") == [
         ("local-import", 5)
+    ]
+
+
+def test_pylint_implementation_imports_its_dependencies(tmp_path: Path) -> None:
+    package = tmp_path / "tools" / "pylint"
+    package.mkdir(parents=True)
+    (package.parent / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    path = package / "checker.py"
+    path.write_text(
+        "from pathlib import Path\n"
+        "import astroid.nodes as nodes\n"
+        "from pylint.checkers import BaseChecker\n"
+        "import requests\n"
+    )
+
+    assert lint(path, "--disable=all", "--enable=disallowed-import") == [
+        ("disallowed-import", 4)
     ]

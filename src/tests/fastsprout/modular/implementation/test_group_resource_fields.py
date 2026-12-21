@@ -73,7 +73,7 @@ async def test_resource_field_uses_its_module_scope(  # noqa: C901
             with expectation:
                 await consumer.quote()
 
-        assert seen == [(7, failure)]
+        assert seen == [(7, None)]
 
 
 def test_sync_injector_rejects_an_async_yield_provider() -> None:

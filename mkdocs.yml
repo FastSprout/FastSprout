@@ -59,6 +59,7 @@ plugins:
 
 hooks:
   - scripts/docs_nav.py
+  - scripts/rest_example_names.py
 
 markdown_extensions:
   - admonition

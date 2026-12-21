@@ -29,7 +29,7 @@ Streamed: Write documentation
 
 ## Read the selection
 
-`where(Task.completed.eq(False))` selects pending tasks. `order_by(Task.id)`
+`where(TaskEntity.completed.eq(False))` selects pending tasks. `order_by(TaskEntity.id)`
 puts them in ID order. `limit(1)` limits the returned page to one item.
 
 `tasks.list(pending)` returns one task in `items`. Its `total` is two because

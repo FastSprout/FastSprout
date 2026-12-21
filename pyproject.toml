@@ -151,39 +151,39 @@ line-length = 80
 max-complexity = 5
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastsprout.core.Depends"]
+extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]
 
 [tool.ruff.lint.flake8-annotations]
 mypy-init-return = true
 
-[tool.basedpyright]
-include = ["src", "examples"]
+[tool.pyright]
+include = ["src", "docs_src", "examples"]
 typeCheckingMode = "standard"
 extraPaths = ["src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "src/tests/fastsprout"
 extraPaths = ["src", "."]
 reportArgumentType = false
 reportOptionalCall = false
 reportCallIssue = false
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/modular/module_service_a"
 extraPaths = ["src", "examples/modular/module_service_a/src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/modular/module_service_b"
 extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.pyright.executionEnvironments]]
 root = "examples/boot"
 extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
 
 [tool.pylint.main]
 ignore = ["CVS", ".venv"]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "tools.pylint.interfaces", "tools.pylint.imports"]
+load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes", "tools.pylint.imports"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -197,16 +197,32 @@ enable = [
     "lazy-import",
     "explicit-any",
     "interface-decorator-order",
+    "dataclass-action",
     "incompatible-rest-decorators",
     "rest-datas-declaration",
+    "reserved-bulk-route",
+    "invalid-datas-chunk-size",
+    "invalid-datas-operations",
+    "invalid-rest-selection-target",
+    "sync-action-async-dependency",
+    "unmanaged-yield-stream",
+    "invalid-datas-dependencies",
+    "invalid-datas-page-schema",
+    "invalid-datas-schema",
+    "invalid-datas-joins",
     "api-router-in-service",
     "service-class-name",
     "missing-action-decorator",
+    "missing-action-result",
     "missing-module-all",
     "import-outside-all",
     "foreign-module-action-group",
     "foreign-module-action",
+    "local-facade-service",
+    "fresh-facade-service",
+    "shared-facade-action",
     "module-boundary",
+    "ambiguous-module-action",
     "protocol-name",
     "schema-class-name",
     "entity-class-name",

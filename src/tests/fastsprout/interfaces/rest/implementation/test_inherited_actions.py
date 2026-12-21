@@ -80,6 +80,7 @@ async def test_sync_service_exposes_inherited_method() -> None:
     original = BaseCatalog.list
 
     @rest
+    # pylint: disable-next=missing-action-decorator
     class CatalogService(BaseCatalog):
         pass
 
@@ -127,6 +128,7 @@ async def test_service_exposes_inherited_async_method() -> None:
     original = BaseCatalog.list
 
     @rest
+    # pylint: disable-next=missing-action-decorator
     class CatalogService(BaseCatalog):
         pass
 
@@ -168,6 +170,7 @@ async def test_service_exposes_inherited_async_generator() -> None:
     original = BaseCatalog.list
 
     @rest
+    # pylint: disable-next=missing-action-decorator
     class CatalogService(BaseCatalog):
         pass
 

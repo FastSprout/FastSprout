@@ -12,7 +12,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.interfaces.rest.implementation.path_validation import (
-    validate_path,
+    prepare_route,
 )
 from fastsprout.modular import Facade, Module
 
@@ -103,7 +103,7 @@ def test_path_validation_rejects_non_fastapi_route() -> None:
 
     # when
     with pytest.raises(FastSproutError) as error:
-        validate_path(route)
+        prepare_route(route)
 
     # then
     assert "did not create an API route" in str(error.value)

@@ -2,22 +2,25 @@
 
 import asyncio
 
-from docs_src.data.common import Task, database
-from docs_src.data.quickstart import tasks
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLQuery
+
+from ..data.common import TaskEntity, database
+from ..data.quickstart import tasks
 
 
 async def main() -> None:
     async with database():
-        await tasks.create(Task(id=1, title="Write documentation"))
-        await tasks.create(Task(id=2, title="Review documentation"))
-        await tasks.create(Task(id=3, title="Ship release", completed=True))
+        await tasks.create(TaskEntity(id=1, title="Write documentation"))
+        await tasks.create(TaskEntity(id=2, title="Review documentation"))
+        await tasks.create(
+            TaskEntity(id=3, title="Ship release", completed=True)
+        )
 
         pending = (
-            SQLQuery(Task)
-            .where(Task.completed.eq(False))
-            .order_by(Task.id)
+            SQLQuery(TaskEntity)
+            .where(TaskEntity.completed.eq(False))
+            .order_by(TaskEntity.id)
             .limit(1)
         )
         page = await tasks.list(pending)

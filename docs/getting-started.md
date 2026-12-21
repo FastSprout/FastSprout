@@ -46,11 +46,11 @@ Write documentation
 
 ## What happened?
 
-`NewTask` holds the input title. `TaskDraft` holds the trimmed result. Both
+`NewTaskSchema` holds the input title. `TaskDraftSchema` holds the trimmed result. Both
 inherit from `BaseSchema` and declare their fields with Python type annotations.
 
 `@action` preserves the function's signature. Call `await prepare_task(...)`
-to get a `TaskDraft`. Try an empty title. The action accepts it because the
+to get a `TaskDraftSchema`. Try an empty title. The action accepts it because the
 input schema checks the type, and no rule yet requires a nonempty title.
 
 Continue to [2. Share a check between actions](tutorial/shared-checks.md).

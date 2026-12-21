@@ -1,0 +1,115 @@
+from typing import assert_type
+
+from fastsprout.actions import DataS, Join, Page
+from fastsprout.core import UUID, BaseSchema, Depends, Field, ReadDTO
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.interfaces.rest import rest
+
+
+class OwnerEntity(SQLEntity[UUID]): ...
+
+
+class CounterEntity(SQLEntity[int]): ...
+
+
+class ItemEntity(SQLEntity[UUID]):
+    owner_id: Field[UUID | None]
+    counter_id: Field[int | None]
+
+
+class PriceSchema(BaseSchema):
+    price: int
+
+
+class PriceChangeSchema(PriceSchema):
+    identifier: UUID
+
+
+class ItemsPageSchema(Page[ItemEntity]): ...
+
+
+class IncorrectPageSchema(Page[OwnerEntity]): ...
+
+
+class ItemReadDTO(ReadDTO, ItemEntity): ...
+
+
+class ItemReadPageSchema(Page[ItemReadDTO]): ...
+
+
+def require_access() -> None: ...
+
+
+@rest.datas(
+    ItemEntity,
+    patch_schema=PriceSchema,
+    operations=frozenset({"get"}),
+    chunk_size=10,
+    joins=(
+        Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
+        Join(ItemEntity.counter_id, CounterEntity, name="counter"),
+    ),
+    dependencies=(Depends(require_access),),
+)
+class ItemsService: ...
+
+
+assert_type(ItemsService(), ItemsService)
+
+
+@rest
+class ConfiguredItemsService(DataS[ItemEntity]):
+    config = DataS.options(page=ItemsPageSchema, joins=(
+        Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
+        Join(ItemEntity.counter_id, CounterEntity, name="counter"),
+    ))
+
+    @rest.query
+    async def total(self) -> PriceSchema:
+        return PriceSchema(price=await self.count())
+
+
+assert_type(ConfiguredItemsService(), ConfiguredItemsService)
+
+
+@rest(operations={"get", "list"})
+class SelectedItemsService(DataS[ItemEntity]): ...
+
+
+assert_type(SelectedItemsService(), SelectedItemsService)
+
+
+@rest
+class ReadItemsService(DataS[ItemEntity, ItemReadDTO]):
+    config = DataS.options(page=ItemReadPageSchema)
+
+
+@rest
+class PatchItemsService(DataS[ItemEntity]):
+    config = DataS.options(patch_schema=PriceSchema)
+
+    @rest.patch()
+    async def change_price(self, request: PriceChangeSchema) -> ItemEntity:
+        assert_type(await self.get(request.identifier), ItemEntity | None)
+        return await self.patch(request.identifier, PriceSchema(price=request.price))
+
+
+class IncorrectSourceService(DataS[OwnerEntity]):
+    config = DataS.options(joins=(Join(ItemEntity.owner_id, OwnerEntity, name="owner"),))  # error: reportAssignmentType; mypy: arg-type
+
+
+class IncorrectPageService(DataS[ItemEntity]):
+    config = DataS.options(page=IncorrectPageSchema)  # error: reportAssignmentType; mypy: arg-type
+
+
+rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type
+rest(operations={"invalid"})  # error: reportArgumentType; mypy: arg-type
+rest(operations=["get"])  # error: reportArgumentType; mypy: call-overload
+rest.datas(ItemEntity, operations=frozenset({"invalid"}))  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, patch_schema=str)  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type
+rest.datas(ItemEntity, joins=(42,))  # error: reportArgumentType; mypy: arg-type
+rest.datas(str)  # error: reportArgumentType; mypy: type-var
+rest.datas(ItemEntity, unexpected=True)  # error: reportCallIssue; mypy: call-arg
+rest.datas(ItemEntity, joins=(Join(ItemEntity.owner_id, CounterEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc
+rest.datas(OwnerEntity, joins=(Join(ItemEntity.owner_id, OwnerEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc
