@@ -1,7 +1,38 @@
 # REST
 
-Expose a module's public actions over HTTP with FastAPI. The REST extra also
-installs Boot and Modular.
+REST exposes actions from selected modules as HTTP endpoints and WebSocket
+routes using FastAPI. Use it to give clients an API for the same operations
+your application calls in Python. FastAPI validates HTTP requests and
+generates OpenAPI documentation for the exposed routes.
+
+[Actions](actions.md) define the operations and their dependencies.
+[Modular](modular.md) packages them with module settings. Choose which modules
+to expose with `Rest.include()`. [Boot](../reference/modular-boot.md) starts
+those modules and their module dependencies, binds their actions, and closes
+module resources at shutdown.
+REST turns the selected actions into routes using their interface declarations.
+[Common](../api/interfaces/common.md) supplies the declarations and bindings
+shared by interfaces.
+
+A facade lets other modules use a module's public API. REST exposure is
+separate: `@rest` selects a service or an action for HTTP, so a module does not
+need a facade solely to publish routes.
+
+For example, the [service example](../learn/examples/interfaces/rest/1-decorators/2-service.md)
+exposes `PricesService.calculate`. A request to its generated route:
+
+```http
+POST /api/02-service/v0/prices HTTP/1.1
+Content-Type: application/json
+
+{"quantity": 2}
+```
+
+returns `{"amount": 24}`. The module name and major version form the default
+route prefix; [URLs and API documentation](#urls-and-api-documentation) explains
+how to change it.
+
+The REST extra also installs Boot and Modular.
 
 ```bash
 pip install 'fastsprout[rest]'
