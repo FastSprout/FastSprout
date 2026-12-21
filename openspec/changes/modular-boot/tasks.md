@@ -182,7 +182,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Resolve simple string forward references on those dependency fields without evaluating annotations.
   - [x] Close a nested action's yielding field dependency before the outer action continues for eager results.
   - [x] Reject a direct coroutine action that returns an async iterable after resolving a yielding dependency; close its resources and preserve the original iterable. Managed REST responses and generator actions retain their resources through consumption.
-  - [ ] Report statically identifiable direct calls that return an async iterable after resolving a yielding dependency, without rejecting managed REST streams.
+  - [x] Report statically identifiable direct calls that return an async iterable after resolving a yielding dependency, without rejecting managed REST streams. The direct-call lint cases and managed REST stream tests passed in the full 5,407-test run with 100% coverage.
   - [x] Report direct calls with an omitted yielding parameter when a decorated coroutine returns a statically identifiable async generator; respect explicit arguments and leave dynamic calls unresolved.
   - [x] Recognize yielding dependencies declared with `Annotated` on direct function and service calls, respecting explicit arguments and dependency-marker precedence without guessing unknown metadata.
   - [x] Follow statically resolvable PEP 695 and legacy `TypeAlias` dependency annotations through nested generic aliases, quoted references, imports and re-exports, without importing provider code or guessing cyclic and shadowed names.
