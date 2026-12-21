@@ -25,6 +25,7 @@ __all__ = [
     "rest_mode",
     "service_decorated",
     "service_decorator",
+    "slotted_dataclass_order",
 ]
 
 ORDER = ("all_in", "rest", "web", "grpc", "cli", "mcp", "tui", "events")
@@ -34,6 +35,7 @@ ACTION_BASE = "fastsprout.actions.action.class_action.Action"
 FACADE_BASE = "fastsprout.modular.implementation.facade.Facade"
 RANK = {name: index for index, name in enumerate(ORDER)}
 NAMESPACE = ("fastsprout", "interfaces")
+DATACLASS = ("dataclasses", "dataclass")
 ROUTER_PATHS = {
     ("fastsprout", "interfaces", "rest", "APIRouter"),
     ("fastapi", "APIRouter"),
@@ -217,6 +219,28 @@ def service_decorator(path: tuple[str, ...], reexport: bool) -> bool:
     return interface_name(path, reexport) is not None or (
         path[:2] == ("fastsprout", "actions") and path[-1] == "action"
     )
+
+
+def slotted_dataclass_order(node: nodes.Decorators) -> nodes.NodeNG | None:
+    slotted = None
+    for decorator in node.nodes:
+        call = configured_decorator(decorator)
+        if call is not None and decorator_path(call)[0] == DATACLASS:
+            options = {keyword.arg: keyword.value for keyword in call.keywords}
+            slots = options.get("slots")
+            weakref = options.get("weakref_slot")
+            if (
+                None not in options
+                and isinstance(slots, nodes.Const)
+                and slots.value is True
+                and (weakref is None or weakref.as_string() == "False")
+            ):
+                slotted = decorator
+        elif slotted is not None and service_decorator(
+            *decorator_path(decorator)
+        ):
+            return slotted
+    return None
 
 
 def service_decorated(node: nodes.ClassDef | nodes.FunctionDef) -> bool:

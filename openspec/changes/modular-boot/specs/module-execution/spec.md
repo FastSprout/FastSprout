@@ -675,6 +675,11 @@ Public native action calls SHALL select their module's invocation scope before r
 - **THEN** it uses the owning module's settings without additional declarations
 - **AND** the same ownership and closed-module rules apply
 
+#### Scenario: An action group uses a slotted dataclass
+- **WHEN** a statically identifiable `@dataclass(slots=True)` without explicit weak-reference support appears above an action-group or interface decorator
+- **THEN** the linter reports that the action-group or interface decorator must appear above the dataclass decorator
+- **AND** ordinary dataclasses and slotted dataclasses with explicit weak-reference support are not rejected
+
 #### Scenario: An action group has a subclass hook
 - **WHEN** an action group inherits a class that requires arguments in its subclass hook
 - **THEN** automatically adapting the group does not invoke that hook again

@@ -197,6 +197,7 @@ enable = [
     "lazy-import",
     "explicit-any",
     "interface-decorator-order",
+    "slotted-dataclass-order",
     "incompatible-rest-decorators",
     "rest-datas-declaration",
     "reserved-bulk-route",

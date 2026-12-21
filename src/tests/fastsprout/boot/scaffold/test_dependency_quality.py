@@ -6,6 +6,26 @@ from .conftest import ModuleCase
 from .test_quality import lint
 
 
+def test_generated_project_checks_slotted_dataclass_order(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from dataclasses import dataclass\n"
+        "from fastsprout.actions import action\n"
+        "@dataclass(slots=True)\n"
+        "@action\n"
+        "class PricesService: pass\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":3:1: E9541:" in checked.stdout
+
+
 def test_generated_project_checks_unmanaged_streams(
     project: Path, module_case: ModuleCase
 ) -> None:

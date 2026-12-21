@@ -26,6 +26,7 @@ from .interface_decorators import (
     missing_action_return,
     needs_action,
     rest_mode,
+    slotted_dataclass_order,
 )
 from .returned_stream import ReturnedStreamChecker
 from .sync_dependency_calls import SyncDependencyCallChecker
@@ -68,6 +69,11 @@ class InterfaceOrderChecker(BaseChecker):
         super().__init__(linter)
         self.services: set[nodes.ClassDef] = set()
         self.msgs: dict[str, MessageDefinitionTuple] = {
+            "E9541": (
+                "Put the action or interface decorator above @dataclass(slots=True)",
+                "slotted-dataclass-order",
+                "The action decorator must receive the final slotted dataclass.",
+            ),
             "E9527": (
                 "APIRouter belongs on the application; use @rest on methods in %r",
                 "api-router-in-service",
@@ -149,6 +155,12 @@ class InterfaceOrderChecker(BaseChecker):
 
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         self.check_order(node)
+        if (
+            node.decorators is not None
+            and (decorator := slotted_dataclass_order(node.decorators))
+            is not None
+        ):
+            self.add_message("slotted-dataclass-order", node=decorator)
         self.check_datas_declaration(node)
         if node.qname() not in {SERVICE_BASE, CRUD_BASE} and self.is_service(
             node
