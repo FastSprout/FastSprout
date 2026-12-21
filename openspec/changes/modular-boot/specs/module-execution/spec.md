@@ -675,10 +675,11 @@ Public native action calls SHALL select their module's invocation scope before r
 - **THEN** it uses the owning module's settings without additional declarations
 - **AND** the same ownership and closed-module rules apply
 
-#### Scenario: An action group uses a slotted dataclass
-- **WHEN** a statically identifiable `@dataclass(slots=True)` without explicit weak-reference support appears above an action-group or interface decorator
-- **THEN** the linter reports that the action-group or interface decorator must appear above the dataclass decorator
-- **AND** ordinary dataclasses and slotted dataclasses with explicit weak-reference support are not rejected
+#### Scenario: An action or service is declared as a dataclass
+- **WHEN** a statically identifiable dataclass is also an action, action group, or service
+- **THEN** the linter reports the invalid declaration regardless of decorator order or dataclass options, including inherited dataclasses
+- **AND** FastSprout's action, interface and dataclass decorators reject the combination when it is visible to them
+- **AND** dataclasses used for schemas and other data remain valid
 
 #### Scenario: An action group has a subclass hook
 - **WHEN** an action group inherits a class that requires arguments in its subclass hook

@@ -8,6 +8,7 @@ from inspect import isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
 from typing import NamedTuple, cast, overload
 
 from fastsprout.actions.action import Action, action
+from fastsprout.actions.action.class_action import reject_dataclass_action
 from fastsprout.actions.action.function_action import (
     ClassMethodAction,
     GroupFunctionAction,
@@ -232,6 +233,7 @@ def prepare_group_member(member: object, owner: type[object]) -> object:
 
 
 def prepare_group[T](target: type[T]) -> type[T]:
+    reject_dataclass_action(target)
     if issubclass(target, Action):
         return target
     if vars(target).get("__action_group__") is not True:

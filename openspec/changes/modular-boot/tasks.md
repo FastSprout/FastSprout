@@ -117,7 +117,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Automatically add weak-reference support when an action-group decorator receives a slotted class; preserve ordinary class identity, ownership, cleanup, and subclass hooks.
   - [x] Verify the existing diagnostic and private-field handling for instances created from the original slotted class instead of the decorator's returned subclass.
   - [x] Report unsupported variable-sized group layouts as FastSprout errors compatible with `TypeError`, without replacing errors raised by user metaclasses.
-  - [x] Report a slotted `dataclass` applied after an action-group or interface decorator in the linter; keep ordinary class identity and allow explicit weak-reference support.
+  - [x] Reject dataclasses as actions, groups, or services in the linter regardless of decorator order; reject the combination in FastSprout decorators when it is visible to them, while keeping data schemas valid.
   - [x] Release a facade's field and lazily accessed property groups after its own startup fails, while retaining ownership during resource cleanup.
   - [x] Avoid cleanup errors when groups are collected during rollback or two rollbacks run concurrently.
   - [x] Serialize group ownership claims and cleanup so concurrent modules cannot both claim a group or erase its new owner.

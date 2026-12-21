@@ -27,19 +27,17 @@ from fastsprout.core.depends.stream.action import StaticStreamAction
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.schema import Schema
 
-from .class_action import Action
+from .class_action import Action, reject_dataclass_action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 from .group_dependency import ActionGroupDependency, group_dependency_fields
 
-read_annotations: Callable[[type], Mapping[str, object]] = (
-    inspect.get_annotations
-)
+read_hints: Callable[[type], Mapping[str, object]] = inspect.get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
     # annotationlib is available starting with Python 3.14.
     # pylint: disable-next=local-import
     from annotationlib import Format, get_annotations
 
-    read_annotations = partial(get_annotations, format=Format.FORWARDREF)
+    read_hints = partial(get_annotations, format=Format.FORWARDREF)
 
 __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 
@@ -127,7 +125,7 @@ def dependency_annotations(
     for base in action_group.__mro__:
         if not names:
             break
-        annotations = read_annotations(base)
+        annotations = read_hints(base)
         selected = {
             name: annotations[name] for name in names & annotations.keys()
         }
@@ -190,6 +188,7 @@ def prepare_group_action(
 
 
 def decorate_action_group[T](action_group: type[T]) -> type[T]:
+    reject_dataclass_action(action_group)
     type.__setattr__(action_group, "__action_group__", True)
     names = {
         name

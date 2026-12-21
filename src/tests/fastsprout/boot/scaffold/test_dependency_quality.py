@@ -6,7 +6,7 @@ from .conftest import ModuleCase
 from .test_quality import lint
 
 
-def test_generated_project_checks_slotted_dataclass_order(
+def test_generated_project_rejects_dataclass_action(
     project: Path, module_case: ModuleCase
 ) -> None:
     # given

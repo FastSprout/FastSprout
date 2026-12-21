@@ -8,6 +8,7 @@ from types import GetSetDescriptorType, MemberDescriptorType, ModuleType
 from typing import Annotated, get_origin, get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
+from fastsprout.actions.action.class_action import reject_dataclass_action
 from fastsprout.actions.action.function_action import (
     GroupFunctionAction,
     MethodAction,
@@ -135,7 +136,10 @@ def is_typed_property(member: object) -> bool:
 
 
 def is_native_group(member: object) -> bool:
-    return getattr_static(type(member), "__action_group__", False) is True
+    native = getattr_static(type(member), "__action_group__", False) is True
+    if native:
+        reject_dataclass_action(type(member))
+    return native
 
 
 def is_plain_class(provider: object) -> bool:
@@ -279,6 +283,8 @@ def bound_group(member: object) -> object | None:
 def bind_public_member(
     member: object, provider: Callable[[], DependencyInjector], field: str
 ) -> object | None:
+    if isinstance(member, Action):
+        reject_dataclass_action(type(member))
     if (owner := bound_group(member)) is not None:
         check_action_owner(member, provider, field)
         member = owner
