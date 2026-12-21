@@ -194,7 +194,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Apply yielding-stream and async-field checks to `Middleware` and its subclasses as dependency markers.
   - [x] Report direct stream-returning actions with a yielding dependency declared in the action decorator, including middleware.
   - [x] Keep this diagnostic for directly constructed services when static inference cannot resolve a configured action decorator; do not guess overridden attribute access or unknown decorators.
-  - [x] Report directly invoked, nested calls to an imported `functools.partial` when an omitted yielding dependency is statically known; respect supplied arguments and leave mutable saved partials, `Placeholder`, and unknown unpacking unresolved.
+  - [x] Report directly invoked, nested calls to an imported `functools.partial` when an omitted yielding dependency is statically known; respect supplied arguments and leave mutable saved partials and unknown unpacking unresolved.
+  - [x] Recognize filled Python 3.14 `Placeholder` arguments in direct and nested partial calls with literal bound values and positional calls. Leave invalid, dynamically bound, keyword and variadic cases unresolved.
   - [x] Recognize statically assigned dependency markers and aliases in direct stream calls, without guessing reassigned or cyclic names.
   - [x] Leave decorated generator providers unresolved when their decorators may change the result, while recognizing static generator methods.
   - [x] Leave generator sources unresolved when an unknown decorator may turn them into another type.

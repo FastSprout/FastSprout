@@ -16,12 +16,12 @@ from .dependency_resources import (
 )
 from .interface_decorators import (
     decorator_path,
-    imported_symbol,
     inherited_bases,
     is_service,
     service_decorated,
     service_decorator,
 )
+from .returned_stream_partial import partial_arguments, partial_target
 from .stream_types import typed_stream
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
@@ -79,6 +79,7 @@ def resolves_yield(
     call: nodes.Call,
     bound: bool,
     partials: list[nodes.Call],
+    argument_count: int,
 ) -> bool:
     args = [*call.args, *(arg for part in partials for arg in part.args[1:])]
     keywords = [
@@ -98,7 +99,7 @@ def resolves_yield(
     offset = len(arguments) - len(defaults)
     provided = {keyword.arg for keyword in keywords}
     return any(
-        index >= len(args) + bound
+        index >= argument_count + bound
         and argument.name not in provided
         and parameter_yields(default, annotation)
         for index, (argument, default, annotation) in enumerate(
@@ -236,25 +237,6 @@ def declared_method(call: nodes.Call) -> nodes.AsyncFunctionDef | None:
     return None
 
 
-def partial_target(expr: nodes.NodeNG) -> tuple[nodes.NodeNG, list[nodes.Call]]:
-    partials: list[nodes.Call] = []
-    while (
-        isinstance(expr, nodes.Call)
-        and isinstance(expr.func, nodes.Name)
-        and imported_symbol(expr.func, "functools", "partial")
-        and expr.args
-    ):
-        arguments = [*expr.args[1:], *(kw.value for kw in expr.keywords)]
-        if any(
-            decorator_path(argument)[0] == ("functools", "Placeholder")
-            for argument in arguments
-        ):
-            return expr, []
-        partials.append(expr)
-        expr = expr.args[0]
-    return expr, partials
-
-
 class ReturnedStreamChecker(BaseChecker):
     name = "fastsprout-returned-stream"
 
@@ -281,12 +263,24 @@ class ReturnedStreamChecker(BaseChecker):
             target = target._proxied
         if (
             isinstance(target, nodes.AsyncFunctionDef)
+            and (
+                argument_count := partial_arguments(
+                    node, partials, target, bound=bound
+                )
+            )
+            is not None
             and service_decorated(target)
             and not target.is_generator()
             and (typed_stream(target) or returns_generator(target))
             and (
                 decorator_has_yield(target)
-                or resolves_yield(target, node, bound=bound, partials=partials)
+                or resolves_yield(
+                    target,
+                    node,
+                    bound=bound,
+                    partials=partials,
+                    argument_count=argument_count,
+                )
                 or (
                     bound
                     and (owner := fresh_service(node) or final_service(node))
