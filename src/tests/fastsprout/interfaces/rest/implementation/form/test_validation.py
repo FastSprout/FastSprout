@@ -4,11 +4,98 @@ from typing import Annotated
 import pytest
 from fastapi import Form, Path
 from httpx import ASGITransport, AsyncClient
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import Rest, UploadFile, rest
 from fastsprout.modular import Facade, Module
+from fastsprout.testing.interfaces import TestRest
+
+
+async def test_optional_upload_preserves_field_metadata_and_validators() -> (
+    None
+):
+    # given
+    observed: list[object] = []
+
+    class DocumentUploadSchema(BaseSchema):
+        title: str
+        file: UploadFile
+
+    def observe(value: object) -> object:
+        observed.append(value)
+        return value
+
+    @rest.post("/documents")
+    async def upload(
+        request: Annotated[
+            DocumentUploadSchema | None,
+            Field(
+                title="Document",
+                description="Original description",
+                json_schema_extra={"x-source": "file"},
+            ),
+            Field(
+                description="An optional document",
+                json_schema_extra={"x-ui": "upload"},
+            ),
+            BeforeValidator(observe),
+        ] = None,
+    ) -> str:
+        return "empty" if request is None else request.title
+
+    @rest.post("/required")
+    async def required(
+        request: Annotated[
+            DocumentUploadSchema, Field(description="Required document")
+        ],
+    ) -> str:
+        return request.title
+
+    class Public(Facade):
+        document = staticmethod(upload)
+        required_document = staticmethod(required)
+
+    api = Rest()
+    api.include(Module(Public))
+
+    # when
+    async with TestRest(api.asgi(Boot(api))) as client:
+        empty = await client.post("/api/public/v0/documents")
+        uploaded = await client.post(
+            "/api/public/v0/documents",
+            data={"title": "Note"},
+            files={"file": ("a.txt", b"hello")},
+        )
+        required_result = await client.post(
+            "/api/public/v0/required",
+            data={"title": "Note"},
+            files={"file": ("a.txt", b"hello")},
+        )
+        schema = (await client.get("/api/public/v0/openapi.json")).json()
+
+    # then
+    assert empty.json() == "empty"
+    assert uploaded.json() == "Note"
+    assert required_result.json() == "Note"
+    assert len(observed) == 1 and isinstance(observed[0], dict)
+    body = schema["paths"]["/documents"]["post"]["requestBody"]
+    model = body["content"]["multipart/form-data"]["schema"]
+    assert model["description"] == "An optional document"
+    assert model["title"] == "Document"
+    assert model["x-source"] == "file"
+    assert model["x-ui"] == "upload"
+    body = schema["paths"]["/required"]["post"]["requestBody"]
+    model = body["content"]["multipart/form-data"]["schema"]
+    assert model["description"] == "Required document"
 
 
 @pytest.mark.asyncio

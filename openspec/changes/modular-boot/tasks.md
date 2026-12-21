@@ -382,6 +382,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Generated routes also infer multipart from aliased `UploadFile | None` and `list[UploadFile]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
   - [x] Decode an optional unmarked `BaseSchema` containing upload fields as multipart. An absent body uses the declared default, supplied fields produce the schema, and OpenAPI, validation, file cleanup, and explicit FastAPI markers remain correct.
     Verified required and optional bodies, aliased unions, direct calls, explicit defaults and markers, and mixed unions on Python 3.12 with FastAPI 0.141.1 and Python 3.13–3.14 with FastAPI 0.168.3. The example runs from an installed wheel without a repository checkout.
+  - [x] Preserve merged `Annotated` field metadata and validators when inferring multipart for required and optional upload schemas.
   - [x] Preserve application and router body limits and verify them and multipart form limits against native FastAPI when those settings are supported.
     FastAPI 0.166 comparisons also cover changing application and router limits during startup, after route registration.
   - [x] Type and forward FastAPI per-route `max_body_size` and `form_limits` when supported; reject unsupported options with a framework error on older versions. Verify route and application limit precedence against native FastAPI.

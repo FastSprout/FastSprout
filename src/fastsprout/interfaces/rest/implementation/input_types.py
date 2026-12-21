@@ -78,6 +78,16 @@ def optional_upload_schema(annotation: object) -> object | None:
     return schema if upload_schema(schema) else None
 
 
+def implicit_file(metadata: list[object]) -> File:
+    field = File()
+    if any(isinstance(item, FieldInfo) for item in metadata):
+        merged = FieldInfo._construct(metadata)
+        for name, value in merged.asdict()["attributes"].items():
+            if name not in ("default", "default_factory"):
+                setattr(field, name, value)
+    return field
+
+
 def upload_annotation(
     parameter: Parameter,
     resolved: object,
@@ -89,8 +99,12 @@ def upload_annotation(
             metadata.append(
                 WrapValidator(partial(empty_form, parameter.default))
             )
-        return Annotated[schema, *metadata, File()]
-    return Annotated[resolved, File()] if upload_schema(value) else None
+        return Annotated[schema, *metadata, implicit_file(metadata)]
+    return (
+        Annotated[resolved, implicit_file(metadata)]
+        if upload_schema(value)
+        else None
+    )
 
 
 def prepare_upload(parameter: Parameter, marker: object) -> Parameter:
