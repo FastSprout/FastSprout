@@ -59,6 +59,8 @@ class ActionGroupBase:
 def weak_group[T](group: type[T]) -> type[T]:
     if group.__weakrefoffset__:
         return group
+    if group.__itemsize__:
+        raise ActionTypeError(f"Cannot add weakrefs to {group.__qualname__}")
     return new_class(
         group.__name__,
         (ActionGroupBase, group),
@@ -212,10 +214,8 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             decorate_group_stream(action_group, name, member)
             continue
         setattr(action_group, name, MethodAction(member))
-    dependencies = group_dependency_fields(action_group)
-    type.__setattr__(
-        action_group, "__fastsprout_field_dependencies__", dependencies
-    )
+    fields = group_dependency_fields(action_group)
+    type.__setattr__(action_group, "__fastsprout_field_dependencies__", fields)
     return weak_group(action_group)
 
 

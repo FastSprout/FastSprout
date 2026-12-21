@@ -116,6 +116,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 4.0h Bind exposed group actions to their module, reject forwarding them to another module, and release their ownership when activation fails. Support groups with `__slots__` without requiring `__weakref__`.
   - [x] Automatically add weak-reference support when an action-group decorator receives a slotted class; preserve ordinary class identity, ownership, cleanup, and subclass hooks.
   - [x] Verify the existing diagnostic and private-field handling for instances created from the original slotted class instead of the decorator's returned subclass.
+  - [x] Report unsupported variable-sized group layouts as FastSprout errors compatible with `TypeError`, without replacing errors raised by user metaclasses.
   - [ ] Handle a slotted `dataclass` applied after the action-group decorator: Python recreates the class without weak-reference support, so module activation currently fails. Keep the agreed class-identity behavior and avoid manual weak-reference declarations.
   - [x] Release a facade's field and lazily accessed property groups after its own startup fails, while retaining ownership during resource cleanup.
   - [x] Avoid cleanup errors when groups are collected during rollback or two rollbacks run concurrently.
