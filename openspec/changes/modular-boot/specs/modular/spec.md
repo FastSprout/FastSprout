@@ -172,10 +172,12 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **WHEN** a B action calls an A action through A's public facade
 - **THEN** the call remains valid and A's action uses A's settings
 
-#### Scenario: An annotated facade field exposes a group without weak-reference support
-- **WHEN** a module exposes an action group whose instance cannot be weakly referenced
-- **THEN** activation accepts the group and preserves its original type
-- **AND** the same ownership rules apply without lifecycle attributes
+#### Scenario: An annotated facade field exposes a slotted group
+- **WHEN** an action-group decorator receives a class without weak-reference support
+- **THEN** it returns a weak-referenceable subclass without a manual lifecycle declaration
+- **AND** instances retain the decorated class type and remain instances of the original class
+- **AND** the same ownership rules apply
+- **AND** an already weak-referenceable class retains its original identity
 
 ### Requirement: Structural contracts and standard help
 Public module and facade protocols SHALL support compatible implementations without FastSprout inheritance or a mandated facade constructor. Public API help SHALL be available through standard help() and __help__(), without an additional __docs__() contract or mandatory descriptive business operation.

@@ -13,7 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from functools import partial
-from types import MethodType
+from types import MethodType, new_class
 from typing import get_type_hints, overload
 
 from fastsprout.core.action import FunctionActionable, MethodActionable
@@ -46,6 +46,30 @@ __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 
 class ActionTypeError(FastSproutError, TypeError):
     """An action declaration has an unsupported type."""
+
+
+class ActionGroupBase:
+    __slots__ = ()
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        if cls.__bases__[0] is not ActionGroupBase:
+            super().__init_subclass__(**kwargs)
+
+
+def weak_group[T](group: type[T]) -> type[T]:
+    if group.__weakrefoffset__:
+        return group
+    return new_class(
+        group.__name__,
+        (ActionGroupBase, group),
+        exec_body=lambda namespace: namespace.update(
+            __slots__=("__weakref__",),
+            __module__=group.__module__,
+            __qualname__=group.__qualname__,
+            __doc__=group.__doc__,
+            __action_group__=True,
+        ),
+    )
 
 
 def group_action[I: Schema, O: Schema, **P, R](
@@ -188,12 +212,11 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             decorate_group_stream(action_group, name, member)
             continue
         setattr(action_group, name, MethodAction(member))
+    dependencies = group_dependency_fields(action_group)
     type.__setattr__(
-        action_group,
-        "__fastsprout_field_dependencies__",
-        group_dependency_fields(action_group),
+        action_group, "__fastsprout_field_dependencies__", dependencies
     )
-    return action_group
+    return weak_group(action_group)
 
 
 class ActionDecorator:

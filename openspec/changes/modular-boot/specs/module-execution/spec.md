@@ -677,8 +677,8 @@ Public native action calls SHALL select their module's invocation scope before r
 
 #### Scenario: An action group has a subclass hook
 - **WHEN** an action group inherits a class that requires arguments in its subclass hook
-- **THEN** decorating the group preserves the original class
-- **AND** does not invoke that hook again
+- **THEN** automatically adapting the group does not invoke that hook again
+- **AND** later user-defined subclasses still invoke the hook normally
 
 #### Scenario: An action group survives its finalizer
 - **WHEN** a slotted group remains reachable after its own finalizer runs

@@ -41,7 +41,13 @@ async def test_namespace_uses_package_name_and_only_its_actions(
         "class Echo(Action[ItemSchema, ItemSchema]):\n"
         "    async def __call__(self, request: ItemSchema) -> ItemSchema:\n"
         "        return request\n"
-        "echo = rest.post('/echo')(Echo())\n",
+        "echo = rest.post('/echo')(Echo())\n"
+        "@rest\n"
+        "class LabelsService:\n"
+        "    __slots__ = ()\n"
+        "    @rest.query\n"
+        "    async def read(self) -> ItemSchema:\n"
+        "        return ItemSchema(name='label')\n",
         vars(namespace),
     )
     monkeypatch.setitem(sys.modules, "__main__", namespace)
@@ -56,6 +62,9 @@ async def test_namespace_uses_package_name_and_only_its_actions(
             await client.post("/api/catalog/v0/echo", json=payload)
         ).json() == payload
         assert (await client.get("/api/catalog/v0/foreign")).status_code == 404
+        assert (await client.get("/api/catalog/v0/labels")).json() == {
+            "name": "label"
+        }
 
 
 @rest
