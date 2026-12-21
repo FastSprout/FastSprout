@@ -48,7 +48,7 @@ def matches_facade(
 ) -> bool:
     try:
         module, attr = entry.module, entry.attr
-    except AttributeError:
+    except (AttributeError, AssertionError):
         return False
     if attr is None:
         return False
