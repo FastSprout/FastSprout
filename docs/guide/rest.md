@@ -151,8 +151,9 @@ Constructor options depend on the installed FastAPI version. For example,
 FastAPI 0.166 accepts `telemetry={"tracing": False}`.
 
 Register application error handlers with `@api.exception_handler(ErrorType)`
-before calling `api.asgi()` or starting Boot. Each async handler receives the
-exception and returns a response. See the [exception handler example](../learn/examples/interfaces/rest/9-application/3-exception-handler.md).
+before calling `api.asgi()` or starting Boot. Each handler receives the
+exception and returns a response. Handlers can be synchronous or asynchronous;
+synchronous handlers run in a worker thread. See the [exception handler example](../learn/examples/interfaces/rest/9-application/3-exception-handler.md).
 
 ## URLs and API documentation
 

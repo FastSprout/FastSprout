@@ -367,7 +367,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a configured OpenAPI URL applies to each versioned schema and its documentation pages
 - **AND** versioned applications work with supported FastAPI versions that do not provide the legacy `extra` attribute
 - **AND** exception handlers configured or replaced before serving apply to versioned actions
-- **AND** an async handler registered with `Rest.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
+- **AND** a synchronous or asynchronous handler registered with `Rest.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
+- **AND** synchronous handlers run in a worker thread without blocking the event loop
 - **AND** removing a default exception handler before serving retains FastAPI and Starlette's fallback behavior
 - **AND** OpenAPI detects statically declared response statuses from the active server error handler, respecting FastAPI's handler registration order, specific handlers, and debug mode
 - **AND** version-specific exception handlers can be overridden or removed without changing the parent application

@@ -23,7 +23,7 @@ async def main() -> None:
     api.include(Module.from_namespace(__name__))
 
     @api.exception_handler(OutOfStockError)
-    async def handle_out_of_stock(error: OutOfStockError) -> JSONResponse:
+    def handle_out_of_stock(error: OutOfStockError) -> JSONResponse:
         return JSONResponse({"detail": "Out of stock"}, status_code=409)
 
     async with TestRest(api.asgi(Boot(api))) as client:

@@ -1,0 +1,38 @@
+from typing import assert_type
+
+from fastsprout.core import FastSproutError
+from fastsprout.interfaces.rest import JSONResponse, Rest
+
+
+class UnavailableError(FastSproutError):
+    pass
+
+
+api = Rest()
+
+
+@api.exception_handler(UnavailableError)
+def synchronous(error: UnavailableError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)})
+
+
+@api.exception_handler(UnavailableError)
+async def asynchronous(error: UnavailableError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)})
+
+
+assert_type(synchronous(UnavailableError()), JSONResponse)
+
+
+async def check_async() -> None:
+    assert_type(await asynchronous(UnavailableError()), JSONResponse)
+
+
+@api.exception_handler(UnavailableError)  # error: reportArgumentType; mypy: arg-type
+def invalid_argument(error: ValueError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)})
+
+
+@api.exception_handler(UnavailableError)  # error: reportArgumentType; mypy: type-var
+def invalid_return(error: UnavailableError) -> int:
+    return 1
