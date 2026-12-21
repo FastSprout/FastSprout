@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Query, Rest, rest
+from fastsprout.interfaces.rest import HTTPException, Query, Rest, rest
 from fastsprout.interfaces.rest.declaration import RouteOptions
 from fastsprout.modular import Facade, Module
 
@@ -54,6 +54,52 @@ class PricesFacade(Facade):
 
     def __init__(self) -> None:
         self.prices = PricesService()
+
+
+@pytest.mark.asyncio
+async def test_method_and_service_dependencies_both_run() -> None:
+    # given
+    calls: list[str] = []
+
+    async def authorize(token: Annotated[str | None, Header()] = None) -> None:
+        calls.append("authorize")
+        if token != "valid":
+            raise HTTPException(status_code=401)
+
+    async def audit() -> None:
+        calls.append("audit")
+
+    @rest(dependencies=[Depends(authorize)])
+    class CatalogService:
+        @rest.get("/price", dependencies=[Depends(audit)])
+        async def price(self) -> int:
+            return 12
+
+    class Public(Facade):
+        catalog: CatalogService
+
+    api = Rest()
+    api.include(Module(Public))
+
+    # when
+    app = api.asgi(Boot(api))
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        denied = await client.get("/api/public/v0/price")
+        allowed = await client.get(
+            "/api/public/v0/price", headers={"token": "valid"}
+        )
+        schema = (await client.get("/api/public/v0/openapi.json")).json()
+
+    # then
+    assert denied.status_code == 401
+    assert allowed.json() == 12
+    assert calls == ["authorize", "authorize", "audit"]
+    assert schema["paths"]["/price"]["get"]["parameters"][0]["name"] == "token"
 
 
 @pytest.mark.asyncio

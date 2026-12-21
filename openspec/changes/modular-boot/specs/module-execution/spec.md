@@ -415,7 +415,8 @@ Modular SHALL discover interface-declared native actions in included modules ind
 
 #### Scenario: A service configures its FastAPI routes
 - **WHEN** a service uses `@rest(tags=["prices"])` and a method uses `@rest.query(summary="Calculate price", tags=["quotes"])`
-- **THEN** the method's supplied options replace the corresponding service options
+- **THEN** the method's supplied options replace the corresponding service options, except for nonempty dependencies
+- **AND** service and method dependencies both run when both are supplied; an explicit empty method dependency list clears the inherited list
 - **AND** options absent from the method are inherited from its nearest enclosing service
 - **AND** `status_code` and `response_class` may be configured on a service or query and overridden on a method
 - **AND** explicit `None` clears an inherited status or response class while an omitted value inherits it
