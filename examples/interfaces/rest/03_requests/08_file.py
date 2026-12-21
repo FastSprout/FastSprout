@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import File, Rest, ValidedUploadFile, rest
+from fastsprout.interfaces.rest import File, Rest, UploadFile, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestRest
 
@@ -17,7 +17,7 @@ class DocumentSchema(BaseSchema):
 
 @rest.post("/documents")
 async def upload(
-    file: Annotated[ValidedUploadFile, File(alias="document")],
+    file: Annotated[UploadFile, File(alias="document")],
 ) -> DocumentSchema:
     return DocumentSchema(name=file.filename, bytes=len(await file.read()))
 
