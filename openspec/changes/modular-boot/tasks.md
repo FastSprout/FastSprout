@@ -63,9 +63,10 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.
 - [x] Reject access to a public unannotated group through a closed facade, whether or not the group was accessed before shutdown.
   - [x] Bind existing private weak-referenceable groups in ordinary instance dictionaries or slots on structural facades without evaluating properties or custom field access; preserve foreign owners and roll back failed activation.
-- [ ] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
+- [x] 3.7 Preserve lazy and streaming resource lifetimes using existing scopes; test completion, early close, failure, cancellation, pending consumption after shutdown, and actual DataS lazy results.
   Verified SQLite query and bulk stream cleanup, including suspended streams at Boot shutdown, against the installed framework wheel on Python 3.12–3.14. The task-affine worker regression tests cover exhaustion, explicit close, and abandoned iteration without expected failures. Rerun installed-wheel checks when changing the stream boundary.
   Async stream exhaustion now catches bare `StopAsyncIteration` without rebuilding an unrelated exception group. Both SQLite DataS transformation paths preserve the original mixed cancellation/failure group for cleanup and the caller.
+  Unstarted synchronous and asynchronous REST service iterators reject consumption after module shutdown without resolving further dependencies. The installed wheel passed this and the DataS and suspended-stream lifecycle tests on Python 3.12–3.14. The separate synchronous adapter deadlock case remains open under 3.7v2.
   - [x] Forward values sent to async generators through the dependency and isolation boundaries, including after a consumer error; retain resource cleanup and public action typing.
 - [x] 3.7a Verify a synchronous iterator propagates the original consumer error during streaming.
 - [x] 3.7b Keep dependency-injector imports within the repository's module-size limit without changing resolution behavior.

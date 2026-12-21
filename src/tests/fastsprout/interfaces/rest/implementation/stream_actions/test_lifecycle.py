@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from functools import partial
 
 import pytest
@@ -36,6 +36,45 @@ async def test_saved_generator_action_cannot_run_after_module_closes() -> None:
     with pytest.raises(FastSproutError, match="closed"):
         async for _ in saved():
             pass
+
+
+async def test_unstarted_streams_reject_closed_module_before_dependencies() -> (
+    None
+):
+    # given
+    resolved: list[int] = []
+
+    def value() -> int:
+        resolved.append(1)
+        return 1
+
+    @rest
+    class RowsService:
+        @rest.query
+        async def asynchronous(
+            self, item: int = Depends(value)
+        ) -> AsyncIterator[int]:
+            yield item
+
+        @rest.query
+        def synchronous(self, item: int = Depends(value)) -> Iterator[int]:
+            yield item
+
+    class Catalog(Facade):
+        rows: RowsService
+
+    # when
+    async with Module(Catalog) as catalog:
+        asynchronous = catalog.rows.asynchronous()
+        synchronous = catalog.rows.synchronous()
+        resolved_before_shutdown = resolved.copy()
+
+    # then
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await anext(asynchronous)
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        next(synchronous)
+    assert resolved == resolved_before_shutdown
 
 
 @pytest.mark.asyncio
