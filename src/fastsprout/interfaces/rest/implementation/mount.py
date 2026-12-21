@@ -36,10 +36,10 @@ from .configuration import (
     route_signature,
     success_status,
 )
-from .core_security import adapt_route_dependency
 from .deferred_core import deferred_endpoint
 from .execution import crud_endpoint, response_endpoint
 from .handler_docs import handler_errors
+from .nested_security import adapt_route_dependency
 from .path_validation import native_registration, prepare_route
 from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
@@ -143,14 +143,11 @@ def validate_openapi_operations(app: FastAPI) -> None:
             documented.add(key)
 
 
-def adapt_route_options(action: BoundAction, route: RouteSpec) -> RouteSpec:
+def adapt_route_options(route: RouteSpec, owner: object) -> RouteSpec:
     options = (route.options or {}).copy()
     dependencies = options.get("dependencies")
     if not dependencies:
         return route
-    owner = getattr(
-        action.action, "__self__", getattr(action.action, "binding_owner", None)
-    )
     options["dependencies"] = [
         adapt_route_dependency(dependency, owner) for dependency in dependencies
     ]
@@ -196,9 +193,17 @@ def versioned_app(
         routes, key=lambda entry: entry[1].path_priority
     ):
         call = deferred_endpoint(action.action, route.contract)
-        route = adapt_route_options(action, route)
+        owner = getattr(
+            action.action,
+            "__self__",
+            getattr(action.action, "binding_owner", None),
+        )
+        route = adapt_route_options(route, owner)
         with scoped_core_overrides(
-            app.router, call, (route.options or {}).get("dependencies") or ()
+            app.router,
+            call,
+            (route.options or {}).get("dependencies") or (),
+            owner,
         ):
             if route.method is None:
                 key = ("WEBSOCKET", route.pattern)

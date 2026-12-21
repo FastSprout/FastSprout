@@ -16,6 +16,7 @@ from fastapi.exceptions import (
 )
 from fastapi.params import Depends, Query
 from fastapi.routing import APIRoute, APIRouter, APIWebSocketRoute
+from fastapi.security.base import SecurityBase
 from starlette._utils import is_async_callable
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection, Request
@@ -31,7 +32,7 @@ from .core_security import (
 )
 from .deferred_core import DEFERRED_CORE_ATTRIBUTE, DeferredCore
 from .execution import adapt_request_provider
-from .nested_security import core_roots
+from .nested_security import core_roots, route_core_roots
 from .openapi import ExceptionHandlers
 from .query_errors import translate_query_error
 from .query_models import prepare_query_model
@@ -82,7 +83,11 @@ def native_target(
     original: Dependency,
     target: object,
     overrides: dict[Dependency, Dependency],
+    security: tuple[SecurityBase, ...],
+    owner: object,
 ) -> object:
+    if any(original is item for item in security) and original in overrides:
+        return adapt_request_provider(overrides[original], owner, overrides)
     adapted = getattr(original, "__fastsprout_request_provider__", None)
     if isinstance(adapted, tuple) and len(adapted) == 2:
         source, owner = adapted
@@ -109,11 +114,15 @@ class QueryOverrides:
         self,
         parent: FastAPI | None,
         core: list[CoreSecurityDependency] | None = None,
+        security: tuple[SecurityBase, ...] = (),
+        owner: object = None,
     ) -> None:
         self.parent = parent
         self.core: list[CoreSecurityDependency] = (
             core if core is not None else []
         )
+        self.security = security
+        self.owner = owner
 
     @property
     def dependency_overrides(self) -> "QueryOverrides":
@@ -149,7 +158,9 @@ class QueryOverrides:
             target = overrides.get(original)
             if target is None:
                 target = default
-            target = native_target(original, target, overrides)
+            target = native_target(
+                original, target, overrides, self.security, self.owner
+            )
         function = cast(Dependency, target)
         signature = get_typed_signature(function)
         projected = Signature(
@@ -175,30 +186,27 @@ def scoped_core_overrides(
     router: APIRouter,
     handler: Callable[..., object],
     dependencies: Sequence[Depends] = (),
+    owner: object = None,
 ) -> Iterator[None]:
     tracked = list(core_roots(handler))
-    tracked.extend(
-        tag
-        for dependency in dependencies
-        if isinstance(
-            tag := getattr(
-                dependency.dependency, CORE_SECURITY_ATTRIBUTE, None
-            ),
-            CoreSecurityDependency,
-        )
-    )
+    tracked.extend(route_core_roots(dependencies))
     additions = getattr(handler, DEFERRED_CORE_ATTRIBUTE, ())
     tracked.extend(
         item.tag for item in additions if isinstance(item, DeferredCore)
     )
-    if not tracked:
+    security = tuple(
+        item.dependency
+        for item in dependencies
+        if isinstance(item.dependency, SecurityBase)
+    )
+    if not tracked and not security:
         yield
         return
     original = router.dependency_overrides_provider
     parent = (
         original.parent if isinstance(original, QueryOverrides) else original
     )
-    scoped = QueryOverrides(parent, tracked)
+    scoped = QueryOverrides(parent, tracked, security, owner)
     router.dependency_overrides_provider = scoped
     try:
         yield

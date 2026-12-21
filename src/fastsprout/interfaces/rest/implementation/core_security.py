@@ -28,8 +28,8 @@ from .providers import (
 __all__ = [
     "CORE_SECURITY_ATTRIBUTE",
     "CoreSecurityDependency",
+    "adapt_core_dependency",
     "adapt_core_security",
-    "adapt_route_dependency",
     "core_override_active",
     "prepare_core_security",
     "resolve_core_override",
@@ -137,17 +137,6 @@ def adapt_core_parameter(
         if adapted is not None
         else parameter
     )
-
-
-def adapt_route_dependency(marker: Depends, owner: object) -> Depends:
-    if not isinstance(marker, FastSproutDepends) or not callable(
-        marker.dependency
-    ):
-        return marker
-    adapted = adapt_core_dependency(
-        marker, Parameter.empty, owner, (), frozenset(), None, route=True
-    )
-    return adapted or marker
 
 
 def adapt_security_parameter(

@@ -178,3 +178,5 @@ def test_uninspectable_nested_dependency_is_left_to_fastapi() -> None:
         is parameter
     )
     assert list(nested_security.core_roots(int)) == []
+    marker = Security()
+    assert nested_security.adapt_route_dependency(marker, object()) is marker

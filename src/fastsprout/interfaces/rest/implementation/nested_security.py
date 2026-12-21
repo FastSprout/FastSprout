@@ -1,11 +1,12 @@
 """Track Core dependencies nested in native FastAPI providers."""
 
-from collections.abc import Callable, Container, Iterator
+from collections.abc import Callable, Container, Iterator, Sequence
 from dataclasses import replace
 from functools import partial
 from inspect import Parameter, signature
 
 from fastapi.params import Depends
+from fastapi.security.base import SecurityBase
 
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.depends.providers import is_hashable
@@ -13,12 +14,39 @@ from fastsprout.core.depends.providers import is_hashable
 from .core_security import (
     CORE_SECURITY_ATTRIBUTE,
     CoreSecurityDependency,
+    adapt_core_dependency,
     adapt_core_security,
     tag_core,
 )
-from .providers import effective_provider, native_security, replace_dependency
+from .providers import (
+    effective_provider,
+    native_security,
+    replace_dependency,
+    wrap_provider,
+)
 
-__all__ = ["core_roots", "track_core_parameter"]
+__all__ = [
+    "adapt_route_dependency",
+    "core_roots",
+    "route_core_roots",
+    "track_core_parameter",
+]
+
+
+def adapt_route_dependency(marker: Depends, owner: object) -> Depends:
+    if not callable(provider := marker.dependency):
+        return marker
+    if isinstance(marker, FastSproutDepends):
+        adapted = adapt_core_dependency(
+            marker, Parameter.empty, owner, (), frozenset(), None, route=True
+        )
+        return adapted or marker
+    adapted_provider = adapt_core_security(provider, owner)
+    if adapted_provider is provider and isinstance(provider, SecurityBase):
+        return marker
+    return replace(
+        marker, dependency=wrap_provider(provider, owner, adapted_provider)
+    )
 
 
 def track_core_parameter(
@@ -88,3 +116,15 @@ def core_roots(
                 yield tag
             else:
                 pending.append(provider)
+
+
+def route_core_roots(
+    dependencies: Sequence[Depends],
+) -> Iterator[CoreSecurityDependency]:
+    for dependency in dependencies:
+        provider = dependency.dependency
+        tag = getattr(provider, CORE_SECURITY_ATTRIBUTE, None)
+        if isinstance(tag, CoreSecurityDependency):
+            yield tag
+        if callable(provider):
+            yield from core_roots(provider)
