@@ -34,7 +34,7 @@ __all__ = [
     "requirements",
 ]
 type EntryPointError = tuple[
-    Literal["contract", "implementation", "entry-point"], TypeError | ValueError
+    Literal["contract", "implementation", "entry-point"], Exception
 ]
 
 

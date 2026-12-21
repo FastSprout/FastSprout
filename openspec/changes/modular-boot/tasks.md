@@ -44,7 +44,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5b Ignore unused ambiguous entry points while rejecting ambiguous selected facades and required implementations before activation; verified by the boot-unrelated-ambiguous-packages change in commit 10e1928.
 - [x] 3.5c Verify dependency-first startup and reverse resource cleanup, including partial consumer startup failure. The separate module-composition increment covers normal shutdown, startup failure, and cancellation with its original error.
 - [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
-  Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved.
+  Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved. When a required distribution's entire entry-point file is unreadable, discovery cannot yet distinguish a module from an ordinary Python dependency.
+  - [x] Isolate entry-point read errors for unrelated inline modules and report them for required module distributions before activation.
 - [x] Reject a directly selected facade when a damaged contract header still contains its exact module and qualified name, without importing unrelated malformed entries.
 - [x] Detect a selected facade re-exported by an already-loaded module in a damaged contract without importing targets or invoking dynamic attribute hooks.
 - [x] 3.5e Reject an unclosed required FastSprout entry-point header with trailing text when no contract is readable, without blocking unrelated modules or confusing similarly named entry-point groups.

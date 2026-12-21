@@ -21,11 +21,10 @@ from .entry_points import (
     distribution_name,
     has_contract_metadata,
     known_module,
-    module_entry_points,
     provided_extras,
     requirements,
 )
-from .selected_header import validate_selected_header
+from .selected_header import safe_entry_points, validate_selected_header
 
 __all__ = ["ModuleGraph"]
 
@@ -52,7 +51,7 @@ def module_packages(
         if isinstance(facade := getattr(module, "facade", None), type)
     )
     for distribution in metadata.distributions():
-        entries, entry_point_error = module_entry_points(distribution)
+        entries, entry_point_error = safe_entry_points(distribution)
         validate_selected_header(distribution, facades)
         name, metadata_error = (
             distribution_name(distribution)

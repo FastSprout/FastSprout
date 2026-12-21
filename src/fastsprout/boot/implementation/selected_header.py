@@ -11,12 +11,23 @@ from fastsprout.boot.constants import ENTRY_POINTS_FILE, MODULE_ENTRY_POINT
 from fastsprout.core import FastSproutError
 
 from .entry_points import (
+    EntryPointError,
     distribution_name,
     invalid_header,
+    module_entry_points,
     read_contracts,
 )
 
-__all__ = ["validate_selected_header"]
+__all__ = ["safe_entry_points", "validate_selected_header"]
+
+
+def safe_entry_points(
+    distribution: metadata.Distribution,
+) -> tuple[metadata.EntryPoints, EntryPointError | None]:
+    try:
+        return module_entry_points(distribution)
+    except OSError as error:
+        return metadata.EntryPoints(), ("entry-point", error)
 
 
 def damaged_contract_text(content: str) -> str:
@@ -57,7 +68,7 @@ def validate_selected_header(
 ) -> None:
     try:
         content = distribution.read_text(ENTRY_POINTS_FILE) or ""
-    except UnicodeDecodeError:
+    except (OSError, UnicodeDecodeError):
         return
     if not invalid_header(content, MODULE_ENTRY_POINT):
         return
