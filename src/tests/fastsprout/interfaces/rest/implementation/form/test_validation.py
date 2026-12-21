@@ -1,8 +1,9 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
+from urllib.parse import urlencode
 
 import pytest
-from fastapi import Form, Path
+from fastapi import FastAPI, Form, Path
 from httpx import ASGITransport, AsyncClient
 from pydantic import (
     AliasChoices,
@@ -18,6 +19,82 @@ from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import Rest, UploadFile, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
+
+
+@pytest.mark.asyncio
+async def test_form_schema_validation_matches_fastapi() -> None:
+    # given
+    class RegistrationSchema(BaseSchema):
+        model_config = ConfigDict(extra="forbid")
+
+        username: str = Field(alias="user-name", min_length=2)
+        age: int = Field(ge=18)
+        tags: list[str] = Field(default_factory=list)
+
+    async def register(
+        form: Annotated[RegistrationSchema, Form()],
+    ) -> RegistrationSchema:
+        return form
+
+    class Public(Facade):
+        registration = rest.post("/register")(register)
+
+    native = FastAPI()
+    native.post("/register")(register)
+    api = Rest()
+    api.include(Module(Public))
+    app = api.asgi(Boot(api))
+    cases = (
+        [("user-name", "Ann"), ("age", "20"), ("tags", "a"), ("tags", "b")],
+        [("user-name", "A"), ("age", "17")],
+        [("age", "20")],
+        [("user-name", "Ann"), ("age", "20"), ("extra", "x")],
+    )
+    headers = {"content-type": "application/x-www-form-urlencoded"}
+
+    # when
+    results = []
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client,
+        AsyncClient(
+            transport=ASGITransport(app=native), base_url="http://test"
+        ) as reference,
+    ):
+        for fields in cases:
+            body = urlencode(fields)
+            actual = await client.post(
+                "/api/public/v0/register", content=body, headers=headers
+            )
+            expected = await reference.post(
+                "/register", content=body, headers=headers
+            )
+            results.append((actual, expected))
+        actual_schema = (await client.get("/api/public/v0/openapi.json")).json()
+        native_schema = (await reference.get("/openapi.json")).json()
+
+    # then
+    assert [response.status_code for response, _ in results] == [
+        200,
+        422,
+        422,
+        422,
+    ]
+    assert all(
+        (actual.status_code, actual.json())
+        == (expected.status_code, expected.json())
+        for actual, expected in results
+    )
+    assert (
+        actual_schema["paths"]["/register"]["post"]["requestBody"]
+        == (native_schema["paths"]["/register"]["post"]["requestBody"])
+    )
+    assert (
+        actual_schema["components"]["schemas"]["RegistrationSchema"]
+        == (native_schema["components"]["schemas"]["RegistrationSchema"])
+    )
 
 
 async def test_optional_upload_preserves_field_metadata_and_validators() -> (
