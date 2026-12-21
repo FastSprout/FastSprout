@@ -40,6 +40,11 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [03_requests/02_query.py](03_requests/02_query.py) | Validate query parameters on a REST action. |
 | [03_requests/03_form.py](03_requests/03_form.py) | Accept form fields with FastAPI validation. |
 | [03_requests/04_upload.py](03_requests/04_upload.py) | Validate a multipart upload with FastSprout schemas. |
+| [03_requests/05_optional_upload.py](03_requests/05_optional_upload.py) | Accept an optional document as a multipart upload. |
+| [03_requests/06_cookies.py](03_requests/06_cookies.py) | Read and validate request cookies. |
+| [03_requests/07_body.py](03_requests/07_body.py) | Read an explicitly embedded request body. |
+| [03_requests/08_file.py](03_requests/08_file.py) | Accept an upload under an explicit multipart field name. |
+| [03_requests/09_path_marker.py](03_requests/09_path_marker.py) | Validate a path parameter with FastAPI's Path marker. |
 
 ## 4. Responses
 
@@ -112,3 +117,13 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [10_security/04_callable_dependency.py](10_security/04_callable_dependency.py) | Use a callable object with module settings in a security provider. |
 | [10_security/05_core_dependency.py](10_security/05_core_dependency.py) | Use native HTTP security inside a FastSprout dependency. |
 | [10_security/06_security_context.py](10_security/06_security_context.py) | Share an action context with native HTTP security. |
+| [10_security/07_basic.py](10_security/07_basic.py) | Protect an action with HTTP Basic authentication. |
+| [10_security/08_api_key_header.py](10_security/08_api_key_header.py) | Require an API key from a request header. |
+| [10_security/09_api_key_query.py](10_security/09_api_key_query.py) | Require an API key from a query parameter. |
+| [10_security/10_api_key_cookie.py](10_security/10_api_key_cookie.py) | Require an API key from a cookie. |
+| [10_security/11_oauth2_password.py](10_security/11_oauth2_password.py) | Require an OAuth2 bearer token and declare its scope. |
+| [10_security/12_oauth2_authorization_code.py](10_security/12_oauth2_authorization_code.py) | Declare an OAuth2 authorization-code security scheme. |
+| [10_security/13_openid_connect.py](10_security/13_openid_connect.py) | Read an OpenID Connect authorization header. |
+| [10_security/14_http_digest.py](10_security/14_http_digest.py) | Read a Digest authorization header. |
+| [10_security/15_oauth2.py](10_security/15_oauth2.py) | Read an authorization header using the OAuth2 base scheme. |
+| [10_security/16_oauth2_password_forms.py](10_security/16_oauth2_password_forms.py) | Compare OAuth2 password forms with and without a required grant type. |

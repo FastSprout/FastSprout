@@ -164,6 +164,11 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [2. Query](interfaces/rest/3-requests/2-query.md)
     - [3. Form](interfaces/rest/3-requests/3-form.md)
     - [4. Upload](interfaces/rest/3-requests/4-upload.md)
+    - [5. Optional Upload](interfaces/rest/3-requests/5-optional-upload.md)
+    - [6. Cookies](interfaces/rest/3-requests/6-cookies.md)
+    - [7. Body](interfaces/rest/3-requests/7-body.md)
+    - [8. File](interfaces/rest/3-requests/8-file.md)
+    - [9. Path Marker](interfaces/rest/3-requests/9-path-marker.md)
   - **4. Responses**
     - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
     - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
@@ -208,6 +213,16 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [4. Callable Dependency](interfaces/rest/10-security/4-callable-dependency.md)
     - [5. Core Dependency](interfaces/rest/10-security/5-core-dependency.md)
     - [6. Security Context](interfaces/rest/10-security/6-security-context.md)
+    - [7. Basic](interfaces/rest/10-security/7-basic.md)
+    - [8. API Key Header](interfaces/rest/10-security/8-api-key-header.md)
+    - [9. API Key Query](interfaces/rest/10-security/9-api-key-query.md)
+    - [10. API Key Cookie](interfaces/rest/10-security/10-api-key-cookie.md)
+    - [11. Oauth2 Password](interfaces/rest/10-security/11-oauth2-password.md)
+    - [12. Oauth2 Authorization Code](interfaces/rest/10-security/12-oauth2-authorization-code.md)
+    - [13. Openid Connect](interfaces/rest/10-security/13-openid-connect.md)
+    - [14. Http Digest](interfaces/rest/10-security/14-http-digest.md)
+    - [15. Oauth2](interfaces/rest/10-security/15-oauth2.md)
+    - [16. Oauth2 Password Forms](interfaces/rest/10-security/16-oauth2-password-forms.md)
 
 ## Testing
 
