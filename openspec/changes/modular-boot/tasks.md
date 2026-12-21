@@ -486,6 +486,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Report statically invalid DataS join collections and entries in options, REST decorators, and service class declarations; enable the rule in generated projects.
   - [x] Ship the existing interface Pylint rules in the wheel and enable them in generated projects. Verify valid and invalid REST declarations through generated configuration and an installed wheel without requiring FastAPI for the plugin itself.
   - [x] Report repeated `@rest.datas` declarations on the same service through Pylint, including aliased decorators, without adding a runtime error.
+  - [x] Verify nested HTTP and WebSocket service authorization stays active when an action declares empty or `None` dependencies.
   - [x] Report conflicting DataS options inherited from a base class and repeated in the decorator; permit option overrides between decorated services.
   - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and settings in the service body.
   - [x] Recheck interface lint changes: the full non-integration suite passed 4,682 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. Repository-wide Pylint and BasedPyright passed on Python 3.12–3.14; the latter reported nine warnings for deliberate non-`self` receivers in tests.

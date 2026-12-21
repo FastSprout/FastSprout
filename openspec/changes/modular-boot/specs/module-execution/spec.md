@@ -418,6 +418,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** the method's supplied options replace the corresponding service options, except for dependencies
 - **AND** service and method dependencies both run when both are supplied
 - **AND** an empty or `None` method dependency list does not remove service dependencies
+- **AND** nested HTTP and WebSocket actions retain all enclosing service dependencies, in outer-to-inner order, even when their own dependency list is empty or `None`
 - **AND** Core dependencies declared in service or method options use the owning module's settings and providers, retain native request dependencies and overrides, and close yielding resources after the response
 - **AND** native route security dependencies and their later overrides resolve nested Core dependencies with the owning module's settings while retaining OAuth scopes and OpenAPI security
 - **AND** route authorization and its action share their module-owned context and release it after the response
