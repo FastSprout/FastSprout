@@ -1,6 +1,7 @@
 """Recognize async stream return annotations without evaluating them."""
 
-from typing import Annotated, NamedTuple
+from collections.abc import Iterator
+from typing import Annotated, NamedTuple, cast
 
 import astroid.nodes as nodes
 from astroid.bases import Proxy
@@ -112,30 +113,90 @@ def type_alias(
     )
 
 
+def annotated_item(node: object) -> nodes.NodeNG | None:
+    if not (
+        isinstance(node, nodes.Subscript)
+        and isinstance(node.slice, nodes.Tuple)
+        and len(node.slice.elts) > 1
+    ):
+        return None
+    declared = safe_infer(node.value)
+    first: object = node.slice.elts[0]
+    if (
+        isinstance(declared, nodes.ClassDef | nodes.FunctionDef)
+        and declared.qname()
+        == f"{Annotated.__module__}.{Annotated.__qualname__}"
+        and isinstance(first, nodes.NodeNG)
+    ):
+        return first
+    return None
+
+
+def type_names(node: nodes.NodeNG) -> Iterator[nodes.Name]:
+    if (item := annotated_item(node)) is not None:
+        yield from type_names(item)
+        return
+    if isinstance(node, nodes.Name):
+        yield node
+        return
+    for child in node.get_children():
+        yield from type_names(child)
+
+
+def legacy_parameter(name: nodes.Name) -> int | None:
+    _, bindings = name.lookup(name.name)
+    if len(bindings) != 1 or not isinstance(bindings[0], nodes.AssignName):
+        return None
+    binding = bindings[0]
+    assignment = binding.parent
+    if not isinstance(assignment, nodes.Assign) or not isinstance(
+        assignment.value, nodes.Call
+    ):
+        return None
+    declared = safe_infer(assignment.value.func)
+    if (
+        isinstance(declared, nodes.ClassDef)
+        and declared.qname() == "typing.TypeVar"
+    ):
+        return id(binding)
+    return None
+
+
+def alias_parameters(alias: nodes.TypeAlias | nodes.AnnAssign) -> list[int]:
+    if isinstance(alias, nodes.AnnAssign):
+        return list(
+            dict.fromkeys(
+                parameter
+                for name in type_names(cast(nodes.NodeNG, alias.value))
+                if (parameter := legacy_parameter(name)) is not None
+            )
+        )
+    if not all(isinstance(param, nodes.TypeVar) for param in alias.type_params):
+        return []
+    return [
+        id(param.name)
+        for param in alias.type_params
+        if isinstance(param, nodes.TypeVar)
+    ]
+
+
 def alias_arguments(
     alias: nodes.TypeAlias | nodes.AnnAssign, scope: AliasScope
 ) -> dict[int, AliasScope]:
-    if not isinstance(alias, nodes.TypeAlias):
-        return {}
-    params = alias.type_params
-    if not params:
-        return {}
     annotation = scope.annotation
     if not isinstance(annotation, nodes.Subscript):
         return {}
+    params = alias_parameters(alias)
     arguments = (
         annotation.slice.elts
         if isinstance(annotation.slice, nodes.Tuple)
         else [annotation.slice]
     )
-    if len(params) != len(arguments) or not all(
-        isinstance(param, nodes.TypeVar) for param in params
-    ):
+    if len(params) != len(arguments):
         return {}
     return {
-        id(param.name): AliasScope(argument, scope.arguments, scope.active)
+        param: AliasScope(argument, scope.arguments, scope.active)
         for param, argument in zip(params, arguments, strict=True)
-        if isinstance(param, nodes.TypeVar)
     }
 
 
@@ -176,17 +237,10 @@ def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
         ):
             scope = expand_alias(alias, scope)
             continue
-        declared = safe_infer(name)
-        if (
-            isinstance(annotation, nodes.Subscript)
-            and isinstance(annotation.slice, nodes.Tuple)
-            and len(annotation.slice.elts) > 1
-            and isinstance(declared, nodes.ClassDef | nodes.FunctionDef)
-            and declared.qname()
-            == f"{Annotated.__module__}.{Annotated.__qualname__}"
-        ):
-            scope = scope._replace(annotation=annotation.slice.elts[0])
+        if (item := annotated_item(annotation)) is not None:
+            scope = scope._replace(annotation=item)
             continue
+        declared = safe_infer(name)
         return (
             isinstance(declared, nodes.ClassDef)
             and declared.qname() in STREAM_TYPES
