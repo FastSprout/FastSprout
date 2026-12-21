@@ -186,6 +186,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Apply the same check to bound and unbound service methods, accounting for the receiver and explicit dependency overrides.
   - [x] Recognize an async generator returned from another method of the same service.
   - [x] Recognize yielding dependency functions, bound methods, and callable instances, including inherited `__call__` implementations.
+  - [x] Detect yielding resources reached through statically resolvable nested providers, including annotated and keyword-only dependencies; leave unknown decorators and cycles unresolved.
   - [x] Apply yielding-stream and async-field checks to `Middleware` and its subclasses as dependency markers.
   - [x] Report direct stream-returning actions with a yielding dependency declared in the action decorator, including middleware.
   - [x] Recognize statically assigned dependency markers and aliases in direct stream calls, without guessing reassigned or cyclic names.

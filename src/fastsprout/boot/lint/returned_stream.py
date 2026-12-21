@@ -8,48 +8,20 @@ from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
+from .dependency_resources import (
+    known_generator,
+    parameter_yields,
+    yielding_dependency,
+)
 from .interface_decorators import (
-    configured_decorator,
     decorator_path,
     inherited_bases,
     is_service,
     service_decorated,
-    service_decorator,
 )
-from .stream_types import annotation_layers, typed_stream
-from .sync_dependency_calls import (
-    dependency_provider,
-    is_dependency_marker,
-    provider_function,
-)
+from .stream_types import typed_stream
 
 __all__ = ["ReturnedStreamChecker", "assigned_value"]
-
-
-def known_generator(target: nodes.FunctionDef, *, action: bool) -> bool:
-    return target.is_generator() and (
-        target.decorators is None
-        or all(
-            (
-                isinstance(decorator := safe_infer(item), nodes.ClassDef)
-                and decorator.qname()
-                in {"builtins.staticmethod", "builtins.classmethod"}
-            )
-            or (action and service_decorator(*decorator_path(item)))
-            for item in target.decorators.nodes
-        )
-    )
-
-
-def yielding_dependency(value: nodes.NodeNG | None) -> bool:
-    value = configured_decorator(value) if value is not None else None
-    if value is None:
-        return False
-    if not is_dependency_marker(value.func):
-        return False
-    provider = dependency_provider(value)
-    target = None if provider is None else provider_function(provider)
-    return target is not None and known_generator(target, action=False)
 
 
 def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
@@ -97,24 +69,6 @@ def returns_generator(action: nodes.AsyncFunctionDef) -> bool:
         ) or not known_generator(source, action=True):
             return False
     return bool(returns)
-
-
-def parameter_yields(
-    default: nodes.NodeNG | None, annotation: nodes.NodeNG | None
-) -> bool:
-    if default is not None and not isinstance(default, nodes.Const):
-        return yielding_dependency(default)
-    return annotated_yields(annotation)
-
-
-def annotated_yields(annotation: nodes.NodeNG | None) -> bool:
-    for metadata in annotation_layers(annotation):
-        for value in reversed(metadata.elts[1:]):
-            if not isinstance(value, nodes.Const):
-                return isinstance(value, nodes.NodeNG) and yielding_dependency(
-                    value
-                )
-    return False
 
 
 def resolves_yield(

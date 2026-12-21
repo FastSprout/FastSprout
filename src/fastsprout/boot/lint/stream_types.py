@@ -28,7 +28,7 @@ class AliasScope(NamedTuple):
     active: frozenset[int]
 
 
-def shadowed(name: nodes.Name, action: nodes.AsyncFunctionDef) -> bool:
+def shadowed(name: nodes.Name, action: nodes.FunctionDef) -> bool:
     return any(
         not isinstance(binding.parent, nodes.TypeVar)
         for binding in action.locals.get(name.name, ())
@@ -40,7 +40,7 @@ def stream_annotation(action: nodes.AsyncFunctionDef) -> nodes.NodeNG | None:
 
 
 def resolve_annotation(
-    annotation: nodes.NodeNG | None, action: nodes.AsyncFunctionDef
+    annotation: nodes.NodeNG | None, action: nodes.FunctionDef
 ) -> nodes.NodeNG | None:
     if isinstance(annotation, nodes.Const) and isinstance(
         annotation.value, str
@@ -243,7 +243,7 @@ def expand_scope_alias(scope: AliasScope) -> AliasScope | None:
 
 def annotation_layers(annotation: nodes.NodeNG | None) -> Iterator[nodes.Tuple]:
     if annotation is not None and isinstance(
-        action := annotation.scope(), nodes.AsyncFunctionDef
+        action := annotation.scope(), nodes.FunctionDef
     ):
         annotation = resolve_annotation(annotation, action)
     scope = AliasScope(annotation, {}, frozenset())
