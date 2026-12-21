@@ -248,8 +248,9 @@ def test_configured_facade_provider_is_not_guessed(
     ],
 )
 @pytest.mark.parametrize("fresh", [False, True])
+@pytest.mark.parametrize("custom_meta", [False, True])
 def test_independent_configuration_preserves_property_diagnostics(
-    package: Path, body: str, reported: bool, fresh: bool
+    package: Path, body: str, reported: bool, fresh: bool, custom_meta: bool
 ) -> None:
     # given
     source = package / "catalog.py"
@@ -260,7 +261,7 @@ def test_independent_configuration_preserves_property_diagnostics(
         "class Other: pass\n"
         "class Meta(type): pass\n"
         "class DynamicKey(metaclass=Meta): pass\n"
-        "class Catalog:\n"
+        f"class Catalog{'(metaclass=Meta)' if custom_meta else ''}:\n"
         "    _read = Read()\n"
         "    @property\n"
         f"    def read(self): return {'Read()' if fresh else 'self._read'}\n"
@@ -282,5 +283,5 @@ def test_independent_configuration_preserves_property_diagnostics(
 
     # then
     assert [message for message, _ in messages] == (
-        [symbol] if reported else []
+        [symbol] if reported and not custom_meta else []
     )

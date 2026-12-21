@@ -64,6 +64,8 @@ def independent_assignment(
 def independent_configuration(
     value: nodes.NodeNG, facade: nodes.ClassDef
 ) -> bool:
+    if not known_metaclass(facade):
+        return False
     if isinstance(value, nodes.Const) and value.value is None:
         return True
     config = safe_infer(value)
