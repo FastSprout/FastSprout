@@ -32,15 +32,38 @@ def returned_value(
     return value
 
 
+def conditional_values(value: nodes.IfExp) -> tuple[nodes.NodeNG, ...]:
+    if isinstance(value.test, nodes.Const):
+        return (value.body if value.test.value else value.orelse,)
+    return value.body, value.orelse
+
+
+def returned_values(
+    value: nodes.NodeNG | None, method: nodes.FunctionDef
+) -> Iterator[nodes.NodeNG]:
+    pending = [value]
+    seen: set[int] = set()
+    while pending:
+        value = returned_value(pending.pop(), method)
+        if value is None or id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, nodes.IfExp):
+            pending.extend(conditional_values(value))
+        elif isinstance(value, nodes.NamedExpr):
+            pending.append(value.value)
+        else:
+            yield value
+
+
 def constructs_service(method: nodes.FunctionDef) -> bool:
     return any(
-        result.scope() is method
-        and isinstance(
-            value := returned_value(result.value, method), nodes.Call
-        )
+        isinstance(value, nodes.Call)
         and isinstance(service := safe_infer(value.func), nodes.ClassDef)
         and is_service(service)
         for result in method.nodes_of_class(nodes.Return)
+        if result.scope() is method
+        for value in returned_values(result.value, method)
     )
 
 

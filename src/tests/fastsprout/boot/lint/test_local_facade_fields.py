@@ -143,6 +143,47 @@ def test_fresh_service_returned_through_local_aliases(package: Path) -> None:
     ]
 
 
+def test_fresh_service_returned_from_conditional_expression(
+    package: Path,
+) -> None:
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.modular import Module\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Catalog:\n"
+        "    @property\n"
+        "    def first(self):\n"
+        "        return PricingService() if self.enabled else self._pricing\n"
+        "    @property\n"
+        "    def second(self):\n"
+        "        value = self._pricing if self.enabled else (service := PricingService())\n"
+        "        return value\n"
+        "    @property\n"
+        "    def stored(self):\n"
+        "        return self._pricing if self.enabled else self._fallback\n"
+        "    @property\n"
+        "    def unreachable(self):\n"
+        "        return PricingService() if False else self._pricing\n"
+        "    @property\n"
+        "    def always(self):\n"
+        "        return self._pricing if False else PricingService()\n"
+        "    @property\n"
+        "    def cycle(self):\n"
+        "        first = second if self.enabled else first\n"
+        "        second = first\n"
+        "        return first\n"
+        "Module(Catalog)\n"
+    )
+
+    assert lint(source, "--disable=all", "--enable=fresh-facade-service") == [
+        ("fresh-facade-service", 7),
+        ("fresh-facade-service", 10),
+        ("fresh-facade-service", 20),
+    ]
+
+
 def test_fresh_service_rule_respects_facade_and_property_boundaries(
     package: Path,
 ) -> None:

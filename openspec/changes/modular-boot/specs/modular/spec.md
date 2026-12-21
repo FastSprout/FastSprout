@@ -85,6 +85,7 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **WHEN** a structurally typed facade passed to `Module` constructs an action group directly in a property
 - **THEN** the linter reports the declaration when the facade and group are statically identifiable
 - **AND** it follows unambiguous local aliases of the constructed group
+- **AND** it checks reachable branches of a conditional return and assignment expressions
 - **AND** a property returning an existing group remains valid
 - **AND** it does not guess reassigned or cyclic names
 
