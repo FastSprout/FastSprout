@@ -147,6 +147,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Verify that an action error reaches and closes yielding service dependencies in reverse order across module facades, for direct and REST calls. Verify nested cancellation also closes dependencies in reverse order for direct and REST calls.
   - [x] Resolve request-dependent service fields separately for nested actions with both default caching and `use_cache=False`, retaining native request inputs, lifecycle, overrides, and per-action cleanup.
     Nested fields share cached native dependencies within an action, close yielding dependencies before the caller resumes, and retain the original request. Tests cover concurrent actions, errors and cancellation, HTTP and WebSocket validation, request bodies, module settings, overrides, and synchronous and asynchronous providers.
+  - [x] Forward enclosing arguments through intermediate standalone actions to nested service fields, including streams consumed inside the enclosing action; preserve standalone dependency and module isolation.
   - [x] Keep `field: Provider = Depends()` dormant during module discovery for ordinary non-group class providers, including constructors that need the current request. Preserve nested groups and class factories.
   - [x] Keep ordinary explicitly selected class providers dormant as well, while preserving class factories that construct nested groups.
   - [x] Demonstrate a request-aware class dependency on a REST service in the runnable examples and generated documentation.

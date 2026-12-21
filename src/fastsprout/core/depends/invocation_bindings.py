@@ -25,7 +25,8 @@ __all__ = ["InvocationBindings", "inherit_field_bindings"]
 def inherit_field_bindings(
     ctx: "InvocationBindings", fields: Sequence[object]
 ) -> None:
-    ctx.inherit(current_bindings() if fields else None)
+    ctx.inherit(current_bindings())
+    ctx.forward_parent = bool(fields)
 
 
 class InvocationBindings:
@@ -37,6 +38,7 @@ class InvocationBindings:
     ) -> None:
         self.provider = current_provider.get()
         self.parent: DependencyBindable | None = None
+        self.forward_parent = True
         self.inherit(parent)
         self.receiver: object | None = getattr(function, "__self__", None)
         self.token: UUID = uuid4()
@@ -51,8 +53,17 @@ class InvocationBindings:
         self.arguments.arguments.setdefault("operation", operation)
 
     def bind(self, arguments: BoundArguments) -> None:
+        self.bind_enclosing(arguments, fields=False)
+
+    def bind_enclosing(
+        self, arguments: BoundArguments, *, fields: bool
+    ) -> None:
         inject_depends.bind(arguments, self.arguments)
-        if self.parent is not None:
+        if self.parent is None or not (fields or self.forward_parent):
+            return
+        if isinstance(self.parent, InvocationBindings):
+            self.parent.bind_enclosing(arguments, fields=True)
+        else:
             self.parent.bind(arguments)
 
     def inherit(self, parent: DependencyBindable | None) -> None:
