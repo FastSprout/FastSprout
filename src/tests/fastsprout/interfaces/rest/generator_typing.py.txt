@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from typing import assert_type
 
 from fastsprout.core import BaseSchema
@@ -24,6 +24,12 @@ class ItemLabelSchema(BaseSchema):
 @rest.query
 async def values(request: CountSchema) -> AsyncIterator[CountSchema]:
     yield request
+
+
+@rest.query
+async def interactive(request: CountSchema) -> AsyncGenerator[CountSchema, CountSchema]:
+    received = yield request
+    yield received
 
 
 @rest.query
@@ -64,6 +70,7 @@ class Public(Facade):
 
 def use(public: Public) -> None:
     assert_type(values(CountSchema(count=2)), AsyncIterator[CountSchema])
+    assert_type(interactive(CountSchema(count=2)), AsyncGenerator[CountSchema, CountSchema])
     assert_type(public.streams.items(CountSchema(count=2)), AsyncIterator[CountSchema])
     assert_type(public.values.items(CountSchema(count=2)), AsyncIterator[CountSchema])
     assert_type(Streams.class_stream(CountSchema(count=2)), AsyncIterator[CountSchema])

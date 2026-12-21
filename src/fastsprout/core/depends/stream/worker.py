@@ -251,10 +251,10 @@ def isolate_stream[**P, T](
                 while not isinstance(
                     item := await stream.resume(step), StreamEnd
                 ):
-                    step = partial(iterator.asend, None)
                     with stream.suspended():
                         try:
-                            yield item
+                            sent = yield item
+                            step = partial(iterator.asend, sent)
                         except (
                             Exception,
                             BaseExceptionGroup,

@@ -4,6 +4,7 @@ from asyncio import CancelledError
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
+    AsyncIterator,
     Awaitable,
     Callable,
     Sequence,
@@ -95,6 +96,14 @@ async def resolve_fields(
         if not field_value(owner, field)[0]:
             value = await inject_depends.aresolve(marker, annotation)
             set_field_value(owner, field, value)
+
+
+def stream_step[T](
+    iterator: AsyncIterator[T], sent: object
+) -> Callable[[], Awaitable[T]]:
+    if isinstance(iterator, AsyncGenerator):
+        return partial(iterator.asend, sent)
+    return iterator.__anext__
 
 
 def with_dependencies[**P, R](
@@ -238,9 +247,9 @@ async def iterate_stream[**P, T](
                             item = await step()
                         except StopAsyncIteration:
                             break
-                        step = iterator.__anext__
                         try:
-                            yield item
+                            sent = yield item
+                            step = stream_step(iterator, sent)
                         except (
                             Exception,
                             BaseExceptionGroup,
