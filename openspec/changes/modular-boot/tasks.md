@@ -36,6 +36,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Report directly constructed services in properties of statically identifiable structural facades passed to `Module`; retain stored properties and properties on `Facade` subclasses.
   - [x] Follow unambiguous local aliases of constructed services in those properties; leave existing, reassigned, and cyclic values unresolved.
   - [x] Detect constructed services in reachable conditional returns and assignment expressions without looping on cyclic aliases.
+  - [x] Detect services constructed by a plain synchronous factory in a structural facade property; leave decorated, generator, asynchronous and mixed-result factories unresolved.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.

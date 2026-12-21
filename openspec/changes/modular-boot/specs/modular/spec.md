@@ -86,6 +86,8 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** the linter reports the declaration when the facade and group are statically identifiable
 - **AND** it follows unambiguous local aliases of the constructed group
 - **AND** it checks reachable branches of a conditional return and assignment expressions
+- **AND** it follows a plain synchronous factory when all its explicit returns construct a group
+- **AND** it leaves decorated, asynchronous, generator, and mixed-result factories unresolved
 - **AND** a property returning an existing group remains valid
 - **AND** it does not guess reassigned or cyclic names
 

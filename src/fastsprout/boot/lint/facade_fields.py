@@ -40,12 +40,13 @@ def conditional_values(value: nodes.IfExp) -> tuple[nodes.NodeNG, ...]:
 
 def returned_values(
     value: nodes.NodeNG | None, method: nodes.FunctionDef
-) -> Iterator[nodes.NodeNG]:
+) -> Iterator[nodes.NodeNG | None]:
     pending = [value]
     seen: set[int] = set()
     while pending:
         value = returned_value(pending.pop(), method)
         if value is None or id(value) in seen:
+            yield value
             continue
         seen.add(id(value))
         if isinstance(value, nodes.IfExp):
@@ -56,11 +57,37 @@ def returned_values(
             yield value
 
 
-def constructs_service(method: nodes.FunctionDef) -> bool:
-    return any(
+def constructs_group(value: nodes.NodeNG | None) -> bool:
+    return (
         isinstance(value, nodes.Call)
         and isinstance(service := safe_infer(value.func), nodes.ClassDef)
         and is_service(service)
+    )
+
+
+def constructs_group_in_factory(value: nodes.NodeNG | None) -> bool:
+    if not isinstance(value, nodes.Call):
+        return False
+    factory = safe_infer(value.func)
+    if (
+        not isinstance(factory, nodes.FunctionDef)
+        or isinstance(factory, nodes.AsyncFunctionDef)
+        or factory.decorators is not None
+        or factory.is_generator()
+    ):
+        return False
+    values = [
+        item
+        for result in factory.nodes_of_class(nodes.Return)
+        if result.scope() is factory
+        for item in returned_values(result.value, factory)
+    ]
+    return bool(values) and all(constructs_group(item) for item in values)
+
+
+def constructs_service(method: nodes.FunctionDef) -> bool:
+    return any(
+        constructs_group(value) or constructs_group_in_factory(value)
         for result in method.nodes_of_class(nodes.Return)
         if result.scope() is method
         for value in returned_values(result.value, method)
