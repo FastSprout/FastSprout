@@ -220,6 +220,7 @@ enable = [
     "foreign-module-action",
     "local-facade-service",
     "fresh-facade-service",
+    "shared-facade-action",
     "module-boundary",
     "ambiguous-module-action",
     "protocol-name",

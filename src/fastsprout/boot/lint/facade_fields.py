@@ -18,6 +18,7 @@ from .interface_decorators import inherited_bases, is_service
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
 from .returned_stream import assigned_value
+from .shared_facade import class_capability
 
 __all__ = ["FacadeFieldsChecker"]
 
@@ -104,7 +105,22 @@ def constructs_service(method: nodes.FunctionDef) -> bool:
     )
 
 
-def fresh_properties(facade: nodes.ClassDef) -> Iterator[nodes.FunctionDef]:
+def shared_property(method: nodes.FunctionDef, facade: nodes.ClassDef) -> bool:
+    args = [*(method.args.posonlyargs or ()), *(method.args.args or ())]
+    if not args:
+        return False
+    return any(
+        isinstance(value, nodes.Attribute)
+        and isinstance(value.expr, nodes.Name)
+        and value.expr.name == args[0].name
+        and class_capability(facade, value.attrname)
+        for result in method.nodes_of_class(nodes.Return)
+        if result.scope() is method
+        for value in returned_values(result.value, method)
+    )
+
+
+def facade_properties(facade: nodes.ClassDef) -> Iterator[nodes.FunctionDef]:
     seen: set[str] = set()
     for owner in (facade, *inherited_bases(facade)):
         for name, definitions in owner.locals.items():
@@ -117,7 +133,6 @@ def fresh_properties(facade: nodes.ClassDef) -> Iterator[nodes.FunctionDef]:
                     for item in definitions
                     if isinstance(item, nodes.FunctionDef)
                     and decorated_with_property(item)
-                    and constructs_service(item)
                 ),
                 None,
             )
@@ -141,9 +156,14 @@ class FacadeFieldsChecker(BaseChecker):
                 "fresh-facade-service",
                 "Store the service in the facade instead of constructing it in a property.",
             ),
+            "E9543": (
+                "Structural facade property %s exposes a class-shared action or service",
+                "shared-facade-action",
+                "Create a separate action or service on each facade instance.",
+            ),
         }
 
-    @only_required_for_messages("fresh-facade-service")
+    @only_required_for_messages("fresh-facade-service", "shared-facade-action")
     def visit_call(self, node: nodes.Call) -> None:
         constructor = safe_infer(node.func)
         if not (
@@ -153,11 +173,20 @@ class FacadeFieldsChecker(BaseChecker):
             and not is_facade_class(facade, set())
         ):
             return
-        for method in fresh_properties(facade):
+        for method in facade_properties(facade):
             location = method if method.root() is node.root() else node
-            self.add_message(
-                "fresh-facade-service", node=location, args=(method.name,)
-            )
+            if self.linter.is_message_enabled(
+                "fresh-facade-service"
+            ) and constructs_service(method):
+                self.add_message(
+                    "fresh-facade-service", node=location, args=(method.name,)
+                )
+            if self.linter.is_message_enabled(
+                "shared-facade-action"
+            ) and shared_property(method, facade):
+                self.add_message(
+                    "shared-facade-action", node=location, args=(method.name,)
+                )
 
     @only_required_for_messages("local-facade-service")
     def visit_annassign(self, node: nodes.AnnAssign) -> None:

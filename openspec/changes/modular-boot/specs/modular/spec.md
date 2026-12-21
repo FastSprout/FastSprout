@@ -98,6 +98,11 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** a property returning an existing group remains valid
 - **AND** it does not guess reassigned or cyclic names
 
+#### Scenario: A structural facade property exposes a class-shared action
+- **WHEN** a property on a structural facade returns a statically identifiable action or service constructed as a class attribute
+- **THEN** the linter reports that the capability is shared between facade instances
+- **AND** an instance override or dynamically resolved attribute is left unresolved
+
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
 - **THEN** module activation uses its default without requiring that type at runtime

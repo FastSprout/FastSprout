@@ -29,6 +29,29 @@ def test_generated_project_checks_fresh_facade_services(
     assert ":7:4: E9542:" in checked.stdout
 
 
+def test_generated_project_checks_shared_facade_actions(
+    project: Path, module_case: ModuleCase
+) -> None:
+    # given
+    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target.write_text(
+        "from fastsprout.actions import Action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Catalog:\n"
+        "    _read = Read()\n"
+        "    @property\n"
+        "    def read(self): return self._read\n"
+        "Module(Catalog)\n"
+    )
+
+    # when
+    checked = lint(project, target)
+
+    # then
+    assert ":7:4: E9543:" in checked.stdout
+
+
 def test_generated_project_rejects_dataclass_action(
     project: Path, module_case: ModuleCase
 ) -> None:

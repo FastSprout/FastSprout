@@ -1,0 +1,197 @@
+"""Detect shared class actions exposed by structural facade properties."""
+
+from pathlib import Path
+
+import astroid
+import pytest
+from astroid.exceptions import AstroidError
+
+from fastsprout.boot.lint.shared_facade import class_capability
+from tests.tools.test_pylint import lint
+
+
+@pytest.mark.parametrize(
+    ("body", "reported"),
+    [
+        (
+            "_read = Read()\n    @property\n    def read(this): return this._read",
+            True,
+        ),
+        (
+            "_read = Read()\n    @cached_property\n    def read(self): return self._read",
+            True,
+        ),
+        (
+            "_read = Read()\n    @property\n    def read(self):\n"
+            "        result = self._read\n        return result",
+            True,
+        ),
+        (
+            "_read = PricingService()\n    @property\n    def read(self): return self._read",
+            True,
+        ),
+        (
+            "_read = object()\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    @property\n    def read(self): return self.other",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): self._read = Read()\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): setattr(self, '_read', Read())\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): setter(self, '_read', Read())\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): configure(self)\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): super().__init__()\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): configure(**options)\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): object.__setattr__(self, '_read', Read())\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __init__(self): self.__dict__['_read'] = Read()\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    def __getattribute__(self, name): return object()\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Uncertain()\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Descriptor()\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Decorated()\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = CustomMetaRead()\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    @staticmethod\n    def configure(): object.__setattr__(other, '_read', Read())\n"
+            "    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = shared\n    @property\n    def read(self): return self._read",
+            False,
+        ),
+        (
+            "_read = Read()\n    @property\n    def read(): return 1",
+            False,
+        ),
+    ],
+)
+def test_shared_structural_facade_property(
+    package: Path, body: str, reported: bool
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from functools import cached_property\n"
+        "from fastsprout.actions import Action, action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Meta(type(Action)): pass\n"
+        "class CustomMetaRead(Read, metaclass=Meta): pass\n"
+        "shared = Read()\n"
+        "class Uncertain(Read):\n"
+        "    def __new__(cls): return object()\n"
+        "class Descriptor(Read):\n"
+        "    def __get__(self, instance, owner): return object()\n"
+        "def change(cls): return object\n"
+        "def configure(value): value._read = Read()\n"
+        "setter = setattr\n"
+        "@change\n"
+        "class Decorated(Read): pass\n"
+        "@action\n"
+        "class PricingService: pass\n"
+        "class Catalog:\n"
+        f"    {body}\n"
+        "Module(Catalog)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=shared-facade-action")
+
+    # then
+    assert [symbol for symbol, _ in messages] == (
+        ["shared-facade-action"] if reported else []
+    )
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_inherited_shared_property_respects_instance_override(
+    package: Path, override: bool
+) -> None:
+    # given
+    source = package / "catalog.py"
+    source.write_text(
+        "from fastsprout.actions import Action\n"
+        "from fastsprout.modular import Module\n"
+        "class Read(Action): pass\n"
+        "class Base:\n"
+        "    _read = Read()\n"
+        "    @property\n"
+        "    def read(self): return self._read\n"
+        "class Catalog(Base):\n"
+        + (
+            "    def __init__(self): self._read = Read()\n"
+            if override
+            else "    pass\n"
+        )
+        + "Module(Catalog)\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=shared-facade-action")
+
+    # then
+    assert [symbol for symbol, _ in messages] == (
+        [] if override else ["shared-facade-action"]
+    )
+
+
+def test_unresolvable_metaclass_is_not_treated_as_known(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = astroid.extract_node("class Catalog: pass")
+    assert isinstance(target, astroid.nodes.ClassDef)
+
+    def fail() -> None:
+        raise AstroidError()
+
+    monkeypatch.setattr(target, "metaclass", fail)
+    assert not class_capability(target, "read")
