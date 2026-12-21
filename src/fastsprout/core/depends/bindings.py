@@ -20,6 +20,7 @@ from .errors import (
     CircularDependencyError,
     DependencyScopeError,
     DependencyTypeError,
+    invoke_provider,
 )
 from .marker import Dependency, DependsClass
 from .protocols.invocationable import (
@@ -260,7 +261,7 @@ def call_sync(
     cache: dict[object, object] | None = None,
     key: object = None,
 ) -> object:
-    value = provider(*bound.args, **bound.kwargs)
+    value = invoke_provider(provider, bound)
     if isinstance(value, Generator):
         resources = dependency_resources.get()
         if resources is None:
@@ -283,7 +284,7 @@ async def call_async(
     cache: dict[object, object] | None = None,
     key: object = None,
 ) -> object:
-    value = provider(*bound.args, **bound.kwargs)
+    value = invoke_provider(provider, bound)
     if isinstance(value, AsyncGenerator | Generator):
         forget = None if cache is None else partial(cache.pop, key, None)
         return await resolve_yield(value, forget=forget)

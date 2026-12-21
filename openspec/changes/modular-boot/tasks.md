@@ -63,6 +63,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   Async stream exhaustion now catches bare `StopAsyncIteration` without rebuilding an unrelated exception group. Both SQLite DataS transformation paths preserve the original mixed cancellation/failure group for cleanup and the caller.
 - [x] 3.7a Verify a synchronous iterator propagates the original consumer error during streaming.
 - [x] 3.7b Keep dependency-injector imports within the repository's module-size limit without changing resolution behavior.
+- [x] Report missing dependency-provider arguments as FastSprout errors compatible with `TypeError`, without replacing errors raised inside providers.
 - [x] 3.7c Verify a real DataS query releases its SQLite session after adapter failure or cancellation, and rejects consumption after shutdown.
 - [x] 3.7d Reject an unbound DataR stream signpost with a FastSprout error while preserving TypeError compatibility.
 - [x] 3.7e Report invalid Data query parameters as FastSprout errors while preserving TypeError and ValueError compatibility.
