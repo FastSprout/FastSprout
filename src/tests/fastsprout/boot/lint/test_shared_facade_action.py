@@ -208,15 +208,21 @@ def test_unresolvable_metaclass_is_not_treated_as_known(
     ],
 )
 @pytest.mark.parametrize("fresh", [False, True])
+@pytest.mark.parametrize("custom_meta", [False, True])
 def test_configured_facade_provider_is_not_guessed(
-    package: Path, configuration: str, reported: bool, fresh: bool
+    package: Path,
+    configuration: str,
+    reported: bool,
+    fresh: bool,
+    custom_meta: bool,
 ) -> None:
     source = package / "catalog.py"
     source.write_text(
         "from fastsprout.actions import Action\n"
         "from fastsprout.modular import Module\n"
         "class Read(Action): pass\n"
-        "class Catalog:\n"
+        "class Meta(type): pass\n"
+        f"class Catalog{'(metaclass=Meta)' if custom_meta else ''}:\n"
         "    _read = Read()\n"
         "    @property\n"
         f"    def read(self): return {'Read()' if fresh else 'self._read'}\n"
@@ -226,7 +232,7 @@ def test_configured_facade_provider_is_not_guessed(
     symbol = "fresh-facade-service" if fresh else "shared-facade-action"
     messages = lint(source, "--disable=all", f"--enable={symbol}")
     assert [message for message, _ in messages] == (
-        [symbol] if reported else []
+        [symbol] if reported and not custom_meta else []
     )
 
 

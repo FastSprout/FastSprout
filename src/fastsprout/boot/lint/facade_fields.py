@@ -22,6 +22,7 @@ from .shared_facade import (
     class_capability,
     constructed_capability,
     independent_configuration,
+    known_metaclass,
 )
 
 __all__ = ["FacadeFieldsChecker"]
@@ -186,6 +187,7 @@ class FacadeFieldsChecker(BaseChecker):
             and constructor.qname() == MODULE_CLASS
             and (facade := call_facade(node)) is not None
             and not is_facade_class(facade, set())
+            and known_metaclass(facade)
             and not has_custom_configuration(node, facade)
         ):
             return

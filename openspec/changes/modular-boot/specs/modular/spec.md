@@ -98,7 +98,7 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** a property returning an existing group remains valid
 - **AND** it does not guess reassigned or cyclic names
 - **AND** it checks a statically identifiable configuration that only registers unrelated providers
-- **AND** it leaves configurations that may replace the facade, or whose facade has an unknown metaclass, unresolved
+- **AND** it leaves configurations that may replace the facade and facades with an unknown metaclass unresolved
 
 #### Scenario: A structural facade property exposes a class-shared action
 - **WHEN** a property on a structural facade returns a statically identifiable action or service constructed as a class attribute
