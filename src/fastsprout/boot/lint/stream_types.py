@@ -17,6 +17,8 @@ STREAM_TYPES = {
     for name in ("AsyncIterable", "AsyncIterator", "AsyncGenerator")
 }
 
+type AliasDefinition = nodes.TypeAlias | nodes.AnnAssign | nodes.Assign
+
 
 class AliasScope(NamedTuple):
     """An annotation and the scope where it was supplied."""
@@ -70,11 +72,11 @@ def imported_binding(
     return (name, bindings[0]) if len(bindings) == 1 else None
 
 
-def assigned_alias(binding: object) -> nodes.TypeAlias | nodes.AnnAssign | None:
+def assigned_alias(binding: object) -> AliasDefinition | None:
     if not isinstance(binding, nodes.AssignName):
         return None
     alias = binding.parent
-    if isinstance(alias, nodes.TypeAlias):
+    if isinstance(alias, nodes.TypeAlias | nodes.Assign):
         return alias
     if isinstance(alias, nodes.AnnAssign) and alias.value is not None:
         declared = safe_infer(alias.annotation)
@@ -86,9 +88,7 @@ def assigned_alias(binding: object) -> nodes.TypeAlias | nodes.AnnAssign | None:
     return None
 
 
-def imported_alias(
-    binding: object, name: str
-) -> nodes.TypeAlias | nodes.AnnAssign | None:
+def imported_alias(binding: object, name: str) -> AliasDefinition | None:
     seen: set[int] = set()
     while isinstance(binding, nodes.ImportFrom):
         if id(binding) in seen:
@@ -102,7 +102,7 @@ def imported_alias(
 
 def type_alias(
     name: nodes.Name | nodes.Attribute,
-) -> nodes.TypeAlias | nodes.AnnAssign | None:
+) -> AliasDefinition | None:
     if isinstance(name, nodes.Name):
         local_name = name.name
         _, bindings = name.lookup(local_name)
@@ -168,8 +168,8 @@ def legacy_parameter(name: nodes.Name) -> int | None:
     return None
 
 
-def alias_parameters(alias: nodes.TypeAlias | nodes.AnnAssign) -> list[int]:
-    if isinstance(alias, nodes.AnnAssign):
+def alias_parameters(alias: AliasDefinition) -> list[int]:
+    if isinstance(alias, nodes.Assign | nodes.AnnAssign):
         return list(
             dict.fromkeys(
                 parameter
@@ -187,7 +187,7 @@ def alias_parameters(alias: nodes.TypeAlias | nodes.AnnAssign) -> list[int]:
 
 
 def alias_arguments(
-    alias: nodes.TypeAlias | nodes.AnnAssign, scope: AliasScope
+    alias: AliasDefinition, scope: AliasScope
 ) -> dict[int, AliasScope]:
     annotation = scope.annotation
     if not isinstance(annotation, nodes.Subscript):
@@ -213,9 +213,7 @@ def type_argument(
     return arguments.get(id(bindings[0])) if len(bindings) == 1 else None
 
 
-def expand_alias(
-    alias: nodes.TypeAlias | nodes.AnnAssign, scope: AliasScope
-) -> AliasScope:
+def expand_alias(alias: AliasDefinition, scope: AliasScope) -> AliasScope:
     if id(alias) in scope.active:
         return AliasScope(None, scope.arguments, scope.active)
     return AliasScope(
@@ -271,11 +269,11 @@ def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
             if isinstance(annotation, nodes.Subscript)
             else annotation
         )
-        if (expanded := expand_scope_alias(scope)) is not None:
-            scope = expanded
-            continue
         if (item := annotated_item(annotation)) is not None:
             scope = scope._replace(annotation=item)
+            continue
+        if (expanded := expand_scope_alias(scope)) is not None:
+            scope = expanded
             continue
         declared = safe_infer(name)
         return (

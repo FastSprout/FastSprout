@@ -7,6 +7,75 @@ import pytest
 from tests.tools.test_pylint import lint
 
 
+def test_implicit_type_aliases_for_dependencies_and_streams(
+    package: Path,
+) -> None:
+    # given
+    source = package / "implicit_aliases.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated, TypeVar\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "T = TypeVar('T')\n"
+        "Dependency = Annotated[int, Depends(resource)]\n"
+        "Renamed = Dependency\n"
+        "Wrapper = Annotated[T, 'metadata']\n"
+        "Stream = AsyncIterator[int]\n"
+        "Safe = Annotated[int, 'metadata']\n"
+        "Changed = Dependency\n"
+        "Changed = Safe\n"
+        "@action\n"
+        "async def direct(value: Dependency) -> Stream: return unknown()\n"
+        "@action\n"
+        "async def generic(value: Wrapper[Renamed]) -> Stream: return unknown()\n"
+        "@action\n"
+        "async def safe(value: Safe) -> Stream: return unknown()\n"
+        "@action\n"
+        "async def changed(value: Changed) -> Stream: return unknown()\n"
+        "async def consume():\n"
+        "    await direct()\n"
+        "    await generic()\n"
+        "    await direct(1)\n"
+        "    await safe()\n"
+        "    await changed()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 23),
+        ("unmanaged-yield-stream", 24),
+    ]
+
+
+def test_annotated_itself_can_be_aliased(package: Path) -> None:
+    # given
+    source = package / "annotated_alias.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "A = Annotated\n"
+        "Stream = A[AsyncIterator[int], 'metadata']\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)) -> Stream: return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [("unmanaged-yield-stream", 11)]
+
+
 def test_legacy_generic_aliases_preserve_type_argument_scope(
     package: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

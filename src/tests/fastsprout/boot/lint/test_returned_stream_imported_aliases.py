@@ -21,17 +21,19 @@ def test_dependency_annotation_aliases(
         "type Cyclic = Cyclic\n"
         "type Plain = Annotated[int, 'metadata']\n"
         "Legacy: TypeAlias = Annotated[int, Depends(resource)]\n"
+        "Implicit = Annotated[int, Depends(resource)]\n"
+        "Indirect = Implicit\n"
         "raise RuntimeError('must not import provider code')\n"
     )
     (package / "dependency_reexports.py").write_text(
-        "from dependency_aliases import Value as Reexported\n"
+        "from dependency_aliases import Value as Reexported, Indirect as Reimplicit\n"
     )
     monkeypatch.syspath_prepend(str(package))
     source = package / "dependency_consumer.py"
     source.write_text(
-        "from dependency_aliases import Value, Wrapper, Injected, Cyclic, Plain, Legacy\n"
+        "from dependency_aliases import Value, Wrapper, Injected, Cyclic, Plain, Legacy, Indirect\n"
         "import dependency_aliases as aliases\n"
-        "from dependency_reexports import Reexported\n"
+        "from dependency_reexports import Reexported, Reimplicit\n"
         "from fastsprout.actions import action\n"
         "async def items(): yield 1\n"
         "@action\n"
@@ -59,6 +61,8 @@ def test_dependency_annotation_aliases(
         "    await reexported()\n"
         "    await quoted()\n"
         "    await invalid()\n"
+        "    await implicit()\n"
+        "    await reimplicit()\n"
         "@action\n"
         "async def plain(value: Plain): return items()\n"
         "@action\n"
@@ -71,6 +75,10 @@ def test_dependency_annotation_aliases(
         "async def quoted(value: 'Value'): return items()\n"
         "@action\n"
         "async def invalid(value: '['): return items()\n"
+        "@action\n"
+        "async def implicit(value: Indirect): return items()\n"
+        "@action\n"
+        "async def reimplicit(value: Reimplicit): return items()\n"
     )
 
     # when
@@ -85,6 +93,8 @@ def test_dependency_annotation_aliases(
         ("unmanaged-yield-stream", 27),
         ("unmanaged-yield-stream", 28),
         ("unmanaged-yield-stream", 29),
+        ("unmanaged-yield-stream", 31),
+        ("unmanaged-yield-stream", 32),
     ]
 
 
