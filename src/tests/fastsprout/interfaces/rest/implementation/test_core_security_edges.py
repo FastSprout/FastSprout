@@ -19,6 +19,7 @@ from fastsprout.interfaces.rest import Rest, Security, rest
 from fastsprout.interfaces.rest.implementation.providers import (
     core_safe,
     native_security,
+    provider_target,
 )
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
@@ -180,3 +181,21 @@ def test_uninspectable_nested_dependency_is_left_to_fastapi() -> None:
     assert list(nested_security.core_roots(int)) == []
     marker = Security()
     assert nested_security.adapt_route_dependency(marker, object()) is marker
+
+
+def test_cyclic_provider_wrapper_keeps_its_call_method() -> None:
+    # given
+    class RecursiveProvider:
+        def __init__(self) -> None:
+            self.__wrapped__ = self
+
+        def __call__(self) -> None:
+            pass
+
+    provider = RecursiveProvider()
+
+    # when
+    target = provider_target(provider)
+
+    # then
+    assert target is RecursiveProvider.__call__

@@ -3,13 +3,17 @@
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from functools import partial, update_wrapper
-from inspect import Parameter, Signature, isclass, ismethod, signature
-from types import FunctionType
+from inspect import Parameter, Signature, isclass, signature, unwrap
+from types import FunctionType, MethodType
 from typing import Annotated, get_type_hints
 
 from fastapi.params import Body, Depends, Param, Security
 from fastapi.security.base import SecurityBase
 
+from fastsprout.core.depends.bindings import (
+    current_bindings,
+    dependency_bindings,
+)
 from fastsprout.core.depends.injector import inject_depends
 from fastsprout.core.depends.marker import (
     Dependency,
@@ -46,7 +50,10 @@ def module_dependency(
 ) -> Callable[[], AsyncIterator[object]]:
     async def resolve() -> AsyncIterator[object]:
         async with async_invocation_scope():
-            with use_group_provider(owner):
+            with (
+                use_group_provider(owner),
+                dependency_bindings(current_bindings(), owner),
+            ):
                 result = await inject_depends.aresolve(marker, annotation)
             yield result
 
@@ -102,7 +109,17 @@ def provider_target(provider: Callable[..., object]) -> object:
         provider = provider.func
     if isclass(provider):
         return provider.__init__
-    if isinstance(provider, FunctionType) or ismethod(provider):
+    try:
+        provider = unwrap(
+            provider,
+            stop=lambda value: (
+                isinstance(value, FunctionType | MethodType)
+                or hasattr(value, "__signature__")
+            ),
+        )
+    except ValueError:
+        return type(provider).__call__
+    if isinstance(provider, FunctionType | MethodType):
         return provider
     return type(provider).__call__
 
@@ -166,7 +183,10 @@ def native_security_parameter(
 def effective_provider(
     marker: FastSproutDepends, annotation: object, owner: object
 ) -> Callable[..., object]:
-    with use_group_provider(owner):
+    with (
+        use_group_provider(owner),
+        dependency_bindings(current_bindings(), owner),
+    ):
         return inject_depends.provider(marker, annotation)
 
 
