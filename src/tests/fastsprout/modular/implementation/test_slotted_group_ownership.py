@@ -13,6 +13,8 @@ from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestRest
 
+PRIVATE_SERVICE = "_service"
+
 
 class LabelSchema(BaseSchema):
     label: str
@@ -212,3 +214,42 @@ async def test_resurrected_slotted_group_remains_closed() -> None:
     resurrected.clear()
     gc.collect()
     assert reference() is None
+
+
+async def test_unadapted_group_reports_missing_weakrefs() -> None:
+    class LabelsService:
+        __slots__ = ()
+
+        @action
+        async def read(self) -> LabelSchema:
+            return LabelSchema(label="label")
+
+    action(LabelsService)
+    group = LabelsService()
+
+    class PrivateCatalog(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_SERVICE, group)
+
+    async with Module(PrivateCatalog) as catalog:
+        assert getattr(catalog, PRIVATE_SERVICE) is group
+
+    class StructuralCatalog:
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_SERVICE, group)
+
+        @classmethod
+        def __help__(cls) -> str:
+            return "StructuralCatalog"
+
+    async with Module(StructuralCatalog) as structural:
+        assert getattr(structural, PRIVATE_SERVICE) is group
+
+    class PublicCatalog(Facade):
+        labels: LabelsService = group
+
+    with pytest.raises(
+        FastSproutError, match="group does not support weak references"
+    ):
+        async with Module(PublicCatalog):
+            pytest.fail("A group without weak references was accepted")
