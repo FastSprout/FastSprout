@@ -144,3 +144,55 @@ def test_string_annotation_ignores_function_local_shadowing(
         "    await stream()\n"
     )
     assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+
+def test_final_service_reports_nested_stream_with_yield_field(
+    package: Path,
+) -> None:
+    # given
+    source = package / "final_service.py"
+    source.write_text(
+        "from typing import final\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        "@final\n"
+        "class FinalService:\n"
+        "    dependency = Depends(resource)\n"
+        "    @action\n"
+        "    async def stream(self): return items()\n"
+        "    @action\n"
+        "    async def outer(this): return await this.stream()\n"
+        "    @action\n"
+        "    async def unknown(this, other):\n"
+        "        this = other\n"
+        "        return await this.stream()\n"
+        "@action\n"
+        "class ExtensibleService:\n"
+        "    dependency = Depends(resource)\n"
+        "    @action\n"
+        "    async def stream(self): return items()\n"
+        "    @action\n"
+        "    async def outer(self): return await self.stream()\n"
+        "class SafeService(ExtensibleService):\n"
+        "    dependency = None\n"
+        "@action\n"
+        "@final\n"
+        "class FinalChild(ExtensibleService):\n"
+        "    @action\n"
+        "    async def outer(self): return await self.stream()\n"
+        "class CustomizedService(ExtensibleService):\n"
+        "    def __init__(self): pass\n"
+        "pending = CustomizedService().stream()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 13),
+        ("unmanaged-yield-stream", 31),
+    ]

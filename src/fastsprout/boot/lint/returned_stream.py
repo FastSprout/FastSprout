@@ -219,6 +219,28 @@ def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
     return owner
 
 
+def final_service(call: nodes.Call) -> nodes.ClassDef | None:
+    if not isinstance(scope := call.scope(), nodes.FunctionDef):
+        return None
+    owner = scope.parent
+    if not (
+        isinstance(owner, nodes.ClassDef)
+        and is_service(owner)
+        and (args := scope.args.posonlyargs or scope.args.args)
+        and isinstance(call.func, nodes.Attribute)
+        and isinstance(receiver := call.func.expr, nodes.Name)
+        and receiver.lookup(receiver.name)[1] == [args[0]]
+        and owner.decorators
+        and any(
+            isinstance(decorator := safe_infer(item), nodes.FunctionDef)
+            and decorator.qname() == "typing.final"
+            for item in owner.decorators.nodes
+        )
+    ):
+        return None
+    return owner
+
+
 def service_has_yield(owner: nodes.ClassDef) -> bool:
     seen: set[str] = set()
     for base in (owner, *inherited_bases(owner)):
@@ -267,7 +289,8 @@ class ReturnedStreamChecker(BaseChecker):
                 or resolves_yield(target, node, bound=bound)
                 or (
                     bound
-                    and (owner := fresh_service(node)) is not None
+                    and (owner := fresh_service(node) or final_service(node))
+                    is not None
                     and service_has_yield(owner)
                 )
             )
