@@ -71,9 +71,11 @@ def test_annotated_async_iterables_are_reported(package: Path) -> None:
     [
         "Annotated[AsyncIterator[int], 'data']",
         "Annotated[Annotated[AsyncIterator[int], 'inner'], 'outer']",
+        "'AsyncIterator[int]'",
+        "\"Annotated[AsyncIterator[int], 'data']\"",
     ],
 )
-def test_stream_types_wrapped_in_annotated_are_reported(
+def test_annotated_and_quoted_stream_types_are_reported(
     package: Path, annotation: str
 ) -> None:
     # given
@@ -101,3 +103,44 @@ def test_stream_types_wrapped_in_annotated_are_reported(
 
     # then
     assert messages == [("unmanaged-yield-stream", 13)]
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    ["list[int]", "AsyncIterator[", "Missing", "tuple[\n int, #@\n str, #@\n]"],
+)
+def test_unknown_string_annotations_are_not_guessed(
+    package: Path, annotation: str
+) -> None:
+    source = package / "unknown_stream_type.py"
+    source.write_text(
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        f"async def stream(value=Depends(resource)) -> {annotation!r}:\n"
+        "    return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+
+def test_string_annotation_ignores_function_local_shadowing(
+    package: Path,
+) -> None:
+    source = package / "shadowed_stream_type.py"
+    source.write_text(
+        "from collections.abc import Iterator\n"
+        "from typing import AsyncIterator\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        "async def stream(value=Depends(resource)) -> 'Iterator[int]':\n"
+        "    Iterator = AsyncIterator\n"
+        "    return unknown()\n"
+        "async def consume():\n"
+        "    await stream()\n"
+    )
+    assert not lint(source, "--disable=all", "--enable=unmanaged-yield-stream")

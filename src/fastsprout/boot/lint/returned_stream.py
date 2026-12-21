@@ -4,6 +4,8 @@ from typing import Annotated
 
 import astroid.nodes as nodes
 from astroid.bases import BoundMethod, UnboundMethod
+from astroid.builder import extract_node
+from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -82,8 +84,28 @@ def decorator_has_yield(action: nodes.AsyncFunctionDef) -> bool:
     return False
 
 
-def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
+def stream_annotation(action: nodes.AsyncFunctionDef) -> nodes.NodeNG | None:
     annotation = action.returns
+    if isinstance(annotation, nodes.Const) and isinstance(
+        annotation.value, str
+    ):
+        try:
+            annotation = extract_node(f"({annotation.value})")
+        except AstroidError:
+            return None
+        if not isinstance(annotation, nodes.NodeNG):
+            return None
+        if any(
+            name.name in action.locals
+            for name in annotation.nodes_of_class(nodes.Name)
+        ):
+            return None
+        annotation.parent = action
+    return annotation
+
+
+def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
+    annotation = stream_annotation(action)
     while (
         isinstance(annotation, nodes.Subscript)
         and isinstance(annotation.slice, nodes.Tuple)
