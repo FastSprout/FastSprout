@@ -33,7 +33,7 @@ from ..crud_schema import CrudBodyError
 from ..exceptions import HTTPException, RestRequestValidationError
 from .core_security import prepare_core_security
 from .nested_security import track_core_parameter
-from .path_validation import infrastructure, prepare_parameter
+from .path_validation import prepare_parameter
 from .providers import (
     ProviderKey,
     module_dependency,
@@ -43,6 +43,7 @@ from .providers import (
     resolvable_dependency,
     wrap_provider,
 )
+from .request_inputs import uses_request_inputs
 from .stream import retain_body
 
 __all__ = [
@@ -241,17 +242,7 @@ def native_request_dependency(
     provider = marker.dependency or annotation
     if not callable(provider):
         return parameter
-    target = provider_target(provider)
-    try:
-        hints = get_type_hints(target)
-        path_input = any(
-            name in path_names for name in signature(provider).parameters
-        )
-    except (TypeError, NameError, ValueError):
-        return parameter
-    if not path_input and not any(
-        infrastructure(hint) for name, hint in hints.items() if name != "return"
-    ):
+    if not uses_request_inputs(provider, path_names):
         return parameter
     native = Depends(
         dependency=adapt_request_provider(provider, owner, cache=cache),

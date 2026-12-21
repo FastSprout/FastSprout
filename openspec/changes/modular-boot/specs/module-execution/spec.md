@@ -343,6 +343,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** an incompatible response type and no-body status fail at startup with a FastSprout error identifying the route and status
 - **AND** a response annotation that FastAPI cannot use fails at startup with a FastSprout error identifying the route and preserving the original cause
 - **AND** multipart requests support multiple files and form values, and uploaded files close after the response
+- **AND** OAuth2 form providers nested in Core dependencies receive validated request fields while module settings remain available
 - **AND** configured application and router body limits and multipart form limits apply to versioned routes when supported by FastAPI
 
 #### Scenario: An HTTP action fails

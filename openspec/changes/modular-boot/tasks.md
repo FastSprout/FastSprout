@@ -526,6 +526,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Compare reading a validated request body from shared service dependencies with native FastAPI, including request identity and cached body reuse.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI request, response, validation, forms, uploads, security, background tasks, and dependency behavior without duplicating actions.
     - [x] Compare form schema aliases, repeated values, validation errors and OpenAPI with native FastAPI. The installed wheel passed on Python 3.12–3.14 with FastAPI 0.141.0 and 0.168.3.
+    - [x] Resolve native OAuth2 forms nested in Core dependencies with module settings and document the form body in OpenAPI.
     An action and its native dependency receive the same response object. Status, headers, and cookies set by either match FastAPI.
     Cookie schemas preserve explicit aliases, validation, accepted input names and OpenAPI parameters compared with native FastAPI.
     PEP 695 aliases for FastAPI `Header`, `Query`, and `Path` retain their parameter locations in generated routes and OpenAPI. An aliased `Request` is injected and does not become a path parameter.
