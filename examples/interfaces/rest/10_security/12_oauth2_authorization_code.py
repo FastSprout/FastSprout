@@ -1,4 +1,8 @@
-"""Declare an OAuth2 authorization-code security scheme."""
+"""Declare an OAuth2 authorization-code security scheme.
+
+The identity URLs and token are examples; validate tokens with your identity
+provider.
+"""
 
 import asyncio
 from typing import Annotated

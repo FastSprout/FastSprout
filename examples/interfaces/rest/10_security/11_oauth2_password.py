@@ -1,4 +1,8 @@
-"""Require an OAuth2 bearer token and declare its scope."""
+"""Require an OAuth2 bearer token and declare its scope.
+
+Validate tokens and granted scopes with your identity provider; this example
+uses a demo token.
+"""
 
 import asyncio
 from typing import Annotated

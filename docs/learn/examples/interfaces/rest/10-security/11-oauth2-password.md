@@ -4,6 +4,9 @@
 
 Require an OAuth2 bearer token and declare its scope.
 
+Validate tokens and granted scopes with your identity provider; this example
+uses a demo token.
+
 [Run this example](../../../../../guide/rest.md#run-an-example).
 
 ## Source
