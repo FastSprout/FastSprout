@@ -101,3 +101,63 @@ def test_missing_and_cyclic_imports_are_not_guessed(
 
     # then
     assert not messages
+
+
+def test_legacy_type_aliases_are_reported_without_importing_code(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    (package / "legacy_stream_aliases.py").write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated, TypeAlias\n"
+        "Stream: TypeAlias = Annotated[AsyncIterator[int], 'data']\n"
+        "Values: TypeAlias = Annotated[list[int], 'data']\n"
+        "raise RuntimeError('must not import provider code')\n"
+    )
+    (package / "legacy_public_aliases.py").write_text(
+        "from legacy_stream_aliases import Stream as Renamed\n"
+    )
+    monkeypatch.syspath_prepend(str(package))
+    source = package / "legacy_consumer.py"
+    source.write_text(
+        "from collections.abc import AsyncIterator\n"
+        "from typing import Annotated, TypeAlias\n"
+        "from legacy_stream_aliases import Stream as Imported\n"
+        "import legacy_stream_aliases as aliases\n"
+        "from legacy_public_aliases import Renamed\n"
+        "from fastsprout.actions import action\n"
+        "from fastsprout.core import Depends\n"
+        "Local: TypeAlias = Annotated[AsyncIterator[int], 'data']\n"
+        "Ordinary: object = Annotated[AsyncIterator[int], 'data']\n"
+        "def resource(): yield 1\n"
+        "@action\n"
+        "async def local(value=Depends(resource)) -> Local: return unknown()\n"
+        "@action\n"
+        "async def direct(value=Depends(resource)) -> Imported: return unknown()\n"
+        "@action\n"
+        "async def module(value=Depends(resource)) -> aliases.Stream: return unknown()\n"
+        "@action\n"
+        "async def reexported(value=Depends(resource)) -> Renamed: return unknown()\n"
+        "@action\n"
+        "async def values(value=Depends(resource)) -> aliases.Values: return unknown()\n"
+        "@action\n"
+        "async def ordinary(value=Depends(resource)) -> Ordinary: return unknown()\n"
+        "async def consume():\n"
+        "    await local()\n"
+        "    await direct()\n"
+        "    await module()\n"
+        "    await reexported()\n"
+        "    await values()\n"
+        "    await ordinary()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 24),
+        ("unmanaged-yield-stream", 25),
+        ("unmanaged-yield-stream", 26),
+        ("unmanaged-yield-stream", 27),
+    ]

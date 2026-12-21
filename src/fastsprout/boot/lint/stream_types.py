@@ -63,7 +63,25 @@ def imported_binding(
     return (name, bindings[0]) if len(bindings) == 1 else None
 
 
-def imported_alias(binding: object, name: str) -> nodes.TypeAlias | None:
+def assigned_alias(binding: object) -> nodes.TypeAlias | nodes.AnnAssign | None:
+    if not isinstance(binding, nodes.AssignName):
+        return None
+    alias = binding.parent
+    if isinstance(alias, nodes.TypeAlias):
+        return alias
+    if isinstance(alias, nodes.AnnAssign) and alias.value is not None:
+        declared = safe_infer(alias.annotation)
+        if (
+            isinstance(declared, nodes.ClassDef)
+            and declared.qname() == "typing.TypeAlias"
+        ):
+            return alias
+    return None
+
+
+def imported_alias(
+    binding: object, name: str
+) -> nodes.TypeAlias | nodes.AnnAssign | None:
     seen: set[int] = set()
     while isinstance(binding, nodes.ImportFrom):
         if id(binding) in seen:
@@ -72,14 +90,12 @@ def imported_alias(binding: object, name: str) -> nodes.TypeAlias | None:
         if (result := imported_binding(binding, name)) is None:
             return None
         name, binding = result
-    if isinstance(binding, nodes.AssignName) and isinstance(
-        alias := binding.parent, nodes.TypeAlias
-    ):
-        return alias
-    return None
+    return assigned_alias(binding)
 
 
-def type_alias(name: nodes.Name | nodes.Attribute) -> nodes.TypeAlias | None:
+def type_alias(
+    name: nodes.Name | nodes.Attribute,
+) -> nodes.TypeAlias | nodes.AnnAssign | None:
     if isinstance(name, nodes.Name):
         local_name = name.name
         _, bindings = name.lookup(local_name)
@@ -97,8 +113,10 @@ def type_alias(name: nodes.Name | nodes.Attribute) -> nodes.TypeAlias | None:
 
 
 def alias_arguments(
-    alias: nodes.TypeAlias, scope: AliasScope
+    alias: nodes.TypeAlias | nodes.AnnAssign, scope: AliasScope
 ) -> dict[int, AliasScope]:
+    if not isinstance(alias, nodes.TypeAlias):
+        return {}
     params = alias.type_params
     if not params:
         return {}
@@ -128,7 +146,9 @@ def type_argument(
     return arguments.get(id(bindings[0])) if len(bindings) == 1 else None
 
 
-def expand_alias(alias: nodes.TypeAlias, scope: AliasScope) -> AliasScope:
+def expand_alias(
+    alias: nodes.TypeAlias | nodes.AnnAssign, scope: AliasScope
+) -> AliasScope:
     if id(alias) in scope.active:
         return AliasScope(None, scope.arguments, scope.active)
     return AliasScope(
