@@ -9,7 +9,7 @@ from astroid.builder import extract_node
 from astroid.exceptions import AstroidError
 from astroid.util import safe_infer
 
-__all__ = ["annotated_item", "typed_stream"]
+__all__ = ["annotation_layers", "typed_stream"]
 
 STREAM_TYPES = {
     f"{module}.{name}"
@@ -34,16 +34,22 @@ def shadowed(name: nodes.Name, action: nodes.AsyncFunctionDef) -> bool:
 
 
 def stream_annotation(action: nodes.AsyncFunctionDef) -> nodes.NodeNG | None:
-    annotation = action.returns
+    return resolve_annotation(action.returns, action)
+
+
+def resolve_annotation(
+    annotation: nodes.NodeNG | None, action: nodes.AsyncFunctionDef
+) -> nodes.NodeNG | None:
     if isinstance(annotation, nodes.Const) and isinstance(
         annotation.value, str
     ):
         try:
-            annotation = extract_node(f"({annotation.value})")
+            parsed = extract_node(f"({annotation.value})")
         except AstroidError:
             return None
-        if not isinstance(annotation, nodes.NodeNG):
+        if not isinstance(parsed, nodes.NodeNG):
             return None
+        annotation = parsed
         annotation.parent = action
     if annotation is not None and any(
         shadowed(name, action) for name in annotation.nodes_of_class(nodes.Name)
@@ -219,6 +225,44 @@ def expand_alias(
     )
 
 
+def expand_scope_alias(scope: AliasScope) -> AliasScope | None:
+    annotation = scope.annotation
+    name = (
+        annotation.value
+        if isinstance(annotation, nodes.Subscript)
+        else annotation
+    )
+    if isinstance(name, nodes.Name) and (
+        value := type_argument(name, scope.arguments)
+    ):
+        return value
+    if isinstance(name, nodes.Name | nodes.Attribute) and (
+        alias := type_alias(name)
+    ):
+        return expand_alias(alias, scope)
+    return None
+
+
+def annotation_layers(annotation: nodes.NodeNG | None) -> Iterator[nodes.Tuple]:
+    if annotation is not None and isinstance(
+        action := annotation.scope(), nodes.AsyncFunctionDef
+    ):
+        annotation = resolve_annotation(annotation, action)
+    scope = AliasScope(annotation, {}, frozenset())
+    while isinstance(value := scope.annotation, nodes.NodeNG | Proxy):
+        if (
+            (item := annotated_item(value)) is not None
+            and isinstance(value, nodes.Subscript)
+            and isinstance(metadata := value.slice, nodes.Tuple)
+        ):
+            yield metadata
+            scope = scope._replace(annotation=item)
+        elif (expanded := expand_scope_alias(scope)) is not None:
+            scope = expanded
+        else:
+            return
+
+
 def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
     scope = AliasScope(stream_annotation(action), {}, frozenset())
     while isinstance(annotation := scope.annotation, nodes.NodeNG | Proxy):
@@ -227,15 +271,8 @@ def typed_stream(action: nodes.AsyncFunctionDef) -> bool:
             if isinstance(annotation, nodes.Subscript)
             else annotation
         )
-        if isinstance(name, nodes.Name) and (
-            value := type_argument(name, scope.arguments)
-        ):
-            scope = value
-            continue
-        if isinstance(name, nodes.Name | nodes.Attribute) and (
-            alias := type_alias(name)
-        ):
-            scope = expand_alias(alias, scope)
+        if (expanded := expand_scope_alias(scope)) is not None:
+            scope = expanded
             continue
         if (item := annotated_item(annotation)) is not None:
             scope = scope._replace(annotation=item)

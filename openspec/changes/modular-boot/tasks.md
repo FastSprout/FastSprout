@@ -170,6 +170,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [ ] Report statically identifiable direct calls that return an async iterable after resolving a yielding dependency, without rejecting managed REST streams.
   - [x] Report direct calls with an omitted yielding parameter when a decorated coroutine returns a statically identifiable async generator; respect explicit arguments and leave dynamic calls unresolved.
   - [x] Recognize yielding dependencies declared with `Annotated` on direct function and service calls, respecting explicit arguments and dependency-marker precedence without guessing unknown metadata.
+  - [x] Follow statically resolvable PEP 695 and legacy `TypeAlias` dependency annotations through nested generic aliases, quoted references, imports and re-exports, without importing provider code or guessing cyclic and shadowed names.
   - [x] Recognize a returned async generator across multiple explicit return branches without guessing mixed or unknown return values.
   - [x] Recognize a returned async generator saved to a uniquely assigned local name without guessing reassigned values.
   - [x] Recognize declared async iterable return types even when the stream source is dynamic, while ignoring synchronous iterator types.

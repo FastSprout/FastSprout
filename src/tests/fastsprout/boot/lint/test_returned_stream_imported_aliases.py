@@ -7,6 +7,87 @@ import pytest
 from tests.tools.test_pylint import lint
 
 
+def test_dependency_annotation_aliases(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    (package / "dependency_aliases.py").write_text(
+        "from typing import Annotated, TypeAlias\n"
+        "from fastsprout.core import Depends\n"
+        "def resource(): yield 1\n"
+        "type Value = Annotated[int, Depends(resource)]\n"
+        "type Wrapper[T] = Annotated[T, 'metadata']\n"
+        "type Injected[T] = Annotated[T, Depends(resource)]\n"
+        "type Cyclic = Cyclic\n"
+        "type Plain = Annotated[int, 'metadata']\n"
+        "Legacy: TypeAlias = Annotated[int, Depends(resource)]\n"
+        "raise RuntimeError('must not import provider code')\n"
+    )
+    (package / "dependency_reexports.py").write_text(
+        "from dependency_aliases import Value as Reexported\n"
+    )
+    monkeypatch.syspath_prepend(str(package))
+    source = package / "dependency_consumer.py"
+    source.write_text(
+        "from dependency_aliases import Value, Wrapper, Injected, Cyclic, Plain, Legacy\n"
+        "import dependency_aliases as aliases\n"
+        "from dependency_reexports import Reexported\n"
+        "from fastsprout.actions import action\n"
+        "async def items(): yield 1\n"
+        "@action\n"
+        "async def direct(value: Value): return items()\n"
+        "@action\n"
+        "async def nested(value: Wrapper[Value]): return items()\n"
+        "@action\n"
+        "async def generic(value: Injected[int]): return items()\n"
+        "@action\n"
+        "async def cyclic(value: Cyclic): return items()\n"
+        "@action\n"
+        "async def shadowed(value: Value):\n"
+        "    Value = int\n"
+        "    return items()\n"
+        "async def consume():\n"
+        "    await direct()\n"
+        "    await nested()\n"
+        "    await generic()\n"
+        "    await cyclic()\n"
+        "    await shadowed()\n"
+        "    await direct(1)\n"
+        "    await plain()\n"
+        "    await legacy()\n"
+        "    await via_module()\n"
+        "    await reexported()\n"
+        "    await quoted()\n"
+        "    await invalid()\n"
+        "@action\n"
+        "async def plain(value: Plain): return items()\n"
+        "@action\n"
+        "async def legacy(value: Legacy): return items()\n"
+        "@action\n"
+        "async def via_module(value: aliases.Value): return items()\n"
+        "@action\n"
+        "async def reexported(value: Reexported): return items()\n"
+        "@action\n"
+        "async def quoted(value: 'Value'): return items()\n"
+        "@action\n"
+        "async def invalid(value: '['): return items()\n"
+    )
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=unmanaged-yield-stream")
+
+    # then
+    assert messages == [
+        ("unmanaged-yield-stream", 19),
+        ("unmanaged-yield-stream", 20),
+        ("unmanaged-yield-stream", 21),
+        ("unmanaged-yield-stream", 26),
+        ("unmanaged-yield-stream", 27),
+        ("unmanaged-yield-stream", 28),
+        ("unmanaged-yield-stream", 29),
+    ]
+
+
 def test_imported_stream_aliases_are_reported(
     package: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

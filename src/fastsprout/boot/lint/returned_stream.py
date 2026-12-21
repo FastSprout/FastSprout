@@ -16,7 +16,7 @@ from .interface_decorators import (
     service_decorated,
     service_decorator,
 )
-from .stream_types import annotated_item, typed_stream
+from .stream_types import annotation_layers, typed_stream
 from .sync_dependency_calls import (
     dependency_provider,
     is_dependency_marker,
@@ -108,18 +108,13 @@ def parameter_yields(
 
 
 def annotated_yields(annotation: nodes.NodeNG | None) -> bool:
-    if not (
-        isinstance(annotation, nodes.Subscript)
-        and isinstance(metadata := annotation.slice, nodes.Tuple)
-        and (item := annotated_item(annotation)) is not None
-    ):
-        return False
-    for value in reversed(metadata.elts[1:]):
-        if not isinstance(value, nodes.Const):
-            return isinstance(value, nodes.NodeNG) and yielding_dependency(
-                value
-            )
-    return annotated_yields(item)
+    for metadata in annotation_layers(annotation):
+        for value in reversed(metadata.elts[1:]):
+            if not isinstance(value, nodes.Const):
+                return isinstance(value, nodes.NodeNG) and yielding_dependency(
+                    value
+                )
+    return False
 
 
 def resolves_yield(
