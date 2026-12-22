@@ -175,6 +175,9 @@ not already exist. The skill directs coding agents to the current generated
 references and project guides, so it does not need a hand-maintained module
 list. An existing skill file is preserved.
 
+When a module is created with `fastsprout boot new --docs`, its wheel includes
+the module's `docs/` directory, including authored guides and assets.
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when
