@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, ClassVar, get_origin, get_type_hints
 from weakref import ref
 
 from fastsprout.actions.action import FunctionAction
+from fastsprout.actions.action.decorator_action import group_action
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
@@ -128,7 +129,9 @@ async def resolve_facade_fields(
             base, name, annotation, implicit=current is missing
         )
         if hint is not None and get_origin(hint) is not ClassVar:
-            marker = DependsClass() if current is missing else current
+            marker = (
+                current if isinstance(current, DependsClass) else DependsClass()
+            )
             setattr(facade, name, await injector.aresolve(marker, hint))
 
 
@@ -156,11 +159,14 @@ def prepare_facade_member(member: object, owner: type[object]) -> object:
 def prepare_facade_members(facade: type[object]) -> None:
     for base in facade.__mro__:
         for name, member in vars(base).items():
-            if (
-                not name.startswith("_")
-                and (prepared := prepare_facade_member(member, base))
-                is not member
-            ):
+            if name.startswith("_"):
+                continue
+            prepared = (
+                group_action(member)
+                if type(member) is FunctionAction
+                else prepare_facade_member(member, base)
+            )
+            if prepared is not member:
                 setattr(base, name, prepared)
 
 

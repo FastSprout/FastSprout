@@ -17,10 +17,10 @@ Import the facade and its public types from `service_a.facade`, including in
 type annotations. That file lists its exports in `__all__`. Use
 `help(ServiceAFacade)` to inspect the facade.
 
-A structural facade can expose a service or class action stored on its
-instance. If a property returns a shared function action, inherit from `Facade`
-so calls use the module's settings and lifecycle. The linter reports this
-structural property when it can identify the shared action.
+A structural facade can expose a function action as a class field, or a service
+or class action stored on its instance. If a property returns a shared function
+action, inherit from `Facade` so calls use the module's settings and lifecycle.
+The linter reports this structural property when it can identify the action.
 
 ## Bind the implementation
 

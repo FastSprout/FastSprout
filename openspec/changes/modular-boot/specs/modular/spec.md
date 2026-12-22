@@ -120,6 +120,12 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** it follows unambiguous aliases and leaves unknown decorators, configurations that may replace the facade, and unknown facade metaclasses unresolved
 - **AND** a property on a `Facade` subclass remains valid
 
+#### Scenario: Structural facades expose the same function action as a class field
+- **WHEN** independent structural facades expose the same function action as a class field
+- **THEN** each action call uses its owning module's settings
+- **AND** a saved action rejects calls after its module closes
+- **AND** another module cannot re-export the bound action as its own
+
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
 - **THEN** module activation uses its default without requiring that type at runtime

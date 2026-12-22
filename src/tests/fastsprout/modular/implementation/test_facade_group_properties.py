@@ -58,6 +58,25 @@ async def test_typed_property_keeps_module_settings_without_eager_read(
         await group.price()
 
 
+async def test_private_group_added_later_uses_module_settings() -> None:
+    # given
+    class LateGroup(Facade):
+        @property
+        def pricing(self) -> PricingService:
+            return private_pricing(self)
+
+    # when
+    async with Module(LateGroup, Settings(label="late")) as facade:
+        setattr(facade, PRIVATE_PRICING, PricingService())
+        group = facade.pricing
+        result = await group.price()
+
+    # then
+    assert result == "late"
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await group.price()
+
+
 async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         owned = catalog.pricing

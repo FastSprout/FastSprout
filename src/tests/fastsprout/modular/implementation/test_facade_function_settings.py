@@ -56,6 +56,52 @@ async def test_shared_action_uses_settings_of_each_facade() -> None:
         await saved()
 
 
+async def test_structural_function_field_keeps_module_ownership() -> None:
+    # given
+    class CatalogContract:
+        label: Callable[[], Awaitable[str]] = read_label
+
+        @classmethod
+        def __help__(cls) -> str:
+            return "Catalog"
+
+    class OrdersContract:
+        label: Callable[[], Awaitable[str]] = read_label
+
+        @classmethod
+        def __help__(cls) -> str:
+            return "Orders"
+
+    # when
+    async with (
+        Module(CatalogContract, Settings(label="catalog")) as catalog,
+        Module(OrdersContract, Settings(label="orders")) as orders,
+    ):
+        saved = catalog.label
+        results = await asyncio.gather(saved(), orders.label())
+
+        class ForeignContract:
+            label: Callable[[], Awaitable[str]] = saved
+
+            @classmethod
+            def __help__(cls) -> str:
+                return "Foreign"
+
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(ForeignContract):
+                pytest.fail("A foreign action was re-exported")
+
+    # then
+    assert results == ["catalog", "orders"]
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await saved()
+
+    async with Module(CatalogContract, Settings(label="restarted")) as catalog:
+        assert await catalog.label() == "restarted"
+        with pytest.raises(FastSproutError, match="activation is closed"):
+            await saved()
+
+
 @action
 class LabelsService:
     @action

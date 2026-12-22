@@ -40,6 +40,7 @@ if sys.version_info >= (3, 14):  # pragma: no cover
     read_hints = partial(get_annotations, format=Format.FORWARDREF)
 
 __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
+__all__.append("group_action")
 
 
 class ActionTypeError(FastSproutError, TypeError):
