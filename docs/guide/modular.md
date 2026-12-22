@@ -243,6 +243,8 @@ packages appear as top-level external nodes. Names absent from the inspection
 environment are marked `not found`; this alone does not mean a dependency is
 missing, since imports can be optional or used only for typing. Unselected names
 matching Python standard-library modules are omitted.
+A missing installed distribution required by a selected module stops graph
+generation and is reported by name.
 A declared dependency between modules with distinct, available source roots is labeled
 `observed source import` or `no source import observed`. These labels compare
 direct static imports across whole source roots; they do not prove that a

@@ -49,6 +49,11 @@ Optional dependency graphs SHALL use the existing import-linter/Grimp data and m
 - **AND** generating the graph does not start the modules
 - **AND** Boot still rejects that cycle before activation
 
+#### Scenario: A declared distribution is missing
+- **WHEN** a selected module requires a distribution that is not installed
+- **THEN** graph generation reports the missing distribution by name
+- **AND** it does not start the module or produce an incomplete graph
+
 #### Scenario: A dependency is installed but unused
 - **WHEN** graph generation encounters a declared package with no observed import or use
 - **THEN** it can identify the package requirement without inventing a usage edge

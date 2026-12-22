@@ -95,6 +95,47 @@ def test_cli_graph_runs_without_the_application_environment(
     assert not (installed_modules / "docs").exists()
 
 
+def test_cli_graph_reports_a_missing_distribution_without_starting_modules(
+    installed_modules: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
+    metadata.write_text(
+        metadata.read_text() + "Requires-Dist: fsgraph-absent-dist>=1\n"
+    )
+    source = installed_modules / "example_b.py"
+    source.write_text(
+        source.read_text().replace(
+            "events.append('configured')",
+            "raise RuntimeError('module started')",
+        )
+    )
+    dependency = installed_modules / "example_a.py"
+    dependency.write_text(
+        dependency.read_text().replace(
+            "events.append('open')", "raise RuntimeError('module started')"
+        )
+    )
+    (installed_modules / "missing_app.py").write_text(
+        "from fastsprout.boot import Boot\n"
+        "from fastsprout.interfaces.rest import Rest\n"
+        "from example_b import module\n"
+        "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+    )
+    monkeypatch.chdir(installed_modules)
+
+    # when
+    result = CliRunner().invoke(
+        boot, ["boot", "graph", "--application", "missing_app:app"]
+    )
+
+    # then
+    assert result.exit_code != 0
+    assert "Missing required" in result.output
+    assert "distribution fsgraph-absent-dist" in result.output
+    assert "module started" not in result.output
+
+
 def test_distinct_inline_facades_with_the_same_name_remain_distinct() -> None:
     def create_facade() -> type[Facade]:
         class LocalFacade(Facade): ...
