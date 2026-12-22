@@ -33,12 +33,18 @@ def service_types(facade: type[Facadeable]) -> set[type[object]]:
             base,
             *(
                 value.fget
-                for value in vars(base).values()
-                if isinstance(value, property) and value.fget is not None
+                for name, value in vars(base).items()
+                if not name.startswith("_")
+                and isinstance(value, property)
+                and value.fget is not None
             ),
         ]
         for owner in owners:
-            pending.extend(annotations(owner))
+            pending.extend(
+                value
+                for name, value in annotations(owner).items()
+                if not name.startswith("_")
+            )
     services: set[type[object]] = set()
     while pending:
         candidate = pending.pop()
@@ -51,15 +57,28 @@ def service_types(facade: type[Facadeable]) -> set[type[object]]:
     return services
 
 
-def annotations(owner: type[object] | Callable[..., object]) -> list[object]:
+def annotations(
+    owner: type[object] | Callable[..., object],
+) -> dict[str, object]:
     try:
-        return list(get_annotations(owner, eval_str=True).values())
+        return get_annotations(owner, eval_str=True)
     except NameError:
         namespace = vars(sys.modules[owner.__module__])
-        return [
-            namespace.get(value, value) if isinstance(value, str) else value
-            for value in get_annotations(owner).values()
-        ]
+        return {
+            name: namespace.get(value, value)
+            if isinstance(value, str)
+            else value
+            for name, value in get_annotations(owner).items()
+        }
+
+
+def importable_name(value: type[object]) -> str | None:
+    current: object = sys.modules.get(value.__module__)
+    for part in value.__qualname__.split("."):
+        current = getattr_static(current, part, None)
+    if current is value:
+        return f"{value.__module__}.{value.__qualname__}"
+    return None
 
 
 def facade_exports(
@@ -76,8 +95,8 @@ def facade_exports(
     names = [name for name in exports if isinstance(name, str)]
     if facade_name and facade_name not in names:
         names.insert(0, facade_name)
-    groups = service_types(facade) if not services else set()
-    return owner or f"{facade.__module__}.{facade.__qualname__}", tuple(
+    groups = service_types(facade)
+    members = tuple(
         f"{name}.{member}"
         for member in dict.fromkeys(names)
         if services
@@ -85,6 +104,21 @@ def facade_exports(
         or not isinstance(value := vars(namespace).get(member), type)
         or value not in groups
     )
+    if services:
+        exported = {
+            vars(namespace).get(member)
+            for member in names
+            if isinstance(namespace, ModuleType)
+            and isinstance(vars(namespace).get(member), type)
+        }
+        members += tuple(
+            sorted(
+                path
+                for group in groups - exported
+                if (path := importable_name(group)) is not None
+            )
+        )
+    return owner or f"{facade.__module__}.{facade.__qualname__}", members
 
 
 def namespace_exports(name: str, *, services: bool) -> Iterator[str]:

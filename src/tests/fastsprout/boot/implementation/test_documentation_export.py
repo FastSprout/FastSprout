@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from typing import Protocol
 
 import pytest
 
@@ -134,15 +135,66 @@ class TestDocumentationExport:
             + "Public.__annotations__ = {'unknown': 'NotInstalled'}\n"
             + "Public.pricing = property(lambda self: None)\n"
             + "Public.pricing.fget.__annotations__ = {'return': Pricingable}\n"
-            + "__all__ = ['Public', 'Pricingable']\n"
+            + "__all__ = ['Public']\n"
         )
         module = load_installed_module("example_a")
         api = Rest()
         api.include(module.module)
 
         # when
-        reference = documentation(Boot(api), services=False)
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
 
         # then
         assert "::: example_a.Public" in reference
-        assert "::: example_a.Pricingable" not in reference
+        assert "::: example_a.Pricingable" in reference
+        assert "::: example_a.Pricingable" not in without_services
+
+    def test_facade_service_does_not_need_a_separate_export(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text()
+            + "\nfrom typing import Protocol\n"
+            + "class Pricingable(Protocol):\n    async def price(self) -> int: ...\n"
+            + "class Internalable(Protocol):\n    async def secret(self) -> int: ...\n"
+            + "class Nested:\n    class Stockable(Protocol):\n        async def count(self) -> int: ...\n"
+            + "Public.__annotations__ = {'pricing': Pricingable, '_internal': Internalable, 'stock': Nested.Stockable}\n"
+            + "__all__ = ['Public']\n"
+        )
+        module = load_installed_module("example_a")
+        api = Rest()
+        api.include(module.module)
+
+        # when
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
+
+        # then
+        assert "::: example_a.Pricingable" in reference
+        assert "::: example_a.Nested.Stockable" in reference
+        assert "::: example_a.Internalable" not in reference
+        assert "::: example_a.Pricingable" not in without_services
+        assert "::: example_a.Nested.Stockable" not in without_services
+        assert module.events == []
+
+    def test_local_service_type_is_not_a_broken_import_reference(self) -> None:
+        # given
+        class LocalServiceable(Protocol): ...
+
+        class LocalFacade(Facade):
+            service: LocalServiceable
+
+        api = Rest()
+        api.include(Module(LocalFacade))
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert (
+            f"::: {LocalServiceable.__module__}.{LocalServiceable.__qualname__}"
+            not in reference
+        )
