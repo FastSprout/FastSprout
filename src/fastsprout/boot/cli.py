@@ -16,6 +16,7 @@ from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
 
+from .implementation.documentation_files import write_documentation
 from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
 from .startup import StartupSettings, current_startup, select_mode
@@ -86,11 +87,7 @@ def export_docs(
     try:
         project = Path.cwd()
         result = inspect_project(settings, project, "docs", services)
-        if not isinstance(result, str):
-            raise FastSproutError("Invalid documentation export output")
-        generated = project / "docs" / "generated"
-        generated.mkdir(parents=True, exist_ok=True)
-        (generated / "api.md").write_text(result, encoding="utf-8")
+        write_documentation(project, result)
         write_skill(project)
     except FastSproutError as error:
         raise CommandArgumentError(str(error)) from error

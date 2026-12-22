@@ -170,6 +170,12 @@ the `mkdocstrings` plugin to render the signatures. Service references are
 included by default; pass `--no-services` to omit them. Regenerating replaces
 the generated page and leaves authored documentation untouched.
 
+If an installed module wheel includes `docs/`, the command copies its guides
+and assets into `docs/generated/modules/` and links its index from the API
+reference. It removes its own copied files when the module is removed, while
+preserving other files. A conflicting file stops generation instead of being
+overwritten.
+
 The command also creates `.agents/skills/fastsprout-project/SKILL.md` if it does
 not already exist. The skill directs coding agents to the current generated
 references and project guides, so it does not need a hand-maintained module

@@ -8,6 +8,7 @@ from fastsprout.boot.startup import StartupSettings, select_mode
 from fastsprout.core import FastSproutError
 
 from .documentation_export import documentation
+from .module_documents import module_documents
 from .settings_export import configuration
 
 __all__: list[str] = []
@@ -31,7 +32,19 @@ def main() -> None:
     if operation == "settings":
         result: object = configuration(selected)
     elif operation == "docs":
-        result = documentation(selected, services=services == "true")
+        reference = documentation(selected, services=services == "true")
+        guides = module_documents(selected)
+        indexes = sorted(
+            name
+            for name in guides
+            if name.count("/") == 1 and name.endswith("/index.md")
+        )
+        if indexes:
+            reference += "\n## Module guides\n\n" + "".join(
+                f"- [{name.partition('/')[0]}](modules/{name})\n"
+                for name in indexes
+            )
+        result = (reference, guides)
     else:
         raise FastSproutError(f"Unknown project export: {operation}")
     Path(destination).write_text(json.dumps(result), encoding="utf-8")

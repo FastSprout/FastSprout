@@ -148,4 +148,4 @@ class TestDocumentationExportCLI:
                 "fastsprout.boot.implementation.export_worker",
                 run_name="__main__",
             )
-            assert json.loads(output.read_text()) == "# Module API\n"
+            assert json.loads(output.read_text()) == ["# Module API\n", {}]
