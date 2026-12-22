@@ -160,6 +160,77 @@ async def test_private_reference_keeps_foreign_group_owner() -> None:
     assert result == "catalog"
 
 
+async def test_private_group_is_owned_before_its_first_read() -> None:
+    # given
+    group = PricingService()
+
+    class Owner(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, group)
+            self.reads = 0
+
+        @property
+        def pricing(self) -> PricingService:
+            self.reads += 1
+            return private_pricing(self)
+
+    class Consumer(Facade):
+        pricing: PricingService = group
+
+    # when
+    async with Module(Owner, Settings(label="owner")) as owner:
+        assert owner.reads == 0
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Consumer, Settings(label="consumer")):
+                pytest.fail("A private group was re-exported")
+        result = await owner.pricing.price()
+
+    # then
+    assert result == "owner"
+
+
+async def test_unread_private_group_cannot_run_after_shutdown() -> None:
+    # given
+    group = PricingService()
+
+    class Owner(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, group)
+
+    # when
+    async with Module(Owner, Settings(label="owner")):
+        pass
+
+    # then
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await group.price()
+
+
+async def test_failed_facade_activation_releases_private_group() -> None:
+    # given
+    group = PricingService()
+    async with Module(Catalog, Settings(label="owner")) as owner:
+
+        class Broken(Facade):
+            stolen: PricingService
+
+            def __init__(self) -> None:
+                setattr(self, PRIVATE_PRICING, group)
+                self.stolen = owner.cached_pricing
+
+        # when
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Broken):
+                pytest.fail("A group was re-exported")
+
+    class Independent(Facade):
+        pricing: PricingService = group
+
+    # then
+    async with Module(Independent, Settings(label="independent")) as facade:
+        assert await facade.pricing.price() == "independent"
+
+
 async def test_private_group_can_be_read_before_activation() -> None:
     # given
     class PrivateCatalog(Facade):

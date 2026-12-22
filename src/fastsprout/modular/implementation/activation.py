@@ -155,8 +155,7 @@ def bind_private_members(
 def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
     name = type(facade).__qualname__
     with ExitStack() as rollback:
-        if not isinstance(facade, Facade):
-            bind_private_members(facade, provider, rollback)
+        bind_private_members(facade, provider, rollback)
         for field in declared_fields(facade):
             group = getattr(facade, field, None)
             bound = bind_public_member(group, provider, f"{name}.{field}")
