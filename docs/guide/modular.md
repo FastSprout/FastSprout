@@ -220,12 +220,23 @@ Graphviz DOT graph:
 fastsprout boot graph --application local:boot > modules.dot
 ```
 
-Arrows point from a consumer to its provider. The graph shows installed module
-requirements and selected namespace modules; it does not yet analyze actual
-imports or calls. It works without the documentation extra. To render the DOT
-file as an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
+Solid arrows show declared module requirements. The graph also shows imports
+observed by Grimp between the selected top-level source packages: dashed arrows
+point from the importing Python module to the imported module, with line numbers
+in the importer. Imports of packages outside the selection are not displayed.
+Dotted arrows connect module declarations to their source package.
+For example, the bundled modules include an observed import from
+`service_b.actions.prepare_quote` to `service_a.facade`.
 
-Add `--graph` to `fastsprout boot docs` to include the same dependencies as a
+Source analysis starts from each selected facade and contract entry point, covers
+whole top-level packages and can include other modules in those packages.
+Single-file modules, bytecode-only packages and packages loaded
+from ZIP archives are marked as unavailable. The graph does not resolve dynamic
+calls or check public facade boundaries. It works without the documentation extra.
+To render the DOT file as
+an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
+
+Add `--graph` to `fastsprout boot docs` to include declared dependencies as a
 Mermaid diagram in the generated API page. A MkDocs Material site can render it
 with this `mkdocs.yml` configuration. The built-in privacy plugin includes the
 Mermaid script in the published site, so readers do not fetch it from a CDN:

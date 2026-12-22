@@ -726,6 +726,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 11. Optional inspection tooling — deferred
 
 - [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+  - [x] Add static Grimp import edges between selected top-level source packages to the DOT graph, with line numbers and distinct styles for declared dependencies and observed imports. Mark single-file and bytecode-only packages as unavailable; source cycles, missing dependencies and public-boundary violations remain open.
 - [x] 11.2 Choose a standard graph format/renderer and provide deterministic output independent of docs; verify repeatable generation without module activation, adapter execution, or secret reads, with optional CI/docs embedding.
   DOT output is independent of documentation dependencies and can be saved as a CI artifact. The optional Mermaid view is included in generated documentation. Runtime environment values and the project `.env` are not passed to inspection. Actual source-import analysis remains in 11.1.
   - [x] Render selected modules and their declared distribution dependencies as deterministic Graphviz DOT, with consumer-to-provider arrows, through `fastsprout boot graph`. Verify installed wheels work without documentation tools or module activation; this does not yet analyze source imports or calls.

@@ -1,0 +1,181 @@
+"""Show observed source imports separately from declared dependencies."""
+
+import py_compile
+import sys
+from pathlib import Path
+from types import ModuleType
+from zipfile import ZipFile
+
+import pytest
+
+import fastsprout.boot.implementation.source_graph as source_graph_module
+from fastsprout.boot import Boot
+from fastsprout.boot.implementation.module_graph import module_graph
+from fastsprout.core import FastSproutError
+from fastsprout.interfaces.rest import Rest
+from fastsprout.modular import Module
+
+
+def test_source_imports_show_modules_and_lines_without_importing_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    provider = tmp_path / "fsgraph_provider"
+    consumer = tmp_path / "fsgraph_consumer"
+    provider.mkdir()
+    consumer.mkdir()
+    (provider / "__init__.py").write_text("")
+    (provider / "domain.py").write_text("value = 1\n")
+    (consumer / "__init__.py").write_text("")
+    (consumer / "service.py").write_text(
+        "from fsgraph_provider import domain\n"
+        "raise RuntimeError('source was executed')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(
+        Module.from_namespace("fsgraph_consumer"),
+        Module.from_namespace("fsgraph_provider"),
+    )
+
+    # when
+    first = module_graph(Boot(api))
+    second = module_graph(Boot(api))
+
+    # then
+    assert first == second
+    assert 'label="Observed imports among selected packages"' in first
+    assert '"source:fsgraph_consumer.service"' in first
+    assert '"source:fsgraph_provider.domain"' in first
+    assert (
+        '"namespace:fsgraph_consumer" -> "source:fsgraph_consumer" '
+        '[style=dotted, label="source"];'
+    ) in first
+    assert (
+        '"source:fsgraph_consumer.service" -> '
+        '"source:fsgraph_provider.domain" [style=dashed, label="line 1"];'
+    ) in first
+    assert "fsgraph_consumer.service" not in sys.modules
+    assert "fsgraph_provider.domain" not in sys.modules
+
+
+def test_single_file_namespace_identifies_unavailable_analysis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    (tmp_path / "fsgraph_single.py").write_text("value = 1\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_single"))
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"namespace:fsgraph_single"' in output
+    assert "fsgraph_single (source analysis unavailable)" in output
+    assert "fsgraph_single" not in sys.modules
+
+
+def test_dynamic_namespace_identifies_unavailable_analysis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.setitem(
+        sys.modules, "fsgraph_dynamic", ModuleType("fsgraph_dynamic")
+    )
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_dynamic"))
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert "fsgraph_dynamic (source analysis unavailable)" in output
+
+
+def test_bytecode_only_package_identifies_unavailable_analysis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    package = tmp_path / "fsgraph_bytecode"
+    package.mkdir()
+    source = package / "__init__.py"
+    source.write_text("value = 1\n")
+    py_compile.compile(str(source), cfile=str(package / "__init__.pyc"))
+    source.unlink()
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_bytecode"))
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert "fsgraph_bytecode (source analysis unavailable)" in output
+
+
+def test_zip_imported_package_identifies_unavailable_analysis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    archive = tmp_path / "packages.zip"
+    with ZipFile(archive, "w") as package:
+        package.writestr("fsgraph_zipped/__init__.py", "value = 1\n")
+    monkeypatch.syspath_prepend(str(archive))
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_zipped"))
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert "fsgraph_zipped (source analysis unavailable)" in output
+
+
+def test_invalid_package_source_raises_fastsprout_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    package = tmp_path / "fsgraph_invalid"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "broken.py").write_text("def broken(:\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_invalid"))
+
+    # when
+    with pytest.raises(
+        FastSproutError, match="Cannot analyze module imports"
+    ) as error:
+        module_graph(Boot(api))
+
+    # then
+    assert error.value.__cause__ is not None
+    assert f"{package / 'broken.py'}:1" in str(error.value)
+
+
+def test_unreadable_source_raises_fastsprout_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    package = tmp_path / "fsgraph_unreadable"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    def deny_read(*_packages: str, cache_dir: None = None) -> None:
+        assert cache_dir is None
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(source_graph_module, "build_graph", deny_read)
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_unreadable"))
+
+    # when
+    with pytest.raises(FastSproutError, match="permission denied") as error:
+        module_graph(Boot(api))
+
+    # then
+    assert isinstance(error.value.__cause__, OSError)

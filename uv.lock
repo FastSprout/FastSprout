@@ -821,6 +821,7 @@ dependencies = [
 [package.optional-dependencies]
 boot = [
     { name = "copier" },
+    { name = "grimp" },
     { name = "packaging" },
     { name = "prek" },
     { name = "pydantic-settings" },
@@ -863,6 +864,7 @@ modular = [
 rest = [
     { name = "copier" },
     { name = "fastapi" },
+    { name = "grimp" },
     { name = "gunicorn" },
     { name = "packaging" },
     { name = "prek" },
@@ -958,6 +960,7 @@ requires-dist = [
     { name = "faststream", extras = ["kafka"], marker = "extra == 'events-kafka'", specifier = ">=0.7.5,<0.8" },
     { name = "faststream", extras = ["nats"], marker = "extra == 'events-nats'", specifier = ">=0.7.5,<0.8" },
     { name = "faststream", extras = ["rabbit"], marker = "extra == 'events-rabbit'", specifier = ">=0.7.5,<0.8" },
+    { name = "grimp", marker = "extra == 'boot'", specifier = ">=3.17,<4" },
     { name = "gunicorn", marker = "extra == 'rest'", specifier = ">=24,<27" },
     { name = "httpx", marker = "extra == 'testing'", specifier = ">=0.28,<1" },
     { name = "hypothesis", marker = "extra == 'testing'", specifier = ">=6.0" },

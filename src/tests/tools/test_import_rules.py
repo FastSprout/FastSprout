@@ -104,6 +104,14 @@ def test_settings_export_dependencies_are_local_to_the_exporter() -> None:
         assert not allowed_import("examples.modular.main", dependency)
 
 
+def test_source_graph_dependency_is_local_to_the_analyzer() -> None:
+    assert allowed_import(
+        "fastsprout.boot.implementation.source_graph", "grimp"
+    )
+    assert not allowed_import("fastsprout.boot.implementation.runtime", "grimp")
+    assert not allowed_import("examples.modular.main", "grimp")
+
+
 @pytest.mark.parametrize(
     ("source", "expected"),
     [

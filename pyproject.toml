@@ -74,6 +74,7 @@ rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-mul
 boot = [
     "fastsprout[modular]",
     "copier>=9.11,<10",
+    "grimp>=3.17,<4",
     "packaging>=26.3,<27",
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",

@@ -21,6 +21,7 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.boot.implementation.settings_export": frozenset(
         {"pydantic", "pydantic_settings_export"}
     ),
+    "fastsprout.boot.implementation.source_graph": frozenset({"grimp"}),
     "fastsprout.boot.lint": frozenset({"astroid", "pylint"}),
     "fastsprout.boot.scaffold": frozenset({"copier", "pydantic"}),
     "fastsprout.core": frozenset(
