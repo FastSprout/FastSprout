@@ -15,6 +15,7 @@ from fastsprout.core import FastSproutError
 
 from .cycle_regions import cycle_regions
 from .single_module_graph import scan_single_module
+from .source_boundaries import SourceBoundaries
 
 __all__ = ["SourceAnalysis", "analyze_sources", "source_graph"]
 
@@ -57,7 +58,33 @@ def source_file(name: str) -> Path | None:
     return None
 
 
-def source_edges(graph: ImportGraph, roots: set[str]) -> Iterable[str]:
+def possible_violation(
+    graph: ImportGraph,
+    importer: str,
+    imported: str,
+    roots: set[str],
+    boundaries: SourceBoundaries | None,
+) -> bool:
+    if boundaries is None or imported in boundaries.facades:
+        return False
+    left = boundaries.owners.get(importer, set())
+    right = boundaries.owners.get(imported, set())
+    return (
+        len(left) == len(right) == 1
+        and left != right
+        and not (
+            imported in boundaries.packages
+            and (
+                not selected(imported, roots)
+                or graph.is_module_squashed(imported)
+            )
+        )
+    )
+
+
+def source_edges(
+    graph: ImportGraph, roots: set[str], boundaries: SourceBoundaries | None
+) -> Iterable[str]:
     for importer in sorted(
         name for name in graph.modules if selected(name, roots)
     ):
@@ -77,8 +104,16 @@ def source_edges(graph: ImportGraph, roots: set[str]) -> Iterable[str]:
             source = json.dumps(f"source:{importer}", ensure_ascii=False)
             kind = "source" if selected(imported, roots) else "external"
             target = json.dumps(f"{kind}:{imported}", ensure_ascii=False)
-            label = json.dumps(f"line {lines}", ensure_ascii=False)
-            yield f"    {source} -> {target} [style=dashed, label={label}];"
+            violation = possible_violation(
+                graph, importer, imported, roots, boundaries
+            )
+            label = json.dumps(
+                f"line {lines}"
+                + ("; possible facade violation" if violation else ""),
+                ensure_ascii=False,
+            )
+            color = ", color=red" if violation else ""
+            yield f"    {source} -> {target} [style=dashed, label={label}{color}];"
     selected_modules = sorted(
         name for name in graph.modules if selected(name, roots)
     )
@@ -152,7 +187,9 @@ def imports_graph(
     return graph
 
 
-def analyze_sources(roots: set[str]) -> SourceAnalysis:
+def analyze_sources(
+    roots: set[str], boundaries: SourceBoundaries | None = None
+) -> SourceAnalysis:
     if not roots:
         return SourceAnalysis([], set(), set())
     packages = sorted(name for name in roots if source_package(name))
@@ -186,7 +223,7 @@ def analyze_sources(roots: set[str]) -> SourceAnalysis:
             for name in sorted(graph.modules)
             if not selected(name, roots) and name not in sys.stdlib_module_names
         )
-        lines.extend(source_edges(graph, roots))
+        lines.extend(source_edges(graph, roots, boundaries))
     lines.extend(
         f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(f'{name} (source analysis unavailable)', ensure_ascii=False)}, shape=note];"
         for name in sorted(missing)

@@ -247,8 +247,13 @@ the graph records absolute imports and does not resolve relative or dynamic
 imports. A `from package import name` can refer to an attribute; when a matching
 selected module exists, the graph shows that module as the inferred target.
 Bytecode-only packages and packages loaded from ZIP archives are marked
-as unavailable. The graph does not resolve dynamic calls or check public facade
-boundaries. It works without the documentation extra.
+as unavailable. For selected distributions with readable file records and
+facade entry points, imports from another distribution outside its facade are
+marked as possible facade violations. This check is incomplete: missing or
+shared ownership, editable installations, and collapsed external packages may
+leave imports unchecked. A statically inferred import may also refer to an
+attribute; use the module boundary linter to investigate reported imports.
+The graph does not resolve dynamic calls. It works without the documentation extra.
 To render the DOT file as
 an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
 

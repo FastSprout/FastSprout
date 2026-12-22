@@ -3,11 +3,13 @@
 import json
 from collections import Counter
 from html import escape
+from importlib.metadata import Distribution
 
 from fastsprout.modular import Facadeable
 
 from .inspection import module_selection
 from .runtime import Boot
+from .source_boundaries import source_boundaries
 from .source_graph import SourceAnalysis, analyze_sources
 
 __all__ = [
@@ -29,11 +31,17 @@ def unique_name(name: str, nodes: dict[str, str]) -> str:
 
 def graph_data(
     boot: Boot,
-) -> tuple[dict[str, str], list[tuple[str, str]], dict[str, set[str]]]:
+) -> tuple[
+    dict[str, str],
+    list[tuple[str, str]],
+    dict[str, set[str]],
+    dict[str, Distribution],
+]:
     graph, namespaces = module_selection(boot)
     selected = graph.order()
     names: dict[type[Facadeable], str] = {}
     nodes: dict[str, str] = {}
+    distributions: dict[str, Distribution] = {}
     roots = {
         f"namespace:{name}": {name.partition(".")[0]} for name in namespaces
     }
@@ -52,22 +60,24 @@ def graph_data(
         if "<locals>" not in facade.__qualname__:
             roots[key].add(facade.__module__.partition(".")[0])
         if owner:
-            roots[key].add(
-                graph.selected_package(owner).contract.module.partition(".")[0]
-            )
+            package = graph.selected_package(owner)
+            distributions[owner] = package.distribution
+            roots[key].add(package.contract.module.partition(".")[0])
     nodes.update({f"namespace:{name}": name for name in namespaces})
     edges = sorted(
         (names[module.facade], names[dependency])
         for module in selected
         for dependency in graph.dependencies(module.facade)
     )
-    return nodes, edges, roots
+    return nodes, edges, roots, distributions
 
 
 def module_graph(boot: Boot) -> str:
     """Describe declared consumer-to-provider dependencies without startup."""
-    nodes, edges, roots = graph_data(boot)
-    analysis = analyze_sources(set().union(*roots.values()))
+    nodes, edges, roots, distributions = graph_data(boot)
+    analysis = analyze_sources(
+        set().union(*roots.values()), source_boundaries(distributions)
+    )
     counts = Counter(root for items in roots.values() for root in items)
     lines = ["digraph modules {"]
     lines.extend(
@@ -115,7 +125,7 @@ def dependency_edge(
 
 def dependency_reference(boot: Boot) -> str:
     """List declared module dependencies without inspecting imports."""
-    nodes, edges, _ = graph_data(boot)
+    nodes, edges, _, _ = graph_data(boot)
     dependencies = (
         "".join(
             f"- `{nodes[source]}` -> `{nodes[target]}`\n"
@@ -132,7 +142,7 @@ def dependency_reference(boot: Boot) -> str:
 
 def module_diagram(boot: Boot) -> str:
     """Render the same declared dependencies as a Mermaid diagram."""
-    nodes, edges, _ = graph_data(boot)
+    nodes, edges, _, _ = graph_data(boot)
     if not nodes:
         return ""
     identifiers = {key: f"n{index}" for index, key in enumerate(sorted(nodes))}
