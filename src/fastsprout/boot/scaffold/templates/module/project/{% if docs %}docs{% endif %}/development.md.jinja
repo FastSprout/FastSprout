@@ -39,8 +39,7 @@ Include the configured declaration in an adapter and run
 installed package metadata before their consumers and closes resources in
 reverse order. The adapter obtains the active facade with `host.get(Facade)`.
 ```python
-from decimal import Decimal
-
+from fastsprout.core import Decimal
 from fastsprout.modular import Module
 from {{ package_name }}.facade import PriceRequest, {{ class_name }}Settings
 from {{ package_name }}.module import module

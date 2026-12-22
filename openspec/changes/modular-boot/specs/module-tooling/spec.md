@@ -42,6 +42,11 @@ The default output SHALL contain useful settings, a typed facade, a real capabil
 - **AND** a Core-only project exposes the same pricing rule through its facade namespace
 - **AND** startup is not executed by importing the package or its declaration
 
+#### Scenario: Generate code that follows FastSprout conventions
+- **WHEN** a module is generated with Core, Actions, Data, SQL, or Events
+- **THEN** its application code, tests, and documented examples use FastSprout's public imports for framework-provided types
+- **AND** generated entity classes use the `Entity` suffix
+
 ### Requirement: Generated projects work independently
 Generation SHALL produce a lockfile by default and a project installable from its declared dependencies. It SHALL preserve an existing destination rather than silently overwriting it. Published packages and templates SHALL be available from installed distributions without default Git downloads.
 
