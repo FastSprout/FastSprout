@@ -1,15 +1,21 @@
 """Render declared module dependencies as Graphviz DOT."""
 
 import json
+from collections import Counter
 from html import escape
 
 from fastsprout.modular import Facadeable
 
 from .inspection import module_selection
 from .runtime import Boot
-from .source_graph import source_graph
+from .source_graph import SourceAnalysis, analyze_sources
 
-__all__ = ["dependency_reference", "module_diagram", "module_graph"]
+__all__ = [
+    "dependency_edge",
+    "dependency_reference",
+    "module_diagram",
+    "module_graph",
+]
 
 
 def unique_name(name: str, nodes: dict[str, str]) -> str:
@@ -61,22 +67,50 @@ def graph_data(
 def module_graph(boot: Boot) -> str:
     """Describe declared consumer-to-provider dependencies without startup."""
     nodes, edges, roots = graph_data(boot)
+    analysis = analyze_sources(set().union(*roots.values()))
+    counts = Counter(root for items in roots.values() for root in items)
     lines = ["digraph modules {"]
     lines.extend(
         f"  {json.dumps(key, ensure_ascii=False)} [label={json.dumps(label, ensure_ascii=False)}];"
         for key, label in sorted(nodes.items())
     )
     lines.extend(
-        f"  {json.dumps(consumer, ensure_ascii=False)} -> {json.dumps(provider, ensure_ascii=False)};"
+        dependency_edge(consumer, provider, roots, counts, analysis)
         for consumer, provider in edges
     )
-    lines.extend(source_graph(set().union(*roots.values())))
+    lines.extend(analysis.lines)
     lines.extend(
         f'  {json.dumps(key, ensure_ascii=False)} -> {json.dumps(f"source:{root}", ensure_ascii=False)} [style=dotted, label="source"];'
         for key in sorted(roots)
         for root in sorted(roots[key])
     )
     return "\n".join((*lines, "}", ""))
+
+
+def dependency_edge(
+    consumer: str,
+    provider: str,
+    roots: dict[str, set[str]],
+    counts: Counter[str],
+    analysis: SourceAnalysis,
+) -> str:
+    left, right = roots[consumer], roots[provider]
+    selected_roots = left | right
+    label = ""
+    if (
+        left
+        and right
+        and selected_roots <= analysis.available
+        and all(counts[root] == 1 for root in selected_roots)
+    ):
+        observed = any((a, b) in analysis.imports for a in left for b in right)
+        status = (
+            "observed source import"
+            if observed
+            else "no source import observed"
+        )
+        label = f" [label={json.dumps(status)}]"
+    return f"  {json.dumps(consumer, ensure_ascii=False)} -> {json.dumps(provider, ensure_ascii=False)}{label};"
 
 
 def dependency_reference(boot: Boot) -> str:

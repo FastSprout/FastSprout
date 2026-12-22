@@ -1,0 +1,102 @@
+"""Compare declared module dependencies with static source imports."""
+
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+import fastsprout.boot.implementation.source_graph as source_graph_module
+from fastsprout.boot import Boot
+from fastsprout.boot.implementation.module_graph import (
+    dependency_edge,
+    module_graph,
+)
+from fastsprout.boot.implementation.source_graph import SourceAnalysis
+from fastsprout.interfaces.rest import Rest
+
+from .conftest import load_installed_module
+
+
+def test_declared_dependency_reports_observed_source_import(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    consumer = load_installed_module("example_b")
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert (installed_modules / "example_b.py").is_file()
+    assert (
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[label="observed source import"];'
+    ) in output
+    assert provider.events == consumer.events == []
+
+
+def test_declared_dependency_without_static_import_is_not_called_unused(
+    installed_modules: Path,
+) -> None:
+    # given
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    source.write_text(
+        source.read_text().replace(
+            "from example_a import Public as A\n", "A = object\n"
+        )
+    )
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert (
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[label="no source import observed"];'
+    ) in output
+    assert "unused" not in output
+
+
+def test_missing_source_does_not_claim_a_dependency_is_unused(
+    installed_modules: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    consumer = load_installed_module("example_b")
+    original = source_graph_module.source_file
+
+    def unavailable(name: str) -> Path | None:
+        return None if name == "example_a" else original(name)
+
+    monkeypatch.setattr(source_graph_module, "source_file", unavailable)
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert (installed_modules / "example_a.py").is_file()
+    assert '"distribution:example-b" -> "distribution:example-a";' in output
+    assert "example_a (source analysis unavailable)" in output
+
+
+def test_shared_source_root_does_not_attribute_an_import_to_one_module() -> (
+    None
+):
+    # given
+    roots = {"consumer": {"shared"}, "provider": {"shared"}}
+    analysis = SourceAnalysis([], {"shared"}, {("shared", "shared")})
+
+    # when
+    output = dependency_edge(
+        "consumer", "provider", roots, Counter({"shared": 2}), analysis
+    )
+
+    # then
+    assert output == '  "consumer" -> "provider";'

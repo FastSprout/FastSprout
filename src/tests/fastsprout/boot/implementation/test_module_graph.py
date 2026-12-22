@@ -45,7 +45,8 @@ def test_module_graph_is_deterministic_and_does_not_activate_modules(
 
     assert first_graph == second_graph
     assert (
-        '"distribution:example-b" -> "distribution:example-a";' in first_graph
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[label="observed source import"];' in first_graph
     )
     assert '"namespace:example_app" [label="example_app"];' in first_graph
     assert (
@@ -86,7 +87,8 @@ def test_cli_graph_runs_without_the_application_environment(
     assert first.exit_code == second.exit_code == 0, first.output
     assert first.output == second.output
     assert (
-        '"distribution:example-b" -> "distribution:example-a";' in first.output
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[label="observed source import"];' in first.output
     )
     assert "secret" not in first.output
     assert not (installed_modules / "docs").exists()

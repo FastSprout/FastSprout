@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from importlib.machinery import ModuleSpec
 from importlib.util import find_spec
 from pathlib import Path
+from typing import NamedTuple
 
 from grimp import ImportGraph, build_graph
 from grimp.exceptions import GrimpException, SourceSyntaxError
@@ -15,7 +16,13 @@ from fastsprout.core import FastSproutError
 from .cycle_regions import cycle_regions
 from .single_module_graph import scan_single_module
 
-__all__ = ["source_graph"]
+__all__ = ["SourceAnalysis", "analyze_sources", "source_graph"]
+
+
+class SourceAnalysis(NamedTuple):
+    lines: list[str]
+    available: set[str]
+    imports: set[tuple[str, str]]
 
 
 def module_spec(name: str) -> ModuleSpec | None:
@@ -145,9 +152,9 @@ def imports_graph(
     return graph
 
 
-def source_graph(roots: set[str]) -> list[str]:
+def analyze_sources(roots: set[str]) -> SourceAnalysis:
     if not roots:
-        return []
+        return SourceAnalysis([], set(), set())
     packages = sorted(name for name in roots if source_package(name))
     files = {
         name: path
@@ -159,8 +166,16 @@ def source_graph(roots: set[str]) -> list[str]:
         "  subgraph cluster_imports {",
         '    label="Observed imports";',
     ]
+    observed: set[tuple[str, str]] = set()
     if packages or files:
         graph = imports_graph(packages, files, roots)
+        observed.update(
+            (importer.partition(".")[0], imported.partition(".")[0])
+            for importer in graph.modules
+            if selected(importer, roots)
+            for imported in source_imports(graph, importer)
+            if selected(imported, roots)
+        )
         lines.extend(
             f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(name, ensure_ascii=False)}];"
             for name in sorted(graph.modules)
@@ -176,4 +191,8 @@ def source_graph(roots: set[str]) -> list[str]:
         f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(f'{name} (source analysis unavailable)', ensure_ascii=False)}, shape=note];"
         for name in sorted(missing)
     )
-    return [*lines, "  }"]
+    return SourceAnalysis([*lines, "  }"], roots - missing, observed)
+
+
+def source_graph(roots: set[str]) -> list[str]:
+    return analyze_sources(roots).lines

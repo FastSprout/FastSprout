@@ -227,6 +227,11 @@ packages appear as top-level external nodes. Names absent from the inspection
 environment are marked `not found`; this alone does not mean a dependency is
 missing, since imports can be optional or used only for typing. Unselected names
 matching Python standard-library modules are omitted.
+A declared dependency between modules with distinct, available source roots is labeled
+`observed source import` or `no source import observed`. These labels compare
+direct static imports across whole source roots; they do not prove that a
+dependency is used or unused at runtime. Shared or unavailable roots leave the
+declared arrow unlabelled.
 Deduced self-references are omitted because they can refer to package members.
 Dotted arrows connect module declarations to their source package. If the
 observed imports contain cycles, the graph groups all participating modules
