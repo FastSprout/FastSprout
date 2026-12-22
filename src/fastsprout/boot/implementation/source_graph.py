@@ -1,8 +1,10 @@
 """Render statically observed imports between selected source packages."""
 
 import json
+import sys
 from collections.abc import Iterable
 from graphlib import CycleError, TopologicalSorter
+from importlib.machinery import ModuleSpec
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -14,11 +16,15 @@ from fastsprout.core import FastSproutError
 __all__ = ["source_graph"]
 
 
-def source_package(name: str) -> bool:
+def module_spec(name: str) -> ModuleSpec | None:
     try:
-        spec = find_spec(name)
+        return find_spec(name)
     except (ImportError, ValueError):
-        return False
+        return None
+
+
+def source_package(name: str) -> bool:
+    spec = module_spec(name)
     return (
         spec is not None
         and spec.submodule_search_locations is not None
@@ -29,9 +35,16 @@ def source_package(name: str) -> bool:
     )
 
 
-def source_edges(graph: ImportGraph) -> Iterable[str]:
-    for importer in sorted(graph.modules):
+def source_edges(graph: ImportGraph, roots: set[str]) -> Iterable[str]:
+    for importer in sorted(
+        name for name in graph.modules if selected(name, roots)
+    ):
         for imported in source_imports(graph, importer):
+            if (
+                not selected(imported, roots)
+                and imported in sys.stdlib_module_names
+            ):
+                continue
             details = graph.get_import_details(
                 importer=importer, imported=imported
             )
@@ -40,7 +53,8 @@ def source_edges(graph: ImportGraph) -> Iterable[str]:
                 for line in sorted({item["line_number"] for item in details})
             )
             source = json.dumps(f"source:{importer}", ensure_ascii=False)
-            target = json.dumps(f"source:{imported}", ensure_ascii=False)
+            kind = "source" if selected(imported, roots) else "external"
+            target = json.dumps(f"{kind}:{imported}", ensure_ascii=False)
             label = json.dumps(f"line {lines}", ensure_ascii=False)
             yield f"    {source} -> {target} [style=dashed, label={label}];"
     if cycle := source_cycle(graph):
@@ -67,6 +81,10 @@ def source_cycle(graph: ImportGraph) -> tuple[str, ...]:
     return ()
 
 
+def selected(name: str, roots: set[str]) -> bool:
+    return name.partition(".")[0] in roots
+
+
 def source_graph(roots: set[str]) -> list[str]:
     if not roots:
         return []
@@ -74,11 +92,16 @@ def source_graph(roots: set[str]) -> list[str]:
     missing = roots.difference(packages)
     lines = [
         "  subgraph cluster_imports {",
-        '    label="Observed imports among selected packages";',
+        '    label="Observed imports";',
     ]
     if packages:
         try:
-            graph = build_graph(packages[0], *packages[1:], cache_dir=None)
+            graph = build_graph(
+                packages[0],
+                *packages[1:],
+                include_external_packages=True,
+                cache_dir=None,
+            )
         except SourceSyntaxError as error:
             raise FastSproutError(
                 f"Cannot analyze module imports: {error.filename}:{error.lineno}"
@@ -90,8 +113,14 @@ def source_graph(roots: set[str]) -> list[str]:
         lines.extend(
             f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(name, ensure_ascii=False)}];"
             for name in sorted(graph.modules)
+            if selected(name, roots) and name not in missing
         )
-        lines.extend(source_edges(graph))
+        lines.extend(
+            f"    {json.dumps(f'external:{name}', ensure_ascii=False)} [label={json.dumps(f'{name} ({"external" if module_spec(name) else "not found"})', ensure_ascii=False)}, shape=note];"
+            for name in sorted(graph.modules)
+            if not selected(name, roots) and name not in sys.stdlib_module_names
+        )
+        lines.extend(source_edges(graph, roots))
     lines.extend(
         f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(f'{name} (source analysis unavailable)', ensure_ascii=False)}, shape=note];"
         for name in sorted(missing)

@@ -48,7 +48,7 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
 
     # then
     assert first == second
-    assert 'label="Observed imports among selected packages"' in first
+    assert 'label="Observed imports"' in first
     assert '"source:fsgraph_consumer.service"' in first
     assert '"source:fsgraph_provider.domain"' in first
     assert (
@@ -269,8 +269,11 @@ def test_unreadable_source_raises_fastsprout_error(
     (package / "__init__.py").touch()
     monkeypatch.syspath_prepend(str(tmp_path))
 
-    def deny_read(*_packages: str, cache_dir: None = None) -> None:
+    def deny_read(
+        *_packages: str, include_external_packages: bool, cache_dir: None = None
+    ) -> None:
         assert cache_dir is None
+        assert include_external_packages
         raise OSError("permission denied")
 
     monkeypatch.setattr(source_graph_module, "build_graph", deny_read)

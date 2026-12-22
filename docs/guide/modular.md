@@ -221,9 +221,12 @@ fastsprout boot graph --application local:boot > modules.dot
 ```
 
 Solid arrows show declared module requirements. The graph also shows imports
-observed by Grimp between the selected top-level source packages: dashed arrows
-point from the importing Python module to the imported module, with line numbers
-in the importer. Imports of packages outside the selection are not displayed.
+observed by Grimp: dashed arrows point from the importing Python module to the
+imported module, with line numbers in the importer. Imports outside the selected
+packages appear as top-level external nodes. Names absent from the inspection
+environment are marked `not found`; this alone does not mean a dependency is
+missing, since imports can be optional or used only for typing. Unselected names
+matching Python standard-library modules are omitted.
 Deduced self-references are omitted because they can refer to package members.
 Dotted arrows connect module declarations to their source package. If the
 observed imports contain a cycle, the graph shows one cycle path in the
