@@ -52,6 +52,7 @@ from .package_discovery import (
 __all__ = [
     "facade_members",
     "facade_namespace_actions",
+    "has_declaration",
     "namespace_actions",
     "namespace_member",
 ]
@@ -162,8 +163,7 @@ async def namespace_actions(
     selected_module: NamespaceModuleable | None = None,
     facade_namespaces: frozenset[str] = frozenset(),
 ) -> tuple[BoundAction, ...]:
-    # pylint: disable-next=lazy-import
-    namespace = import_module(name)
+    namespace = import_module(name)  # pylint: disable=lazy-import
     found: list[BoundAction] = []
     sources = (
         (namespace, *loaded_children(namespace))

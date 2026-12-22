@@ -6,7 +6,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.boot.implementation.documentation_types import action_name
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -16,6 +18,16 @@ class Inline(Facade): ...
 
 
 class TestDocumentationNamespaceExport:
+    def test_action_without_importable_source_has_no_reference(self) -> None:
+        # given
+        @rest.query
+        async def local() -> BaseSchema:
+            return BaseSchema()
+
+        # then
+        assert action_name(local) is None
+        assert action_name(len) is None
+
     def test_facade_action_contracts_are_documented_without_exports(
         self, installed_modules: Path
     ) -> None:
@@ -26,6 +38,7 @@ class TestDocumentationNamespaceExport:
                 "class Public(Facade):\n",
                 "from fastsprout.core import BaseSchema\n"
                 "from fastsprout.interfaces.rest import rest\n"
+                "from collections.abc import AsyncIterator\n"
                 "class DetailSchema(BaseSchema):\n    value: str\n"
                 "class RequestSchema(BaseSchema):\n    detail: DetailSchema\n"
                 "class ResultSchema(BaseSchema):\n    value: str\n"
@@ -34,8 +47,12 @@ class TestDocumentationNamespaceExport:
                 "    raise AssertionError('action must not run')\n"
                 "@rest.query\nasync def hidden() -> HiddenSchema:\n"
                 "    raise AssertionError('action must not run')\n"
+                "@rest.query\nasync def stream() -> AsyncIterator[ResultSchema]:\n"
+                "    raise AssertionError('action must not run')\n"
+                "    yield ResultSchema(value='unreachable')\n"
                 "class Public(Facade):\n"
                 "    lookup = lookup\n"
+                "    stream = stream\n"
                 "    _hidden = hidden\n",
             )
             + "__all__ = ['Public']\n"
@@ -50,6 +67,9 @@ class TestDocumentationNamespaceExport:
 
         # then
         for result in (reference, without_services):
+            assert "::: example_a.lookup\n" in result
+            assert "::: example_a.stream\n" in result
+            assert "::: example_a.hidden\n" not in result
             assert "::: example_a.DetailSchema\n" in result
             assert "::: example_a.RequestSchema\n" in result
             assert "::: example_a.ResultSchema\n" in result

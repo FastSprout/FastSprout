@@ -27,6 +27,7 @@ from .discovery import ModuleGraph
 from .documentation_types import (
     annotations,
     datas_options,
+    facade_actions,
     generic_bases,
     group_fields,
     service_types,
@@ -133,6 +134,7 @@ def facade_exports(
         or not isinstance(value := vars(namespace).get(member), type)
         or value not in groups
     )
+    members += tuple(facade_actions(facade))
     exported = {
         vars(namespace).get(member)
         for member in names

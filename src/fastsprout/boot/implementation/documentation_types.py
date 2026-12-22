@@ -7,15 +7,55 @@ from inspect import get_annotations, getattr_static
 from types import SimpleNamespace
 from typing import get_args, get_type_hints
 
+from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service.datas.types import DataSConfiguration
+from fastsprout.core.depends.stream.worker import STREAM_SOURCE
+from fastsprout.interfaces.common.implementation.callable import (
+    original_function,
+)
+from fastsprout.modular.implementation.namespace import has_declaration
 
 __all__ = [
+    "action_name",
     "annotations",
     "datas_options",
+    "facade_actions",
     "generic_bases",
     "group_fields",
     "service_types",
 ]
+
+
+def action_name(value: object) -> str | None:
+    function = original_function(getattr_static(value, STREAM_SOURCE, value))
+    if function is None:
+        return None
+    current: object = sys.modules.get(function.__module__)
+    for part in function.__qualname__.split("."):
+        current = getattr_static(current, part, None)
+    if (
+        original_function(getattr_static(current, STREAM_SOURCE, current))
+        is function
+    ):
+        return f"{function.__module__}.{function.__qualname__}"
+    return None
+
+
+def facade_actions(facade: type[object]) -> Iterator[str]:
+    members = {
+        name: value
+        for base in reversed(facade.__mro__)
+        for name, value in vars(base).items()
+    }
+    for name, value in members.items():
+        if (
+            name.startswith("_")
+            or isinstance(value, type)
+            or not (isinstance(value, FunctionAction) or has_declaration(value))
+        ):
+            continue
+        if path := action_name(value):
+            yield path
 
 
 def annotations(
