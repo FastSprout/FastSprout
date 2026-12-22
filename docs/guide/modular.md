@@ -312,6 +312,8 @@ Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when
 the declaration contains a settings class.
+After shutdown, a facade property can still return metadata, but it cannot
+resolve dependencies from another active module.
 
 The example's `InvocationID` is a `Context` value. B's `prepare_quote` and
 A's `pricing.calculate` receive the same value during a call, while concurrent

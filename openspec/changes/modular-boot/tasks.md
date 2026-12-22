@@ -79,6 +79,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Preserve interface declarations when a separately declared function action is assigned to a facade or action group; verify REST routes and streaming dependencies.
   - [x] Bind an annotated structural facade instance field containing a standalone function action to its module; restore the field after failed startup and retain module providers during resource cleanup.
   - [x] Reject a saved private group after shutdown even if the owning facade never read it.
+  - [x] Prevent a closed facade's property from resolving dependencies through the caller's module while keeping plain metadata readable and restoring the caller's context.
   - [x] Bind a class action stored privately on a structural facade instance and exposed through a property without evaluating the property or changing the action's identity. Preserve foreign private references and roll back ownership after failed activation.
 - [x] 3.6a Report a statically identifiable direct service action call after its `async with Module(...)` context has closed; leave unknown or reassigned facades to runtime checks.
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.

@@ -21,6 +21,7 @@ from fastsprout.core.depends.providers import (
     ModuleProvider,
     bind_group_provider,
     bind_unowned_group,
+    current_provider,
     group_provider,
     has_group_provider,
     use_group_provider,
@@ -222,8 +223,8 @@ def read_facade_member(facade: "Facade", name: str) -> object:
             try:
                 stack.enter_context(use_group_provider(facade))
             except FastSproutError:
-                # Metadata properties remain readable after shutdown.
-                pass
+                token = current_provider.set(closed_function_provider)
+                stack.callback(current_provider.reset, token)
             return super(Facade, facade).__getattribute__(name)
     return super(Facade, facade).__getattribute__(name)
 

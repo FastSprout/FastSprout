@@ -160,6 +160,48 @@ async def test_property_uses_its_module_context_and_restores_the_caller() -> (
     assert result.outer == "outer"
 
 
+@pytest.mark.parametrize("field", ["label", "cached_label"])
+async def test_closed_property_cannot_borrow_another_module_context(
+    field: str,
+) -> None:
+    # given
+    class Inner(Facade):
+        @property
+        def title(self) -> str:
+            return "Inner"
+
+        @property
+        def label(self) -> str:
+            settings: Settings = inject_depends.resolve(Depends(), Settings)
+            return settings.label
+
+        @cached_property
+        def cached_label(self) -> str:
+            settings: Settings = inject_depends.resolve(Depends(), Settings)
+            return settings.label
+
+    async with Module(Inner, Settings(label="inner")) as inner:
+        pass
+
+    @action
+    async def inspect() -> ContextResultSchema:
+        with pytest.raises(FastSproutError, match="activation is closed"):
+            getattr(inner, field)
+        settings: Settings = inject_depends.resolve(Depends(), Settings)
+        return ContextResultSchema(inner=inner.title, outer=settings.label)
+
+    class Outer(Facade):
+        check = inspect
+
+    # when
+    async with Module(Outer, Settings(label="outer")) as outer:
+        result = await outer.check()
+
+    # then
+    assert result.outer == "outer"
+    assert result.inner == "Inner"
+
+
 async def test_descriptor_lookup_reflects_class_changes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
