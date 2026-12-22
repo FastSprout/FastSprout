@@ -59,6 +59,11 @@ Optional dependency graphs SHALL use the existing import-linter/Grimp data and m
 - **THEN** it can identify the package requirement without inventing a usage edge
 - **AND** real import edges and boundary violations remain distinguishable
 
+#### Scenario: A reader compares example diagrams with generated graphs
+- **WHEN** the modular guide shows hand-written dependency and runtime call diagrams
+- **THEN** it identifies the available generated dependency and import graph
+- **AND** it does not present static imports as a trace of runtime calls
+
 ### Requirement: Graph output is deterministic and independent of docs
 Graph generation SHALL work without documentation tooling, service startup, adapter execution, or secret reads. It SHALL provide deterministic output through a standard format/renderer, support real internal module structure, and allow optional embedding in docs or CI artifacts.
 

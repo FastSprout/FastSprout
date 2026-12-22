@@ -117,7 +117,8 @@ graph LR
 
 The first diagram shows package requirements. This one shows runtime calls.
 Installing a package does not by itself mean its facade is called. Both diagrams
-are hand-written; automatic graph generation is planned.
+are hand-written. `fastsprout boot graph` can generate declared dependencies
+and observed source imports; it does not trace runtime calls.
 
 ## Run the monolith
 

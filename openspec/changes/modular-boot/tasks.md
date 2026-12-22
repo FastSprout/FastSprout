@@ -840,6 +840,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Copy installed module guides and assets into generated project documentation, link available indexes, remove previously copied files when modules disappear, and reject collisions with other files. A generated module wheel builds into a strict static site outside its source checkout.
   - [x] Locate documentation owned by the same distribution when its public facade is re-exported from another module.
 - [x] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
+  - [x] Explain which example diagrams are hand-written and distinguish generated source-import graphs from runtime call traces.
 - [x] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
   - [x] Generate a discoverable project skill alongside the API reference, preserve an existing skill, and verify its instructions remain current after removing a selected module.
   - [x] Distinguish documentation refresh from `.env.example` regeneration in the generated skill, and verify documentation refresh preserves an existing example.
