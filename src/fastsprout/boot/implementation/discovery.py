@@ -27,7 +27,6 @@ from .entry_points import (
 from .selected_header import (
     safe_entry_points,
     validate_selected_header,
-    validate_selected_source,
 )
 
 __all__ = ["ModuleGraph"]
@@ -56,8 +55,7 @@ def module_packages(
     )
     for distribution in metadata.distributions():
         entries, entry_point_error = safe_entry_points(distribution)
-        validate_selected_header(distribution, facades)
-        validate_selected_source(distribution, facades, entry_point_error)
+        validate_selected_header(distribution, facades, entry_point_error)
         name, metadata_error = (
             distribution_name(distribution)
             if has_contract_metadata(entries, entry_point_error)

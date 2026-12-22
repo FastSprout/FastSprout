@@ -3,16 +3,12 @@
 import importlib.metadata as metadata
 import sys
 from collections.abc import Sequence
-from contextlib import suppress
 from inspect import getattr_static
-from pathlib import Path
-from types import ModuleType
 
 from packaging.utils import canonicalize_name
 
 from fastsprout.boot.constants import ENTRY_POINTS_FILE, MODULE_ENTRY_POINT
 from fastsprout.core import FastSproutError
-from fastsprout.modular.implementation.package_discovery import owns_source
 
 from .entry_points import (
     EntryPointError,
@@ -25,7 +21,6 @@ from .entry_points import (
 __all__ = [
     "safe_entry_points",
     "validate_selected_header",
-    "validate_selected_source",
 ]
 
 
@@ -49,27 +44,6 @@ def raise_selected_error(
     raise FastSproutError(
         f"Invalid module {error[0]} metadata in {canonicalize_name(name)}"
     ) from error[1]
-
-
-def validate_selected_source(
-    distribution: metadata.Distribution,
-    selected: Sequence[type[object]],
-    error: EntryPointError | None,
-) -> None:
-    if error is None:
-        return
-    for facade in selected:
-        module = sys.modules.get(facade.__module__)
-        source = (
-            vars(module).get("__file__")
-            if isinstance(module, ModuleType)
-            else None
-        )
-        if not isinstance(source, str):
-            continue
-        with suppress(OSError):
-            if owns_source(distribution, Path(source).resolve()):
-                raise_selected_error(distribution, error)
 
 
 def damaged_contract_text(content: str) -> str:
@@ -106,16 +80,22 @@ def matches_facade(
 
 
 def validate_selected_header(
-    distribution: metadata.Distribution, selected: Sequence[type[object]]
+    distribution: metadata.Distribution,
+    selected: Sequence[type[object]],
+    read_error: EntryPointError | None,
 ) -> None:
     try:
         content = distribution.read_text(ENTRY_POINTS_FILE) or ""
     except (OSError, UnicodeDecodeError):
         return
-    if not invalid_header(content, MODULE_ENTRY_POINT):
+    if invalid_header(content, MODULE_ENTRY_POINT):
+        content = damaged_contract_text(content)
+        read_error = (
+            "contract",
+            ValueError(f"Invalid {MODULE_ENTRY_POINT} header"),
+        )
+    if read_error is None:
         return
-    entries, _ = read_contracts(distribution, damaged_contract_text(content))
-    if not any(matches_facade(entry, selected) for entry in entries):
-        return
-    error = ValueError(f"Invalid {MODULE_ENTRY_POINT} header")
-    raise_selected_error(distribution, ("contract", error))
+    entries, _ = read_contracts(distribution, content)
+    if any(matches_facade(entry, selected) for entry in entries):
+        raise_selected_error(distribution, read_error)

@@ -36,7 +36,7 @@ def unreadable_entry_points(
             and distribution.metadata.get("Name") == "example-a"
         ):
             reads += 1
-            if reads == fail_on:
+            if fail_on == 0 or reads == fail_on:
                 if failure == "io":
                     raise OSError("entry points unavailable")
                 text = original(distribution, filename) or ""
@@ -111,6 +111,86 @@ async def test_unrelated_encoding_error_keeps_readable_contract(
 
     # then
     assert module.events == ["open", "init", "close"]
+
+
+@pytest.mark.parametrize("fail_on", [1])
+@pytest.mark.parametrize("failure", ["io", "encoding"])
+async def test_inline_facade_ignores_unrelated_entry_point_error_in_its_package(
+    installed_modules: Path,
+    unreadable_entry_points: None,
+) -> None:
+    # given
+    entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entries.write_text("[console_scripts]\nexample = example_a:module\n")
+    module = load_installed_module("example_a")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(module.module)).run()
+
+    # then
+    assert module.events == ["open", "init", "close"]
+
+
+@pytest.mark.parametrize("fail_on", [1])
+@pytest.mark.parametrize("failure", ["io", "encoding"])
+async def test_readable_reexport_identifies_selected_facade_after_read_error(
+    installed_modules: Path,
+    unreadable_entry_points: None,
+    failure: Literal["io", "encoding"],
+) -> None:
+    # given
+    (installed_modules / "public_alias.py").write_text(
+        "from example_a import Public as API\n"
+    )
+    entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entries.write_text("[fastsprout.modules]\na = public_alias:API\n")
+    module = load_installed_module("example_a")
+    load_installed_module("public_alias")
+
+    # when
+    with pytest.raises(FastSproutError, match="entry-point metadata") as caught:
+        await Boot(AdapterWithoutFacadeLookup(module.module)).run()
+
+    # then
+    assert isinstance(
+        caught.value.__cause__,
+        OSError if failure == "io" else UnicodeDecodeError,
+    )
+    assert module.events == []
+
+
+@pytest.mark.parametrize("fail_on", [0])
+@pytest.mark.parametrize("failure", ["io", "encoding"])
+@pytest.mark.parametrize("selected_name", ["example_a", "example_b"])
+async def test_permanently_unreadable_entry_points_require_a_dependency(
+    installed_modules: Path,
+    unreadable_entry_points: None,
+    selected_name: Literal["example_a", "example_b"],
+    failure: Literal["io", "encoding"],
+) -> None:
+    # given
+    if selected_name == "example_a":
+        entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+        entries.write_text("[console_scripts]\nexample = example_a:module\n")
+    module = load_installed_module(selected_name)
+
+    # when
+    if selected_name == "example_b":
+        with pytest.raises(
+            FastSproutError, match="entry-point metadata"
+        ) as caught:
+            await Boot(AdapterWithoutFacadeLookup(module.module)).run()
+        assert isinstance(
+            caught.value.__cause__,
+            OSError if failure == "io" else UnicodeDecodeError,
+        )
+    else:
+        await Boot(AdapterWithoutFacadeLookup(module.module)).run()
+
+    # then
+    assert load_installed_module("example_a").events == (
+        [] if selected_name == "example_b" else ["open", "init", "close"]
+    )
 
 
 @pytest.mark.parametrize("missing_source", [False, True])
