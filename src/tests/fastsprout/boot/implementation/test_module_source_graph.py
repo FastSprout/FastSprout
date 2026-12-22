@@ -57,6 +57,66 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
     ) in first
     assert "fsgraph_consumer.service" not in sys.modules
     assert "fsgraph_provider.domain" not in sys.modules
+    assert "Source import cycle detected" not in first
+
+
+def test_source_import_cycle_is_reported_without_importing_modules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    package = tmp_path / "fsgraph_cycle"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "first.py").write_text("from . import second\n")
+    (package / "second.py").write_text("from . import first\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(Module.from_namespace("fsgraph_cycle"))
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert "Source import cycle detected" in output
+    assert (
+        '"source:fsgraph_cycle.first" -> "source:fsgraph_cycle.second" '
+        '[style=dashed, label="line 1"];'
+    ) in output
+    assert (
+        '"source:fsgraph_cycle.second" -> "source:fsgraph_cycle.first" '
+        '[style=dashed, label="line 1"];'
+    ) in output
+    assert "fsgraph_cycle.first" not in sys.modules
+    assert "fsgraph_cycle.second" not in sys.modules
+
+
+def test_source_import_cycle_between_selected_packages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    for package, imported in (
+        ("fsgraph_left", "fsgraph_right"),
+        ("fsgraph_right", "fsgraph_left"),
+    ):
+        directory = tmp_path / package
+        directory.mkdir()
+        (directory / "__init__.py").write_text(f"import {imported}\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    api = Rest()
+    api.include(
+        Module.from_namespace("fsgraph_left"),
+        Module.from_namespace("fsgraph_right"),
+    )
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert "Source import cycle detected" in output
+    assert '"source:fsgraph_left" -> "source:fsgraph_right"' in output
+    assert '"source:fsgraph_right" -> "source:fsgraph_left"' in output
+    assert "fsgraph_left" not in sys.modules
+    assert "fsgraph_right" not in sys.modules
 
 
 def test_single_file_namespace_identifies_unavailable_analysis(
