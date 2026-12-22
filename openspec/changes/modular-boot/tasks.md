@@ -826,6 +826,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Include schemas configured by `DataS.options()` in generated module documentation without starting the service.
   - [x] Include schemas used by public facade and service fields and typed properties, including inherited fields, without evaluating properties or exposing private fields.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
+  - [x] Inspect quoted and ordinary Python 3.14 deferred facade/service annotations without evaluating their expressions; retain resolvable type references and tolerate unknown or recursive aliases.
   - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
   - [x] Include schemas referenced by separately defined public facade actions, including nested schemas and with service references disabled; exclude private facade fields.
   - [x] Render typed signatures for importable public facade actions, including streams, without executing them or documenting private facade fields.

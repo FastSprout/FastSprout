@@ -145,6 +145,11 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** its discoverable signature and types remain documented without requiring filler comments or inventing business rules
 - **AND** the user can disable automatic service documentation
 
+#### Scenario: Facade and service annotations contain expressions
+- **WHEN** public types are discovered from quoted or ordinary Python 3.14 deferred annotations
+- **THEN** resolvable contract types are included without evaluating calls, subscriptions, or attribute hooks in those expressions
+- **AND** unknown references and recursive aliases do not prevent other public contracts from being documented
+
 #### Scenario: An action is exposed through a facade field
 - **WHEN** a public facade field references a separately defined action with typed schemas
 - **THEN** its input, result, and nested public schemas are included without requiring separate exports

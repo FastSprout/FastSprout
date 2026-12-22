@@ -38,6 +38,7 @@ from fastsprout.interfaces.common.protocols.moduleable import (
 
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
+from .facade import declared_members
 from .ownership import bind_public_member, facade_annotations
 from .package_discovery import (
     declared_action_sources,
@@ -92,7 +93,7 @@ async def namespace_group(
     injector: DependencyInjector,
     provider: ModuleProvider,
 ) -> Iterator[BoundAction]:
-    group = await injector.aresolve(DependsClass(member), member)
+    group: object = await injector.aresolve(DependsClass(member), member)
     if not isinstance(group, member):
         raise FastSproutError(
             f"Module provider for {member.__qualname__} returned "
@@ -207,18 +208,13 @@ def resolved_annotations(
         return facade_annotations(value)
 
 
-def declared_members(base: type) -> Iterator[object]:
-    for value in (*vars(base).values(), *resolved_annotations(base).values()):
-        if isinstance(value, property) and value.fget is not None:
-            yield from resolved_annotations(value.fget).values()
-        yield (
-            value.__func__
-            if isinstance(value, staticmethod | classmethod)
-            else value
-        )
-
-
-def facade_members(facades: set[type[Facadeable]]) -> set[int]:
+def facade_members(
+    facades: set[type[Facadeable]],
+    *,
+    read_annotations: Callable[
+        [type | Callable[..., object]], Mapping[str, object]
+    ] = resolved_annotations,
+) -> set[int]:
     omit: set[int] = set()
     pending = list(facades)
     seen: set[type] = set()
@@ -229,7 +225,8 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
         seen.add(candidate)
         omit.add(id(candidate))
         for value in chain.from_iterable(
-            map(declared_members, candidate.__mro__)
+            declared_members(base, read_annotations)
+            for base in candidate.__mro__
         ):
             if isinstance(value, type) and getattr(
                 value, "__action_group__", False

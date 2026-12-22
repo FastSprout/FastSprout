@@ -4,10 +4,9 @@ import ast
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import fields
-from inspect import get_annotations, getattr_static, getsource
+from inspect import getattr_static, getsource
 from textwrap import dedent
-from types import SimpleNamespace
-from typing import get_args, get_type_hints
+from typing import get_args
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service.datas.types import DataSConfiguration
@@ -16,6 +15,9 @@ from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
 from fastsprout.modular.implementation.namespace import has_declaration
+from fastsprout.modular.implementation.ownership import facade_annotations
+
+from .documentation_annotations import resolve_annotation
 
 __all__ = [
     "action_name",
@@ -100,28 +102,14 @@ def source_signature(function: Callable[..., object], name: str) -> str:
 def annotations(
     owner: type[object] | Callable[..., object],
 ) -> dict[str, object]:
-    try:
-        return get_annotations(owner, eval_str=True)
-    except NameError:
-        namespace = vars(sys.modules[owner.__module__])
-        return {
-            name: resolve_annotation(value, namespace)
-            for name, value in get_annotations(owner).items()
-        }
-
-
-def resolve_annotation(value: object, namespace: dict[str, object]) -> object:
-    if not isinstance(value, str):
-        return value
-    try:
-        resolved: object = get_type_hints(
-            SimpleNamespace(__annotations__={"value": value}),
-            globalns=namespace,
-            include_extras=True,
-        )["value"]
-        return resolved
-    except (AttributeError, NameError, SyntaxError, TypeError):
-        return value
+    source = sys.modules.get(owner.__module__)
+    namespace = vars(source) if source is not None else {}
+    if isinstance(owner, type):
+        namespace = namespace | type.__getattribute__(owner, "__dict__")
+    return {
+        name: resolve_annotation(value, namespace)
+        for name, value in facade_annotations(owner).items()
+    }
 
 
 def datas_options(group: type[object]) -> Iterator[object]:

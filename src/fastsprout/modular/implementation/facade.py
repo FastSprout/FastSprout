@@ -2,7 +2,7 @@
 
 import pydoc
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack
 from inspect import (
     getattr_static,
@@ -46,10 +46,27 @@ from .ownership import (
 __all__ = [
     "Facade",
     "bind_function_field",
+    "declared_members",
     "prepare_facade_members",
     "resolve_facade_fields",
     "validate_facade_actions",
 ]
+
+
+def declared_members(
+    base: type,
+    read_annotations: Callable[
+        [type | Callable[..., object]], Mapping[str, object]
+    ],
+) -> Iterator[object]:
+    for value in (*vars(base).values(), *read_annotations(base).values()):
+        if isinstance(value, property) and value.fget is not None:
+            yield from read_annotations(value.fget).values()
+        yield (
+            value.__func__
+            if isinstance(value, staticmethod | classmethod)
+            else value
+        )
 
 
 def is_facade_method(member: object, owner: type[object]) -> bool:

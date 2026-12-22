@@ -251,7 +251,7 @@ def facade_namespace_exports(
     facades = set().union(*declarations.values())
     facades.update(peer for peer in peers if peer.__module__ in owners)
     facades.add(facade)
-    omit = frozenset(facade_members(facades))
+    omit = frozenset(facade_members(facades, read_annotations=annotations))
     for source, ambiguous in owned_namespaces(declarations, facades, facade):
         if not ambiguous:
             yield from namespace_exports(
