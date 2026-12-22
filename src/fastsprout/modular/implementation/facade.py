@@ -5,12 +5,7 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack
 from functools import cached_property
-from inspect import (
-    getattr_static,
-    getclosurevars,
-    isfunction,
-    unwrap,
-)
+from inspect import getattr_static, getclosurevars, isfunction, unwrap
 from typing import TYPE_CHECKING, ClassVar, get_origin, get_type_hints
 from weakref import ref
 
@@ -209,9 +204,19 @@ def bind_private_group(facade: object, name: str, member: object) -> None:
         )
 
 
+def facade_descriptor(owner: type[object], name: str) -> object:
+    if type(owner) is not type:
+        return getattr_static(owner, name, None)
+    for base in owner.__mro__:
+        namespace = vars(base)
+        if name in namespace:
+            return namespace[name]
+    return None
+
+
 def read_facade_member(facade: "Facade", name: str) -> object:
     if isinstance(
-        getattr_static(type(facade), name, None), property | cached_property
+        facade_descriptor(type(facade), name), property | cached_property
     ):
         with ExitStack() as stack:
             try:

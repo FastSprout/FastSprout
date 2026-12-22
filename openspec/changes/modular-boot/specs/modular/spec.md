@@ -79,6 +79,7 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** activation does not evaluate that property
 - **AND** an already cached group keeps its identity, module settings, and lifecycle
 - **AND** the property's dependency lookups use the owning module and restore the caller's context
+- **AND** inherited, replaced, and shadowed properties follow the current class definition without invoking metaclass attribute hooks
 
 #### Scenario: An unread private group belongs to its active module
 - **WHEN** a facade stores a weak-referenceable native action group privately during construction

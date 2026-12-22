@@ -35,6 +35,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property results without discoverable stored groups and non-weak-referenceable groups remain open.
   - [x] Bind a facade's stored, weak-referenceable private groups during activation without evaluating properties; reject re-export before first access and roll back ownership if activation fails.
   - [x] Preserve lazy properties on `Facade` subclasses that override inherited field annotations, including cached properties, while retaining ownership of previously cached groups.
+  - [x] Avoid expensive static inspection on ordinary facade classes while preserving inherited, replaced, and shadowed properties and safe custom-metaclass lookup.
   - [x] Report directly constructed services in properties of statically identifiable structural facades passed to `Module`; retain stored properties and properties on `Facade` subclasses.
   - [x] Report class actions constructed by those properties or their statically identifiable factories, without rejecting stored actions or constructors with unknown identity.
   - [x] Follow unambiguous local aliases of constructed services in those properties; leave existing, reassigned, and cyclic values unresolved.

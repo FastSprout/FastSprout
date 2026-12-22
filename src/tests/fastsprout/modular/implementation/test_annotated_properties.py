@@ -158,3 +158,53 @@ async def test_property_uses_its_module_context_and_restores_the_caller() -> (
     # then
     assert result.inner == "inner"
     assert result.outer == "outer"
+
+
+async def test_descriptor_lookup_reflects_class_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    class Base(Facade):
+        @property
+        def title(self) -> str:
+            return "base"
+
+    class Derived(Base):
+        pass
+
+    def label(facade: Derived) -> str:
+        settings: Settings = inject_depends.resolve(Depends(), Settings)
+        return settings.label
+
+    # when
+    async with Module(Derived, Settings(label="module")) as facade:
+        inherited = facade.title
+        monkeypatch.setattr(Derived, "title", "")
+        shadowed = facade.title
+        monkeypatch.setattr(Derived, "title", property(label))
+        replaced = facade.title
+
+    # then
+    assert (inherited, shadowed, replaced) == ("base", "", "module")
+
+
+async def test_descriptor_lookup_does_not_invoke_metaclass_hooks() -> None:
+    # given
+    class Meta(type):
+        def __getattribute__(cls, name: str) -> object:
+            if name == "title":
+                raise AssertionError("Metaclass hook was called")
+            return super().__getattribute__(name)
+
+    class Custom(Facade, metaclass=Meta):
+        @property
+        def title(self) -> str:
+            settings: Settings = inject_depends.resolve(Depends(), Settings)
+            return settings.label
+
+    # when
+    async with Module(Custom, Settings(label="module")) as facade:
+        value = facade.title
+
+    # then
+    assert value == "module"
