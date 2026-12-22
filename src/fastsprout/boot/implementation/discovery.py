@@ -223,7 +223,7 @@ class ModuleGraph:
         if dependency is not facade or not extras:
             self.edges[facade].add(dependency)
         self.visit(dependency)
-        for extra in provided_extras(package.distribution, extras):
+        for extra in provided_extras(package.distribution, extras, name):
             self.visit(dependency, extra)
 
     def owner(self, facade: type[Facadeable]) -> str | None:
@@ -260,7 +260,9 @@ class ModuleGraph:
         distribution = self.distribution(facade)
         if distribution is None:
             return
-        for requirement in requirements(distribution, extra):
+        for requirement in requirements(
+            distribution, extra, self.owner(facade) or facade.__qualname__
+        ):
             name = canonicalize_name(requirement.name)
             discovered = name in self.packages or name in self.unreadable
             if known_module(name, discovered):

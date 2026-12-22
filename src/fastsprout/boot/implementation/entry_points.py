@@ -251,15 +251,21 @@ def known_module(name: str, discovered: bool) -> bool:
 
 
 def requirements(
-    distribution: metadata.Distribution, extra: str
+    distribution: metadata.Distribution, extra: str, name: str
 ) -> list[Requirement]:
     result: list[Requirement] = []
-    for text in distribution.requires or ():
+    try:
+        declared = distribution.requires or ()
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Cannot read dependency metadata for {name}"
+        ) from error
+    for text in declared:
         try:
             requirement = Requirement(text)
         except InvalidRequirement as error:
             raise FastSproutError(
-                f"Invalid dependency in {distribution.metadata['Name']}: {text}"
+                f"Invalid dependency in {name}: {text}"
             ) from error
         if requirement.marker is None or requirement.marker.evaluate(
             {"extra": extra}
@@ -269,9 +275,14 @@ def requirements(
 
 
 def provided_extras(
-    distribution: metadata.Distribution, requested: set[str]
+    distribution: metadata.Distribution, requested: set[str], name: str
 ) -> list[str]:
     field = "Provides-Extra"
-    values = distribution.metadata.get_all(field) if requested else None
+    try:
+        values = distribution.metadata.get_all(field) if requested else None
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Cannot read extras metadata for {name}"
+        ) from error
     declared = {canonicalize_name(extra) for extra in values or ()}
     return sorted(declared.intersection(map(canonicalize_name, requested)))
