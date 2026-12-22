@@ -47,23 +47,17 @@ To set values explicitly in a test, pass an instance to
 
 ## Package metadata
 
-Service A's `pyproject.toml` names its distribution and registers two entry
-points for Boot:
+Service A's `pyproject.toml` names its distribution, its FastSprout dependency,
+and the extra for implementation dependencies:
 
 ```toml
-[project]
-name = "fastsprout-example-service-a"
-version = "0.1.0"
-dependencies = ["fastsprout[modular]>=0.2.0,<1"]
+--8<-- "examples/modular/module_service_a/pyproject.toml:package"
+```
 
-[project.optional-dependencies]
-runtime = []
+It also registers two entry points for Boot:
 
-[project.entry-points."fastsprout.modules"]
-service_a = "service_a.facade:ServiceAFacade"
-
-[project.entry-points."fastsprout.implementations"]
-service_a = "service_a.module:module"
+```toml
+--8<-- "examples/modular/module_service_a/pyproject.toml:entry-points"
 ```
 
 Both entry-point groups use the name `service_a`. Boot uses that match to find
@@ -73,13 +67,14 @@ implementation-only dependencies in a `runtime` extra. A's is empty.
 Service B lists A as a regular package dependency:
 
 ```toml
-[project]
-name = "fastsprout-example-service-b"
-version = "0.1.0"
-dependencies = [
-    "fastsprout[modular]>=0.2.0,<1",
-    "fastsprout-example-service-a>=0.1.0,<1",
-]
+--8<-- "examples/modular/module_service_b/pyproject.toml:package"
+```
+
+The `>=0.1.0,<1` constraint tells pip which A versions B accepts. B also
+registers its own facade and implementation:
+
+```toml
+--8<-- "examples/modular/module_service_b/pyproject.toml:entry-points"
 ```
 
 Pip resolves compatible versions and installs the packages. Once A is
