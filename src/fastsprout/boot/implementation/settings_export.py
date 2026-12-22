@@ -4,7 +4,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import copy
-from typing import cast, get_args
+from typing import get_args
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -17,6 +17,7 @@ from pydantic_settings_export import (
 
 from fastsprout.core import FastSproutError
 
+from ..protocols.settings_exportable import ExportSettingsable
 from .inspection import module_selection
 from .runtime import Boot
 
@@ -62,9 +63,9 @@ def safe_defaults(model: type[BaseModel]) -> Iterator[None]:
 
 
 def check_collisions(
-    info: BaseModel, owner: str, owners: list[tuple[str, bool, str]]
+    info: ExportSettingsable, owner: str, owners: list[tuple[str, bool, str]]
 ) -> None:
-    pending = [cast(SettingsInfoModel, info)]
+    pending = [info]
     while pending:
         item = pending.pop()
         case_sensitive = item.case_sensitive and sys.platform != "win32"
