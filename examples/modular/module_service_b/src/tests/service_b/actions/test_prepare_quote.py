@@ -36,7 +36,7 @@ async def test_quote_has_own_settings_and_context(
 
     async def request_scope(
         call: QuoteInvocationSchema,
-    ) -> AsyncGenerator[InvocationID]:
+    ) -> AsyncGenerator[InvocationID, None]:
         invocation_id = InvocationID(call.label)
         try:
             yield invocation_id
@@ -188,7 +188,7 @@ async def test_cancelled_quote_clears_request_context(
 
     async def request_scope(
         call: QuoteInvocationSchema,
-    ) -> AsyncGenerator[InvocationID]:
+    ) -> AsyncGenerator[InvocationID, None]:
         invocation_id = InvocationID(call.label)
         try:
             yield invocation_id

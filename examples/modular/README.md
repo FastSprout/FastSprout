@@ -34,7 +34,9 @@ to activate A. The tests verify separate settings, shared context within a
 request, isolation across concurrent calls, and cleanup.
 
 Use `help(ServiceBFacade)` or `ServiceBFacade.__help__()` to inspect the public
-API. See [module architecture](architecture.md) for the call flow.
+API. See the [Modular guide](../../docs/guide/modular.md) for the package
+metadata and startup, and [module architecture](architecture.md) for the call
+flow.
 
 ## Development tools
 
