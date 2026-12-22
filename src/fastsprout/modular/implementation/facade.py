@@ -4,6 +4,7 @@ import pydoc
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack
+from functools import cached_property
 from inspect import (
     getattr_static,
     getclosurevars,
@@ -27,6 +28,7 @@ from fastsprout.core.depends.providers import (
     bind_unowned_group,
     group_provider,
     has_group_provider,
+    use_group_provider,
 )
 from fastsprout.core.depends.stream import is_async_stream
 from fastsprout.interfaces.common import bindings
@@ -207,6 +209,20 @@ def bind_private_group(facade: object, name: str, member: object) -> None:
         )
 
 
+def read_facade_member(facade: "Facade", name: str) -> object:
+    if isinstance(
+        getattr_static(type(facade), name, None), property | cached_property
+    ):
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(use_group_provider(facade))
+            except FastSproutError:
+                # Metadata properties remain readable after shutdown.
+                pass
+            return super(Facade, facade).__getattribute__(name)
+    return super(Facade, facade).__getattribute__(name)
+
+
 class Facade:
     """Expose a module's public namespace through standard Python help."""
 
@@ -218,7 +234,7 @@ class Facade:
         prepare_facade_members(cls)
 
     def __getattribute__(self, name: str) -> object:
-        member = super().__getattribute__(name)
+        member = read_facade_member(self, name)
         if name.startswith("_") or not is_public_capability(member):
             bind_private_group(self, name, member)
             return member

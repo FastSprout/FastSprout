@@ -7,6 +7,7 @@ from contextlib import (
     asynccontextmanager,
 )
 from contextvars import ContextVar
+from functools import cached_property
 from inspect import getattr_static, isawaitable, iscoroutine
 from types import TracebackType
 from weakref import ref
@@ -159,6 +160,10 @@ def bind_facade_providers(
     name = type(facade).__qualname__
     bind_private_members(facade, provider, rollback)
     for field in declared_fields(facade):
+        if isinstance(facade, Facade) and isinstance(
+            getattr_static(facade, field, None), property | cached_property
+        ):
+            continue
         group = getattr(facade, field, None)
         bound = bind_public_member(group, provider, f"{name}.{field}")
         if bound is not None:

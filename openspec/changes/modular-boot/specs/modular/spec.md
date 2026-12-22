@@ -74,6 +74,12 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** the group uses its module's settings and cannot be re-exported by another module
 - **AND** the same rules apply when the property is inherited
 
+#### Scenario: An inherited field annotation names a property
+- **WHEN** a `Facade` subclass overrides an inherited field annotation with a property or an uncached cached property
+- **THEN** activation does not evaluate that property
+- **AND** an already cached group keeps its identity, module settings, and lifecycle
+- **AND** the property's dependency lookups use the owning module and restore the caller's context
+
 #### Scenario: An unread private group belongs to its active module
 - **WHEN** a facade stores a weak-referenceable native action group privately during construction
 - **THEN** its module owns the group before a property or another caller reads it
