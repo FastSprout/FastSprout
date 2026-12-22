@@ -185,15 +185,14 @@ class TestSettingsExport:
                 "",
                 str(destination),
                 json.dumps([str(tmp_path), str(tmp_path)]),
+                "settings",
+                "true",
             ],
-        )
-        monkeypatch.delitem(
-            sys.modules, "fastsprout.boot.implementation.settings_export"
         )
 
         # when
         runpy.run_module(
-            "fastsprout.boot.implementation.settings_export",
+            "fastsprout.boot.implementation.export_worker",
             run_name="__main__",
         )
 
@@ -208,18 +207,25 @@ class TestSettingsExport:
         # given
         destination = tmp_path / "output.json"
         monkeypatch.setattr(
-            sys, "argv", ["worker", "unused:app", "", str(destination), paths]
-        )
-        monkeypatch.delitem(
-            sys.modules, "fastsprout.boot.implementation.settings_export"
+            sys,
+            "argv",
+            [
+                "worker",
+                "unused:app",
+                "",
+                str(destination),
+                paths,
+                "settings",
+                "true",
+            ],
         )
 
         # when
         with pytest.raises(
-            FastSproutError, match="Invalid settings export search path"
+            FastSproutError, match="Invalid project export search path"
         ):
             runpy.run_module(
-                "fastsprout.boot.implementation.settings_export",
+                "fastsprout.boot.implementation.export_worker",
                 run_name="__main__",
             )
 

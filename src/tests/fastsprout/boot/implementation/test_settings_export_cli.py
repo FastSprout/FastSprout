@@ -134,8 +134,8 @@ class TestSettingsExportCLI:
         ("payload", "message"),
         [
             ('["only one"]', "Invalid settings export output"),
-            ("{", "Cannot read settings export output"),
-            (None, "Cannot read settings export output"),
+            ("{", "Cannot read project export output"),
+            (None, "Cannot read project export output"),
         ],
     )
     def test_invalid_worker_output_is_rejected(
@@ -150,7 +150,7 @@ class TestSettingsExportCLI:
             command: list[str], **_kwargs: object
         ) -> subprocess.CompletedProcess[str]:
             if payload is not None:
-                Path(command[-2]).write_text(payload)
+                Path(command[5]).write_text(payload)
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
         monkeypatch.setattr(subprocess, "run", malformed)

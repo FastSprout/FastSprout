@@ -46,39 +46,92 @@ def export_settings(
     mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
 ) -> None:
     """Generate configuration references for the selected modules."""
-    options: dict[str, str] = {}
-    if application is not None:
-        options["application"] = application
-    if mode is not None:
-        options["mode"] = mode
-    try:
-        settings = StartupSettings(**options)
-    except ValidationError as error:
-        raise CommandArgumentError(str(error)) from error
+    settings = export_startup(application, mode)
     try:
         write_settings(settings, Path.cwd())
     except FastSproutError as error:
         raise CommandArgumentError(str(error)) from error
 
 
+def export_startup(
+    application: str | None, mode: str | None
+) -> StartupSettings:
+    options: dict[str, str] = {}
+    if application is not None:
+        options["application"] = application
+    if mode is not None:
+        options["mode"] = mode
+    try:
+        return StartupSettings(**options)
+    except ValidationError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+@boot_commands.command("docs")
+def export_docs(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+    services: Annotated[
+        bool,
+        typer.Option(
+            "--services/--no-services", help="Include service references"
+        ),
+    ] = True,
+) -> None:
+    """Generate public module API references."""
+    settings = export_startup(application, mode)
+    try:
+        project = Path.cwd()
+        result = inspect_project(settings, project, "docs", services)
+        if not isinstance(result, str):
+            raise FastSproutError("Invalid documentation export output")
+        generated = project / "docs" / "generated"
+        generated.mkdir(parents=True, exist_ok=True)
+        (generated / "api.md").write_text(result, encoding="utf-8")
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
 def write_settings(settings: StartupSettings, project: Path) -> None:
-    """Export in a subprocess without application environment variables."""
+    """Write configuration references from the isolated exporter."""
+    values = inspect_project(settings, project, "settings", True)
+    if (
+        not isinstance(values, list)
+        or len(values) != 2
+        or not all(isinstance(value, str) for value in values)
+    ):
+        raise FastSproutError("Invalid settings export output")
+    dotenv, reference = values
+    (project / ".env.example").write_text(dotenv, encoding="utf-8")
+    generated = project / "docs" / "generated"
+    generated.mkdir(parents=True, exist_ok=True)
+    (generated / "configuration.md").write_text(reference, encoding="utf-8")
+
+
+def inspect_project(
+    settings: StartupSettings, project: Path, operation: str, services: bool
+) -> object:
+    """Inspect an application without passing it runtime environment variables."""
     paths = [str(project.resolve())]
     paths.extend(str(Path(path or project).resolve()) for path in sys.path)
     environment: dict[str, str] = {}
     if sys.platform == "win32" and (system_root := os.getenv("SystemRoot")):
         environment["SystemRoot"] = system_root
     with TemporaryDirectory() as temporary:
-        output = Path(temporary) / "settings.json"
+        output = Path(temporary) / "export.json"
         result = subprocess.run(
             [
                 sys.executable,
                 "-m",
-                "fastsprout.boot.implementation.settings_export",
+                "fastsprout.boot.implementation.export_worker",
                 settings.application,
                 settings.mode or "",
                 str(output),
                 json.dumps(paths),
+                operation,
+                str(services).lower(),
             ],
             cwd=temporary,
             env=environment,
@@ -89,25 +142,14 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
         if result.returncode:
             message = result.stderr.strip().splitlines()
             raise FastSproutError(
-                message[-1] if message else "Settings export failed"
+                message[-1] if message else "Project export failed"
             )
         try:
-            values: object = json.loads(output.read_text(encoding="utf-8"))
+            return json.loads(output.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise FastSproutError(
-                "Cannot read settings export output"
+                "Cannot read project export output"
             ) from error
-        if (
-            not isinstance(values, list)
-            or len(values) != 2
-            or not all(isinstance(value, str) for value in values)
-        ):
-            raise FastSproutError("Invalid settings export output")
-        dotenv, reference = values
-    (project / ".env.example").write_text(dotenv, encoding="utf-8")
-    generated = project / "docs" / "generated"
-    generated.mkdir(parents=True, exist_ok=True)
-    (generated / "configuration.md").write_text(reference, encoding="utf-8")
 
 
 @boot_commands.command()

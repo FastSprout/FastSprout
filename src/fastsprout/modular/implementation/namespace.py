@@ -49,7 +49,7 @@ from .package_discovery import (
     package_namespaces,
 )
 
-__all__ = ["facade_namespace_actions", "namespace_actions"]
+__all__ = ["facade_namespace_actions", "namespace_actions", "namespace_member"]
 
 
 def namespace_function(

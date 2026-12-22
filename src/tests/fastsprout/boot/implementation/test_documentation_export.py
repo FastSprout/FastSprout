@@ -1,0 +1,148 @@
+"""Document public facade contracts without starting modules."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+from fastsprout.boot import Boot
+from fastsprout.boot.implementation.documentation_export import documentation
+from fastsprout.interfaces.rest import Rest
+from fastsprout.modular import Facade, Module
+
+from .conftest import load_installed_module
+
+
+class Inline(Facade): ...
+
+
+class TestDocumentationExport:
+    def test_selected_facades_and_dependencies_include_public_exports(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        first_source = installed_modules / "example_a.py"
+        first_source.write_text(
+            first_source.read_text()
+            + "\nfrom typing import Protocol\n"
+            + "class Pricingable(Protocol):\n"
+            + "    async def calculate(self, quantity: int) -> str: ...\n"
+            + "Public.__annotations__ = {'pricing': Pricingable}\n"
+            + "TAGS = ['one']\n"
+            + "__all__ = ['Public', 'Pricingable', 'TAGS']\n"
+        )
+        first = load_installed_module("example_a")
+        second = load_installed_module("example_b")
+        api = Rest()
+        api.include(second.module)
+
+        # when
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
+
+        # then
+        assert reference.index("## example-a") < reference.index("## example-b")
+        assert "::: example_a.Public" in reference
+        assert "::: example_a.Pricingable" in reference
+        assert "::: example_a.TAGS" in reference
+        assert "::: example_b.Public" in reference
+        assert "show_if_no_docstring: true" in reference
+        assert "show_signature_annotations: true" in reference
+        assert "::: example_a.Pricingable" not in without_services
+        assert "::: example_a.Public" in without_services
+        assert "::: example_a.TAGS" in without_services
+        assert first.events == second.events == []
+
+    def test_reexported_facade_uses_the_installed_public_path(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        (installed_modules / "public_alias.py").write_text(
+            "from example_a import Public as API\n__all__ = ['API']\n"
+        )
+        (
+            installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+        ).write_text(
+            "[fastsprout.modules]\na = public_alias:API\n"
+            "[fastsprout.implementations]\na = example_a:module\n"
+        )
+        selected = load_installed_module("example_a")
+        api = Rest()
+        api.include(selected.module)
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert "::: public_alias.API" in reference
+        assert "::: example_a.Public" not in reference
+        assert selected.events == []
+
+    def test_inline_facade_is_documented_without_an_export_list(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        monkeypatch.setattr(
+            sys.modules[__name__], "__all__", None, raising=False
+        )
+        api = Rest()
+        api.include(Module(Inline))
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert f"::: {Inline.__module__}.Inline" in reference
+
+    def test_namespace_documents_actions_without_starting_them(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        (tmp_path / "example_namespace.py").write_text(
+            "from fastsprout.core import BaseSchema\n"
+            "from fastsprout.interfaces.rest import rest\n"
+            "class ResultSchema(BaseSchema):\n    value: int\n"
+            "@rest.query\nasync def greeting() -> ResultSchema:\n"
+            "    raise AssertionError('action must not run')\n"
+            "@rest\nclass PricesService:\n"
+            "    @rest.query\n    async def price(self) -> ResultSchema:\n"
+            "        raise AssertionError('action must not run')\n"
+        )
+        monkeypatch.syspath_prepend(str(tmp_path))
+        api = Rest()
+        api.include(Module.from_namespace("example_namespace"))
+
+        # when
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
+
+        # then
+        assert "::: example_namespace.greeting" in reference
+        assert "::: example_namespace.PricesService" in reference
+        assert "::: example_namespace.PricesService" not in without_services
+        assert "::: example_namespace.greeting" in without_services
+
+    def test_service_property_and_unresolved_annotation_can_be_excluded(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text()
+            + "\nfrom typing import Protocol\n"
+            + "class Pricingable(Protocol):\n    async def price(self) -> int: ...\n"
+            + "Public.__annotations__ = {'unknown': 'NotInstalled'}\n"
+            + "Public.pricing = property(lambda self: None)\n"
+            + "Public.pricing.fget.__annotations__ = {'return': Pricingable}\n"
+            + "__all__ = ['Public', 'Pricingable']\n"
+        )
+        module = load_installed_module("example_a")
+        api = Rest()
+        api.include(module.module)
+
+        # when
+        reference = documentation(Boot(api), services=False)
+
+        # then
+        assert "::: example_a.Public" in reference
+        assert "::: example_a.Pricingable" not in reference

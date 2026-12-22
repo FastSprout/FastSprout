@@ -1,11 +1,9 @@
 """Generate configuration references from the selected module definitions."""
 
-import json
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import copy
-from pathlib import Path
 from typing import get_args
 
 from pydantic import BaseModel
@@ -17,14 +15,10 @@ from pydantic_settings_export import (
     SettingsInfoModel,
 )
 
-from fastsprout.boot.startup import StartupSettings, select_mode
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.common.protocols.moduleable import (
-    NamespaceModuleable,
-)
 
-from .discovery import ModuleGraph
-from .runtime import Boot, selected_namespaces
+from .inspection import module_selection
+from .runtime import Boot
 
 __all__ = ["configuration"]
 
@@ -104,18 +98,7 @@ def check_collisions(
 
 def configuration(boot: Boot) -> tuple[str, str]:
     """Describe module settings without constructing them or starting modules."""
-    selected = tuple(
-        module for adapter in boot.adapters for module in adapter.modules
-    )
-    namespaces = selected_namespaces(selected)
-    graph = ModuleGraph(
-        tuple(
-            module
-            for module in selected
-            if not isinstance(module, NamespaceModuleable)
-        ),
-        boot.modules,
-    )
+    graph, namespaces = module_selection(boot)
     modules = []
     for module in graph.order():
         distribution = graph.distribution(module.facade)
@@ -150,25 +133,3 @@ def configuration(boot: Boot) -> tuple[str, str]:
             f"## {owner}\n\n{markdown.generate_single(info, level=3)}"
         )
     return "\n".join(environment), "\n".join(reference)
-
-
-def main() -> None:
-    application, mode, destination, search_paths = sys.argv[1:]
-    paths: object = json.loads(search_paths)
-    if not isinstance(paths, list) or not all(
-        isinstance(path, str) for path in paths
-    ):
-        raise FastSproutError("Invalid settings export search path")
-    sys.path[:] = list(
-        dict.fromkeys(str(Path(path).resolve()) for path in (*paths, *sys.path))
-    )
-    selected_boot = select_mode(
-        StartupSettings(application=application, mode=mode or None)
-    )
-    Path(destination).write_text(
-        json.dumps(configuration(selected_boot)), encoding="utf-8"
-    )
-
-
-if __name__ == "__main__":
-    main()

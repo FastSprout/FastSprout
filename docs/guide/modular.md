@@ -158,6 +158,18 @@ values are masked. Default factories are described as computed at runtime and
 are not executed. If two modules use the same environment variable, the command
 reports both owners instead of writing ambiguous files.
 
+Generate a reference for public facade exports and declared namespace actions:
+
+```bash
+fastsprout boot docs --application local:boot
+```
+
+This writes `docs/generated/api.md` with MkDocs directives for the selected
+modules and their installed dependencies. Add that page to a MkDocs site using
+the `mkdocstrings` plugin to render the signatures. Service references are
+included by default; pass `--no-services` to omit them. Regenerating replaces
+the generated page and leaves authored documentation untouched.
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when
