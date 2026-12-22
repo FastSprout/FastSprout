@@ -3,7 +3,6 @@
 import json
 import sys
 from collections.abc import Iterable
-from graphlib import CycleError, TopologicalSorter
 from importlib.machinery import ModuleSpec
 from importlib.util import find_spec
 from pathlib import Path
@@ -12,6 +11,8 @@ from grimp import ImportGraph, build_graph
 from grimp.exceptions import GrimpException, SourceSyntaxError
 
 from fastsprout.core import FastSproutError
+
+from .cycle_regions import cycle_regions
 
 __all__ = ["source_graph"]
 
@@ -57,28 +58,32 @@ def source_edges(graph: ImportGraph, roots: set[str]) -> Iterable[str]:
             target = json.dumps(f"{kind}:{imported}", ensure_ascii=False)
             label = json.dumps(f"line {lines}", ensure_ascii=False)
             yield f"    {source} -> {target} [style=dashed, label={label}];"
-    if cycle := source_cycle(graph):
+    selected_modules = sorted(
+        name for name in graph.modules if selected(name, roots)
+    )
+    selected_names = set(selected_modules)
+    dependencies = {
+        name: [
+            item
+            for item in source_imports(graph, name)
+            if item in selected_names
+        ]
+        for name in selected_modules
+    }
+    for index, (members, cycle) in enumerate(cycle_regions(dependencies)):
         label = json.dumps(
-            "Source import cycle: " + " -> ".join(cycle), ensure_ascii=False
+            "Source import cycle: "
+            + " -> ".join(cycle)
+            + " (involved modules: "
+            + ", ".join(members)
+            + ")",
+            ensure_ascii=False,
         )
-        yield f'    "diagnostic:import-cycle" [label={label}, shape=note];'
+        yield f'    "diagnostic:import-cycle:{index}" [label={label}, shape=note];'
 
 
 def source_imports(graph: ImportGraph, name: str) -> list[str]:
     return sorted(graph.find_modules_directly_imported_by(name) - {name})
-
-
-def source_cycle(graph: ImportGraph) -> tuple[str, ...]:
-    sorter = TopologicalSorter(
-        {name: source_imports(graph, name) for name in sorted(graph.modules)}
-    )
-    try:
-        sorter.prepare()
-    except CycleError as error:
-        return tuple(
-            reversed([name for name in error.args[1] if isinstance(name, str)])
-        )
-    return ()
 
 
 def selected(name: str, roots: set[str]) -> bool:

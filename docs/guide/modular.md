@@ -229,8 +229,9 @@ missing, since imports can be optional or used only for typing. Unselected names
 matching Python standard-library modules are omitted.
 Deduced self-references are omitted because they can refer to package members.
 Dotted arrows connect module declarations to their source package. If the
-observed imports contain a cycle, the graph shows one cycle path in the
-direction of the imports.
+observed imports contain cycles, the graph groups all participating modules
+into cyclic regions and shows one example path per region in the direction of
+the imports. It does not enumerate every possible cycle path.
 For example, the bundled modules include an observed import from
 `service_b.actions.prepare_quote` to `service_a.facade`.
 
