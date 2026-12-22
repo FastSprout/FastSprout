@@ -4,7 +4,7 @@
 - [x] Explain the provider and consumer `pyproject.toml` files, version constraints, entry points and runtime extras, and why pip resolves installed packages while Boot discovers and starts modules.
 - [x] Show the consuming module importing only the provider facade, including typing, and a complete runnable Boot adapter composing the independently installed A/B modules.
 - [x] Explain module-owned configuration, lifecycle and context for concurrent and cross-module actions, with accurate limitations.
-- [ ] Add separate graphs for declared package dependencies and runtime facade calls. Identify automated graph generation and microservice deployment as future capabilities.
+- [x] Add separate graphs for declared package dependencies and runtime facade calls. Identify automated graph generation and microservice deployment as future capabilities.
 - [ ] Link the guide from the main documentation and existing examples. Verify snippets and commands against the implementation, run relevant examples and build documentation strictly.
 - [x] Publish a runnable example bundle built from the same source as the docs. Verify installation and execution without a checkout. Generate metadata badges without fetching repository source at runtime.
 - [x] Surface the runnable Modular and Boot example under Examples and expose both packages in Layers and API Reference.

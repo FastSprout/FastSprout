@@ -110,7 +110,8 @@ graph LR
 ```
 
 The first diagram shows package requirements. This one shows runtime calls.
-Both diagrams are hand-written.
+Installing a package does not by itself mean its facade is called. Both diagrams
+are hand-written; automatic graph generation is planned.
 
 ## Run the monolith
 
