@@ -114,11 +114,17 @@ Both diagrams are hand-written.
 
 ## Run the monolith
 
-[Run the example](../learn/examples/modular/index.md) with the bundled wheels
-and adapter. The adapter includes B with `adapter.include(module)`. Boot
-discovers A, starts it before B, then runs the adapter. The adapter gets B
-from `host.get(ServiceBFacade)`. Boot closes module resources after the
-adapters finish.
+The adapter imports B's facade for its type and B's module declaration for
+startup. It includes B with `adapter.include(module)`. Boot discovers A,
+starts it before B, then runs the adapter. The adapter gets B from
+`host.get(ServiceBFacade)`. Boot closes module resources after the adapters
+finish.
+
+```{.python}
+--8<-- "examples/boot/local.py"
+```
+
+[Run the example](../learn/examples/modular/index.md) with its bundled wheels.
 
 Request context can flow from B to A. Each call keeps its own context and each
 module keeps its own settings. A child action closes a resource it opens in
