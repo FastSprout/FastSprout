@@ -160,12 +160,20 @@ class TestDocumentationExport:
             + "\nfrom typing import Protocol\n"
             + "from fastsprout.core import BaseSchema\n"
             + "from fastsprout.interfaces.rest import rest\n"
-            + "class Pricingable(Protocol):\n    async def price(self) -> int: ...\n"
+            + "class LegacySchema(BaseSchema):\n    old: int\n"
+            + "class BasePricingable(Protocol):\n    async def price(self) -> 'LegacySchema | int': ...\n"
+            + "class Pricingable(BasePricingable, Protocol):\n    async def price(self) -> int: ...\n"
+            + "    @staticmethod\n    def request() -> 'PriceRequestSchema': ...\n"
+            + "    @classmethod\n    def response(cls) -> 'PriceSchema': ...\n"
             + "class Internalable(Protocol):\n    async def secret(self) -> int: ...\n"
             + "class Nested:\n    class Stockable(Protocol):\n        async def count(self) -> int: ...\n"
-            + "class PriceSchema(BaseSchema):\n    amount: int\n"
+            + "class CurrencySchema(BaseSchema):\n    code: str\n    next: 'CurrencySchema | None' = None\n"
+            + "class HiddenSchema(BaseSchema):\n    secret: str\n"
+            + "class PriceRequestSchema(BaseSchema):\n    quantity: int\n"
+            + "class PriceSchema(BaseSchema):\n    currency: list[CurrencySchema]\n    _internal: HiddenSchema\n"
             + "@rest\nclass PricesService:\n"
-            + "    @rest.query\n    async def price(self) -> PriceSchema:\n        return PriceSchema(amount=1)\n"
+            + "    @rest.query\n    async def price(self, request: PriceRequestSchema) -> PriceSchema:\n"
+            + "        return PriceSchema(currency=[CurrencySchema(code='USD')])\n"
             + "Public.__annotations__ = {'pricing': Pricingable, '_internal': Internalable, 'stock': Nested.Stockable, 'prices': PricesService}\n"
             + "__all__ = ['Public']\n"
         )
@@ -181,10 +189,17 @@ class TestDocumentationExport:
         assert "::: example_a.Pricingable" in reference
         assert "::: example_a.Nested.Stockable" in reference
         assert "::: example_a.PricesService" in reference
+        assert "::: example_a.PriceRequestSchema" in reference
+        assert "::: example_a.PriceSchema" in reference
+        assert "::: example_a.CurrencySchema" in reference
+        assert reference.count("::: example_a.CurrencySchema\n") == 1
+        assert "::: example_a.HiddenSchema" not in reference
+        assert "::: example_a.LegacySchema" not in reference
         assert "::: example_a.Internalable" not in reference
         assert "::: example_a.Pricingable" not in without_services
         assert "::: example_a.Nested.Stockable" not in without_services
         assert "::: example_a.PricesService" not in without_services
+        assert "::: example_a.PriceSchema" in without_services
         assert module.events == []
 
     def test_unresolved_annotation_does_not_hide_optional_service(

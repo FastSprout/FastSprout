@@ -3,10 +3,12 @@
 import sys
 from collections.abc import Callable, Iterator
 from importlib import import_module
-from inspect import get_annotations, getattr_static
+from inspect import get_annotations, getattr_static, isfunction, unwrap
 from types import ModuleType, SimpleNamespace
 from typing import get_args, get_type_hints
 
+from fastsprout.actions.action import FunctionAction
+from fastsprout.core import BaseSchema, Schema
 from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.namespace import namespace_member
 from fastsprout.modular.implementation.package_discovery import loaded_children
@@ -93,6 +95,53 @@ def importable_name(value: type[object]) -> str | None:
     return None
 
 
+def service_annotations(groups: set[type[object]]) -> Iterator[object]:
+    for group in groups:
+        members = {
+            name: value
+            for base in reversed(group.__mro__)
+            for name, value in vars(base).items()
+        }
+        for name, value in members.items():
+            if isinstance(value, staticmethod | classmethod):
+                value = value.__func__
+            if (
+                not name.startswith("_")
+                and (isfunction(value) or isinstance(value, FunctionAction))
+                and isfunction(target := unwrap(value))
+            ):
+                yield from annotations(target).values()
+
+
+def schema_annotations(schema: type[object]) -> Iterator[object]:
+    fields = {
+        name: value
+        for base in reversed(schema.__mro__)
+        if base not in (Schema, BaseSchema) and issubclass(base, Schema)
+        for name, value in annotations(base).items()
+    }
+    yield from (
+        value for name, value in fields.items() if not name.startswith("_")
+    )
+
+
+def service_contracts(groups: set[type[object]]) -> set[type[object]]:
+    pending = list(service_annotations(groups))
+    contracts: set[type[object]] = set()
+    while pending:
+        candidate = pending.pop()
+        pending.extend(get_args(candidate))
+        if (
+            isinstance(candidate, type)
+            and issubclass(candidate, Schema)
+            and candidate not in (Schema, BaseSchema)
+            and candidate not in contracts
+        ):
+            contracts.add(candidate)
+            pending.extend(schema_annotations(candidate))
+    return contracts
+
+
 def facade_exports(
     graph: ModuleGraph, facade: type[Facadeable], *, services: bool
 ) -> tuple[str, tuple[str, ...]]:
@@ -116,20 +165,22 @@ def facade_exports(
         or not isinstance(value := vars(namespace).get(member), type)
         or value not in groups
     )
+    exported = {
+        vars(namespace).get(member)
+        for member in names
+        if isinstance(namespace, ModuleType)
+        and isinstance(vars(namespace).get(member), type)
+    }
+    referenced = service_contracts(groups)
     if services:
-        exported = {
-            vars(namespace).get(member)
-            for member in names
-            if isinstance(namespace, ModuleType)
-            and isinstance(vars(namespace).get(member), type)
-        }
-        members += tuple(
-            sorted(
-                path
-                for group in groups - exported
-                if (path := importable_name(group)) is not None
-            )
+        referenced.update(groups)
+    members += tuple(
+        sorted(
+            path
+            for value in referenced - exported
+            if (path := importable_name(value)) is not None
         )
+    )
     return owner or f"{facade.__module__}.{facade.__qualname__}", members
 
 

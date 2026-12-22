@@ -793,6 +793,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Include importable service types declared on public facade fields or properties even when the facade's module does not separately export them; omit private fields and honor the service opt-out.
     Verified an installed module wheel with a decorated REST service: the strict static build renders its method and schema-typed signature without activating the module.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
+  - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
   - [x] Generate and link module settings documentation from settings definitions without reading the runtime environment or changing `.env.example`.
   - [x] List declared module dependencies in generated project documentation without requiring an optional graph; identify namespace import analysis as unavailable.
 - [x] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
