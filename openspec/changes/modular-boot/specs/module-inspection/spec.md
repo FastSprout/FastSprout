@@ -163,6 +163,7 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **WHEN** a schema used by a namespace action is also exported by the module facade
 - **THEN** documentation keeps every explicitly exported alias without adding a duplicate reference through the schema's internal path
 - **AND** other referenced schemas remain documented when service references are disabled
+- **AND** a separately exported namespace service still contributes its schemas whether service references are enabled or disabled
 
 ### Requirement: A skill directs LLMs to current project knowledge
 A skill SHALL guide LLMs to inspect current project documentation, public facades, settings, service and action contracts, and dependencies before changing code. It SHALL refer to generated references and authored module guides rather than hardcoding a project's changing module inventory. MCP is not required for this increment.

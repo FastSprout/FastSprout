@@ -834,6 +834,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Inspect wrapped facade actions without invoking custom `__wrapped__` attribute hooks when generating documentation.
   - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
   - [x] Keep explicit facade aliases for schemas used by namespace actions without repeating their internal definition paths; retain unexported referenced schemas.
+  - [x] Preserve schemas of separately exported namespace services while omitting duplicate schema paths, including with service references disabled.
   - [x] Document unambiguously owned interface actions declared alongside a facade without requiring facade exports or executing the actions.
   - [x] Include enum types referenced by public service and namespace action contracts, including enums used by schema fields.
   - [x] Generate and link module settings documentation from settings definitions without reading the runtime environment or changing `.env.example`.

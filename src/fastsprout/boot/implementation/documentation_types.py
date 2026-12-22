@@ -26,9 +26,19 @@ __all__ = [
     "facade_actions",
     "generic_bases",
     "group_fields",
+    "importable_name",
     "local_action_docs",
     "service_types",
 ]
+
+
+def importable_name(value: type[object]) -> str | None:
+    current: object = sys.modules.get(value.__module__)
+    for part in value.__qualname__.split("."):
+        current = getattr_static(current, part, None)
+    if current is value:
+        return f"{value.__module__}.{value.__qualname__}"
+    return None
 
 
 def action_name(value: object) -> str | None:

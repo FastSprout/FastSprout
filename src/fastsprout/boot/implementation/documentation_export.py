@@ -34,6 +34,7 @@ from .documentation_types import (
     facade_actions,
     generic_bases,
     group_fields,
+    importable_name,
     local_action_docs,
     service_types,
 )
@@ -50,15 +51,6 @@ OPTIONS = (
     "      show_signature_annotations: true\n"
     "      show_source: false\n"
 )
-
-
-def importable_name(value: type[object]) -> str | None:
-    current: object = sys.modules.get(value.__module__)
-    for part in value.__qualname__.split("."):
-        current = getattr_static(current, part, None)
-    if current is value:
-        return f"{value.__module__}.{value.__qualname__}"
-    return None
 
 
 def service_annotations(groups: set[type[object]]) -> Iterator[object]:
@@ -142,14 +134,17 @@ def facade_exports(
         if services
         or not isinstance(namespace, ModuleType)
         or not isinstance(value := vars(namespace).get(member), type)
-        or value not in groups
+        or (
+            value not in groups
+            and not getattr_static(value, "__action_group__", False)
+        )
     )
     members += tuple(facade_actions(facade))
     exported = {
-        vars(namespace).get(member)
+        value
         for member in names
         if isinstance(namespace, ModuleType)
-        and isinstance(vars(namespace).get(member), type)
+        and isinstance(value := vars(namespace).get(member), type)
     }
     referenced = service_contracts(groups | {facade}) | typed_contracts(
         group_fields(facade)
@@ -164,7 +159,10 @@ def facade_exports(
         )
     )
     label = owner or f"{facade.__module__}.{facade.__qualname__}"
-    return label, members, frozenset(map(id, exported))
+    contracts = frozenset(
+        id(value) for value in exported if issubclass(value, Schema | Enum)
+    )
+    return label, members, contracts
 
 
 def namespace_members(

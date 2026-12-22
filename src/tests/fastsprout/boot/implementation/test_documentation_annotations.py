@@ -179,18 +179,23 @@ def test_public_schema_aliases_are_not_repeated_as_internal_paths(
         "from fastsprout.core import BaseSchema\n"
         "class ResultSchema(BaseSchema):\n    value: str\n"
         "class RequestSchema(BaseSchema):\n    value: str\n"
+        "class ExtraSchema(BaseSchema):\n    value: str\n"
     )
     source = installed_modules / "example_a.py"
     source.write_text(
         source.read_text()
-        + "\nfrom example_contracts import ResultSchema, RequestSchema\n"
+        + "\nfrom example_contracts import ResultSchema, RequestSchema, ExtraSchema\n"
         + "from fastsprout.interfaces.rest import rest\n"
         + "Result = ResultSchema\n"
         + "OtherResult = ResultSchema\n"
-        + "__all__ = ['Public', 'Result', 'OtherResult']\n"
+        + "__all__ = ['Public', 'Result', 'OtherResult', 'PricesService']\n"
         + "@rest.query\n"
         + "async def lookup(request: RequestSchema) -> ResultSchema:\n"
         + "    raise AssertionError('action must not run')\n"
+        + "@rest\nclass PricesService:\n"
+        + "    @rest.query\n"
+        + "    async def price(self) -> ExtraSchema:\n"
+        + "        raise AssertionError('service must not run')\n"
     )
     selected = load_installed_module("example_a")
     api = Rest()
@@ -204,4 +209,6 @@ def test_public_schema_aliases_are_not_repeated_as_internal_paths(
     assert "::: example_a.OtherResult\n" in reference
     assert "::: example_contracts.ResultSchema\n" not in reference
     assert "::: example_contracts.RequestSchema\n" in reference
+    assert "::: example_contracts.ExtraSchema\n" in reference
+    assert ("::: example_a.PricesService\n" in reference) is services
     assert selected.events == []
