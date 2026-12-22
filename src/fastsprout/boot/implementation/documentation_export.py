@@ -4,8 +4,8 @@ import sys
 from collections.abc import Callable, Iterator
 from importlib import import_module
 from inspect import get_annotations, getattr_static
-from types import ModuleType
-from typing import get_args
+from types import ModuleType, SimpleNamespace
+from typing import get_args, get_type_hints
 
 from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.namespace import namespace_member
@@ -65,11 +65,23 @@ def annotations(
     except NameError:
         namespace = vars(sys.modules[owner.__module__])
         return {
-            name: namespace.get(value, value)
-            if isinstance(value, str)
-            else value
+            name: resolve_annotation(value, namespace)
             for name, value in get_annotations(owner).items()
         }
+
+
+def resolve_annotation(value: object, namespace: dict[str, object]) -> object:
+    if not isinstance(value, str):
+        return value
+    try:
+        resolved: object = get_type_hints(
+            SimpleNamespace(__annotations__={"value": value}),
+            globalns=namespace,
+            include_extras=True,
+        )["value"]
+        return resolved
+    except (AttributeError, NameError, SyntaxError, TypeError):
+        return value
 
 
 def importable_name(value: type[object]) -> str | None:

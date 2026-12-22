@@ -180,6 +180,31 @@ class TestDocumentationExport:
         assert "::: example_a.Nested.Stockable" not in without_services
         assert module.events == []
 
+    def test_unresolved_annotation_does_not_hide_optional_service(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text()
+            + "\nfrom typing import Protocol\n"
+            + "class Pricingable(Protocol):\n    async def price(self) -> int: ...\n"
+            + "class Searchable(Protocol):\n    async def search(self) -> int: ...\n"
+            + "Public.__annotations__ = {'unknown': 'NotInstalled', 'pricing': 'Pricingable | None', 'searches': 'list[Searchable]', 'count': int}\n"
+            + "__all__ = ['Public']\n"
+        )
+        module = load_installed_module("example_a")
+        api = Rest()
+        api.include(module.module)
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert "::: example_a.Pricingable" in reference
+        assert "::: example_a.Searchable" in reference
+        assert module.events == []
+
     def test_local_service_type_is_not_a_broken_import_reference(self) -> None:
         # given
         class LocalServiceable(Protocol): ...
