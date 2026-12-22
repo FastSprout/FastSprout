@@ -95,13 +95,13 @@ async def greeting() -> GreetingSchema:
 
 api = Rest()
 api.include(Module.from_namespace(__name__))
-modes = {"rest": RestBoot(api)}
+boot = RestBoot(api)
 ```
 
-Start the selected mode from the project directory.
+Start the application from the project directory.
 
 ```bash
-fastsprout boot run --application server:modes --mode rest
+fastsprout boot run --application server:boot
 ```
 
 `FASTSPROUT_REST_BIND` sets the listening address and defaults to

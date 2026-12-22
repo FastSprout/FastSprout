@@ -64,7 +64,10 @@ class RestBoot(Boot):
             self.before_start()
         environment = os.environ.copy()
         environment["FASTSPROUT_BOOT_APPLICATION"] = startup.application
-        environment["FASTSPROUT_BOOT_MODE"] = startup.mode
+        if startup.mode is None:
+            environment.pop("FASTSPROUT_BOOT_MODE", None)
+        else:
+            environment["FASTSPROUT_BOOT_MODE"] = startup.mode
         os.execvpe(
             sys.executable,
             [

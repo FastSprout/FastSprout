@@ -1,4 +1,4 @@
-"""Run REST with `fastsprout boot run --application examples.boot.rest:modes --mode rest`."""
+"""Run REST with `fastsprout boot run --application examples.boot.rest:boot`."""
 
 from fastsprout.boot.server import RestBoot
 from fastsprout.core import BaseSchema
@@ -25,4 +25,4 @@ def configure(app: FastAPI) -> None:
 
 api = Rest(configure=configure)
 api.include(Module.from_namespace(__name__))
-modes = {"rest": RestBoot(api)}
+boot = RestBoot(api)

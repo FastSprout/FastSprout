@@ -1,16 +1,38 @@
 """CLI startup configuration."""
 
+import sys
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from fastsprout.boot import Boot
 from fastsprout.boot.cli import boot
 
 runner = CliRunner()
 
 
 class TestRunCommand:
+    def test_runs_direct_boot_without_a_mode(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        monkeypatch.delenv("FASTSPROUT_BOOT_MODE", raising=False)
+        monkeypatch.setattr(
+            sys.modules[__name__],
+            "direct_boot",
+            Boot(),
+            raising=False,
+        )
+
+        # when
+        result = runner.invoke(
+            boot, ["boot", "run", "--application", f"{__name__}:direct_boot"]
+        )
+
+        # then
+        assert result.exit_code == 0, result.output
+
     def test_selects_configured_mode_from_environment(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -82,3 +104,36 @@ class TestRunCommand:
         # then
         assert isinstance(result.exception, ModuleNotFoundError)
         assert result.exception.name == "missing_application_dependency"
+
+    def test_mode_is_required_for_a_mapping(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        monkeypatch.delenv("FASTSPROUT_BOOT_MODE", raising=False)
+
+        # when
+        result = runner.invoke(
+            boot, ["boot", "run", "--application", "examples.boot.modes:modes"]
+        )
+
+        # then
+        assert result.exit_code != 0
+        assert "dictionary with a mode" in result.output
+
+    def test_direct_boot_rejects_an_extra_mode(self) -> None:
+        # given
+        arguments = [
+            "boot",
+            "run",
+            "--application",
+            "examples.boot.rest:boot",
+            "--mode",
+            "console",
+        ]
+
+        # when
+        result = runner.invoke(boot, arguments)
+
+        # then
+        assert result.exit_code != 0
+        assert "does not use a mode" in result.output
