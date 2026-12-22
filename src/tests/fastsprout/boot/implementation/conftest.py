@@ -67,5 +67,6 @@ def installed_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             f"[fastsprout.modules]\n{name} = example_{name}:Public\n"
             f"[fastsprout.implementations]\n{name} = example_{name}:module\n"
         )
+        (info / "RECORD").write_text(f"example_{name}.py,,\n")
     monkeypatch.syspath_prepend(str(tmp_path))
     return tmp_path

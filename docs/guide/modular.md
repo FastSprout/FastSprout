@@ -250,7 +250,8 @@ A declared dependency between modules with distinct, available source roots is l
 `observed source import` or `no source import observed`. These labels compare
 direct static imports across whole source roots; they do not prove that a
 dependency is used or unused at runtime. Shared or unavailable roots leave the
-declared arrow unlabelled.
+declared arrow unlabelled. A distribution without readable file records also
+leaves the arrow unlabelled because its source ownership is unknown.
 An orange dashed arrow between selected distributions means a source import
 was observed but no active direct module dependency was declared. Check the
 source-level arrow and its line number: an import may be optional, used only

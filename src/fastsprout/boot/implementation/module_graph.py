@@ -84,16 +84,23 @@ def module_graph(boot: Boot) -> str:
             roots[key].update(boundaries.roots.get(nodes[key], set()))
     analysis = analyze_sources(set().union(*roots.values()), boundaries)
     counts = Counter(root for items in roots.values() for root in items)
+    attributed = {
+        key: sources
+        if not key.startswith("distribution:")
+        or sources <= boundaries.roots.get(nodes[key], set())
+        else set()
+        for key, sources in roots.items()
+    }
     lines = ["digraph modules {"]
     lines.extend(
         f"  {json.dumps(key, ensure_ascii=False)} [label={json.dumps(label, ensure_ascii=False)}];"
         for key, label in sorted(nodes.items())
     )
     lines.extend(
-        dependency_edge(consumer, provider, roots, counts, analysis)
+        dependency_edge(consumer, provider, attributed, counts, analysis)
         for consumer, provider in edges
     )
-    lines.extend(unmatched_imports(roots, counts, analysis, set(edges)))
+    lines.extend(unmatched_imports(attributed, counts, analysis, set(edges)))
     dependencies: dict[str, list[str]] = {node: [] for node in nodes}
     for consumer, provider in edges:
         dependencies[consumer].append(provider)

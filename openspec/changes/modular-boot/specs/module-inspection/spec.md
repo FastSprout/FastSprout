@@ -43,6 +43,11 @@ Optional dependency graphs SHALL use the existing import-linter/Grimp data and m
 - **THEN** the graph includes those roots and their static imports without executing their code
 - **AND** unavailable or shared roots do not receive a definitive dependency attribution
 
+#### Scenario: Distribution file records are unavailable
+- **WHEN** a selected distribution has no readable file records
+- **THEN** the graph preserves observed source imports and declared requirements
+- **AND** it does not attribute those imports to that distribution or report an undeclared dependency
+
 #### Scenario: Declared module dependencies contain a cycle
 - **WHEN** selected modules declare cyclic distribution dependencies
 - **THEN** the graph shows the dependency edges and identifies the cyclic region

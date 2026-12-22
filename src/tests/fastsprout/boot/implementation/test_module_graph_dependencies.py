@@ -121,6 +121,50 @@ def test_missing_source_does_not_claim_a_dependency_is_unused(
     assert "example_a (source analysis unavailable)" in output
 
 
+@pytest.mark.parametrize("missing", ["a", "b"])
+def test_missing_distribution_file_records_do_not_attribute_imports(
+    installed_modules: Path, missing: str
+) -> None:
+    # given
+    (installed_modules / f"example_{missing}-1.0.dist-info/RECORD").unlink()
+    consumer = load_installed_module("example_b")
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"distribution:example-b" -> "distribution:example-a";' in output
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "observed source import" not in output
+    assert "no source import observed" not in output
+    assert consumer.events == []
+
+
+def test_missing_file_records_do_not_report_undeclared_dependency(
+    installed_modules: Path,
+) -> None:
+    # given
+    metadata = installed_modules / "example_b-1.0.dist-info/METADATA"
+    metadata.write_text(
+        metadata.read_text().replace("Requires-Dist: example-a>=1\n", "")
+    )
+    (installed_modules / "example_a-1.0.dist-info/RECORD").unlink()
+    provider = load_installed_module("example_a")
+    consumer = load_installed_module("example_b")
+    api = Rest()
+    api.include(consumer.module, provider.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "source import; no active dependency" not in output
+    assert provider.events == consumer.events == []
+
+
 def test_missing_additional_source_root_does_not_claim_import_status(
     installed_modules: Path,
     monkeypatch: pytest.MonkeyPatch,
