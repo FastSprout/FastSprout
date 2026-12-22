@@ -53,8 +53,17 @@ class TestDocumentationExportCLI:
         skill = installed_modules / ".agents/skills/fastsprout-project/SKILL.md"
         instructions = skill.read_text()
         assert "docs/generated/" in instructions
+        assert "fastsprout boot graph" in instructions
         assert "example_a" not in instructions
         assert "example_b" not in instructions
+        graph = runner.invoke(
+            boot, ["boot", "graph", "--application", "docs_app:app"]
+        )
+        assert graph.exit_code == 0, graph.output
+        assert (
+            '"distribution:example-b" -> "distribution:example-a"'
+            in graph.output
+        )
 
         result = runner.invoke(
             boot,
@@ -75,6 +84,11 @@ class TestDocumentationExportCLI:
         assert result.exit_code == 0, result.output
         assert "example_a" not in generated.read_text()
         assert skill.read_text() == instructions
+        graph = runner.invoke(
+            boot, ["boot", "graph", "--application", "docs_app:app"]
+        )
+        assert graph.exit_code == 0, graph.output
+        assert "example-a" not in graph.output
 
         (installed_modules / "docs_app.py").write_text(
             "from fastsprout.boot import Boot\n"
@@ -88,6 +102,14 @@ class TestDocumentationExportCLI:
         )
         assert result.exit_code == 0, result.output
         assert "::: example_b.Public" in generated.read_text()
+        graph = runner.invoke(
+            boot, ["boot", "graph", "--application", "docs_app:app"]
+        )
+        assert graph.exit_code == 0, graph.output
+        assert (
+            '"distribution:example-b" -> "distribution:example-a"'
+            in graph.output
+        )
         assert skill.read_text() == "User instructions\n"
 
     def test_invalid_export_does_not_overwrite_reference(

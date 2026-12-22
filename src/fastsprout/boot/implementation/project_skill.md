@@ -10,6 +10,10 @@ Read the relevant project guides in `docs/` and the generated references in
 modules, public facades, actions, and services; the configuration reference
 describes their settings. Use any generated dependency graphs when present.
 
+Run `fastsprout boot graph` with the project's configured application and mode
+to inspect declared module dependencies. Its arrows do not establish which
+imports or calls are actually used; inspect the code for those relationships.
+
 For signatures and types, build the project's MkDocs site and read the rendered
 API reference, or inspect the installed public facade types. Read relevant
 authored module guides when available. Depend on public facades rather than
