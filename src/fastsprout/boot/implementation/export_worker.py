@@ -8,7 +8,7 @@ from fastsprout.core import FastSproutError
 
 from .documentation_export import documentation
 from .module_documents import module_documents
-from .module_graph import module_diagram
+from .module_graph import dependency_reference, module_diagram
 from .settings_export import configuration
 from .worker_application import worker_application
 
@@ -39,13 +39,15 @@ def main() -> None:
                 f"- [{name.partition('/')[0]}](modules/{name})\n"
                 for name in indexes
             )
+        reference += "\n## Module dependencies\n\n" + dependency_reference(
+            selected
+        )
         if graph == "true":
             diagram = module_diagram(selected)
-            reference += "\n## Module dependencies\n\n"
             reference += (
-                f"```mermaid\n{diagram}```\n"
+                f"\n```mermaid\n{diagram}```\n"
                 if diagram
-                else "No modules selected.\n"
+                else "\nNo modules selected.\n"
             )
         result = (reference, guides, settings_reference)
     else:

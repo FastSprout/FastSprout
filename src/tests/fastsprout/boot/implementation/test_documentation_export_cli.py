@@ -49,6 +49,8 @@ class TestDocumentationExportCLI:
         assert "::: example_a.Pricingable" in reference
         assert "::: example_b.Public" in reference
         assert "[Module settings](configuration.md)" in reference
+        assert "`example-b` -> `example-a`" in reference
+        assert "Namespace imports are not analyzed" in reference
         assert "```mermaid" not in reference
         assert "secret" not in reference
         settings_reference = generated.parent / "configuration.md"
@@ -193,7 +195,11 @@ class TestDocumentationExportCLI:
                 run_name="__main__",
             )
             assert json.loads(output.read_text()) == [
-                "# Module API\n\n## Configuration\n\n[Module settings](configuration.md)\n",
+                "# Module API\n\n## Configuration\n\n[Module settings](configuration.md)\n"
+                "\n## Module dependencies\n\n"
+                "Declared module dependencies (consumer -> provider):\n\n"
+                "No declared dependencies found.\n\n"
+                "Namespace imports are not analyzed.\n",
                 {},
                 "# Configuration\n",
             ]

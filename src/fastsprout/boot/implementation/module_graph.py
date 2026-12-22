@@ -8,7 +8,7 @@ from fastsprout.modular import Facadeable
 from .inspection import module_selection
 from .runtime import Boot
 
-__all__ = ["module_diagram", "module_graph"]
+__all__ = ["dependency_reference", "module_diagram", "module_graph"]
 
 
 def unique_name(name: str, nodes: dict[str, str]) -> str:
@@ -58,6 +58,23 @@ def module_graph(boot: Boot) -> str:
         for consumer, provider in edges
     )
     return "\n".join((*lines, "}", ""))
+
+
+def dependency_reference(boot: Boot) -> str:
+    """List declared module dependencies without inspecting imports."""
+    nodes, edges = graph_data(boot)
+    dependencies = (
+        "".join(
+            f"- `{nodes[source]}` -> `{nodes[target]}`\n"
+            for source, target in edges
+        )
+        if edges
+        else "No declared dependencies found.\n"
+    )
+    return (
+        "Declared module dependencies (consumer -> provider):\n\n"
+        f"{dependencies}\nNamespace imports are not analyzed.\n"
+    )
 
 
 def module_diagram(boot: Boot) -> str:

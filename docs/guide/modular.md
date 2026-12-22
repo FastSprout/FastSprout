@@ -171,6 +171,8 @@ API page to a MkDocs site using the `mkdocstrings` plugin to render signatures.
 Service references are included by default; pass `--no-services` to omit them.
 Service types declared on a public facade are included even when they are not
 listed separately in the module's `__all__`.
+The API page also lists declared dependencies between facade modules; it does
+not infer imports made by namespace modules.
 Regenerating replaces generated pages and leaves authored documentation untouched.
 
 If an installed module wheel includes `docs/`, the command copies its guides
