@@ -2,6 +2,7 @@
 
 import sys
 from collections.abc import Callable, Iterable, Iterator
+from enum import Enum
 from importlib import import_module
 from inspect import get_annotations, getattr_static, isfunction, unwrap
 from types import ModuleType, SimpleNamespace
@@ -127,10 +128,10 @@ def schema_annotations(schema: type[object]) -> Iterator[object]:
 
 
 def service_contracts(groups: set[type[object]]) -> set[type[object]]:
-    return schema_contracts(service_annotations(groups))
+    return typed_contracts(service_annotations(groups))
 
 
-def schema_contracts(values: Iterable[object]) -> set[type[object]]:
+def typed_contracts(values: Iterable[object]) -> set[type[object]]:
     pending = list(values)
     contracts: set[type[object]] = set()
     while pending:
@@ -138,12 +139,13 @@ def schema_contracts(values: Iterable[object]) -> set[type[object]]:
         pending.extend(get_args(candidate))
         if (
             isinstance(candidate, type)
-            and issubclass(candidate, Schema)
-            and candidate not in (Schema, BaseSchema)
+            and issubclass(candidate, Schema | Enum)
+            and candidate not in (Schema, BaseSchema, Enum)
             and candidate not in contracts
         ):
             contracts.add(candidate)
-            pending.extend(schema_annotations(candidate))
+            if issubclass(candidate, Schema):
+                pending.extend(schema_annotations(candidate))
     return contracts
 
 
@@ -211,7 +213,7 @@ def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
         if isinstance(selected, type):
             contracts.update(service_contracts({selected}))
         elif isfunction(target := unwrap(selected.action)):
-            contracts.update(schema_contracts(annotations(target).values()))
+            contracts.update(typed_contracts(annotations(target).values()))
     yield from sorted(
         contract_name
         for contract in contracts

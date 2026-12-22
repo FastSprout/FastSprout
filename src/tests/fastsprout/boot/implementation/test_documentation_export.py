@@ -101,10 +101,11 @@ class TestDocumentationExport:
         # given
         (tmp_path / "example_namespace.py").write_text(
             "from collections.abc import AsyncIterator\n"
-            "from fastsprout.core import BaseSchema\n"
+            "from fastsprout.core import BaseSchema, StrEnum\n"
             "from fastsprout.interfaces.rest import rest\n"
             "class ResultSchema(BaseSchema):\n    value: int\n"
-            "class PriceRequestSchema(BaseSchema):\n    quantity: int\n"
+            "class Currency(StrEnum):\n    USD = 'USD'\n"
+            "class PriceRequestSchema(BaseSchema):\n    quantity: int\n    currency: Currency\n"
             "class StreamSchema(BaseSchema):\n    item: str\n"
             "class SyncSchema(BaseSchema):\n    item: int\n"
             "@rest.query\nasync def greeting() -> ResultSchema:\n"
@@ -131,6 +132,7 @@ class TestDocumentationExport:
         assert "::: example_namespace.PricesService" in reference
         assert "::: example_namespace.ResultSchema" in reference
         assert "::: example_namespace.PriceRequestSchema" in reference
+        assert "::: example_namespace.Currency\n" in reference
         assert "::: example_namespace.StreamSchema" in reference
         assert "::: example_namespace.SyncSchema" in reference
         assert reference.count("::: example_namespace.ResultSchema\n") == 1
@@ -138,6 +140,7 @@ class TestDocumentationExport:
         assert "::: example_namespace.greeting" in without_services
         assert "::: example_namespace.ResultSchema" in without_services
         assert "::: example_namespace.PriceRequestSchema" in without_services
+        assert "::: example_namespace.Currency\n" in without_services
         assert "::: example_namespace.StreamSchema" in without_services
         assert "::: example_namespace.SyncSchema" in without_services
 
@@ -176,7 +179,7 @@ class TestDocumentationExport:
         source.write_text(
             source.read_text()
             + "\nfrom typing import Protocol\n"
-            + "from fastsprout.core import BaseSchema\n"
+            + "from fastsprout.core import BaseSchema, StrEnum\n"
             + "from fastsprout.interfaces.rest import rest\n"
             + "class LegacySchema(BaseSchema):\n    old: int\n"
             + "class BasePricingable(Protocol):\n    async def price(self) -> 'LegacySchema | int': ...\n"
@@ -187,7 +190,8 @@ class TestDocumentationExport:
             + "class Nested:\n    class Stockable(Protocol):\n        async def count(self) -> int: ...\n"
             + "class CurrencySchema(BaseSchema):\n    code: str\n    next: 'CurrencySchema | None' = None\n"
             + "class HiddenSchema(BaseSchema):\n    secret: str\n"
-            + "class PriceRequestSchema(BaseSchema):\n    quantity: int\n"
+            + "class Currency(StrEnum):\n    USD = 'USD'\n"
+            + "class PriceRequestSchema(BaseSchema):\n    quantity: int\n    currency: Currency\n"
             + "class PriceSchema(BaseSchema):\n    currency: list[CurrencySchema]\n    _internal: HiddenSchema\n"
             + "@rest\nclass PricesService:\n"
             + "    @rest.query\n    async def price(self, request: PriceRequestSchema) -> PriceSchema:\n"
@@ -210,6 +214,7 @@ class TestDocumentationExport:
         assert "::: example_a.PriceRequestSchema" in reference
         assert "::: example_a.PriceSchema" in reference
         assert "::: example_a.CurrencySchema" in reference
+        assert "::: example_a.Currency\n" in reference
         assert reference.count("::: example_a.CurrencySchema\n") == 1
         assert "::: example_a.HiddenSchema" not in reference
         assert "::: example_a.LegacySchema" not in reference
@@ -218,6 +223,7 @@ class TestDocumentationExport:
         assert "::: example_a.Nested.Stockable" not in without_services
         assert "::: example_a.PricesService" not in without_services
         assert "::: example_a.PriceSchema" in without_services
+        assert "::: example_a.Currency\n" in without_services
         assert module.events == []
 
     def test_unresolved_annotation_does_not_hide_optional_service(
