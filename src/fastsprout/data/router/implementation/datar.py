@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from types import TracebackType
 from typing import Self, cast, overload
@@ -25,6 +25,7 @@ from .bindinger import Bindinger, ResourceManager
 from .dependencies import AbilityDependencies, guard_ability
 from .routed_join import RoutedJoin
 
+error: ModuleNotFoundError
 try:
     # The router supports non-SQL backends without SQL dependencies.
     # pylint: disable-next=local-import
@@ -36,7 +37,6 @@ try:
     # pylint: disable-next=local-import
     from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 except ModuleNotFoundError as error:
-    error: ModuleNotFoundError
     if error.name not in {"sqlalchemy", "sqlmodel"}:
         raise
     SQL_SUPPORT = None
@@ -81,6 +81,11 @@ def ability_of[E: Entitieable](
 
 class DataR(Routerable):
     dependencies: Sequence[DependsClass] = ()
+
+    @classmethod
+    async def __fastsprout_default_provider__(cls) -> AsyncIterator[Self]:
+        async with cls() as datar:
+            yield datar
 
     def __init__(
         self,

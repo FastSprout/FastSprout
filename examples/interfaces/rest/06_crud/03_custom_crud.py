@@ -8,13 +8,12 @@ from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
     BaseSchema,
-    DependencyInjector,
     Depends,
     Field,
     PositiveInt,
     ReadField,
 )
-from fastsprout.data import DataR, provide_datar
+from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import Rest, rest
@@ -58,13 +57,9 @@ class ProductsService(DataS[ProductEntity]):
         )
 
 
-def configure(injector: DependencyInjector) -> None:
-    injector.dependency_providers[DataR] = provide_datar
-
-
 async def main() -> None:
     api = Rest()
-    api.include(Module.from_namespace(__name__, configure=configure))
+    api.include(Module.from_namespace(__name__))
     app = api.asgi(Boot(api))
     prefix = "/api/03-custom-crud/v0"
     async with TestSQLite(ProductEntity):

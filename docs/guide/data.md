@@ -100,11 +100,12 @@ Continue with runnable examples for:
 ## Dependency injection and change events
 
 The example passes DataR explicitly to make the context boundary visible.
-Applications can also register `provide_datar` as the dependency provider for
-`DataR`; operations declaring `datar: DataR = Depends()` can then obtain a
-managed context through injection. Share an explicit DataR when several calls
-must settle together. See [data dependencies](../learn/examples/data/1-datar/3-dependencies.md)
-and [action dependencies](dependencies.md).
+Operations declaring `datar: DataR = Depends()` receive a managed context
+automatically, including DataS operations. Applications can override the
+`DataR` provider when they need different configuration. Share an explicit
+DataR when several calls must settle together. See
+[data dependencies](../learn/examples/data/1-datar/3-dependencies.md) and
+[action dependencies](dependencies.md).
 
 When a DataR has an event bus, data changes can emit events after successful
 commit. Aborted work discards its pending change events. See the

@@ -4,8 +4,7 @@ import asyncio
 
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
-from fastsprout.core import UUID, DependencyInjector, Field, ReadField
-from fastsprout.data import DataR, provide_datar
+from fastsprout.core import UUID, Field, ReadField
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import Rest, rest
@@ -23,13 +22,9 @@ class BookEntity(SQLEntity[UUID]):
 class BooksService(DataS[BookEntity]): ...
 
 
-def configure(injector: DependencyInjector) -> None:
-    injector.dependency_providers[DataR] = provide_datar
-
-
 async def main() -> None:
     api = Rest()
-    api.include(Module.from_namespace(__name__, configure=configure))
+    api.include(Module.from_namespace(__name__))
     async with TestSQLite(BookEntity), TestRest(api.asgi(Boot(api))) as client:
         books = "/api/10-selected-operations/v0/books"
         listed = await client.get(books)

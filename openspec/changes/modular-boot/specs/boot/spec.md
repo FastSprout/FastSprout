@@ -239,6 +239,12 @@ Discovery SHALL use installed package metadata and standard entry points. Discov
 ### Requirement: Environment and connection configuration
 Module activation SHALL support module-owned environment configuration and named connection/session factories. A single configured connection SHALL have an unambiguous default; multiple connections SHALL be selectable by name without leaking configuration into business logic or requiring a Boot settings registry.
 
+#### Scenario: An operation needs a data router
+- **WHEN** a module service or DataS operation declares a `DataR` dependency without a configured provider
+- **THEN** it receives a managed router without manual registration
+- **AND** its transaction commits on success and rolls back on failure
+- **AND** a configured provider still takes precedence
+
 #### Scenario: SQL sources resolve in the current context
 - **WHEN** bound SQL entities resolve their signposts from the current execution context
 - **THEN** DataR, SQL queries, and joins use the same resolved signposts

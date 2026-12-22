@@ -1,3 +1,4 @@
+from .default_providerable import DefaultProviderable
 from .invocationable import (
     DependencyBindable,
     DependencyFieldsOwnable,
@@ -6,6 +7,7 @@ from .invocationable import (
 from .receiverable import ReceiverDependencyable
 
 __all__ = [
+    "DefaultProviderable",
     "DependencyBindable",
     "DependencyFieldsOwnable",
     "DependencyOwnable",

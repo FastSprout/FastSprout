@@ -6,11 +6,10 @@ from fastsprout.actions import DataS, Join
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
-    DependencyInjector,
     Field,
     ReadField,
 )
-from fastsprout.data import DataR, Relationship, provide_datar
+from fastsprout.data import DataR, Relationship
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import Rest, rest
@@ -38,13 +37,9 @@ class BooksService(DataS[BookEntity]):
     )
 
 
-def configure(injector: DependencyInjector) -> None:
-    injector.dependency_providers[DataR] = provide_datar
-
-
 async def main() -> None:
     api = Rest()
-    api.include(Module.from_namespace(__name__, configure=configure))
+    api.include(Module.from_namespace(__name__))
     async with TestSQLite(AuthorEntity, BookEntity):
         async with DataR() as datar:
             author = await DataS(AuthorEntity).create(
