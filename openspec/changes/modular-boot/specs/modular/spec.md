@@ -114,6 +114,12 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** it checks a statically identifiable configuration that only registers unrelated providers
 - **AND** an instance override, configuration that may replace the facade, unknown facade metaclass, or dynamically resolved attribute is left unresolved
 
+#### Scenario: A structural facade property returns a shared function action
+- **WHEN** a property on a structural facade returns a statically identifiable module-level function action
+- **THEN** the linter reports that the action lacks per-facade ownership
+- **AND** it follows unambiguous aliases and leaves unknown decorators, configurations that may replace the facade, and unknown facade metaclasses unresolved
+- **AND** a property on a `Facade` subclass remains valid
+
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
 - **THEN** module activation uses its default without requiring that type at runtime

@@ -42,6 +42,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Detect the same case through standard static and class methods called on their class; leave instance receivers and other decorators unresolved.
   - [x] Report a service constructed by `functools.cached_property` on a structural facade as well as an ordinary property; keep the facade and service identities unchanged.
   - [x] Report a statically identifiable action or service shared through a structural facade's class attribute and exposed by a property. Leave instance overrides and dynamic attribute behavior unresolved.
+  - [x] Report structural facade properties returning a statically identifiable module-level function action, including unambiguous aliases; allow managed facades and leave unknown decorators unresolved.
   - [x] Leave structural facade properties unresolved when module configuration may replace the facade instance, avoiding a false positive for custom providers.
   - [x] Retain the same property diagnostics when statically identifiable module configuration only registers providers for other dependencies.
   - [x] Leave configured facade diagnostics unresolved when an unknown facade metaclass can make another provider key match the facade.

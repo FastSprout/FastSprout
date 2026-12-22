@@ -14,7 +14,7 @@ from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from .dependency_resources import known_decorators
-from .interface_decorators import inherited_bases, is_service
+from .interface_decorators import inherited_bases, is_service, service_decorated
 from .modular_actions import is_facade_class
 from .namespace import MODULE_CLASS, call_facade
 from .returned_stream import assigned_value
@@ -34,9 +34,10 @@ def returned_value(
     seen: set[int] = set()
     while isinstance(value, nodes.Name) and id(value) not in seen:
         seen.add(id(value))
-        value = assigned_value(value)
-        if value is None or value.scope() is not method:
-            return None
+        assigned = assigned_value(value)
+        if assigned is None or assigned.scope() is not method:
+            return value
+        value = assigned
     return value
 
 
@@ -110,15 +111,49 @@ def constructs_fresh_capability(method: nodes.FunctionDef) -> bool:
     )
 
 
+def direct_reference(value: nodes.NodeNG | None, seen: set[int]) -> bool:
+    if isinstance(value, nodes.Attribute):
+        return isinstance(safe_infer(value.expr), nodes.Module)
+    if not isinstance(value, nodes.Name) or id(value) in seen:
+        return False
+    seen.add(id(value))
+    _, bindings = value.lookup(value.name)
+    if len(bindings) != 1:
+        return False
+    binding = bindings[0]
+    if isinstance(binding, nodes.AssignName) and isinstance(
+        statement := binding.parent, nodes.Assign | nodes.AnnAssign
+    ):
+        return direct_reference(statement.value, seen)
+    return isinstance(binding, nodes.FunctionDef | nodes.ImportFrom)
+
+
+def shared_function(value: nodes.NodeNG | None) -> bool:
+    target = (
+        safe_infer(value)
+        if value is not None and direct_reference(value, set())
+        else None
+    )
+    return (
+        isinstance(target, nodes.FunctionDef)
+        and isinstance(target.parent, nodes.Module)
+        and service_decorated(target)
+        and known_decorators(target, action=True)
+    )
+
+
 def shared_property(method: nodes.FunctionDef, facade: nodes.ClassDef) -> bool:
     args = [*(method.args.posonlyargs or ()), *(method.args.args or ())]
     if not args:
         return False
     return any(
-        isinstance(value, nodes.Attribute)
-        and isinstance(value.expr, nodes.Name)
-        and value.expr.name == args[0].name
-        and class_capability(facade, value.attrname)
+        shared_function(value)
+        or (
+            isinstance(value, nodes.Attribute)
+            and isinstance(value.expr, nodes.Name)
+            and value.expr.name == args[0].name
+            and class_capability(facade, value.attrname)
+        )
         for result in method.nodes_of_class(nodes.Return)
         if result.scope() is method
         for value in returned_values(result.value, method)
@@ -173,9 +208,9 @@ class FacadeFieldsChecker(BaseChecker):
                 "Store the action or service in the facade instead of constructing it in a property.",
             ),
             "E9543": (
-                "Structural facade property %s exposes a class-shared action or service",
+                "Structural facade property %s exposes a shared action or service",
                 "shared-facade-action",
-                "Create a separate action or service on each facade instance.",
+                "Use a Facade subclass for function actions, or store a separate service or class action on each facade instance.",
             ),
         }
 
