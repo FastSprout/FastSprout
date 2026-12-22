@@ -77,6 +77,15 @@ Optional tooling SHALL use pydantic-settings-export to produce a combined enviro
 - **AND** generation does not activate the modules or execute their business actions
 - **AND** missing required runtime values do not force the generator to copy local secrets
 
+#### Scenario: Settings declare a default factory
+- **WHEN** a settings field has a default factory
+- **THEN** generation describes the default as computed at runtime without executing the factory
+- **AND** fields excluded from serialization are not included in the generated reference
+
+#### Scenario: Two settings fields claim the same environment variable
+- **WHEN** selected modules or their dependencies have overlapping environment variable names
+- **THEN** generation identifies the conflicting owners and leaves the generated files unchanged
+
 ### Requirement: Project documentation combines generated and authored content
 Project documentation generation SHALL remain optional. When selected, it SHALL generate public service and action documentation by default with an opt-out, including public signatures and types obtainable from facade declarations. It SHALL allow project and module Markdown to supply additional context without requiring comments or docstrings for every API.
 

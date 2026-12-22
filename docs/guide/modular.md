@@ -141,6 +141,23 @@ A uses its unit price to calculate the total, while B uses its own limit to
 accept or reject the quote. A test can instead pass an existing settings
 instance when declaring a module; Boot does not need a separate settings map.
 
+To generate a shared configuration reference for this application, install the
+optional documentation tools and run the command from the extracted bundle:
+
+```bash
+pip install 'fastsprout[boot,docs]'
+fastsprout boot settings --application local:boot
+```
+
+The command writes `.env.example` and `docs/generated/configuration.md` from
+the selected module settings and their installed dependencies. It replaces
+those generated files on each run. Required fields have empty values; defaults
+are taken from the settings classes, not the current environment or a passed
+settings instance. Fields marked `exclude=True` are omitted, and `SecretStr`
+values are masked. Default factories are described as computed at runtime and
+are not executed. If two modules use the same environment variable, the command
+reports both owners instead of writing ambiguous files.
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when

@@ -1,10 +1,14 @@
 """FastSprout's boot command line interface."""
 
 import asyncio
+import json
+import os
+import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated
 
 import typer
@@ -32,6 +36,78 @@ boot.add_typer(modular_commands, name="modular")
 
 class CommandArgumentError(typer.BadParameter, FastSproutError):
     """Show a framework validation error as a Typer usage error."""
+
+
+@boot_commands.command("settings")
+def export_settings(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+) -> None:
+    """Generate configuration references for the selected modules."""
+    options: dict[str, str] = {}
+    if application is not None:
+        options["application"] = application
+    if mode is not None:
+        options["mode"] = mode
+    try:
+        settings = StartupSettings(**options)
+    except ValidationError as error:
+        raise CommandArgumentError(str(error)) from error
+    try:
+        write_settings(settings, Path.cwd())
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+def write_settings(settings: StartupSettings, project: Path) -> None:
+    """Export in a subprocess without application environment variables."""
+    paths = [str(project.resolve())]
+    paths.extend(str(Path(path or project).resolve()) for path in sys.path)
+    environment: dict[str, str] = {}
+    if sys.platform == "win32" and (system_root := os.getenv("SystemRoot")):
+        environment["SystemRoot"] = system_root
+    with TemporaryDirectory() as temporary:
+        output = Path(temporary) / "settings.json"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "fastsprout.boot.implementation.settings_export",
+                settings.application,
+                settings.mode or "",
+                str(output),
+                json.dumps(paths),
+            ],
+            cwd=temporary,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode:
+            message = result.stderr.strip().splitlines()
+            raise FastSproutError(
+                message[-1] if message else "Settings export failed"
+            )
+        try:
+            values: object = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise FastSproutError(
+                "Cannot read settings export output"
+            ) from error
+        if (
+            not isinstance(values, list)
+            or len(values) != 2
+            or not all(isinstance(value, str) for value in values)
+        ):
+            raise FastSproutError("Invalid settings export output")
+        dotenv, reference = values
+    (project / ".env.example").write_text(dotenv, encoding="utf-8")
+    generated = project / "docs" / "generated"
+    generated.mkdir(parents=True, exist_ok=True)
+    (generated / "configuration.md").write_text(reference, encoding="utf-8")
 
 
 @boot_commands.command()

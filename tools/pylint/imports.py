@@ -18,6 +18,9 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout": frozenset({"typing_extensions"}),
     "fastsprout.actions": frozenset({"annotated_types", "pydantic"}),
     "fastsprout.boot": frozenset({"packaging", "pydantic_settings", "typer"}),
+    "fastsprout.boot.implementation.settings_export": frozenset(
+        {"pydantic", "pydantic_settings_export"}
+    ),
     "fastsprout.boot.lint": frozenset({"astroid", "pylint"}),
     "fastsprout.boot.scaffold": frozenset({"copier", "pydantic"}),
     "fastsprout.core": frozenset(

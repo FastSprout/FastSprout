@@ -31,7 +31,7 @@ from fastsprout.modular.implementation.namespace import (
 
 from .discovery import ModuleGraph
 
-__all__ = ["Boot"]
+__all__ = ["Boot", "selected_namespaces"]
 
 type Declaration = Moduleable[Facadeable, BaseSettings]
 type ActionAdapter = (
