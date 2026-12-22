@@ -126,10 +126,31 @@ finish.
 
 [Run the example](../learn/examples/modular/index.md) with its bundled wheels.
 
-Request context can flow from B to A. Each call keeps its own context and each
-module keeps its own settings. A child action closes a resource it opens in
-the same task before returning. If it reuses an active parent resource, the
-parent still owns cleanup.
+## Settings, context and lifetime
+
+Each module owns its settings. The declarations in this example pass settings
+classes to `Module`, so each activation reads and validates fresh values. For
+example, from the extracted bundle:
+
+```bash
+SERVICE_A_UNIT_PRICE=7.25 SERVICE_B_MAX_TOTAL=30 python local.py
+```
+
+A uses its unit price to calculate the total, while B uses its own limit to
+accept or reject the quote. A test can instead pass an existing settings
+instance when declaring a module; Boot does not need a separate settings map.
+
+Boot starts dependencies before their consumers and closes their resources after
+the adapters finish. In this example, calling a saved `prepare_quote` handle
+after shutdown raises a FastSprout error. A new run creates new settings when
+the declaration contains a settings class.
+
+The example's `InvocationID` is a `Context` value. B's `prepare_quote` and
+A's `pricing.calculate` receive the same value during a call, while concurrent
+calls retain their own values. A child action closes a resource it opens in the
+same task before returning. If it reuses an active parent resource, the parent
+still owns cleanup. This describes local calls in one process; context transport
+between processes is not yet available.
 
 See the [Boot API](../api/boot.md) for the runtime interfaces. FastSprout
 currently runs these modules in one process. It does not deploy them as
