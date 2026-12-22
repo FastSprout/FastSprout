@@ -826,6 +826,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] List declared module dependencies in generated project documentation without requiring an optional graph; identify namespace import analysis as unavailable.
   - [x] List each selected interface and its explicitly included modules in generated project documentation without activating modules or implying that internal dependencies are exposed.
 - [x] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
+  - [x] Reject incompatible destination and stale-path conflicts, including symbolic links, before deleting existing documentation; allow a removed generated file to become a directory.
   - [x] Package the optional documentation directory and its assets inside a generated module wheel.
   - [x] Copy installed module guides and assets into generated project documentation, link available indexes, remove previously copied files when modules disappear, and reject collisions with other files. A generated module wheel builds into a strict static site outside its source checkout.
   - [x] Locate documentation owned by the same distribution when its public facade is re-exported from another module.

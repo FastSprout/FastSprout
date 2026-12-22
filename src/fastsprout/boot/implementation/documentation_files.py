@@ -22,6 +22,12 @@ def document_path(root: Path, name: str) -> Path:
     target = root.joinpath(*parts)
     if not target.resolve().is_relative_to(root.resolve()):
         raise FastSproutError(f"Invalid documentation path: {name}")
+    if any(
+        path.is_symlink()
+        for path in (target, *target.parents)
+        if path != root and path.is_relative_to(root)
+    ):
+        raise FastSproutError(f"Module documentation would overwrite {name}")
     return target
 
 
@@ -73,14 +79,60 @@ def parse_export(
     return value[0], decoded_files(value[1], root), value[2]
 
 
+def conflicting_parent(
+    root: Path, target: Path, documents: dict[str, bytes], removed: set[str]
+) -> str | None:
+    for parent in target.parents:
+        if parent == root:
+            break
+        relative = parent.relative_to(root).as_posix()
+        if relative in documents or (
+            parent.exists() and not parent.is_dir() and relative not in removed
+        ):
+            return relative
+    return None
+
+
+def check_stale_files(root: Path, removed: set[str]) -> None:
+    for name in removed:
+        target = document_path(root, name)
+        conflict = conflicting_parent(root, target, {}, set())
+        if conflict or (target.exists() and not target.is_file()):
+            raise FastSproutError(
+                f"Module documentation would overwrite {conflict or name}"
+            )
+
+
 def check_conflicts(
     root: Path, documents: dict[str, bytes], previous: set[str]
 ) -> None:
-    for name in documents.keys() - previous:
-        if document_path(root, name).exists():
+    removed = previous - documents.keys()
+    check_stale_files(root, removed)
+    for name in documents:
+        target = document_path(root, name)
+        if target.exists() and (name not in previous or not target.is_file()):
             raise FastSproutError(
                 f"Module documentation would overwrite {name}"
             )
+        if conflict := conflicting_parent(root, target, documents, removed):
+            raise FastSproutError(
+                f"Module documentation would overwrite {conflict}"
+            )
+
+
+def check_output_paths(generated: Path, root: Path) -> None:
+    for directory in (generated, root):
+        if directory.is_symlink() or (
+            directory.exists() and not directory.is_dir()
+        ):
+            raise FastSproutError(f"Documentation would overwrite {directory}")
+    for target in (
+        generated / "api.md",
+        generated / "configuration.md",
+        root / ".fastsprout-manifest.json",
+    ):
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise FastSproutError(f"Documentation would overwrite {target}")
 
 
 def write_documentation(project: Path, value: object) -> None:
@@ -88,6 +140,7 @@ def write_documentation(project: Path, value: object) -> None:
     generated = project / "docs" / "generated"
     root = generated / "modules"
     manifest = root / ".fastsprout-manifest.json"
+    check_output_paths(generated, root)
     reference, documents, settings = parse_export(value, root)
     previous = previous_files(manifest, root)
     check_conflicts(root, documents, previous)
