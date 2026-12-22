@@ -50,6 +50,11 @@ class TestDocumentationExportCLI:
         assert "::: example_b.Public" in reference
         assert "secret" not in reference
         assert authored.read_text() == "Keep this\n"
+        skill = installed_modules / ".agents/skills/fastsprout-project/SKILL.md"
+        instructions = skill.read_text()
+        assert "docs/generated/" in instructions
+        assert "example_a" not in instructions
+        assert "example_b" not in instructions
 
         result = runner.invoke(
             boot,
@@ -59,6 +64,31 @@ class TestDocumentationExportCLI:
         assert "::: example_a.Pricingable" not in generated.read_text()
         assert "::: example_a.Public" in generated.read_text()
         assert authored.read_text() == "Keep this\n"
+        assert skill.read_text() == instructions
+
+        (installed_modules / "docs_app.py").write_text(
+            "from fastsprout.boot import Boot\napp = Boot()\n"
+        )
+        result = runner.invoke(
+            boot, ["boot", "docs", "--application", "docs_app:app"]
+        )
+        assert result.exit_code == 0, result.output
+        assert "example_a" not in generated.read_text()
+        assert skill.read_text() == instructions
+
+        (installed_modules / "docs_app.py").write_text(
+            "from fastsprout.boot import Boot\n"
+            "from fastsprout.interfaces.rest import Rest\n"
+            "from example_b import module\n"
+            "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+        )
+        skill.write_text("User instructions\n")
+        result = runner.invoke(
+            boot, ["boot", "docs", "--application", "docs_app:app"]
+        )
+        assert result.exit_code == 0, result.output
+        assert "::: example_b.Public" in generated.read_text()
+        assert skill.read_text() == "User instructions\n"
 
     def test_invalid_export_does_not_overwrite_reference(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

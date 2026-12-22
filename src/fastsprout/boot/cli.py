@@ -16,6 +16,7 @@ from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
 
+from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
 from .startup import StartupSettings, current_startup, select_mode
 
@@ -90,6 +91,7 @@ def export_docs(
         generated = project / "docs" / "generated"
         generated.mkdir(parents=True, exist_ok=True)
         (generated / "api.md").write_text(result, encoding="utf-8")
+        write_skill(project)
     except FastSproutError as error:
         raise CommandArgumentError(str(error)) from error
 
@@ -147,9 +149,7 @@ def inspect_project(
         try:
             return json.loads(output.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
-            raise FastSproutError(
-                "Cannot read project export output"
-            ) from error
+            raise FastSproutError("Cannot read export output") from error
 
 
 @boot_commands.command()

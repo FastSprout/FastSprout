@@ -134,8 +134,8 @@ class TestSettingsExportCLI:
         ("payload", "message"),
         [
             ('["only one"]', "Invalid settings export output"),
-            ("{", "Cannot read project export output"),
-            (None, "Cannot read project export output"),
+            ("{", "Cannot read export output"),
+            (None, "Cannot read export output"),
         ],
     )
     def test_invalid_worker_output_is_rejected(

@@ -170,6 +170,11 @@ the `mkdocstrings` plugin to render the signatures. Service references are
 included by default; pass `--no-services` to omit them. Regenerating replaces
 the generated page and leaves authored documentation untouched.
 
+The command also creates `.agents/skills/fastsprout-project/SKILL.md` if it does
+not already exist. The skill directs coding agents to the current generated
+references and project guides, so it does not need a hand-maintained module
+list. An existing skill file is preserved.
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when
