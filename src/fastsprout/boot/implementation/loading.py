@@ -1,14 +1,16 @@
-"""Match selected facades to contracts under damaged entry-point headers."""
+"""Load module entry points and identify selected contracts."""
 
 import importlib.metadata as metadata
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from inspect import getattr_static
+from typing import TypeGuard
 
 from packaging.utils import canonicalize_name
 
 from fastsprout.boot.constants import ENTRY_POINTS_FILE, MODULE_ENTRY_POINT
 from fastsprout.core import FastSproutError
+from fastsprout.modular import Facadeable
 
 from .entry_points import (
     EntryPointError,
@@ -19,9 +21,60 @@ from .entry_points import (
 )
 
 __all__ = [
+    "discovered_facade",
+    "is_facade",
+    "load_entry",
+    "load_facade",
     "safe_entry_points",
     "validate_selected_header",
 ]
+
+
+def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
+    return isinstance(value, type) and callable(
+        getattr(value, "__help__", None)
+    )
+
+
+def load_entry(entry: metadata.EntryPoint) -> object:
+    try:
+        return entry.load()
+    except (Exception, SystemExit) as error:
+        raise FastSproutError(
+            f"Cannot load entry point {entry.name}: {entry.value}"
+        ) from error
+
+
+def load_facade(entry: metadata.EntryPoint) -> type[Facadeable]:
+    candidate = load_entry(entry)
+    if not is_facade(candidate):
+        raise FastSproutError(f"Invalid facade entry point: {entry.name}")
+    return candidate
+
+
+def loaded_entry(entry: metadata.EntryPoint) -> object:
+    try:
+        module, attr = entry.module, entry.attr
+    except (AttributeError, AssertionError):
+        return None
+    if attr is None:
+        return None
+    target: object = sys.modules.get(module)
+    for name in attr.split("."):
+        target = getattr_static(target, name, None)
+    return target
+
+
+def discovered_facade(
+    entry: metadata.EntryPoint, selected: Iterable[type[Facadeable]]
+) -> type[Facadeable] | None:
+    try:
+        return load_facade(entry)
+    except FastSproutError:
+        target = loaded_entry(entry)
+        if any(target is facade for facade in selected):
+            raise
+        return None
 
 
 def safe_entry_points(
@@ -73,9 +126,7 @@ def matches_facade(
         for facade in selected
     ):
         return True
-    target: object = sys.modules.get(module)
-    for name in attr.split("."):
-        target = getattr_static(target, name, None)
+    target = loaded_entry(entry)
     return any(target is facade for facade in selected)
 
 

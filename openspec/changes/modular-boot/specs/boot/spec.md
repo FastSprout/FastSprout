@@ -198,6 +198,11 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** a required entry fails before activation with a FastSprout error preserving the exit as its cause
 - **AND** user interrupts and task cancellation still propagate
 
+#### Scenario: A selected facade's readable contract fails to load
+- **WHEN** an entry point's already-loaded target is the selected facade but loading that entry fails
+- **THEN** Boot reports a FastSprout error with the original failure before activation
+- **AND** an unrelated inline module can still start
+
 #### Scenario: An unreadable entry-point file belongs to a selected facade's distribution
 - **WHEN** a selected facade's source appears in an installed distribution's file records
 - **AND** that distribution's entry-point metadata cannot be read or decoded

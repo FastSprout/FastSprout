@@ -25,7 +25,14 @@ from .entry_points import (
     provided_extras,
     requirements,
 )
-from .selected_header import safe_entry_points, validate_selected_header
+from .loading import (
+    discovered_facade,
+    is_facade,
+    load_entry,
+    load_facade,
+    safe_entry_points,
+    validate_selected_header,
+)
 
 __all__ = ["ModuleGraph"]
 
@@ -82,28 +89,6 @@ def module_packages(
         elif entry_point_error is not None:
             unreadable[canonicalize_name(name)] = entry_point_error
     return packages, unnamed, unreadable
-
-
-def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
-    return isinstance(value, type) and callable(
-        getattr(value, "__help__", None)
-    )
-
-
-def load_entry(entry: metadata.EntryPoint) -> object:
-    try:
-        return entry.load()
-    except (Exception, SystemExit) as error:
-        raise FastSproutError(
-            f"Cannot load entry point {entry.name}: {entry.value}"
-        ) from error
-
-
-def load_facade(entry: metadata.EntryPoint) -> type[Facadeable]:
-    candidate = load_entry(entry)
-    if not is_facade(candidate):
-        raise FastSproutError(f"Invalid facade entry point: {entry.name}")
-    return candidate
 
 
 def check_implementation(
@@ -167,18 +152,16 @@ class ModuleGraph:
 
     def find_unnamed_facades(self) -> None:
         for package in self.unnamed:
-            try:
-                facade = load_facade(package.contract)
-            except FastSproutError:
+            facade = discovered_facade(package.contract, self.modules)
+            if facade is None:
                 continue
             self.unnamed_facades[facade] = package.metadata_error
 
     def find_owners(self) -> None:
         for name, packages in self.packages.items():
             for package in packages:
-                try:
-                    facade = load_facade(package.contract)
-                except FastSproutError:
+                facade = discovered_facade(package.contract, self.modules)
+                if facade is None:
                     continue
                 self.owners.setdefault(facade, set()).add(name)
 

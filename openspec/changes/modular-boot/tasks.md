@@ -63,6 +63,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved. When a required distribution's entire entry-point file is unreadable, discovery cannot yet distinguish a module from an ordinary Python dependency.
   - [x] Isolate entry-point read errors for unrelated inline modules and report them for required module distributions before activation.
   - [x] Isolate `SystemExit` from unrelated entry-point imports and report it as the cause of a FastSprout error for required entries, while preserving interrupts and cancellation.
+  - [x] Report a failed contract load for a selected facade when the already-loaded entry point identifies that exact class; ignore unrelated failures and preserve the original cause.
   - [x] Isolate distribution metadata I/O errors for unrelated modules and report them for selected or required modules before activation.
   - [x] Report later I/O and decoding failures while reading required dependencies and extras as FastSprout errors naming the distribution, before startup and with the original error preserved.
   - [x] Report I/O failures on later reads of a required ordinary distribution's entry points before startup, preserving the original error.

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from fastsprout.boot.implementation import Boot
+from fastsprout.boot.implementation.discovery import ModuleGraph
 from fastsprout.core import FastSproutError
 from fastsprout.modular import Facade, Module
 
@@ -28,6 +29,88 @@ async def test_unrelated_contract_exit_does_not_stop_inline_module(
 
     # then
     assert load_installed_module("example_a").events == []
+
+
+@pytest.mark.parametrize("target", ["invalid entry", "json"])
+async def test_unrelated_invalid_contract_target_does_not_stop_inline_module(
+    installed_modules: Path, target: str
+) -> None:
+    # given
+    entry = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entry.write_text(f"[fastsprout.modules]\na = {target}\n")
+    adapter = AdapterWithoutFacadeLookup(Module(Facade))
+
+    # when
+    await Boot(adapter).run()
+
+    # then
+    assert load_installed_module("example_a").events == []
+
+
+def test_unrelated_contract_failure_does_not_read_selected_class_metadata(
+    installed_modules: Path,
+) -> None:
+    # given
+    entry = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entry.write_text("[fastsprout.modules]\na = broken_contract:Public\n")
+    (installed_modules / "broken_contract.py").write_text(
+        "raise OSError('contract unavailable')\n"
+    )
+
+    class Guard(type):
+        def __getattribute__(cls, name: str) -> object:
+            if name == "__module__":
+                raise AssertionError("Class metadata was accessed")
+            return super().__getattribute__(name)
+
+    class Inline(Facade, metaclass=Guard):
+        pass
+
+    # when
+    modules = ModuleGraph((Module(Inline),)).collect()
+
+    # then
+    assert len(modules) == 1
+    assert modules[0].facade is Inline
+
+
+@pytest.mark.parametrize("unnamed", [False, True])
+@pytest.mark.parametrize("exception", [OSError, SystemExit])
+async def test_selected_facade_contract_load_failure_is_not_ignored(
+    installed_modules: Path, unnamed: bool, exception: type[BaseException]
+) -> None:
+    # given
+    source = installed_modules / "example_a.py"
+    source.write_text(
+        source.read_text() + "\nlookups = []\nclass GuardMeta(type):\n"
+        "    def __getattribute__(cls, name):\n"
+        "        if name == 'Contract':\n"
+        "            lookups.append(name)\n"
+        f"            raise {exception.__name__}('contract unavailable')\n"
+        "        return super().__getattribute__(name)\n"
+        "class Guard(metaclass=GuardMeta):\n"
+        "    Contract = Public\n"
+    )
+    info = installed_modules / "example_a-1.0.dist-info"
+    (info / "entry_points.txt").write_text(
+        "[fastsprout.modules]\na = example_a:Guard.Contract\n"
+    )
+    if unnamed:
+        (info / "METADATA").write_text("Metadata-Version: 2.1\nVersion: 1.0\n")
+    selected = load_installed_module("example_a")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
+    with pytest.raises(
+        FastSproutError, match="Cannot load entry point a"
+    ) as failure:
+        await Boot(AdapterWithoutFacadeLookup(selected.module)).run()
+
+    # then
+    assert isinstance(failure.value.__cause__, exception)
+    assert str(failure.value.__cause__) == "contract unavailable"
+    assert selected.events == []
+    assert selected.lookups == ["Contract", "Contract"]
 
 
 @pytest.mark.parametrize("kind", ["contract", "implementation"])
