@@ -284,4 +284,10 @@ def documentation(boot: Boot, *, services: bool = True) -> str:
         )
     if interfaces := interface_documentation(boot, graph):
         sections.append(interfaces)
+        names = (importable_name(type(adapter)) for adapter in boot.adapters)
+        sections.extend(
+            f"::: {name}\n{OPTIONS}      show_root_full_path: false\n"
+            for name in dict.fromkeys(names)
+            if name is not None
+        )
     return "\n".join(sections)

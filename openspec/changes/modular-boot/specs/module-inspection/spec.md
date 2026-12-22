@@ -120,6 +120,8 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** it combines their public facades, services, actions, contracts, settings, dependency information and requested interface documentation with available authored project and module Markdown
 - **AND** module-provided authored documentation can be included from the installed distribution without cloning its source repository
 - **AND** generated references are published with the static site rather than fetched from a repository by readers
+- **AND** selected interface types that can be imported have API references, even when service documentation is disabled
+- **AND** repeated interface types appear only once and unimportable local types remain listed without a broken reference
 
 #### Scenario: Regenerate without replacing authored guides
 - **WHEN** generated references are refreshed
