@@ -35,6 +35,8 @@ class TestDocumentationExportCLI:
         authored = installed_modules / "docs/guide.md"
         authored.parent.mkdir()
         authored.write_text("Keep this\n")
+        dotenv = installed_modules / ".env.example"
+        dotenv.write_text("Keep this environment example\n")
         monkeypatch.setenv("PRIVATE_TOKEN", "secret")
         monkeypatch.chdir(installed_modules)
         runner = CliRunner()
@@ -56,7 +58,7 @@ class TestDocumentationExportCLI:
         settings_reference = generated.parent / "configuration.md"
         assert "example-b" in settings_reference.read_text()
         assert "SUFFIX" in settings_reference.read_text()
-        assert not (installed_modules / ".env.example").exists()
+        assert dotenv.read_text() == "Keep this environment example\n"
         assert authored.read_text() == "Keep this\n"
         skill = installed_modules / ".agents/skills/fastsprout-project/SKILL.md"
         instructions = skill.read_text()
@@ -82,6 +84,7 @@ class TestDocumentationExportCLI:
         assert "::: example_a.Public" in generated.read_text()
         assert authored.read_text() == "Keep this\n"
         assert skill.read_text() == instructions
+        assert dotenv.read_text() == "Keep this environment example\n"
 
         result = runner.invoke(
             boot, ["boot", "docs", "--application", "docs_app:app", "--graph"]

@@ -842,6 +842,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
 - [x] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
   - [x] Generate a discoverable project skill alongside the API reference, preserve an existing skill, and verify its instructions remain current after removing a selected module.
+  - [x] Distinguish documentation refresh from `.env.example` regeneration in the generated skill, and verify documentation refresh preserves an existing example.
 - [ ] 13.9 Design and verify a separately deployed module provider behind the same public facade contract. Keep the local monolith as the first milestone and do not claim remote transport works until a cross-process example passes.
 
 ## 14. Development rules — proposed for 0.4.0

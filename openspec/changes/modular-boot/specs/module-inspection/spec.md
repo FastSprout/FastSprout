@@ -140,3 +140,4 @@ A skill SHALL guide LLMs to inspect current project documentation, public facade
 #### Scenario: The project changes its modules
 - **WHEN** a module is added, removed or its public contract changes and documentation is regenerated
 - **THEN** the skill directs the LLM to the updated project knowledge without manually updating a static list in the skill
+- **AND** it distinguishes refreshing documentation from regenerating and replacing `.env.example`
