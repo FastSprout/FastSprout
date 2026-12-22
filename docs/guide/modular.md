@@ -224,6 +224,7 @@ Solid arrows show declared module requirements. The graph also shows imports
 observed by Grimp between the selected top-level source packages: dashed arrows
 point from the importing Python module to the imported module, with line numbers
 in the importer. Imports of packages outside the selection are not displayed.
+Deduced self-references are omitted because they can refer to package members.
 Dotted arrows connect module declarations to their source package. If the
 observed imports contain a cycle, the graph shows one cycle path in the
 direction of the imports.

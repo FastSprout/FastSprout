@@ -26,7 +26,9 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
     consumer = tmp_path / "fsgraph_consumer"
     provider.mkdir()
     consumer.mkdir()
-    (provider / "__init__.py").write_text("")
+    (provider / "__init__.py").write_text(
+        "public_value = 1\nfrom . import public_value\n"
+    )
     (provider / "domain.py").write_text("value = 1\n")
     (consumer / "__init__.py").write_text("")
     (consumer / "service.py").write_text(
@@ -59,6 +61,7 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
     ) in first
     assert "fsgraph_consumer.service" not in sys.modules
     assert "fsgraph_provider.domain" not in sys.modules
+    assert '"source:fsgraph_provider" -> "source:fsgraph_provider"' not in first
     assert "Source import cycle:" not in first
 
 

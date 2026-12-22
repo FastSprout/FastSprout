@@ -31,9 +31,7 @@ def source_package(name: str) -> bool:
 
 def source_edges(graph: ImportGraph) -> Iterable[str]:
     for importer in sorted(graph.modules):
-        for imported in sorted(
-            graph.find_modules_directly_imported_by(importer)
-        ):
+        for imported in source_imports(graph, importer):
             details = graph.get_import_details(
                 importer=importer, imported=imported
             )
@@ -52,12 +50,13 @@ def source_edges(graph: ImportGraph) -> Iterable[str]:
         yield f'    "diagnostic:import-cycle" [label={label}, shape=note];'
 
 
+def source_imports(graph: ImportGraph, name: str) -> list[str]:
+    return sorted(graph.find_modules_directly_imported_by(name) - {name})
+
+
 def source_cycle(graph: ImportGraph) -> tuple[str, ...]:
     sorter = TopologicalSorter(
-        {
-            name: sorted(graph.find_modules_directly_imported_by(name))
-            for name in sorted(graph.modules)
-        }
+        {name: source_imports(graph, name) for name in sorted(graph.modules)}
     )
     try:
         sorter.prepare()
