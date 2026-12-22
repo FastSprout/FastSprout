@@ -10,20 +10,32 @@ from .runtime import Boot
 __all__ = ["module_graph"]
 
 
+def unique_name(name: str, nodes: dict[str, str]) -> str:
+    candidate = name
+    index = 2
+    while candidate in nodes:
+        candidate = f"{name}#{index}"
+        index += 1
+    return candidate
+
+
 def module_graph(boot: Boot) -> str:
     """Describe declared consumer-to-provider dependencies without startup."""
     graph, namespaces = module_selection(boot)
     selected = graph.order()
     names: dict[type[Facadeable], str] = {}
+    nodes: dict[str, str] = {}
     for module in selected:
         facade = module.facade
         owner = graph.owner(facade)
-        names[facade] = (
+        name = (
             f"distribution:{owner}"
             if owner
             else f"facade:{facade.__module__}.{facade.__qualname__}"
         )
-    nodes = {name: name.partition(":")[2] for name in names.values()}
+        key = unique_name(name, nodes)
+        names[facade] = key
+        nodes[key] = name.partition(":")[2]
     nodes.update({f"namespace:{name}": name for name in namespaces})
     edges = sorted(
         (names[module.facade], names[dependency])

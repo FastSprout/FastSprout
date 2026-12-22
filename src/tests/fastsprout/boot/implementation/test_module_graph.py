@@ -72,6 +72,24 @@ def test_cli_graph_runs_without_the_application_environment(
     assert not (installed_modules / "docs").exists()
 
 
+def test_distinct_inline_facades_with_the_same_name_remain_distinct() -> None:
+    def create_facade() -> type[Facade]:
+        class LocalFacade(Facade): ...
+
+        return LocalFacade
+
+    first, second = create_facade(), create_facade()
+    api = Rest()
+    api.include(Module(first), Module(second))
+
+    graph = module_graph(Boot(api))
+
+    label = f"{first.__module__}.{first.__qualname__}"
+    assert graph.count(f'[label="{label}"]') == 2
+    assert f'"facade:{label}#2"' in graph
+    assert graph == module_graph(Boot(api))
+
+
 def test_dependency_cycle_is_reported_without_starting_modules(
     installed_modules: Path,
 ) -> None:
