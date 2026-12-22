@@ -31,9 +31,12 @@ __all__ = [
 
 
 def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
-    return isinstance(value, type) and callable(
-        getattr(value, "__help__", None)
-    )
+    if not isinstance(value, type):
+        return False
+    try:
+        return callable(getattr(value, "__help__", None))
+    except (Exception, SystemExit) as error:
+        raise FastSproutError("Cannot inspect facade contract") from error
 
 
 def load_entry(entry: metadata.EntryPoint) -> object:
@@ -47,9 +50,14 @@ def load_entry(entry: metadata.EntryPoint) -> object:
 
 def load_facade(entry: metadata.EntryPoint) -> type[Facadeable]:
     candidate = load_entry(entry)
-    if not is_facade(candidate):
-        raise FastSproutError(f"Invalid facade entry point: {entry.name}")
-    return candidate
+    try:
+        if is_facade(candidate):
+            return candidate
+    except FastSproutError as error:
+        raise FastSproutError(
+            f"Invalid facade entry point: {entry.name}"
+        ) from error.__cause__
+    raise FastSproutError(f"Invalid facade entry point: {entry.name}")
 
 
 def loaded_entry(entry: metadata.EntryPoint) -> object:

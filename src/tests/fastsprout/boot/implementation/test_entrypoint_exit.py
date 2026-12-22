@@ -47,6 +47,73 @@ async def test_unrelated_invalid_contract_target_does_not_stop_inline_module(
     assert load_installed_module("example_a").events == []
 
 
+@pytest.mark.parametrize("exception", [OSError, SystemExit])
+async def test_contract_validation_failure_is_scoped_to_required_modules(
+    installed_modules: Path, exception: type[BaseException]
+) -> None:
+    # given
+    source = installed_modules / "example_a.py"
+    source.write_text(
+        source.read_text() + "\nclass GuardMeta(type):\n"
+        "    def __getattribute__(cls, name):\n"
+        f"        if name == '__help__': raise {exception.__name__}('broken help')\n"
+        "        return super().__getattribute__(name)\n"
+        "class Invalid(metaclass=GuardMeta): pass\n"
+    )
+    entry = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entry.write_text("[fastsprout.modules]\na = example_a:Invalid\n")
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
+
+    # when
+    await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
+    with pytest.raises(
+        FastSproutError, match="Invalid facade entry point: a"
+    ) as failure:
+        await Boot(AdapterWithoutFacadeLookup(second.module)).run()
+    with pytest.raises(
+        FastSproutError, match="Cannot inspect facade contract"
+    ) as selected_failure:
+        await Boot(AdapterWithoutFacadeLookup(Module(first.Invalid))).run()
+
+    # then
+    assert isinstance(failure.value.__cause__, exception)
+    assert str(failure.value.__cause__) == "broken help"
+    assert isinstance(selected_failure.value.__cause__, exception)
+    assert str(selected_failure.value.__cause__) == "broken help"
+    assert first.events == second.events == []
+
+
+@pytest.mark.parametrize(
+    ("exception", "expression"),
+    [
+        (KeyboardInterrupt, "KeyboardInterrupt"),
+        (asyncio.CancelledError, "asyncio.CancelledError"),
+    ],
+)
+async def test_contract_validation_interrupts_propagate(
+    installed_modules: Path, exception: type[BaseException], expression: str
+) -> None:
+    # given
+    source = installed_modules / "example_a.py"
+    source.write_text(
+        source.read_text() + "\nimport asyncio\nclass GuardMeta(type):\n"
+        "    def __getattribute__(cls, name):\n"
+        f"        if name == '__help__': raise {expression}()\n"
+        "        return super().__getattribute__(name)\n"
+        "class Invalid(metaclass=GuardMeta): pass\n"
+    )
+    entry = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entry.write_text("[fastsprout.modules]\na = example_a:Invalid\n")
+
+    # when
+    with pytest.raises(exception) as failure:
+        await Boot(AdapterWithoutFacadeLookup(Module(Facade))).run()
+
+    # then
+    assert isinstance(failure.value, exception)
+
+
 def test_unrelated_contract_failure_does_not_read_selected_class_metadata(
     installed_modules: Path,
 ) -> None:
