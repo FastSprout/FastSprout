@@ -193,6 +193,8 @@ listed separately in the module's `__all__`.
 Public service fields and typed properties are followed through nested groups,
 including inherited fields. Referenced schemas remain documented when service
 references are disabled; private fields are omitted.
+Schemas used by public facade and service fields or typed properties are
+included without evaluating those properties.
 Concrete schema arguments in generic service bases are also included, such as
 the entity in `DataS[BookEntity]`, including through inheritance.
 Schemas configured through `DataS.options()` are included as well.

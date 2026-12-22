@@ -9,7 +9,13 @@ from typing import get_args, get_type_hints
 
 from fastsprout.actions.service.datas.types import DataSConfiguration
 
-__all__ = ["annotations", "datas_options", "generic_bases", "service_types"]
+__all__ = [
+    "annotations",
+    "datas_options",
+    "generic_bases",
+    "group_fields",
+    "service_types",
+]
 
 
 def annotations(

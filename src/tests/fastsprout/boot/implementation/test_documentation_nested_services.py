@@ -24,6 +24,9 @@ def nested_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "class PriceSchema(BaseSchema):\n    amount: int\n"
         "class ExtraSchema(BaseSchema):\n    value: str\n"
         "class HiddenSchema(BaseSchema):\n    value: int\n"
+        "class FieldSchema(BaseSchema):\n    value: int\n"
+        "class PropertySchema(BaseSchema):\n    value: int\n"
+        "class FacadeSchema(BaseSchema):\n    value: int\n"
         "@rest\nclass HiddenService:\n"
         "    @rest.query\n    async def hidden(self) -> HiddenSchema: ...\n"
         "@rest\nclass ItemsService:\n"
@@ -34,9 +37,13 @@ def nested_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "    @rest.query\n    async def label(self) -> ExtraSchema: ...\n"
         "class BaseOrdersService:\n"
         "    items: ItemsService\n"
+        "    field: FieldSchema\n"
         "@rest\nclass OrdersService(BaseOrdersService):\n"
         "    _hidden: HiddenService\n"
+        "    _secret: HiddenSchema\n"
         "    unknown: MissingType\n"
+        "    @property\n    def description(self) -> PropertySchema:\n"
+        "        raise AssertionError('must not evaluate')\n"
         "    @property\n    def again(self) -> OrdersService: ...\n"
         "    @property\n    def extra(self: HiddenService) -> ExtraService | None:\n"
         "        raise AssertionError('must not evaluate')\n"
@@ -51,8 +58,8 @@ def test_facade_documents_nested_service_types_and_schemas(
     source = installed_modules / "example_a.py"
     source.write_text(
         source.read_text()
-        + "\nfrom nested_doc_services import OrdersService\n"
-        + "Public.__annotations__ = {'orders': OrdersService}\n"
+        + "\nfrom nested_doc_services import OrdersService, FacadeSchema\n"
+        + "Public.__annotations__ = {'orders': OrdersService, 'data': FacadeSchema}\n"
     )
     module = load_installed_module("example_a")
     api = Rest()
@@ -68,6 +75,9 @@ def test_facade_documents_nested_service_types_and_schemas(
     assert "::: nested_doc_services.ExtraService\n" in reference
     assert "::: nested_doc_services.PriceSchema\n" in reference
     assert "::: nested_doc_services.ExtraSchema\n" in reference
+    assert "::: nested_doc_services.FieldSchema\n" in reference
+    assert "::: nested_doc_services.PropertySchema\n" in reference
+    assert "::: nested_doc_services.FacadeSchema\n" in reference
     assert "::: nested_doc_services.HiddenService\n" not in reference
     assert "::: nested_doc_services.HiddenSchema\n" not in reference
     assert "::: nested_doc_services.OrdersService\n" not in without_services
@@ -75,6 +85,9 @@ def test_facade_documents_nested_service_types_and_schemas(
     assert "::: nested_doc_services.ExtraService\n" not in without_services
     assert "::: nested_doc_services.PriceSchema\n" in without_services
     assert "::: nested_doc_services.ExtraSchema\n" in without_services
+    assert "::: nested_doc_services.FieldSchema\n" in without_services
+    assert "::: nested_doc_services.PropertySchema\n" in without_services
+    assert "::: nested_doc_services.FacadeSchema\n" in without_services
     assert module.events == []
 
 
@@ -100,5 +113,8 @@ def test_namespace_documents_nested_services_once(
     assert reference.count("::: nested_doc_services.OrdersService\n") == 1
     assert reference.count("::: nested_doc_services.ItemsService\n") == 1
     assert "::: nested_doc_services.PriceSchema\n" in reference
+    assert "::: nested_doc_services.FieldSchema\n" in reference
+    assert "::: nested_doc_services.PropertySchema\n" in reference
+    assert "::: nested_doc_services.HiddenSchema\n" not in reference
     assert "::: nested_doc_services.ItemsService\n" not in without_services
     assert "::: nested_doc_services.PriceSchema\n" in without_services

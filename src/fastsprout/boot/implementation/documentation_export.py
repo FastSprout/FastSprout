@@ -28,6 +28,7 @@ from .documentation_types import (
     annotations,
     datas_options,
     generic_bases,
+    group_fields,
     service_types,
 )
 from .inspection import module_selection
@@ -58,6 +59,7 @@ def service_annotations(groups: set[type[object]]) -> Iterator[object]:
     for group in groups:
         yield from datas_options(group)
         yield from generic_bases(group)
+        yield from group_fields(group)
         members = {
             name: value
             for base in reversed(group.__mro__)
@@ -137,7 +139,9 @@ def facade_exports(
         if isinstance(namespace, ModuleType)
         and isinstance(vars(namespace).get(member), type)
     }
-    referenced = service_contracts(groups)
+    referenced = service_contracts(groups) | typed_contracts(
+        group_fields(facade)
+    )
     if services:
         referenced.update(groups)
     members += tuple(
