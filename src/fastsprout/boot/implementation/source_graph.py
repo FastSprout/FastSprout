@@ -13,6 +13,7 @@ from grimp.exceptions import GrimpException, SourceSyntaxError
 from fastsprout.core import FastSproutError
 
 from .cycle_regions import cycle_regions
+from .single_module_graph import scan_single_module
 
 __all__ = ["source_graph"]
 
@@ -34,6 +35,19 @@ def source_package(name: str) -> bool:
             or (spec.origin.endswith(".py") and Path(spec.origin).is_file())
         )
     )
+
+
+def source_file(name: str) -> Path | None:
+    spec = module_spec(name)
+    if (
+        spec is not None
+        and spec.submodule_search_locations is None
+        and spec.origin is not None
+        and spec.origin.endswith(".py")
+        and Path(spec.origin).is_file()
+    ):
+        return Path(spec.origin)
+    return None
 
 
 def source_edges(graph: ImportGraph, roots: set[str]) -> Iterable[str]:
@@ -97,31 +111,56 @@ def external_node(name: str) -> str:
     return f"    {key} [label={label}, shape=note];"
 
 
-def source_graph(roots: set[str]) -> list[str]:
-    if not roots:
-        return []
-    packages = sorted(name for name in roots if source_package(name))
-    missing = roots.difference(packages)
-    lines = [
-        "  subgraph cluster_imports {",
-        '    label="Observed imports";',
-    ]
-    if packages:
-        try:
-            graph = build_graph(
+def package_graph(packages: list[str]) -> ImportGraph:
+    try:
+        return (
+            build_graph(
                 packages[0],
                 *packages[1:],
                 include_external_packages=True,
                 cache_dir=None,
             )
-        except SourceSyntaxError as error:
-            raise FastSproutError(
-                f"Cannot analyze module imports: {error.filename}:{error.lineno}"
-            ) from error
-        except (GrimpException, OSError, ValueError) as error:
-            raise FastSproutError(
-                f"Cannot analyze module imports: {error}"
-            ) from error
+            if packages
+            else ImportGraph()
+        )
+    except SourceSyntaxError as error:
+        raise FastSproutError(
+            f"Cannot analyze module imports: {error.filename}:{error.lineno}"
+        ) from error
+    except (GrimpException, OSError, ValueError) as error:
+        raise FastSproutError(
+            f"Cannot analyze module imports: {error}"
+        ) from error
+
+
+def imports_graph(
+    packages: list[str], files: dict[str, Path], roots: set[str]
+) -> ImportGraph:
+    graph = package_graph(packages)
+    for name in files:
+        if name not in graph.modules:
+            graph.add_module(name)
+    for name, path in files.items():
+        scan_single_module(graph, name, path, roots)
+    return graph
+
+
+def source_graph(roots: set[str]) -> list[str]:
+    if not roots:
+        return []
+    packages = sorted(name for name in roots if source_package(name))
+    files = {
+        name: path
+        for name in sorted(roots)
+        if (path := source_file(name)) is not None
+    }
+    missing = roots.difference(packages, files)
+    lines = [
+        "  subgraph cluster_imports {",
+        '    label="Observed imports";',
+    ]
+    if packages or files:
+        graph = imports_graph(packages, files, roots)
         lines.extend(
             f"    {json.dumps(f'source:{name}', ensure_ascii=False)} [label={json.dumps(name, ensure_ascii=False)}];"
             for name in sorted(graph.modules)

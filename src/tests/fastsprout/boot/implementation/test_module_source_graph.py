@@ -163,7 +163,7 @@ def test_cycle_path_is_directional_and_stable_across_cli_processes(
     ) in first.output
 
 
-def test_single_file_namespace_identifies_unavailable_analysis(
+def test_single_file_namespace_identifies_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # given
@@ -177,7 +177,7 @@ def test_single_file_namespace_identifies_unavailable_analysis(
 
     # then
     assert '"namespace:fsgraph_single"' in output
-    assert "fsgraph_single (source analysis unavailable)" in output
+    assert '"source:fsgraph_single" [label="fsgraph_single"]' in output
     assert "fsgraph_single" not in sys.modules
 
 

@@ -220,9 +220,9 @@ application, write a Graphviz DOT graph:
 fastsprout boot graph --application local:boot > modules.dot
 ```
 
-Solid arrows show declared module requirements. The graph also shows imports
-observed by Grimp: dashed arrows point from the importing Python module to the
-imported module, with line numbers in the importer. Imports outside the selected
+Solid arrows show declared module requirements. Dashed arrows show observed
+imports, from the importing Python module to the imported module, with line
+numbers in the importer. Imports outside the selected
 packages appear as top-level external nodes. Names absent from the inspection
 environment are marked `not found`; this alone does not mean a dependency is
 missing, since imports can be optional or used only for typing. Unselected names
@@ -235,11 +235,15 @@ the imports. It does not enumerate every possible cycle path.
 For example, the bundled modules include an observed import from
 `service_b.actions.prepare_quote` to `service_a.facade`.
 
-Source analysis starts from each selected facade and contract entry point, covers
-whole top-level packages and can include other modules in those packages.
-Single-file modules, bytecode-only packages and packages loaded
-from ZIP archives are marked as unavailable. The graph does not resolve dynamic
-calls or check public facade boundaries. It works without the documentation extra.
+Source analysis starts from each selected facade and contract entry point. Grimp
+analyzes whole top-level packages, including other modules in those packages;
+standalone Python files are parsed without executing them. For standalone files,
+the graph records absolute imports and does not resolve relative or dynamic
+imports. A `from package import name` can refer to an attribute; when a matching
+selected module exists, the graph shows that module as the inferred target.
+Bytecode-only packages and packages loaded from ZIP archives are marked
+as unavailable. The graph does not resolve dynamic calls or check public facade
+boundaries. It works without the documentation extra.
 To render the DOT file as
 an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
 

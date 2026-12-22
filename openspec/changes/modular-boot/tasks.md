@@ -726,12 +726,13 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 11. Optional inspection tooling — deferred
 
 - [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
-  - [x] Add static Grimp import edges between selected top-level source packages to the DOT graph, with line numbers and distinct styles for declared dependencies and observed imports. Mark single-file and bytecode-only packages as unavailable; missing dependencies and public-boundary violations remain open.
+  - [x] Add static Grimp import edges between selected top-level source packages to the DOT graph, with line numbers and distinct styles for declared dependencies and observed imports. Mark bytecode-only packages as unavailable; missing dependencies and public-boundary violations remain open.
   - [x] Report whether the observed source imports contain a cycle without importing or activating the modules. The graph retains the import edges and their line numbers.
   - [x] Include one deterministic cycle path in import direction, including across independently launched CLI workers.
   - [x] Report every cyclic region and its participating modules, including overlapping cycles and independent regions, with one example path per region. Do not enumerate every possible path.
   - [x] Exclude self-references inferred from package member imports, so they do not appear as source cycles.
-  - [x] Show non-standard external import roots and mark those unavailable in the inspection environment without importing them; retain selected single-file roots as unavailable source nodes.
+  - [x] Show non-standard external import roots and mark those unavailable in the inspection environment without importing them.
+  - [x] Analyze absolute imports in selected standalone Python files without executing them, respecting Python source encodings and detecting cycles shared with packages. Leave bytecode-only and ZIP sources unresolved.
 - [x] 11.2 Choose a standard graph format/renderer and provide deterministic output independent of docs; verify repeatable generation without module activation, adapter execution, or secret reads, with optional CI/docs embedding.
   DOT output is independent of documentation dependencies and can be saved as a CI artifact. The optional Mermaid view is included in generated documentation. Runtime environment values and the project `.env` are not passed to inspection. Actual source-import analysis remains in 11.1.
   - [x] Render selected modules and their declared distribution dependencies as deterministic Graphviz DOT, with consumer-to-provider arrows, through `fastsprout boot graph`. Verify installed wheels work without documentation tools or module activation; this does not yet analyze source imports or calls.

@@ -108,6 +108,9 @@ def test_source_graph_dependency_is_local_to_the_analyzer() -> None:
     assert allowed_import(
         "fastsprout.boot.implementation.source_graph", "grimp"
     )
+    assert allowed_import(
+        "fastsprout.boot.implementation.single_module_graph", "grimp"
+    )
     assert not allowed_import("fastsprout.boot.implementation.runtime", "grimp")
     assert not allowed_import("examples.modular.main", "grimp")
 

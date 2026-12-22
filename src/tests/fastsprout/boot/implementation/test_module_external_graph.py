@@ -62,10 +62,7 @@ def test_selected_single_file_is_not_treated_as_an_external_import(
     output = "\n".join(source_graph({"fsgraph_package", "fsgraph_single"}))
 
     # then
-    assert (
-        '"source:fsgraph_single" [label="fsgraph_single (source analysis unavailable)"'
-        in output
-    )
+    assert '"source:fsgraph_single" [label="fsgraph_single"]' in output
     assert '"source:fsgraph_package" -> "source:fsgraph_single"' in output
     assert '"external:fsgraph_single"' not in output
 
