@@ -734,7 +734,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 11. Optional inspection tooling — deferred
 
-- [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+- [x] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+  Installed A/B module wheels passed graph CLI checks on Python 3.12, 3.13 and 3.14 without documentation tools or module activation. The graph shows dependency direction and actual imports, detects cycles and identifiable facade violations with source lines, flags imports without a declared dependency, and fails clearly for a missing distribution. Unknown exports, dynamic access and ambiguous ownership remain unclassified.
   - [x] Flag direct named imports absent from another selected facade's plain `__all__` when source ownership is unambiguous; retain multiline import locations and leave unknown exports unclassified.
   - [x] Leave distribution import attribution unknown when its file records are unavailable; retain source-level imports and declared requirements.
   - [x] Report a missing required distribution through the graph CLI before module startup instead of generating an incomplete graph.
