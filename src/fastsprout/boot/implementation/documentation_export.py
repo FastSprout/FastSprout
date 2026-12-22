@@ -1,12 +1,12 @@
 """Describe installed public module contracts for MkDocs."""
 
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from enum import Enum
 from importlib import import_module
-from inspect import get_annotations, getattr_static, isfunction, unwrap
-from types import ModuleType, SimpleNamespace
-from typing import get_args, get_type_hints
+from inspect import getattr_static, isfunction, unwrap
+from types import ModuleType
+from typing import get_args
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import BaseSchema, Schema
@@ -24,6 +24,7 @@ from fastsprout.modular.implementation.package_discovery import (
 )
 
 from .discovery import ModuleGraph
+from .documentation_types import annotations, service_types
 from .inspection import module_selection
 from .interface_documentation import interface_documentation
 from .runtime import Boot
@@ -37,64 +38,6 @@ OPTIONS = (
     "      show_signature_annotations: true\n"
     "      show_source: false\n"
 )
-
-
-def service_types(facade: type[Facadeable]) -> set[type[object]]:
-    pending: list[object] = []
-    for base in facade.__mro__:
-        owners: list[type[object] | Callable[..., object]] = [
-            base,
-            *(
-                value.fget
-                for name, value in vars(base).items()
-                if not name.startswith("_")
-                and isinstance(value, property)
-                and value.fget is not None
-            ),
-        ]
-        for owner in owners:
-            pending.extend(
-                value
-                for name, value in annotations(owner).items()
-                if not name.startswith("_")
-            )
-    services: set[type[object]] = set()
-    while pending:
-        candidate = pending.pop()
-        pending.extend(get_args(candidate))
-        if isinstance(candidate, type) and (
-            getattr_static(candidate, "__action_group__", False)
-            or getattr_static(candidate, "_is_protocol", False)
-        ):
-            services.add(candidate)
-    return services
-
-
-def annotations(
-    owner: type[object] | Callable[..., object],
-) -> dict[str, object]:
-    try:
-        return get_annotations(owner, eval_str=True)
-    except NameError:
-        namespace = vars(sys.modules[owner.__module__])
-        return {
-            name: resolve_annotation(value, namespace)
-            for name, value in get_annotations(owner).items()
-        }
-
-
-def resolve_annotation(value: object, namespace: dict[str, object]) -> object:
-    if not isinstance(value, str):
-        return value
-    try:
-        resolved: object = get_type_hints(
-            SimpleNamespace(__annotations__={"value": value}),
-            globalns=namespace,
-            include_extras=True,
-        )["value"]
-        return resolved
-    except (AttributeError, NameError, SyntaxError, TypeError):
-        return value
 
 
 def importable_name(value: type[object]) -> str | None:
@@ -218,6 +161,18 @@ def namespace_members(
                 yield f"{source.__name__}.{member_name}", selected
 
 
+def nested_services(
+    groups: set[type[object]], declared: set[str], *, enabled: bool
+) -> Iterator[str]:
+    if enabled:
+        yield from sorted(
+            name
+            for group in groups
+            if (name := importable_name(group)) is not None
+            and name not in declared
+        )
+
+
 def namespace_exports(
     name: str,
     *,
@@ -226,13 +181,19 @@ def namespace_exports(
     children: bool = True,
 ) -> Iterator[str]:
     contracts: set[type[object]] = set()
+    groups: set[type[object]] = set()
+    declared: set[str] = set()
     for path, selected in namespace_members(name, omit=omit, children=children):
         if services or not isinstance(selected, type):
+            declared.add(path)
             yield path
         if isinstance(selected, type):
-            contracts.update(service_contracts({selected}))
+            selected_groups = {selected} | service_types(selected)
+            groups.update(selected_groups)
+            contracts.update(service_contracts(selected_groups))
         elif isfunction(target := unwrap(selected.action)):
             contracts.update(typed_contracts(annotations(target).values()))
+    yield from nested_services(groups, declared, enabled=services)
     yield from sorted(
         contract_name
         for contract in contracts

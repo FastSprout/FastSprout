@@ -806,6 +806,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Generate MkDocs references for public facade exports and namespace actions in selected modules and their dependencies, with service references enabled by default and an opt-out. Preserve typed signatures without requiring docstrings or module activation.
   - [x] Include importable service types declared on public facade fields or properties even when the facade's module does not separately export them; omit private fields and honor the service opt-out.
     Verified an installed module wheel with a decorated REST service: the strict static build renders its method and schema-typed signature without activating the module.
+  - [x] Follow public nested service fields and typed properties from facade and namespace services, including inheritance and cycles. Document their schemas even with service references disabled; omit private fields and do not instantiate services.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
   - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
   - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
