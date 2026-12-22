@@ -117,6 +117,30 @@ class TestSettingsExportCLI:
             installed_modules / "docs/generated/configuration.md"
         ).exists()
 
+        (installed_modules / "first.py").write_text("")
+        (installed_modules / "second.py").write_text("")
+        api = installed_modules / "docs/generated/api.md"
+        api.parent.mkdir(parents=True)
+        api.write_text("existing API\n")
+        configuration = api.with_name("configuration.md")
+        configuration.write_text("existing settings\n")
+        result = CliRunner().invoke(
+            boot,
+            [
+                "boot",
+                "docs",
+                "--application",
+                "collision_app:modes",
+                "--mode",
+                "broken",
+            ],
+        )
+        assert result.exit_code != 0
+        assert "SHARED" in result.output
+        assert api.read_text() == "existing API\n"
+        assert configuration.read_text() == "existing settings\n"
+        assert existing.read_text() == "keep this\n"
+
     def test_application_is_required(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

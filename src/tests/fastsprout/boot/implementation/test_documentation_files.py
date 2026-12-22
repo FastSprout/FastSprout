@@ -15,15 +15,17 @@ from fastsprout.core import FastSproutError
     [
         None,
         [],
-        [42, {}],
-        ["api", []],
-        ["api", {1: ""}],
-        ["api", {"module/file.md": 1}],
-        ["api", {"../outside": ""}],
-        ["api", {"/outside/file.md": ""}],
-        ["api", {"module": ""}],
-        ["api", {"module/invalid\\name": ""}],
-        ["api", {"module/file.md": "?"}],
+        ["api", {}],
+        [42, {}, "settings"],
+        ["api", {}, 42],
+        ["api", [], "settings"],
+        ["api", {1: ""}, "settings"],
+        ["api", {"module/file.md": 1}, "settings"],
+        ["api", {"../outside": ""}, "settings"],
+        ["api", {"/outside/file.md": ""}, "settings"],
+        ["api", {"module": ""}, "settings"],
+        ["api", {"module/invalid\\name": ""}, "settings"],
+        ["api", {"module/file.md": "?"}, "settings"],
     ],
 )
 def test_invalid_output_is_rejected(tmp_path: Path, value: object) -> None:
@@ -44,7 +46,7 @@ def test_invalid_manifest_is_rejected(tmp_path: Path, value: str) -> None:
     (root / ".fastsprout-manifest.json").write_text(value)
 
     with pytest.raises(FastSproutError):
-        write_documentation(tmp_path, ["api", {}])
+        write_documentation(tmp_path, ["api", {}, "settings"])
 
     assert not (root.parent / "api.md").exists()
 
@@ -59,6 +61,8 @@ def test_module_documentation_cannot_follow_a_symlink_outside_generated_files(
     (root / "module").symlink_to(outside, target_is_directory=True)
 
     with pytest.raises(FastSproutError, match="Invalid documentation path"):
-        write_documentation(tmp_path, ["api", {"module/guide.md": ""}])
+        write_documentation(
+            tmp_path, ["api", {"module/guide.md": ""}, "settings"]
+        )
 
     assert not (outside / "guide.md").exists()

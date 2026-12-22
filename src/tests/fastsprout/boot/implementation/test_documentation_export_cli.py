@@ -48,8 +48,13 @@ class TestDocumentationExportCLI:
         reference = generated.read_text()
         assert "::: example_a.Pricingable" in reference
         assert "::: example_b.Public" in reference
+        assert "[Module settings](configuration.md)" in reference
         assert "```mermaid" not in reference
         assert "secret" not in reference
+        settings_reference = generated.parent / "configuration.md"
+        assert "example-b" in settings_reference.read_text()
+        assert "SUFFIX" in settings_reference.read_text()
+        assert not (installed_modules / ".env.example").exists()
         assert authored.read_text() == "Keep this\n"
         skill = installed_modules / ".agents/skills/fastsprout-project/SKILL.md"
         instructions = skill.read_text()
@@ -94,6 +99,7 @@ class TestDocumentationExportCLI:
         )
         assert result.exit_code == 0, result.output
         assert "example_a" not in generated.read_text()
+        assert "example-b" not in settings_reference.read_text()
         assert "No modules selected." in generated.read_text()
         assert skill.read_text() == instructions
         graph = runner.invoke(
@@ -136,6 +142,8 @@ class TestDocumentationExportCLI:
         generated = tmp_path / "docs/generated/api.md"
         generated.parent.mkdir(parents=True)
         generated.write_text("Keep this\n")
+        settings_reference = generated.parent / "configuration.md"
+        settings_reference.write_text("Keep settings\n")
         monkeypatch.setattr(subprocess, "run", malformed)
         monkeypatch.chdir(tmp_path)
 
@@ -146,6 +154,7 @@ class TestDocumentationExportCLI:
         assert result.exit_code != 0
         assert "Invalid documentation export output" in result.output
         assert generated.read_text() == "Keep this\n"
+        assert settings_reference.read_text() == "Keep settings\n"
 
     @pytest.mark.parametrize("operation", ["docs", "unknown"])
     def test_worker_operation(
@@ -183,4 +192,8 @@ class TestDocumentationExportCLI:
                 "fastsprout.boot.implementation.export_worker",
                 run_name="__main__",
             )
-            assert json.loads(output.read_text()) == ["# Module API\n", {}]
+            assert json.loads(output.read_text()) == [
+                "# Module API\n\n## Configuration\n\n[Module settings](configuration.md)\n",
+                {},
+                "# Configuration\n",
+            ]

@@ -165,10 +165,11 @@ fastsprout boot docs --application local:boot
 ```
 
 This writes `docs/generated/api.md` with MkDocs directives for the selected
-modules and their installed dependencies. Add that page to a MkDocs site using
-the `mkdocstrings` plugin to render the signatures. Service references are
-included by default; pass `--no-services` to omit them. Regenerating replaces
-the generated page and leaves authored documentation untouched.
+modules and their installed dependencies, and links a regenerated
+`docs/generated/configuration.md`. It does not change `.env.example`. Add the
+API page to a MkDocs site using the `mkdocstrings` plugin to render signatures.
+Service references are included by default; pass `--no-services` to omit them.
+Regenerating replaces generated pages and leaves authored documentation untouched.
 
 If an installed module wheel includes `docs/`, the command copies its guides
 and assets into `docs/generated/modules/` and links its index from the API

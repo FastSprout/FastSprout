@@ -164,7 +164,8 @@ def test_worker_includes_guides_from_module_dependencies(
         "fastsprout.boot.implementation.export_worker", run_name="__main__"
     )
 
-    reference, documents = json.loads(output.read_text())
+    reference, documents, settings = json.loads(output.read_text())
     assert "[example-a](modules/example-a/index.md)" in reference
     assert "```mermaid\nflowchart TD\n" in reference
     assert b64decode(documents["example-a/index.md"]) == b"# Guide\n"
+    assert "example-b" in settings

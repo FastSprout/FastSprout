@@ -25,6 +25,10 @@ def main() -> None:
     elif operation == "docs":
         reference = documentation(selected, services=services == "true")
         guides = module_documents(selected)
+        _, settings_reference = configuration(selected)
+        reference += (
+            "\n## Configuration\n\n[Module settings](configuration.md)\n"
+        )
         indexes = sorted(
             name
             for name in guides
@@ -43,7 +47,7 @@ def main() -> None:
                 if diagram
                 else "No modules selected.\n"
             )
-        result = (reference, guides)
+        result = (reference, guides, settings_reference)
     else:
         raise FastSproutError(f"Unknown project export: {operation}")
     Path(destination).write_text(json.dumps(result), encoding="utf-8")

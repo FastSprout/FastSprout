@@ -60,14 +60,17 @@ def previous_files(manifest: Path, root: Path) -> set[str]:
     return set(previous)
 
 
-def parse_export(value: object, root: Path) -> tuple[str, dict[str, bytes]]:
+def parse_export(
+    value: object, root: Path
+) -> tuple[str, dict[str, bytes], str]:
     if (
         not isinstance(value, list)
-        or len(value) != 2
+        or len(value) != 3
         or not isinstance(value[0], str)
+        or not isinstance(value[2], str)
     ):
         raise FastSproutError("Invalid documentation export output")
-    return value[0], decoded_files(value[1], root)
+    return value[0], decoded_files(value[1], root), value[2]
 
 
 def check_conflicts(
@@ -85,7 +88,7 @@ def write_documentation(project: Path, value: object) -> None:
     generated = project / "docs" / "generated"
     root = generated / "modules"
     manifest = root / ".fastsprout-manifest.json"
-    reference, documents = parse_export(value, root)
+    reference, documents, settings = parse_export(value, root)
     previous = previous_files(manifest, root)
     check_conflicts(root, documents, previous)
     for name in previous - documents.keys():
@@ -99,3 +102,4 @@ def write_documentation(project: Path, value: object) -> None:
         manifest.write_text(json.dumps(sorted(documents)), encoding="utf-8")
     generated.mkdir(parents=True, exist_ok=True)
     (generated / "api.md").write_text(reference, encoding="utf-8")
+    (generated / "configuration.md").write_text(settings, encoding="utf-8")
