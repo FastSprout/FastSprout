@@ -184,10 +184,11 @@ def action_sources(action: object) -> Iterator[object]:
     while id(action) not in seen:
         seen.add(id(action))
         yield action
+        get = getattr_static if isinstance(action, FunctionAction) else getattr
         if isinstance(action, partial):
             action = action.func
         elif (callable(action) or isinstance(action, StaticStreamAction)) and (
-            wrapped := getattr(action, "__wrapped__", None)
+            wrapped := get(action, "__wrapped__", None)
         ) is not None:
             action = wrapped
         else:

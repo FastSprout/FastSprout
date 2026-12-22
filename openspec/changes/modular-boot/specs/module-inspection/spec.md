@@ -132,6 +132,7 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** its input, result, and nested public schemas are included without requiring separate exports
 - **AND** disabling service documentation does not remove those contracts or expose private fields
 - **AND** an importable action is documented with its typed signature without executing it
+- **AND** inspecting a wrapped FastSprout action does not invoke a custom `__wrapped__` attribute hook
 
 ### Requirement: A skill directs LLMs to current project knowledge
 A skill SHALL guide LLMs to inspect current project documentation, public facades, settings, service and action contracts, and dependencies before changing code. It SHALL refer to generated references and authored module guides rather than hardcoding a project's changing module inventory. MCP is not required for this increment.

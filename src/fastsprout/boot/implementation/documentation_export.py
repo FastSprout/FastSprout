@@ -4,13 +4,17 @@ import sys
 from collections.abc import Iterable, Iterator
 from enum import Enum
 from importlib import import_module
-from inspect import getattr_static, isfunction, unwrap
+from inspect import getattr_static, isfunction
 from types import ModuleType
 from typing import get_args
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import BaseSchema, Schema
+from fastsprout.core.depends.stream.worker import STREAM_SOURCE
 from fastsprout.interfaces.common import BoundAction
+from fastsprout.interfaces.common.implementation.callable import (
+    original_function,
+)
 from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.namespace import (
     facade_members,
@@ -72,7 +76,12 @@ def service_annotations(groups: set[type[object]]) -> Iterator[object]:
             if (
                 not name.startswith("_")
                 and (isfunction(value) or isinstance(value, FunctionAction))
-                and isfunction(target := unwrap(value))
+                and (
+                    target := original_function(
+                        getattr_static(value, STREAM_SOURCE, value)
+                    )
+                )
+                is not None
             ):
                 yield from annotations(target).values()
 
@@ -204,7 +213,11 @@ def namespace_exports(
             selected_groups = {selected} | service_types(selected)
             groups.update(selected_groups)
             contracts.update(service_contracts(selected_groups))
-        elif isfunction(target := unwrap(selected.action)):
+        elif (
+            target := original_function(
+                getattr_static(selected.action, STREAM_SOURCE, selected.action)
+            )
+        ) is not None:
             contracts.update(typed_contracts(annotations(target).values()))
     yield from nested_services(groups, declared, enabled=services)
     yield from sorted(

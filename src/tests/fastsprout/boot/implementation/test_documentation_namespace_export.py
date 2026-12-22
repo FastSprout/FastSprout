@@ -18,6 +18,39 @@ class Inline(Facade): ...
 
 
 class TestDocumentationNamespaceExport:
+    def test_facade_action_signature_does_not_invoke_wrapped_hook(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text().replace(
+                "class Public(Facade):\n",
+                "from fastsprout.actions.action import FunctionAction\n"
+                "from fastsprout.core import BaseSchema\n"
+                "class ResultSchema(BaseSchema):\n    value: str\n"
+                "async def lookup() -> ResultSchema:\n"
+                "    raise AssertionError('action must not run')\n"
+                "class GuardedAction(FunctionAction):\n"
+                "    def __getattribute__(self, name):\n"
+                "        if name == '__wrapped__':\n"
+                "            raise AssertionError('attribute hook must not run')\n"
+                "        return super().__getattribute__(name)\n"
+                "class Public(Facade):\n"
+                "    lookup = GuardedAction(lookup)\n",
+            )
+        )
+        selected = load_installed_module("example_a")
+        api = Rest()
+        api.include(selected.module)
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert "::: example_a.ResultSchema\n" in reference
+        assert selected.events == []
+
     def test_action_without_importable_source_has_no_reference(self) -> None:
         # given
         @rest.query
