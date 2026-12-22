@@ -239,6 +239,12 @@ Discovery SHALL use installed package metadata and standard entry points. Discov
 ### Requirement: Environment and connection configuration
 Module activation SHALL support module-owned environment configuration and named connection/session factories. A single configured connection SHALL have an unambiguous default; multiple connections SHALL be selectable by name without leaking configuration into business logic or requiring a Boot settings registry.
 
+#### Scenario: SQL sources resolve in the current context
+- **WHEN** bound SQL entities resolve their signposts from the current execution context
+- **THEN** DataR, SQL queries, and joins use the same resolved signposts
+- **AND** queries validate the resolved source type and joins reject different sources
+- **AND** concurrent contexts can query the same entity classes against separate sources
+
 #### Scenario: An installed module reads its default settings from the environment
 - **WHEN** a module configures its default settings from its own environment variables
 - **THEN** the module validates and retains those settings for the activation before the adapter starts

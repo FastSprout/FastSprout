@@ -136,7 +136,7 @@ class SQLJoinedQuery[S: SQLSource, P: FieldPredicate, E: SQLRecord, *Ts](
         validate_source(self.entity, self.source)
         for source in self.sources:
             validate_source(source)
-            if source.__signpost__ is not self.entity.__signpost__:
+            if source.signpost() is not self.entity.signpost():
                 raise FastSproutTypeError(
                     "SQL joins require one shared signpost"
                 )
@@ -205,7 +205,7 @@ def join_query[
             "Use SQLAlchemy aliases to join the same entity twice"
         )
     validate_source(entity)
-    if entity.__signpost__ is not query.entity.__signpost__:
+    if entity.signpost() is not query.entity.signpost():
         raise FastSproutTypeError("SQL joins require one shared signpost")
     clause = (
         left.entity_cls.__table__.c[left.name] == entity.__table__.c[right.name]

@@ -708,6 +708,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - [ ] 8.1 Add module-owned environment configuration and named connection/session factories using existing primitives; document and test the single-connection default, explicit multi-connection lookup, invalid names, and startup validation without a Boot settings registry.
   - [x] Verify and document module settings that opt in to a dotenv file, with environment and explicitly supplied settings taking precedence.
+  - [x] Resolve SQL query and join sources through the same entity signpost contract as DataR, including concurrent contexts and source validation.
 - [x] 8.2 Verify local readiness through `Hostable.active` and graceful shutdown through `Boot.run()`. Incomplete or failed startup never reaches adapters. On shutdown readiness ends before resource cleanup, and Boot waits for cleanup after adapter termination.
 - [ ] 8.3 Add requested run/shell/task/migration CLI capabilities to their owning layer groups incrementally; verify each documented command against its actual capability rather than counting generator availability as completion.
 

@@ -237,10 +237,14 @@ def validate_source(
     entity: type[SQLEntity[IDT, SourceT]], source: SQLSource | None = None
 ) -> None:
     """Check the current signpost against the entity's declared source type."""
-    if source is not None and entity.__signpost__ is not source:
-        raise FastSproutTypeError("SQL queries require their declared signpost")
-    if hasattr(entity, "__signpost__"):
-        validate_source_type(entity, entity.__signpost__)
+    if source is not None:
+        if entity.signpost() is not source:
+            raise FastSproutTypeError(
+                "SQL queries require their declared signpost"
+            )
+        validate_source_type(entity, source)
+    elif hasattr(entity, "__signpost__"):
+        validate_source_type(entity, entity.signpost())
 
 
 def validate_source_type(entity: type[SQLModel], source: SQLSource) -> None:
