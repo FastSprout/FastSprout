@@ -2,11 +2,14 @@
 
 import sys
 from collections.abc import Callable, Iterator
+from dataclasses import fields
 from inspect import get_annotations, getattr_static
 from types import SimpleNamespace
 from typing import get_args, get_type_hints
 
-__all__ = ["annotations", "generic_bases", "service_types"]
+from fastsprout.actions.service.datas.types import DataSConfiguration
+
+__all__ = ["annotations", "datas_options", "generic_bases", "service_types"]
 
 
 def annotations(
@@ -34,6 +37,14 @@ def resolve_annotation(value: object, namespace: dict[str, object]) -> object:
         return resolved
     except (AttributeError, NameError, SyntaxError, TypeError):
         return value
+
+
+def datas_options(group: type[object]) -> Iterator[object]:
+    """Read service configuration without evaluating descriptors."""
+    config = getattr_static(group, "config", None)
+    if isinstance(config, DataSConfiguration):
+        for field in fields(DataSConfiguration):
+            yield getattr_static(config, field.name, None)
 
 
 def generic_bases(group: type[object]) -> Iterator[object]:

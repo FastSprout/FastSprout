@@ -195,6 +195,7 @@ including inherited fields. Referenced schemas remain documented when service
 references are disabled; private fields are omitted.
 Concrete schema arguments in generic service bases are also included, such as
 the entity in `DataS[BookEntity]`, including through inheritance.
+Schemas configured through `DataS.options()` are included as well.
 Interface actions declared alongside a facade are included without adding them
 to the facade. When several modules share a namespace, actions that cannot be
 assigned to one module are omitted.

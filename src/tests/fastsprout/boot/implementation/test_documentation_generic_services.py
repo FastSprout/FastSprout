@@ -61,3 +61,55 @@ def test_inherited_datas_entity_is_documented_without_starting_service(
     assert reference.count(f"::: {contract_name}.BookEntity\n") == 1
     assert f"::: {service_name}.BooksService\n" not in without_services
     assert without_services.count(f"::: {contract_name}.BookEntity\n") == 1
+
+
+def test_datas_option_schemas_are_documented_without_starting_service(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.syspath_prepend(str(tmp_path))
+    (tmp_path / "options_doc_contract.py").write_text(
+        "from fastsprout.core import BaseSchema, UUID, Field, ReadField\n"
+        "from fastsprout.data.backend.sql import SQLEntity\n"
+        "from fastsprout.data.backend.sql.helpers import PrimaryKey\n"
+        "class BookEntity(SQLEntity[UUID]):\n"
+        "    __tablename__ = 'options_doc_books'\n"
+        "    id: ReadField[UUID] = PrimaryKey('id')\n"
+        "    title: Field[str]\n"
+        "class BookReadSchema(BaseSchema): title: str\n"
+        "class BookCreateSchema(BaseSchema): title: str\n"
+        "class BookUpdateSchema(BaseSchema): title: str\n"
+        "class BookPatchSchema(BaseSchema): title: str\n"
+    )
+    (tmp_path / "options_doc_service.py").write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "from fastsprout.modular import Facade, Module\n"
+        "from options_doc_contract import (BookEntity, BookReadSchema, "
+        "BookCreateSchema, BookUpdateSchema, BookPatchSchema)\n"
+        "@rest\nclass BooksService(DataS[BookEntity]):\n"
+        "    config = DataS.options(read_schema=BookReadSchema, "
+        "create_schema=BookCreateSchema, update_schema=BookUpdateSchema, "
+        "patch_schema=BookPatchSchema)\n"
+        "    def __init__(self): raise AssertionError('must not instantiate')\n"
+        "class LibraryFacade(Facade): books: BooksService\n"
+        "module = Module(LibraryFacade)\n"
+    )
+    api = Rest()
+    api.include(load_installed_module("options_doc_service").module)
+
+    # when
+    reference = documentation(Boot(api))
+    without_services = documentation(Boot(api), services=False)
+
+    # then
+    for name in (
+        "BookEntity",
+        "BookReadSchema",
+        "BookCreateSchema",
+        "BookUpdateSchema",
+        "BookPatchSchema",
+    ):
+        directive = f"::: options_doc_contract.{name}\n"
+        assert reference.count(directive) == 1
+        assert without_services.count(directive) == 1

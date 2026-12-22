@@ -808,6 +808,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Verified an installed module wheel with a decorated REST service: the strict static build renders its method and schema-typed signature without activating the module.
   - [x] Follow public nested service fields and typed properties from facade and namespace services, including inheritance and cycles. Document their schemas even with service references disabled; omit private fields and do not instantiate services.
   - [x] Document concrete schema arguments of generic services, including an inherited `DataS[Entity]`, without constructing the service and while respecting the service-reference opt-out.
+  - [x] Include schemas configured by `DataS.options()` in generated module documentation without starting the service.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
   - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
   - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
