@@ -17,6 +17,7 @@ from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import validate_configuration
 
 from .entry_points import (
+    DistributionMetadataError,
     EntryPointError,
     distribution_name,
     has_contract_metadata,
@@ -39,7 +40,7 @@ class Package(NamedTuple):
     contract: metadata.EntryPoint
     implementations: tuple[metadata.EntryPoint, ...]
     entry_point_error: EntryPointError | None
-    metadata_error: UnicodeDecodeError | None
+    metadata_error: DistributionMetadataError | None
 
 
 def module_packages(
@@ -162,7 +163,7 @@ class ModuleGraph:
         self.edges: dict[type[Facadeable], set[type[Facadeable]]] = {}
         self.visited: set[tuple[type[Facadeable], str]] = set()
         self.unnamed_facades: dict[
-            type[Facadeable], UnicodeDecodeError | None
+            type[Facadeable], DistributionMetadataError | None
         ] = {}
         self.find_unnamed_facades()
         self.find_owners()

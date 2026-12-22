@@ -1,5 +1,6 @@
 """Diagnostics for installed distribution metadata."""
 
+import importlib.metadata
 from pathlib import Path
 
 import pytest
@@ -83,6 +84,52 @@ async def test_undecodable_distribution_metadata_is_scoped_to_its_module(
     assert inline.called
     assert not consumer.called
     assert isinstance(caught.value.__cause__, UnicodeDecodeError)
+    assert load_installed_module("example_a").events == []
+    assert load_installed_module("example_b").events == []
+
+
+@pytest.mark.parametrize(
+    ("name", "target"), [("a", "example-a"), ("b", r"example_b\.Public")]
+)
+async def test_unreadable_distribution_metadata_is_scoped_to_its_module(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    target: str,
+) -> None:
+    # given
+    original = importlib.metadata.PathDistribution.read_text
+
+    def read_text(
+        distribution: importlib.metadata.PathDistribution, filename: str
+    ) -> str | None:
+        text = original(distribution, filename)
+        if (
+            filename == "METADATA"
+            and text
+            and f"Name: example-{name}\n" in text
+        ):
+            raise OSError("metadata unavailable")
+        return text
+
+    monkeypatch.setattr(
+        importlib.metadata.PathDistribution, "read_text", read_text
+    )
+    inline = Adapter()
+    consumer = Adapter(load_installed_module("example_b").module)
+
+    # when
+    await Boot(inline).run()
+    with pytest.raises(
+        FastSproutError, match=f"Cannot read distribution metadata for {target}"
+    ) as caught:
+        await Boot(consumer).run()
+
+    # then
+    assert installed_modules.is_dir()
+    assert inline.called
+    assert not consumer.called
+    assert isinstance(caught.value.__cause__, OSError)
     assert load_installed_module("example_a").events == []
     assert load_installed_module("example_b").events == []
 

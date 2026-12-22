@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from importlib.metadata._meta import SimplePath
 
 __all__ = [
+    "DistributionMetadataError",
     "EntryPointError",
     "distribution_name",
     "has_contract_metadata",
@@ -42,6 +43,7 @@ type EntryPointError = tuple[
     Literal["contract", "implementation", "entry-point"],
     OSError | TypeError | ValueError,
 ]
+type DistributionMetadataError = OSError | UnicodeDecodeError
 
 
 class FilteredEntryPoints(metadata.Distribution):
@@ -174,10 +176,10 @@ def check_recorded_entry_points(
 
 def distribution_name(
     distribution: metadata.Distribution,
-) -> tuple[str | None, UnicodeDecodeError | None]:
+) -> tuple[str | None, DistributionMetadataError | None]:
     try:
         return distribution.metadata.get("Name"), None
-    except UnicodeDecodeError as error:
+    except (OSError, UnicodeDecodeError) as error:
         return None, error
 
 
