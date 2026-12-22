@@ -10,6 +10,7 @@ from fastsprout.boot import Boot
 from fastsprout.boot.implementation.module_graph import (
     dependency_edge,
     module_graph,
+    unmatched_imports,
 )
 from fastsprout.boot.implementation.source_graph import SourceAnalysis
 from fastsprout.interfaces.rest import Rest
@@ -36,6 +37,7 @@ def test_declared_dependency_reports_observed_source_import(
         '[label="observed source import"];'
     ) in output
     assert provider.events == consumer.events == []
+    assert "no active dependency" not in output
 
 
 def test_declared_dependency_without_static_import_is_not_called_unused(
@@ -100,3 +102,50 @@ def test_shared_source_root_does_not_attribute_an_import_to_one_module() -> (
 
     # then
     assert output == '  "consumer" -> "provider";'
+
+
+def test_observed_import_without_active_module_dependency_is_reported(
+    installed_modules: Path,
+) -> None:
+    # given
+    metadata = installed_modules / "example_b-1.0.dist-info/METADATA"
+    metadata.write_text(
+        metadata.read_text().replace("Requires-Dist: example-a>=1\n", "")
+    )
+    provider = load_installed_module("example_a")
+    consumer = load_installed_module("example_b")
+    api = Rest()
+    api.include(consumer.module, provider.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert (
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[style=dashed, label="source import; no active dependency", color=orange];'
+    ) in output
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert provider.events == consumer.events == []
+
+
+@pytest.mark.parametrize("missing, shared", [(True, False), (False, True)])
+def test_unmatched_import_is_not_attributed_to_uncertain_source_ownership(
+    missing: bool, shared: bool
+) -> None:
+    # given
+    roots = {
+        "distribution:consumer": {"consumer"},
+        "distribution:provider": {"provider"},
+    }
+    if shared:
+        roots["namespace:other"] = {"provider"}
+    counts = Counter(root for items in roots.values() for root in items)
+    available = {"consumer"} if missing else {"consumer", "provider"}
+    analysis = SourceAnalysis([], available, {("consumer", "provider")})
+
+    # when
+    result = unmatched_imports(roots, counts, analysis, set())
+
+    # then
+    assert result == []

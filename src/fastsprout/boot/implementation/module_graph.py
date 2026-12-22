@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from html import escape
 from importlib.metadata import Distribution
+from itertools import product
 
 from fastsprout.modular import Facadeable
 
@@ -17,6 +18,7 @@ __all__ = [
     "dependency_reference",
     "module_diagram",
     "module_graph",
+    "unmatched_imports",
 ]
 
 
@@ -88,6 +90,7 @@ def module_graph(boot: Boot) -> str:
         dependency_edge(consumer, provider, roots, counts, analysis)
         for consumer, provider in edges
     )
+    lines.extend(unmatched_imports(roots, counts, analysis, set(edges)))
     lines.extend(analysis.lines)
     lines.extend(
         f'  {json.dumps(key, ensure_ascii=False)} -> {json.dumps(f"source:{root}", ensure_ascii=False)} [style=dotted, label="source"];'
@@ -95,6 +98,33 @@ def module_graph(boot: Boot) -> str:
         for root in sorted(roots[key])
     )
     return "\n".join((*lines, "}", ""))
+
+
+def unmatched_imports(
+    roots: dict[str, set[str]],
+    counts: Counter[str],
+    analysis: SourceAnalysis,
+    declared: set[tuple[str, str]],
+) -> list[str]:
+    distributions = sorted(
+        name for name in roots if name.startswith("distribution:")
+    )
+    return [
+        f"  {json.dumps(source, ensure_ascii=False)} -> {json.dumps(target, ensure_ascii=False)} "
+        '[style=dashed, label="source import; no active dependency", color=orange];'
+        for source, target in product(distributions, repeat=2)
+        if source != target
+        and (source, target) not in declared
+        and roots[source]
+        and roots[target]
+        and roots[source] | roots[target] <= analysis.available
+        and all(counts[root] == 1 for root in roots[source] | roots[target])
+        and any(
+            (left, right) in analysis.imports
+            for left in roots[source]
+            for right in roots[target]
+        )
+    ]
 
 
 def dependency_edge(

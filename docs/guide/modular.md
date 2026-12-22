@@ -242,6 +242,12 @@ A declared dependency between modules with distinct, available source roots is l
 direct static imports across whole source roots; they do not prove that a
 dependency is used or unused at runtime. Shared or unavailable roots leave the
 declared arrow unlabelled.
+An orange dashed arrow between selected distributions means a source import
+was observed but no active direct module dependency was declared. Check the
+source-level arrow and its line number: an import may be optional, used only
+for typing, or belong to another distribution sharing a source root. The graph
+does not make this determination when selected modules share a root or a root
+is unavailable.
 Deduced self-references are omitted because they can refer to package members.
 Dotted arrows connect module declarations to their source package. If the
 observed imports contain cycles, the graph groups all participating modules
