@@ -1,14 +1,10 @@
 """FastSprout's boot command line interface."""
 
 import asyncio
-import json
-import os
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Annotated
 
 import typer
@@ -17,6 +13,7 @@ from packaging.utils import canonicalize_name
 from fastsprout.core import FastSproutError, ValidationError
 
 from .implementation.documentation_files import write_documentation
+from .implementation.project_inspection import inspect_project
 from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
 from .startup import StartupSettings, current_startup, select_mode
@@ -93,6 +90,24 @@ def export_docs(
         raise CommandArgumentError(str(error)) from error
 
 
+@boot_commands.command("graph")
+def export_graph(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+) -> None:
+    """Print declared module dependencies in Graphviz DOT format."""
+    settings = export_startup(application, mode)
+    try:
+        result = inspect_project(settings, Path.cwd(), "graph", True)
+        if not isinstance(result, str):
+            raise FastSproutError("Invalid module graph output")
+        typer.echo(result, nl=False)
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
 def write_settings(settings: StartupSettings, project: Path) -> None:
     """Write configuration references from the isolated exporter."""
     values = inspect_project(settings, project, "settings", True)
@@ -107,46 +122,6 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
     generated = project / "docs" / "generated"
     generated.mkdir(parents=True, exist_ok=True)
     (generated / "configuration.md").write_text(reference, encoding="utf-8")
-
-
-def inspect_project(
-    settings: StartupSettings, project: Path, operation: str, services: bool
-) -> object:
-    """Inspect an application without passing it runtime environment variables."""
-    paths = [str(project.resolve())]
-    paths.extend(str(Path(path or project).resolve()) for path in sys.path)
-    environment: dict[str, str] = {}
-    if sys.platform == "win32" and (system_root := os.getenv("SystemRoot")):
-        environment["SystemRoot"] = system_root
-    with TemporaryDirectory() as temporary:
-        output = Path(temporary) / "export.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "fastsprout.boot.implementation.export_worker",
-                settings.application,
-                settings.mode or "",
-                str(output),
-                json.dumps(paths),
-                operation,
-                str(services).lower(),
-            ],
-            cwd=temporary,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode:
-            message = result.stderr.strip().splitlines()
-            raise FastSproutError(
-                message[-1] if message else "Project export failed"
-            )
-        try:
-            return json.loads(output.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise FastSproutError("Cannot read export output") from error
 
 
 @boot_commands.command()

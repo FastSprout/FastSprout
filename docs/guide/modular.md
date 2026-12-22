@@ -184,6 +184,18 @@ list. An existing skill file is preserved.
 When a module is created with `fastsprout boot new --docs`, its wheel includes
 the module's `docs/` directory, including authored guides and assets.
 
+To inspect the declared dependencies without starting the application, write a
+Graphviz DOT graph:
+
+```bash
+fastsprout boot graph --application local:boot > modules.dot
+```
+
+Arrows point from a consumer to its provider. The graph shows installed module
+requirements and selected namespace modules; it does not yet analyze actual
+imports or calls. It works without the documentation extra. To render the DOT
+file as an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when

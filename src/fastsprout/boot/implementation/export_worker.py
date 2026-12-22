@@ -4,12 +4,12 @@ import json
 import sys
 from pathlib import Path
 
-from fastsprout.boot.startup import StartupSettings, select_mode
 from fastsprout.core import FastSproutError
 
 from .documentation_export import documentation
 from .module_documents import module_documents
 from .settings_export import configuration
+from .worker_application import worker_application
 
 __all__: list[str] = []
 
@@ -18,17 +18,7 @@ def main() -> None:
     application, mode, destination, search_paths, operation, services = (
         sys.argv[1:]
     )
-    paths: object = json.loads(search_paths)
-    if not isinstance(paths, list) or not all(
-        isinstance(path, str) for path in paths
-    ):
-        raise FastSproutError("Invalid project export search path")
-    sys.path[:] = list(
-        dict.fromkeys(str(Path(path).resolve()) for path in (*paths, *sys.path))
-    )
-    selected = select_mode(
-        StartupSettings(application=application, mode=mode or None)
-    )
+    selected = worker_application(application, mode, search_paths)
     if operation == "settings":
         result: object = configuration(selected)
     elif operation == "docs":
