@@ -791,6 +791,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 13.5 Generate optional project documentation from installed module public facades, services, actions, contracts, settings, dependencies and selected interface documentation. Generate service references by default with an opt-out, preserving typed signatures without inventing undocumented business rules.
   - [x] Generate MkDocs references for public facade exports and namespace actions in selected modules and their dependencies, with service references enabled by default and an opt-out. Preserve typed signatures without requiring docstrings or module activation.
   - [x] Include importable service types declared on public facade fields or properties even when the facade's module does not separately export them; omit private fields and honor the service opt-out.
+    Verified an installed module wheel with a decorated REST service: the strict static build renders its method and schema-typed signature without activating the module.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
   - [x] Generate and link module settings documentation from settings definitions without reading the runtime environment or changing `.env.example`.
   - [x] List declared module dependencies in generated project documentation without requiring an optional graph; identify namespace import analysis as unavailable.

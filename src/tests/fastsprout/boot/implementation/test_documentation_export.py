@@ -158,10 +158,15 @@ class TestDocumentationExport:
         source.write_text(
             source.read_text()
             + "\nfrom typing import Protocol\n"
+            + "from fastsprout.core import BaseSchema\n"
+            + "from fastsprout.interfaces.rest import rest\n"
             + "class Pricingable(Protocol):\n    async def price(self) -> int: ...\n"
             + "class Internalable(Protocol):\n    async def secret(self) -> int: ...\n"
             + "class Nested:\n    class Stockable(Protocol):\n        async def count(self) -> int: ...\n"
-            + "Public.__annotations__ = {'pricing': Pricingable, '_internal': Internalable, 'stock': Nested.Stockable}\n"
+            + "class PriceSchema(BaseSchema):\n    amount: int\n"
+            + "@rest\nclass PricesService:\n"
+            + "    @rest.query\n    async def price(self) -> PriceSchema:\n        return PriceSchema(amount=1)\n"
+            + "Public.__annotations__ = {'pricing': Pricingable, '_internal': Internalable, 'stock': Nested.Stockable, 'prices': PricesService}\n"
             + "__all__ = ['Public']\n"
         )
         module = load_installed_module("example_a")
@@ -175,9 +180,11 @@ class TestDocumentationExport:
         # then
         assert "::: example_a.Pricingable" in reference
         assert "::: example_a.Nested.Stockable" in reference
+        assert "::: example_a.PricesService" in reference
         assert "::: example_a.Internalable" not in reference
         assert "::: example_a.Pricingable" not in without_services
         assert "::: example_a.Nested.Stockable" not in without_services
+        assert "::: example_a.PricesService" not in without_services
         assert module.events == []
 
     def test_unresolved_annotation_does_not_hide_optional_service(
