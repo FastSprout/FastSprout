@@ -93,7 +93,7 @@ def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
 def load_entry(entry: metadata.EntryPoint) -> object:
     try:
         return entry.load()
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         raise FastSproutError(
             f"Cannot load entry point {entry.name}: {entry.value}"
         ) from error

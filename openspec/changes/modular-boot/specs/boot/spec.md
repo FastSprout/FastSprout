@@ -192,6 +192,12 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** when a readable contract identifies the directly selected facade, that selection also fails before activation with the decoding error as its cause
 - **AND** entries under a damaged section header are not treated as contracts from the preceding section
 
+#### Scenario: An entry-point import exits the process
+- **WHEN** an installed contract or implementation raises `SystemExit` during import
+- **THEN** an unrelated inline module can still start
+- **AND** a required entry fails before activation with a FastSprout error preserving the exit as its cause
+- **AND** user interrupts and task cancellation still propagate
+
 #### Scenario: An unreadable entry-point file belongs to a selected facade's distribution
 - **WHEN** a selected facade's source appears in an installed distribution's file records
 - **AND** that distribution's entry-point metadata cannot be read or decoded
