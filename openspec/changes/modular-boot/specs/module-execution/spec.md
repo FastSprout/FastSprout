@@ -30,6 +30,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains unrelated group configuration, while its explicit route replaces the generated REST route
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
+#### Scenario: An existing action is assigned to a group or facade
+- **WHEN** a separately declared action is exposed as a group or facade field
+- **THEN** its interface declarations remain attached to the bound action
+- **AND** the interface can expose the assigned action without redeclaring it
+
 #### Scenario: An action is bound before another interface declaration is added
 - **WHEN** an interface reads both the source action and an earlier bound callable
 - **THEN** each explicit declaration is reported once, including a declaration added after binding

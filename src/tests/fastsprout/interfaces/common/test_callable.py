@@ -2,7 +2,12 @@ from collections.abc import Callable
 from functools import partial, wraps
 from inspect import unwrap
 
-from fastsprout.actions import Action
+from fastsprout.actions import Action, action
+from fastsprout.actions.action.decorator_action import group_action
+from fastsprout.actions.action.function_action import (
+    FunctionAction,
+    GroupFunctionAction,
+)
 from fastsprout.core import Schema
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
@@ -45,6 +50,57 @@ def test_original_function_for_partial_subclass() -> None:
         return value
 
     assert original_function(WrappedPartial(target, 1)) is target
+
+
+def test_original_function_follows_grouped_action() -> None:
+    # given
+    @action
+    async def target() -> None:
+        pass
+
+    grouped: object = group_action(target)
+
+    # when
+    original = original_function(grouped)
+
+    # then
+    assert original is unwrap(target)
+
+
+def test_original_function_follows_nested_grouped_actions() -> None:
+    # given
+    @action
+    async def target() -> None:
+        pass
+
+    first = GroupFunctionAction(target.target, source=target)
+    second = GroupFunctionAction(target.target, source=first)
+
+    # when
+    original = original_function(second)
+
+    # then
+    assert original is unwrap(target)
+
+
+def test_original_function_does_not_execute_action_attribute_hooks() -> None:
+    # given
+    async def target() -> None:
+        pass
+
+    class GuardedAction(FunctionAction[[], None]):
+        def __getattribute__(self, name: str) -> object:
+            if name in {"__dict__", "__wrapped__", "__class__"}:
+                raise AssertionError("must not execute attribute hooks")
+            return object.__getattribute__(self, name)
+
+    grouped = GroupFunctionAction(target, source=GuardedAction(target))
+
+    # when
+    original = original_function(grouped)
+
+    # then
+    assert original is target
 
 
 def test_original_function_does_not_read_instance_class() -> None:

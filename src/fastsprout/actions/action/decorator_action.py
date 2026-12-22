@@ -82,9 +82,7 @@ def group_action[I: Schema, O: Schema, **P, R](
         return GroupFunctionAction(
             member.target,
             dependencies=member.dependencies,
-            source=member
-            if member.binding_owner is not None
-            else member.__wrapped__,
+            source=member,
         )
     function = inspect.unwrap(member.__call__, stop=inspect.isfunction)
     return GroupFunctionAction(

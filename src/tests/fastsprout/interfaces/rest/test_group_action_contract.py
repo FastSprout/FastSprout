@@ -122,6 +122,37 @@ async def test_rest_group_accepts_schema_and_dependencies() -> None:
     ).amount == 6
 
 
+async def test_assigned_actions_keep_their_explicit_routes() -> None:
+    # given
+    @rest.get("/direct-price")
+    async def direct_price() -> PriceSchema:
+        return PriceSchema(amount=1)
+
+    @rest.get("/service-price")
+    async def service_price() -> PriceSchema:
+        return PriceSchema(amount=2)
+
+    @rest
+    class PricesService:
+        price = service_price
+
+    class Catalog(Facade):
+        direct = direct_price
+        prices: PricesService
+
+    api = Rest()
+    api.include(Module(Catalog))
+
+    # when
+    async with TestRest(api.asgi(Boot(api))) as client:
+        direct = await client.get("/api/catalog/v0/direct-price")
+        nested = await client.get("/api/catalog/v0/service-price")
+
+    # then
+    assert direct.json() == {"amount": 1}
+    assert nested.json() == {"amount": 2}
+
+
 def test_rest_group_accepts_schema_aliases() -> None:
     @rest
     class PricesService:
