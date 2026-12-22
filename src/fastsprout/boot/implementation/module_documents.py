@@ -9,10 +9,12 @@ from pathlib import Path, PurePath
 from packaging.utils import InvalidName, canonicalize_name
 
 from fastsprout.core import FastSproutError
+from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.package_discovery import (
     namespace_distribution,
 )
 
+from .discovery import ModuleGraph
 from .inspection import module_selection
 from .runtime import Boot
 
@@ -63,18 +65,24 @@ def distribution_documents(
     return found
 
 
+def facade_documents(
+    graph: ModuleGraph, facade: type[Facadeable]
+) -> dict[str, str]:
+    owner = graph.owner(facade)
+    if owner is None:
+        return {}
+    package = graph.selected_package(owner)
+    return distribution_documents(
+        package.distribution, package.contract.module
+    ) or distribution_documents(package.distribution, facade.__module__)
+
+
 def module_documents(boot: Boot) -> dict[str, str]:
     """Return packaged guides without starting modules."""
     graph, namespaces = module_selection(boot)
     found: dict[str, str] = {}
     for module in graph.order():
-        if owner := graph.owner(module.facade):
-            package = graph.selected_package(owner)
-            found.update(
-                distribution_documents(
-                    package.distribution, package.contract.module
-                )
-            )
+        found.update(facade_documents(graph, module.facade))
     for name in namespaces:
         # pylint: disable-next=lazy-import
         namespace = import_module(name)

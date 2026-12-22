@@ -16,7 +16,18 @@ from fastsprout.boot.implementation.module_documents import (
 )
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.rest import Rest
-from fastsprout.modular import Module
+from fastsprout.modular import Facade, Module
+
+from .conftest import load_installed_module
+
+
+def test_inline_module_has_no_packaged_guides() -> None:
+    class Local(Facade): ...
+
+    api = Rest()
+    api.include(Module(Local))
+
+    assert module_documents(Boot(api)) == {}
 
 
 def test_namespace_module_documents(
@@ -90,6 +101,31 @@ def test_nested_package_uses_its_own_guides(tmp_path: Path) -> None:
     documents = distribution_documents(distribution, "company.billing.facade")
 
     assert b64decode(documents["billing/index.md"]) == b"Billing"
+
+
+def test_facade_reexport_uses_documentation_from_its_own_distribution(
+    installed_modules: Path,
+) -> None:
+    (installed_modules / "public_alias.py").write_text(
+        "from example_a import Public as API\n"
+    )
+    info = installed_modules / "example_a-1.0.dist-info"
+    (info / "entry_points.txt").write_text(
+        "[fastsprout.modules]\na = public_alias:API\n"
+        "[fastsprout.implementations]\na = example_a:module\n"
+    )
+    source = installed_modules / "example_a/docs"
+    source.mkdir(parents=True)
+    (source / "index.md").write_text("# Guide\n")
+    (info / "RECORD").write_text("example_a/docs/index.md,,\n")
+    selected = load_installed_module("example_a")
+    api = Rest()
+    api.include(selected.module)
+
+    documents = module_documents(Boot(api))
+
+    assert b64decode(documents["example-a/index.md"]) == b"# Guide\n"
+    assert selected.events == []
 
 
 def test_worker_includes_guides_from_module_dependencies(
