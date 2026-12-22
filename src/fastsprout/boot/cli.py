@@ -100,7 +100,7 @@ def export_graph(
     ] = None,
     mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
 ) -> None:
-    """Print declared module dependencies in Graphviz DOT format."""
+    """Print declared dependencies and observed imports as Graphviz DOT."""
     settings = export_startup(application, mode)
     try:
         result = inspect_project(settings, Path.cwd(), "graph", True)

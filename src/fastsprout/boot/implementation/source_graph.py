@@ -1,4 +1,4 @@
-"""Render statically observed imports between selected source packages."""
+"""Render imports observed in selected source packages."""
 
 import json
 import sys
@@ -85,6 +85,13 @@ def selected(name: str, roots: set[str]) -> bool:
     return name.partition(".")[0] in roots
 
 
+def external_node(name: str) -> str:
+    status = "external" if module_spec(name) else "not found"
+    key = json.dumps(f"external:{name}", ensure_ascii=False)
+    label = json.dumps(f"{name} ({status})", ensure_ascii=False)
+    return f"    {key} [label={label}, shape=note];"
+
+
 def source_graph(roots: set[str]) -> list[str]:
     if not roots:
         return []
@@ -116,7 +123,7 @@ def source_graph(roots: set[str]) -> list[str]:
             if selected(name, roots) and name not in missing
         )
         lines.extend(
-            f"    {json.dumps(f'external:{name}', ensure_ascii=False)} [label={json.dumps(f'{name} ({"external" if module_spec(name) else "not found"})', ensure_ascii=False)}, shape=note];"
+            external_node(name)
             for name in sorted(graph.modules)
             if not selected(name, roots) and name not in sys.stdlib_module_names
         )

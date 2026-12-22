@@ -213,8 +213,8 @@ list. An existing skill file is preserved.
 When a module is created with `fastsprout boot new --docs`, its wheel includes
 the module's `docs/` directory, including authored guides and assets.
 
-To inspect the declared dependencies without starting the application, write a
-Graphviz DOT graph:
+To inspect declared dependencies and observed imports without starting the
+application, write a Graphviz DOT graph:
 
 ```bash
 fastsprout boot graph --application local:boot > modules.dot
