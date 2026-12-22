@@ -244,9 +244,14 @@ def known_module(name: str, discovered: bool) -> bool:
         raise FastSproutError(
             f"Missing required distribution {name}"
         ) from error
-    check_distribution_name(distribution, name)
-    if not discovered:
-        check_unmatched_entry_points(distribution, name)
+    try:
+        check_distribution_name(distribution, name)
+        if not discovered:
+            check_unmatched_entry_points(distribution, name)
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Invalid module entry-point metadata in {name}"
+        ) from error
     return discovered
 
 
