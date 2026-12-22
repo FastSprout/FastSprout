@@ -1,6 +1,7 @@
 """Exceptions raised by FastSprout REST actions."""
 
 from fastapi import HTTPException as NativeHTTPException
+from fastapi import WebSocketException as NativeWebSocketException
 from fastapi.exceptions import (
     RequestValidationError,
     WebSocketRequestValidationError,
@@ -12,6 +13,7 @@ __all__ = [
     "HTTPException",
     "RestRequestValidationError",
     "RestWebSocketRequestValidationError",
+    "WebSocketException",
 ]
 
 
@@ -20,6 +22,13 @@ class HTTPError(NativeHTTPException, FastSproutError):
 
 
 HTTPException = HTTPError
+
+
+class WebSocketError(NativeWebSocketException, FastSproutError):
+    """Close a WebSocket with a code and an optional reason."""
+
+
+WebSocketException = WebSocketError
 
 
 class RestRequestValidationError(RequestValidationError, FastSproutError):

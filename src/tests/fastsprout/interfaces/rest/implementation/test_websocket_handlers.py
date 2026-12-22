@@ -16,7 +16,11 @@ from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
 from fastsprout.boot import Boot
+from fastsprout.core import FastSproutError
 from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import (
+    WebSocketException as FrameworkWebSocketException,
+)
 from fastsprout.modular import Facade, Module
 
 
@@ -28,6 +32,41 @@ async def resource(events: list[str]) -> AsyncIterator[None]:
         raise
     finally:
         events.append("closed")
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_fastsprout_websocket_exception(native: bool, accepted: bool) -> None:
+    # given
+    error = FrameworkWebSocketException(code=1008, reason="policy")
+
+    async def handle_chat(websocket: WebSocket) -> None:
+        if accepted:
+            await websocket.accept()
+        raise error
+
+    class Public(Facade):
+        chat = rest.websocket("/chat")(handle_chat)
+
+    api = Rest()
+    api.include(Module(Public))
+    app = FastAPI() if native else api.asgi(Boot(api))
+    if native:
+        app.websocket("/chat")(handle_chat)
+    # when
+    path = "/chat" if native else "/api/public/v0/chat"
+    with (
+        TestClient(app) as client,
+        pytest.raises(WebSocketDisconnect) as closed,
+    ):
+        with client.websocket_connect(path) as websocket:
+            websocket.receive_text()
+
+    # then
+    assert isinstance(error, FastSproutError)
+    assert isinstance(error, WebSocketException)
+    assert closed.value.code == 1008
+    assert closed.value.reason == "policy"
 
 
 @pytest.mark.parametrize("native", [False, True])
@@ -44,7 +83,7 @@ def test_websocket_handler_and_dependency_cleanup(
         assert value is None
         if accepted:
             await websocket.accept()
-        raise WebSocketException(code=1008)
+        raise FrameworkWebSocketException(code=1008)
 
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)

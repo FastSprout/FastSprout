@@ -536,6 +536,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** FastAPI passes the connection to the action under its module's versioned prefix
 - **AND** action dependencies remain active until the connection ends or disconnects
 - **AND** native WebSocket subprotocol negotiation, binary messages, and close codes work unchanged
+- **AND** `WebSocketException` is a `FastSproutError` that native WebSocket handlers can handle with its original code and reason
 - **AND** exception handler registration follows the parent FastAPI middleware's build timing for HTTP and WebSocket requests
 - **AND** REST rejects duplicate WebSocket paths and incompatible HTTP bindings
 - **AND** invalid WebSocket route configuration raises `FastSproutError` with the FastAPI error as its cause

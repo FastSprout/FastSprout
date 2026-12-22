@@ -1,7 +1,7 @@
 """Receive a message over WebSocket and send a reply."""
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, WebSocket, rest
+from fastsprout.interfaces.rest import Rest, WebSocket, WebSocketException, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestClient
 
@@ -10,6 +10,8 @@ from fastsprout.testing.interfaces import TestClient
 async def chat(websocket: WebSocket) -> None:
     await websocket.accept()
     message = await websocket.receive_text()
+    if not message:
+        raise WebSocketException(code=1008, reason="Message cannot be empty")
     await websocket.send_text(f"Hello, {message}!")
     await websocket.close()
 
