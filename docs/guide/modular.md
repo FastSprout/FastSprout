@@ -141,6 +141,25 @@ A uses its unit price to calculate the total, while B uses its own limit to
 accept or reject the quote. A test can instead pass an existing settings
 instance when declaring a module; Boot does not need a separate settings map.
 
+A module can opt in to a dotenv file in its own settings:
+
+```python
+from typing import ClassVar
+
+from fastsprout.modular import BaseSettings, SettingsConfigDict
+
+
+class CatalogSettings(BaseSettings):
+    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
+        env_prefix="CATALOG_", env_file=".env"
+    )
+    currency: str = "EUR"
+```
+
+`Module(Catalog, CatalogSettings)` reads the file at activation. Environment
+variables take precedence over the file. Passing a settings instance uses that
+instance instead of loading a new one.
+
 To generate a shared configuration reference for this application, install the
 optional documentation tools and run the command from the extracted bundle:
 

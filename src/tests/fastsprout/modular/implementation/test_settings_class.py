@@ -1,6 +1,8 @@
 """Module settings declared as a class are loaded at activation."""
 
+from pathlib import Path
 from traceback import format_exception
+from typing import ClassVar
 
 import pytest
 from pydantic import model_validator
@@ -117,3 +119,32 @@ async def test_explicit_settings_instance_takes_precedence(
 
     # then
     assert actual is expected
+
+
+async def test_module_settings_can_opt_in_to_dotenv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # given
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("FASTSPROUT_TEST_MODULE_LABEL=from-file\n")
+    monkeypatch.delenv("FASTSPROUT_TEST_MODULE_LABEL", raising=False)
+
+    class DotenvSettings(Settings):
+        model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
+            env_prefix="FASTSPROUT_TEST_MODULE_", env_file=dotenv
+        )
+
+    # when
+    async with Module(Catalog, DotenvSettings) as catalog:
+        from_file = await catalog.prices.read()
+    monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "from-environment")
+    async with Module(Catalog, DotenvSettings) as catalog:
+        from_environment = await catalog.prices.read()
+    explicit = DotenvSettings(label="explicit")
+    async with Module(Catalog, explicit) as catalog:
+        from_instance = await catalog.prices.read()
+
+    # then
+    assert from_file.label == "from-file"
+    assert from_environment.label == "from-environment"
+    assert from_instance is explicit
