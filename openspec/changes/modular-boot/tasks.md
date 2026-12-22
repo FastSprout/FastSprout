@@ -813,6 +813,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Include enum types referenced by public service and namespace action contracts, including enums used by schema fields.
   - [x] Generate and link module settings documentation from settings definitions without reading the runtime environment or changing `.env.example`.
   - [x] List declared module dependencies in generated project documentation without requiring an optional graph; identify namespace import analysis as unavailable.
+  - [x] List each selected interface and its explicitly included modules in generated project documentation without activating modules or implying that internal dependencies are exposed.
 - [x] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
   - [x] Package the optional documentation directory and its assets inside a generated module wheel.
   - [x] Copy installed module guides and assets into generated project documentation, link available indexes, remove previously copied files when modules disappear, and reject collisions with other files. A generated module wheel builds into a strict static site outside its source checkout.

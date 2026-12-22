@@ -197,6 +197,8 @@ Schemas and enums used by those services and namespace actions, including nested
 schema fields, are documented too.
 The API page also lists declared dependencies between facade modules; it does
 not infer imports made by namespace modules.
+It lists each selected interface and the modules explicitly included in it;
+internal dependencies are not listed as exposed by that interface.
 Regenerating replaces generated pages and leaves authored documentation untouched.
 
 If an installed module wheel includes `docs/`, the command copies its guides

@@ -25,6 +25,7 @@ from fastsprout.modular.implementation.package_discovery import (
 
 from .discovery import ModuleGraph
 from .inspection import module_selection
+from .interface_documentation import interface_documentation
 from .runtime import Boot
 
 __all__ = ["documentation"]
@@ -292,4 +293,6 @@ def documentation(boot: Boot, *, services: bool = True) -> str:
             f"::: {member}\n{OPTIONS}"
             for member in namespace_exports(name, services=services)
         )
+    if interfaces := interface_documentation(boot, graph):
+        sections.append(interfaces)
     return "\n".join(sections)
