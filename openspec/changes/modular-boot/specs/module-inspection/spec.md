@@ -43,6 +43,12 @@ Optional dependency graphs SHALL use the existing import-linter/Grimp data and m
 - **THEN** the graph includes those roots and their static imports without executing their code
 - **AND** unavailable or shared roots do not receive a definitive dependency attribution
 
+#### Scenario: Declared module dependencies contain a cycle
+- **WHEN** selected modules declare cyclic distribution dependencies
+- **THEN** the graph shows the dependency edges and identifies the cyclic region
+- **AND** generating the graph does not start the modules
+- **AND** Boot still rejects that cycle before activation
+
 #### Scenario: A dependency is installed but unused
 - **WHEN** graph generation encounters a declared package with no observed import or use
 - **THEN** it can identify the package requirement without inventing a usage edge

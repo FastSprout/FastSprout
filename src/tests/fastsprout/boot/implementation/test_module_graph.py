@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from fastsprout.boot import Boot
 from fastsprout.boot.cli import boot
+from fastsprout.boot.implementation.discovery import ModuleGraph
 from fastsprout.boot.implementation.module_graph import (
     dependency_reference,
     module_diagram,
@@ -122,10 +123,38 @@ def test_dependency_cycle_is_reported_without_starting_modules(
     api = Rest()
     api.include(second.module)
 
+    graph = module_graph(Boot(api))
+
+    assert '"distribution:example-a" -> "distribution:example-b"' in graph
+    assert '"distribution:example-b" -> "distribution:example-a"' in graph
+    assert "Declared dependency cycle:" in graph
+    assert graph == module_graph(Boot(api))
+    assert "`example-a` -> `example-b`" in dependency_reference(Boot(api))
+    assert "n0 --> n1" in module_diagram(Boot(api))
     with pytest.raises(FastSproutError, match="Cyclic module dependencies"):
-        module_graph(Boot(api))
+        ModuleGraph((second.module,)).order()
 
     assert first.events == second.events == []
+
+
+def test_module_graph_reports_a_self_dependency(
+    installed_modules: Path,
+) -> None:
+    # given
+    metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
+    metadata.write_text(metadata.read_text() + "Requires-Dist: example-a>=1\n")
+    selected = load_installed_module("example_a")
+    api = Rest()
+    api.include(selected.module)
+
+    # when
+    graph = module_graph(Boot(api))
+
+    # then
+    assert "Declared dependency cycle: example-a -> example-a" in graph
+    with pytest.raises(FastSproutError, match="Cyclic module dependencies"):
+        ModuleGraph((selected.module,)).order()
+    assert selected.events == []
 
 
 def test_cli_rejects_invalid_worker_output(

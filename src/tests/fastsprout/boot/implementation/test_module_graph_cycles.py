@@ -60,6 +60,17 @@ def test_long_import_cycle_does_not_depend_on_python_recursion_limit() -> None:
     assert all(target in graph[source] for source, target in pairwise(path))
 
 
+def test_cycle_regions_include_explicit_self_dependencies() -> None:
+    # given
+    graph = {"self": ["self"], "other": []}
+
+    # when
+    regions = cycle_regions(graph)
+
+    # then
+    assert regions == [(("self",), ("self", "self"))]
+
+
 def test_cycle_regions_are_stable_across_cli_workers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

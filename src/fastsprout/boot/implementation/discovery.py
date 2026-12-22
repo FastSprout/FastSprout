@@ -25,10 +25,7 @@ from .entry_points import (
     provided_extras,
     requirements,
 )
-from .selected_header import (
-    safe_entry_points,
-    validate_selected_header,
-)
+from .selected_header import safe_entry_points, validate_selected_header
 
 __all__ = ["ModuleGraph"]
 
@@ -278,13 +275,15 @@ class ModuleGraph:
             - {facade}
         )
 
-    def order(self) -> tuple[Module, ...]:
+    def collect(self) -> tuple[Module, ...]:
         for facade in self.roots:
             self.visit(facade)
-        for facade in self.modules.keys() - self.edges.keys():
-            raise FastSproutError(
-                f"Unused internal module {facade.__qualname__}"
-            )
+        for item in self.modules.keys() - self.edges.keys():
+            raise FastSproutError(f"Unused internal module {item.__qualname__}")
+        return tuple(self.modules.values())
+
+    def order(self) -> tuple[Module, ...]:
+        self.collect()
         try:
             return tuple(
                 self.modules[facade]

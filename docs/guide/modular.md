@@ -259,6 +259,8 @@ Dotted arrows connect module declarations to their source package. If the
 observed imports contain cycles, the graph groups all participating modules
 into cyclic regions and shows one example path per region in the direction of
 the imports. It does not enumerate every possible cycle path.
+Declared dependency cycles are shown separately in the graph; Boot still
+rejects them before starting modules.
 For example, the bundled modules include an observed import from
 `service_b.actions.prepare_quote` to `service_a.facade`.
 

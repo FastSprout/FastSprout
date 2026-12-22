@@ -8,6 +8,7 @@ from itertools import product
 
 from fastsprout.modular import Facadeable
 
+from .cycle_regions import cycle_regions
 from .inspection import module_selection
 from .runtime import Boot
 from .source_boundaries import source_boundaries
@@ -40,7 +41,7 @@ def graph_data(
     dict[str, Distribution],
 ]:
     graph, namespaces = module_selection(boot)
-    selected = graph.order()
+    selected = graph.collect()
     names: dict[type[Facadeable], str] = {}
     nodes: dict[str, str] = {}
     distributions: dict[str, Distribution] = {}
@@ -93,6 +94,21 @@ def module_graph(boot: Boot) -> str:
         for consumer, provider in edges
     )
     lines.extend(unmatched_imports(roots, counts, analysis, set(edges)))
+    dependencies: dict[str, list[str]] = {node: [] for node in nodes}
+    for consumer, provider in edges:
+        dependencies[consumer].append(provider)
+    for index, (members, cycle) in enumerate(cycle_regions(dependencies)):
+        label = json.dumps(
+            "Declared dependency cycle: "
+            + " -> ".join(nodes[name] for name in cycle)
+            + " (involved modules: "
+            + ", ".join(nodes[name] for name in members)
+            + ")",
+            ensure_ascii=False,
+        )
+        lines.append(
+            f'  "diagnostic:dependency-cycle:{index}" [label={label}, shape=note];'
+        )
     lines.extend(analysis.lines)
     lines.extend(
         f'  {json.dumps(key, ensure_ascii=False)} -> {json.dumps(f"source:{root}", ensure_ascii=False)} [style=dotted, label="source"];'

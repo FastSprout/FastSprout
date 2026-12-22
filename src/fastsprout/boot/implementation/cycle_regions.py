@@ -59,6 +59,9 @@ def cycle_regions(
     regions: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
     for component in components(graph):
         if len(component) < 2:
+            node = next(iter(component))
+            if node in graph[node]:
+                regions.append(((node,), (node, node)))
             continue
         sorter = TopologicalSorter(
             {
