@@ -282,9 +282,16 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 ### Requirement: One Boot entry point starts selected modules and interfaces
 Boot SHALL provide a Typer CLI to select an execution mode and start the application's interfaces under one Boot. The application SHALL declare its modules in Python code. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without an application-specific FastAPI entrypoint.
 
+#### Scenario: Start a directly declared Boot
+- **WHEN** the application exports a configured `Boot` instance
+- **THEN** the CLI starts it using its import path without requiring a mode name or a mapping
+- **AND** REST workers load the same declaration without a mode name
+- **AND** supplying a mode for the direct declaration reports an error
+
 #### Scenario: Select a configured execution mode
 - **WHEN** the application exports a mapping of execution mode names to configured `Boot` instances
 - **THEN** the CLI selects the import path and mode from options or the `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE` environment variables
+- **AND** a missing mode produces a configuration error
 
 #### Scenario: Configure the REST server
 - **WHEN** a mode contains `RestBoot(api)`

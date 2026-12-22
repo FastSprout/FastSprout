@@ -76,7 +76,7 @@ def configure(app: FastAPI) -> None:
 
 api = Rest(configure=configure)
 api.include(Module(Public, AppSettings))
-modes = {"rest": RestBoot(api, before_start=lambda: record("prepare"))}
+boot = RestBoot(api, before_start=lambda: record("prepare"))
 """
 
 
@@ -102,6 +102,7 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
         port = listener.getsockname()[1]
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
+    environment.pop("FASTSPROUT_BOOT_MODE", None)
     environment["SERVER_TEST_LOG"] = str(events)
     environment["MESSAGE"] = "configured"
     environment["FASTSPROUT_REST_BIND"] = f"127.0.0.1:{port}"
@@ -111,9 +112,7 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
         "boot",
         "run",
         "--application",
-        "sample_app:modes",
-        "--mode",
-        "rest",
+        "sample_app:boot",
     ]
 
     # when

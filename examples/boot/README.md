@@ -128,7 +128,7 @@ The options can also be supplied through `FASTSPROUT_BOOT_APPLICATION` and
 Run [rest.py](rest.py) with Boot and Gunicorn from the repository root:
 
 ```bash
-uv run --extra rest fastsprout boot run --application examples.boot.rest:modes --mode rest
+uv run --extra rest fastsprout boot run --application examples.boot.rest:boot
 ```
 
 Set `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` to configure the

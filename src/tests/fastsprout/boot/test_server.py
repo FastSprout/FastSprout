@@ -98,6 +98,31 @@ async def test_rest_boot_reads_environment_settings(
 
 
 @pytest.mark.asyncio
+async def test_direct_rest_boot_does_not_pass_an_unrelated_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    environments: list[dict[str, str]] = []
+    monkeypatch.setenv("FASTSPROUT_BOOT_MODE", "old")
+    monkeypatch.setattr(
+        os, "execvpe", lambda path, args, env: environments.append(env)
+    )
+    token = current_startup.set(
+        StartupSettings(application="project:boot", mode=None)
+    )
+
+    # when
+    try:
+        await RestBoot(Rest()).run()
+    finally:
+        current_startup.reset(token)
+
+    # then
+    assert environments[0]["FASTSPROUT_BOOT_APPLICATION"] == "project:boot"
+    assert "FASTSPROUT_BOOT_MODE" not in environments[0]
+
+
+@pytest.mark.asyncio
 async def test_rest_boot_reports_invalid_server_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -156,6 +181,23 @@ def test_create_app_loads_selected_rest_mode(
     )
     monkeypatch.setenv("FASTSPROUT_BOOT_APPLICATION", f"{__name__}:modes")
     monkeypatch.setenv("FASTSPROUT_BOOT_MODE", "rest")
+
+    # when
+    app = create_app()
+
+    # then
+    assert isinstance(app, FastAPI)
+
+
+def test_create_app_loads_direct_rest_boot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    monkeypatch.setattr(
+        sys.modules[__name__], "direct_boot", RestBoot(Rest()), raising=False
+    )
+    monkeypatch.setenv("FASTSPROUT_BOOT_APPLICATION", f"{__name__}:direct_boot")
+    monkeypatch.delenv("FASTSPROUT_BOOT_MODE", raising=False)
 
     # when
     app = create_app()

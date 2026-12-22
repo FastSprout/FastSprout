@@ -21,7 +21,7 @@ class StartupSettings(BaseSettings):
     )
 
     application: str
-    mode: str
+    mode: str | None = None
 
 
 current_startup: ContextVar[StartupSettings | None] = ContextVar(
@@ -58,9 +58,15 @@ def load_application(application: str) -> object:
 def select_mode(settings: StartupSettings) -> Boot:
     """Select a Boot declared in an importable Python module."""
     modes = load_application(settings.application)
-    if not isinstance(modes, dict):
+    if isinstance(modes, Boot):
+        if settings.mode is not None:
+            raise FastSproutError(
+                "A direct Boot declaration does not use a mode"
+            )
+        return modes
+    if not isinstance(modes, dict) or settings.mode is None:
         raise FastSproutError(
-            "Application must declare a dictionary of Boot modes"
+            "Application must declare a Boot or a dictionary with a mode"
         )
     selected = modes.get(settings.mode)
     if not isinstance(selected, Boot):
