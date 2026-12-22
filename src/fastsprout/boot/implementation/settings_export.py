@@ -4,7 +4,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import copy
-from typing import get_args
+from typing import cast, get_args
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -62,9 +62,9 @@ def safe_defaults(model: type[BaseModel]) -> Iterator[None]:
 
 
 def check_collisions(
-    info: SettingsInfoModel, owner: str, owners: list[tuple[str, bool, str]]
+    info: BaseModel, owner: str, owners: list[tuple[str, bool, str]]
 ) -> None:
-    pending = [info]
+    pending = [cast(SettingsInfoModel, info)]
     while pending:
         item = pending.pop()
         case_sensitive = item.case_sensitive and sys.platform != "win32"

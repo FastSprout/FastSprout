@@ -12,8 +12,16 @@ from fastsprout.actions.action import FunctionAction
 from fastsprout.core import BaseSchema, Schema
 from fastsprout.interfaces.common import BoundAction
 from fastsprout.modular import Facadeable
-from fastsprout.modular.implementation.namespace import namespace_member
-from fastsprout.modular.implementation.package_discovery import loaded_children
+from fastsprout.modular.implementation.namespace import (
+    facade_members,
+    namespace_member,
+)
+from fastsprout.modular.implementation.package_discovery import (
+    loaded_children,
+    module_facades,
+    owned_namespaces,
+    package_namespaces,
+)
 
 from .discovery import ModuleGraph
 from .inspection import module_selection
@@ -192,22 +200,32 @@ def facade_exports(
 
 
 def namespace_members(
-    name: str,
+    name: str, *, omit: frozenset[int] = frozenset(), children: bool = True
 ) -> Iterator[tuple[str, type[object] | BoundAction]]:
     # pylint: disable-next=lazy-import
     namespace = import_module(name)
-    for source in (namespace, *loaded_children(namespace)):
-        for member_name, member in vars(source).items():
-            selected = namespace_member(
-                member, source.__name__, source, frozenset()
-            )
+    for source in (
+        namespace,
+        *(loaded_children(namespace) if children else ()),
+    ):
+        declarations = {
+            id(member): (name, member) for name, member in vars(source).items()
+        }
+        for member_name, member in declarations.values():
+            selected = namespace_member(member, source.__name__, source, omit)
             if selected is not None:
                 yield f"{source.__name__}.{member_name}", selected
 
 
-def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
+def namespace_exports(
+    name: str,
+    *,
+    services: bool,
+    omit: frozenset[int] = frozenset(),
+    children: bool = True,
+) -> Iterator[str]:
     contracts: set[type[object]] = set()
-    for path, selected in namespace_members(name):
+    for path, selected in namespace_members(name, omit=omit, children=children):
         if services or not isinstance(selected, type):
             yield path
         if isinstance(selected, type):
@@ -221,14 +239,53 @@ def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
     )
 
 
+def facade_namespace_exports(
+    graph: ModuleGraph,
+    facade: type[Facadeable],
+    peers: set[type[Facadeable]],
+    *,
+    services: bool,
+) -> Iterator[str]:
+    if "<locals>" in facade.__qualname__:
+        return
+    namespace = sys.modules.get(facade.__module__)
+    if not isinstance(namespace, ModuleType):
+        return
+    owner = graph.owner(facade)
+    distribution = graph.selected_package(owner).distribution if owner else None
+    sources = package_namespaces(namespace, distribution, facade)
+    owners = {source.__name__ for source in sources}
+    declarations = {
+        source: module_facades(source, owners | {facade.__module__})
+        for source in sources
+    }
+    facades = set().union(*declarations.values())
+    facades.update(peer for peer in peers if peer.__module__ in owners)
+    facades.add(facade)
+    omit = frozenset(facade_members(facades))
+    for source, ambiguous in owned_namespaces(declarations, facades, facade):
+        if not ambiguous:
+            yield from namespace_exports(
+                source.__name__, services=services, omit=omit, children=False
+            )
+
+
 def documentation(boot: Boot, *, services: bool = True) -> str:
     """Generate references for selected facades and installed dependencies."""
     graph, namespaces = module_selection(boot)
     sections = ["# Module API\n"]
-    for module in graph.order():
+    modules = graph.order()
+    peers = {module.facade for module in modules}
+    for module in modules:
         owner, exports = facade_exports(graph, module.facade, services=services)
         sections.append(f"## {owner}\n")
-        sections.extend(f"::: {name}\n{OPTIONS}" for name in exports)
+        declarations = facade_namespace_exports(
+            graph, module.facade, peers, services=services
+        )
+        sections.extend(
+            f"::: {name}\n{OPTIONS}"
+            for name in dict.fromkeys((*exports, *declarations))
+        )
     for name in namespaces:
         sections.append(f"## {name}\n")
         sections.extend(

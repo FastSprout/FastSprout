@@ -49,7 +49,12 @@ from .package_discovery import (
     package_namespaces,
 )
 
-__all__ = ["facade_namespace_actions", "namespace_actions", "namespace_member"]
+__all__ = [
+    "facade_members",
+    "facade_namespace_actions",
+    "namespace_actions",
+    "namespace_member",
+]
 
 
 def namespace_function(
@@ -58,15 +63,12 @@ def namespace_function(
     if not has_declaration(member) or not is_declared_action(member):
         return None
     source = original_function(getattr(member, STREAM_SOURCE, member))
-    if (
-        source is None
-        or id(source) in omit
-        or source.__module__ != owner.__name__
-    ):
+    name = owner.__name__
+    if source is None or id(source) in omit or source.__module__ != name:
         return None
-    metadata = tuple(action_bindings(member))
+    action = bind_namespace_function(member, owner)
     return BoundAction(
-        bind_namespace_function(member, owner), source.__name__, (), metadata
+        action, source.__name__, (), tuple(action_bindings(member))
     )
 
 
