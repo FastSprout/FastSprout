@@ -24,7 +24,7 @@ from fastsprout.modular.implementation.package_discovery import (
 )
 
 from .discovery import ModuleGraph
-from .documentation_types import annotations, service_types
+from .documentation_types import annotations, generic_bases, service_types
 from .inspection import module_selection
 from .interface_documentation import interface_documentation
 from .runtime import Boot
@@ -51,6 +51,7 @@ def importable_name(value: type[object]) -> str | None:
 
 def service_annotations(groups: set[type[object]]) -> Iterator[object]:
     for group in groups:
+        yield from generic_bases(group)
         members = {
             name: value
             for base in reversed(group.__mro__)

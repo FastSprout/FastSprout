@@ -6,7 +6,7 @@ from inspect import get_annotations, getattr_static
 from types import SimpleNamespace
 from typing import get_args, get_type_hints
 
-__all__ = ["annotations", "service_types"]
+__all__ = ["annotations", "generic_bases", "service_types"]
 
 
 def annotations(
@@ -34,6 +34,14 @@ def resolve_annotation(value: object, namespace: dict[str, object]) -> object:
         return resolved
     except (AttributeError, NameError, SyntaxError, TypeError):
         return value
+
+
+def generic_bases(group: type[object]) -> Iterator[object]:
+    """Read declared generic arguments from a service and its bases."""
+    for base in group.__mro__:
+        originals: object = vars(base).get("__orig_bases__", ())
+        if isinstance(originals, tuple):
+            yield from originals
 
 
 def group_fields(group: type[object]) -> Iterator[object]:
