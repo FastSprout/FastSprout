@@ -192,6 +192,12 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** when a readable contract identifies the directly selected facade, that selection also fails before activation with the decoding error as its cause
 - **AND** entries under a damaged section header are not treated as contracts from the preceding section
 
+#### Scenario: An unreadable entry-point file belongs to a selected facade's distribution
+- **WHEN** a selected facade's source appears in an installed distribution's file records
+- **AND** that distribution's entry-point metadata cannot be read or decoded
+- **THEN** Boot reports a FastSprout error before activation with the read failure as its cause
+- **AND** an unreadable entry-point file in an unrelated distribution does not block the selected facade
+
 #### Scenario: A required package has an unclosed FastSprout entry-point header
 - **WHEN** a required distribution has an unclosed FastSprout entry-point section header and the standard parser finds no module entries
 - **THEN** Boot reports invalid module metadata before activation instead of treating the distribution as a non-module dependency

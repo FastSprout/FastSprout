@@ -30,6 +30,7 @@ __all__ = [
     "namespace_conflict",
     "namespace_distribution",
     "owned_namespaces",
+    "owns_source",
     "package_namespaces",
 ]
 

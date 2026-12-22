@@ -3,12 +3,16 @@
 import importlib.metadata as metadata
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from inspect import getattr_static
+from pathlib import Path
+from types import ModuleType
 
 from packaging.utils import canonicalize_name
 
 from fastsprout.boot.constants import ENTRY_POINTS_FILE, MODULE_ENTRY_POINT
 from fastsprout.core import FastSproutError
+from fastsprout.modular.implementation.package_discovery import owns_source
 
 from .entry_points import (
     EntryPointError,
@@ -18,7 +22,11 @@ from .entry_points import (
     read_contracts,
 )
 
-__all__ = ["safe_entry_points", "validate_selected_header"]
+__all__ = [
+    "safe_entry_points",
+    "validate_selected_header",
+    "validate_selected_source",
+]
 
 
 def safe_entry_points(
@@ -28,6 +36,40 @@ def safe_entry_points(
         return module_entry_points(distribution)
     except OSError as error:
         return metadata.EntryPoints(), ("entry-point", error)
+
+
+def raise_selected_error(
+    distribution: metadata.Distribution, error: EntryPointError
+) -> None:
+    name, _ = distribution_name(distribution)
+    if not name:
+        raise FastSproutError(
+            "Cannot identify distribution for selected module"
+        ) from error[1]
+    raise FastSproutError(
+        f"Invalid module {error[0]} metadata in {canonicalize_name(name)}"
+    ) from error[1]
+
+
+def validate_selected_source(
+    distribution: metadata.Distribution,
+    selected: Sequence[type[object]],
+    error: EntryPointError | None,
+) -> None:
+    if error is None:
+        return
+    for facade in selected:
+        module = sys.modules.get(facade.__module__)
+        source = (
+            vars(module).get("__file__")
+            if isinstance(module, ModuleType)
+            else None
+        )
+        if not isinstance(source, str):
+            continue
+        with suppress(OSError):
+            if owns_source(distribution, Path(source).resolve()):
+                raise_selected_error(distribution, error)
 
 
 def damaged_contract_text(content: str) -> str:
@@ -76,11 +118,4 @@ def validate_selected_header(
     if not any(matches_facade(entry, selected) for entry in entries):
         return
     error = ValueError(f"Invalid {MODULE_ENTRY_POINT} header")
-    name, _ = distribution_name(distribution)
-    if not name:
-        raise FastSproutError(
-            "Cannot identify distribution for selected module"
-        ) from error
-    raise FastSproutError(
-        f"Invalid module contract metadata in {canonicalize_name(name)}"
-    ) from error
+    raise_selected_error(distribution, ("contract", error))

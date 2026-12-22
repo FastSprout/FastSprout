@@ -21,6 +21,9 @@ def unreadable_entry_points(
     fail_on: int,
     failure: Literal["io", "encoding", "unrelated"],
 ) -> None:
+    (installed_modules / "example_a-1.0.dist-info/RECORD").write_text(
+        "example_a.py,,\n"
+    )
     original = importlib.metadata.PathDistribution.read_text
     reads = 0
 
@@ -52,7 +55,13 @@ def unreadable_entry_points(
 
 @pytest.mark.parametrize(
     ("fail_on", "selected_name"),
-    [(1, None), (1, "example_b"), (2, None), (2, "example_a")],
+    [
+        (1, None),
+        (1, "example_a"),
+        (1, "example_b"),
+        (2, None),
+        (2, "example_a"),
+    ],
 )
 @pytest.mark.parametrize("failure", ["io", "encoding"])
 async def test_entry_point_read_failure(
@@ -102,3 +111,37 @@ async def test_unrelated_encoding_error_keeps_readable_contract(
 
     # then
     assert module.events == ["open", "init", "close"]
+
+
+@pytest.mark.parametrize("missing_source", [False, True])
+async def test_unreadable_file_records_do_not_block_inline_modules(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    missing_source: bool,
+) -> None:
+    # given
+    class Inline(Facade):
+        pass
+
+    if missing_source:
+        monkeypatch.setattr(Inline, "__module__", "not_loaded")
+    original = importlib.metadata.PathDistribution.read_text
+
+    def read_text(
+        distribution: importlib.metadata.PathDistribution, filename: str
+    ) -> str | None:
+        if (
+            filename in {"entry_points.txt", "RECORD"}
+            and distribution.metadata.get("Name") == "example-a"
+        ):
+            raise OSError("metadata unavailable")
+        return original(distribution, filename)
+
+    monkeypatch.setattr(
+        importlib.metadata.PathDistribution, "read_text", read_text
+    )
+    # when
+    await Boot(AdapterWithoutFacadeLookup(Module(Inline))).run()
+
+    # then
+    assert load_installed_module("example_a").events == []
