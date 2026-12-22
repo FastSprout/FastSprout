@@ -100,13 +100,22 @@ class TestDocumentationExport:
     ) -> None:
         # given
         (tmp_path / "example_namespace.py").write_text(
+            "from collections.abc import AsyncIterator\n"
             "from fastsprout.core import BaseSchema\n"
             "from fastsprout.interfaces.rest import rest\n"
             "class ResultSchema(BaseSchema):\n    value: int\n"
+            "class PriceRequestSchema(BaseSchema):\n    quantity: int\n"
+            "class StreamSchema(BaseSchema):\n    item: str\n"
+            "class SyncSchema(BaseSchema):\n    item: int\n"
             "@rest.query\nasync def greeting() -> ResultSchema:\n"
             "    raise AssertionError('action must not run')\n"
+            "@rest.query\ndef sync() -> SyncSchema:\n"
+            "    raise AssertionError('action must not run')\n"
+            "@rest.query\nasync def stream() -> AsyncIterator[StreamSchema]:\n"
+            "    raise AssertionError('stream must not run')\n"
+            "    yield StreamSchema(item='unused')\n"
             "@rest\nclass PricesService:\n"
-            "    @rest.query\n    async def price(self) -> ResultSchema:\n"
+            "    @rest.query\n    async def price(self, request: PriceRequestSchema) -> ResultSchema:\n"
             "        raise AssertionError('action must not run')\n"
         )
         monkeypatch.syspath_prepend(str(tmp_path))
@@ -120,8 +129,17 @@ class TestDocumentationExport:
         # then
         assert "::: example_namespace.greeting" in reference
         assert "::: example_namespace.PricesService" in reference
+        assert "::: example_namespace.ResultSchema" in reference
+        assert "::: example_namespace.PriceRequestSchema" in reference
+        assert "::: example_namespace.StreamSchema" in reference
+        assert "::: example_namespace.SyncSchema" in reference
+        assert reference.count("::: example_namespace.ResultSchema\n") == 1
         assert "::: example_namespace.PricesService" not in without_services
         assert "::: example_namespace.greeting" in without_services
+        assert "::: example_namespace.ResultSchema" in without_services
+        assert "::: example_namespace.PriceRequestSchema" in without_services
+        assert "::: example_namespace.StreamSchema" in without_services
+        assert "::: example_namespace.SyncSchema" in without_services
 
     def test_service_property_and_unresolved_annotation_can_be_excluded(
         self, installed_modules: Path

@@ -1,7 +1,7 @@
 """Describe installed public module contracts for MkDocs."""
 
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from importlib import import_module
 from inspect import get_annotations, getattr_static, isfunction, unwrap
 from types import ModuleType, SimpleNamespace
@@ -9,6 +9,7 @@ from typing import get_args, get_type_hints
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.core import BaseSchema, Schema
+from fastsprout.interfaces.common import BoundAction
 from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.namespace import namespace_member
 from fastsprout.modular.implementation.package_discovery import loaded_children
@@ -126,7 +127,11 @@ def schema_annotations(schema: type[object]) -> Iterator[object]:
 
 
 def service_contracts(groups: set[type[object]]) -> set[type[object]]:
-    pending = list(service_annotations(groups))
+    return schema_contracts(service_annotations(groups))
+
+
+def schema_contracts(values: Iterable[object]) -> set[type[object]]:
+    pending = list(values)
     contracts: set[type[object]] = set()
     while pending:
         candidate = pending.pop()
@@ -184,7 +189,9 @@ def facade_exports(
     return owner or f"{facade.__module__}.{facade.__qualname__}", members
 
 
-def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
+def namespace_members(
+    name: str,
+) -> Iterator[tuple[str, type[object] | BoundAction]]:
     # pylint: disable-next=lazy-import
     namespace = import_module(name)
     for source in (namespace, *loaded_children(namespace)):
@@ -192,10 +199,24 @@ def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
             selected = namespace_member(
                 member, source.__name__, source, frozenset()
             )
-            if selected is not None and (
-                services or not isinstance(selected, type)
-            ):
-                yield f"{source.__name__}.{member_name}"
+            if selected is not None:
+                yield f"{source.__name__}.{member_name}", selected
+
+
+def namespace_exports(name: str, *, services: bool) -> Iterator[str]:
+    contracts: set[type[object]] = set()
+    for path, selected in namespace_members(name):
+        if services or not isinstance(selected, type):
+            yield path
+        if isinstance(selected, type):
+            contracts.update(service_contracts({selected}))
+        elif isfunction(target := unwrap(selected.action)):
+            contracts.update(schema_contracts(annotations(target).values()))
+    yield from sorted(
+        contract_name
+        for contract in contracts
+        if (contract_name := importable_name(contract)) is not None
+    )
 
 
 def documentation(boot: Boot, *, services: bool = True) -> str:
