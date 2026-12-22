@@ -825,6 +825,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Include schemas used by public facade and service fields and typed properties, including inherited fields, without evaluating properties or exposing private fields.
   - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
   - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
+  - [x] Include schemas referenced by separately defined public facade actions, including nested schemas and with service references disabled; exclude private facade fields.
   - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
   - [x] Document unambiguously owned interface actions declared alongside a facade without requiring facade exports or executing the actions.
   - [x] Include enum types referenced by public service and namespace action contracts, including enums used by schema fields.

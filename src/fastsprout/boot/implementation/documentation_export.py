@@ -139,7 +139,7 @@ def facade_exports(
         if isinstance(namespace, ModuleType)
         and isinstance(vars(namespace).get(member), type)
     }
-    referenced = service_contracts(groups) | typed_contracts(
+    referenced = service_contracts(groups | {facade}) | typed_contracts(
         group_fields(facade)
     )
     if services:

@@ -127,6 +127,11 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** its discoverable signature and types remain documented without requiring filler comments or inventing business rules
 - **AND** the user can disable automatic service documentation
 
+#### Scenario: An action is exposed through a facade field
+- **WHEN** a public facade field references a separately defined action with typed schemas
+- **THEN** its input, result, and nested public schemas are included without requiring separate exports
+- **AND** disabling service documentation does not remove those contracts or expose private fields
+
 ### Requirement: A skill directs LLMs to current project knowledge
 A skill SHALL guide LLMs to inspect current project documentation, public facades, settings, service and action contracts, and dependencies before changing code. It SHALL refer to generated references and authored module guides rather than hardcoding a project's changing module inventory. MCP is not required for this increment.
 

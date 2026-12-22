@@ -16,6 +16,46 @@ class Inline(Facade): ...
 
 
 class TestDocumentationNamespaceExport:
+    def test_facade_action_contracts_are_documented_without_exports(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text().replace(
+                "class Public(Facade):\n",
+                "from fastsprout.core import BaseSchema\n"
+                "from fastsprout.interfaces.rest import rest\n"
+                "class DetailSchema(BaseSchema):\n    value: str\n"
+                "class RequestSchema(BaseSchema):\n    detail: DetailSchema\n"
+                "class ResultSchema(BaseSchema):\n    value: str\n"
+                "class HiddenSchema(BaseSchema):\n    value: str\n"
+                "@rest.query\nasync def lookup(request: RequestSchema) -> ResultSchema:\n"
+                "    raise AssertionError('action must not run')\n"
+                "@rest.query\nasync def hidden() -> HiddenSchema:\n"
+                "    raise AssertionError('action must not run')\n"
+                "class Public(Facade):\n"
+                "    lookup = lookup\n"
+                "    _hidden = hidden\n",
+            )
+            + "__all__ = ['Public']\n"
+        )
+        selected = load_installed_module("example_a")
+        api = Rest()
+        api.include(selected.module)
+
+        # when
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
+
+        # then
+        for result in (reference, without_services):
+            assert "::: example_a.DetailSchema\n" in result
+            assert "::: example_a.RequestSchema\n" in result
+            assert "::: example_a.ResultSchema\n" in result
+            assert "::: example_a.HiddenSchema\n" not in result
+        assert selected.events == []
+
     def test_facade_module_documents_its_other_declared_actions(
         self, installed_modules: Path
     ) -> None:
