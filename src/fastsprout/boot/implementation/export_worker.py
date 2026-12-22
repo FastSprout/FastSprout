@@ -8,6 +8,7 @@ from fastsprout.core import FastSproutError
 
 from .documentation_export import documentation
 from .module_documents import module_documents
+from .module_graph import module_diagram
 from .settings_export import configuration
 from .worker_application import worker_application
 
@@ -15,7 +16,7 @@ __all__: list[str] = []
 
 
 def main() -> None:
-    application, mode, destination, search_paths, operation, services = (
+    application, mode, destination, search_paths, operation, services, graph = (
         sys.argv[1:]
     )
     selected = worker_application(application, mode, search_paths)
@@ -33,6 +34,14 @@ def main() -> None:
             reference += "\n## Module guides\n\n" + "".join(
                 f"- [{name.partition('/')[0]}](modules/{name})\n"
                 for name in indexes
+            )
+        if graph == "true":
+            diagram = module_diagram(selected)
+            reference += "\n## Module dependencies\n\n"
+            reference += (
+                f"```mermaid\n{diagram}```\n"
+                if diagram
+                else "No modules selected.\n"
             )
         result = (reference, guides)
     else:

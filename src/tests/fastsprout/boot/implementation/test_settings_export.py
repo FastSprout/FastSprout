@@ -187,6 +187,7 @@ class TestSettingsExport:
                 json.dumps([str(tmp_path), str(tmp_path)]),
                 "settings",
                 "true",
+                "false",
             ],
         )
 
@@ -217,6 +218,7 @@ class TestSettingsExport:
                 paths,
                 "settings",
                 "true",
+                "false",
             ],
         )
 

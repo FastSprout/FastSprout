@@ -19,6 +19,7 @@ def inspect_project(
     project: Path,
     operation: Literal["settings", "docs", "graph"],
     services: bool,
+    graph: bool = False,
 ) -> object:
     """Inspect an application without passing it runtime environment variables."""
     paths = [str(project.resolve())]
@@ -40,6 +41,7 @@ def inspect_project(
                 json.dumps(paths),
                 operation,
                 str(services).lower(),
+                str(graph).lower(),
             ],
             cwd=temporary,
             env=environment,

@@ -48,6 +48,7 @@ class TestDocumentationExportCLI:
         reference = generated.read_text()
         assert "::: example_a.Pricingable" in reference
         assert "::: example_b.Public" in reference
+        assert "```mermaid" not in reference
         assert "secret" not in reference
         assert authored.read_text() == "Keep this\n"
         skill = installed_modules / ".agents/skills/fastsprout-project/SKILL.md"
@@ -75,14 +76,25 @@ class TestDocumentationExportCLI:
         assert authored.read_text() == "Keep this\n"
         assert skill.read_text() == instructions
 
+        result = runner.invoke(
+            boot, ["boot", "docs", "--application", "docs_app:app", "--graph"]
+        )
+        assert result.exit_code == 0, result.output
+        diagram = generated.read_text()
+        assert "```mermaid\nflowchart TD\n" in diagram
+        assert 'n0["example-a"]' in diagram
+        assert 'n1["example-b"]' in diagram
+        assert "n1 --> n0" in diagram
+
         (installed_modules / "docs_app.py").write_text(
             "from fastsprout.boot import Boot\napp = Boot()\n"
         )
         result = runner.invoke(
-            boot, ["boot", "docs", "--application", "docs_app:app"]
+            boot, ["boot", "docs", "--application", "docs_app:app", "--graph"]
         )
         assert result.exit_code == 0, result.output
         assert "example_a" not in generated.read_text()
+        assert "No modules selected." in generated.read_text()
         assert skill.read_text() == instructions
         graph = runner.invoke(
             boot, ["boot", "graph", "--application", "docs_app:app"]
@@ -156,6 +168,7 @@ class TestDocumentationExportCLI:
                 json.dumps([str(tmp_path)]),
                 operation,
                 "true",
+                "false",
             ],
         )
 

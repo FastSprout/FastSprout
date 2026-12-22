@@ -196,6 +196,24 @@ requirements and selected namespace modules; it does not yet analyze actual
 imports or calls. It works without the documentation extra. To render the DOT
 file as an image, install Graphviz and run `dot -Tsvg modules.dot -o modules.svg`.
 
+Add `--graph` to `fastsprout boot docs` to include the same dependencies as a
+Mermaid diagram in the generated API page. A MkDocs Material site can render it
+with this `mkdocs.yml` configuration. The built-in privacy plugin includes the
+Mermaid script in the published site, so readers do not fetch it from a CDN:
+
+```yaml
+plugins:
+  - search
+  - privacy
+  - mkdocstrings
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+```
+
 Boot starts dependencies before their consumers and closes their resources after
 the adapters finish. In this example, calling a saved `prepare_quote` handle
 after shutdown raises a FastSprout error. A new run creates new settings when

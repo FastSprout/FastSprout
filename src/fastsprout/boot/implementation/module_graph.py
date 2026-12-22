@@ -1,13 +1,14 @@
 """Render declared module dependencies as Graphviz DOT."""
 
 import json
+from html import escape
 
 from fastsprout.modular import Facadeable
 
 from .inspection import module_selection
 from .runtime import Boot
 
-__all__ = ["module_graph"]
+__all__ = ["module_diagram", "module_graph"]
 
 
 def unique_name(name: str, nodes: dict[str, str]) -> str:
@@ -19,8 +20,7 @@ def unique_name(name: str, nodes: dict[str, str]) -> str:
     return candidate
 
 
-def module_graph(boot: Boot) -> str:
-    """Describe declared consumer-to-provider dependencies without startup."""
+def graph_data(boot: Boot) -> tuple[dict[str, str], list[tuple[str, str]]]:
     graph, namespaces = module_selection(boot)
     selected = graph.order()
     names: dict[type[Facadeable], str] = {}
@@ -42,6 +42,12 @@ def module_graph(boot: Boot) -> str:
         for module in selected
         for dependency in graph.dependencies(module.facade)
     )
+    return nodes, edges
+
+
+def module_graph(boot: Boot) -> str:
+    """Describe declared consumer-to-provider dependencies without startup."""
+    nodes, edges = graph_data(boot)
     lines = ["digraph modules {"]
     lines.extend(
         f"  {json.dumps(key, ensure_ascii=False)} [label={json.dumps(label, ensure_ascii=False)}];"
@@ -52,3 +58,21 @@ def module_graph(boot: Boot) -> str:
         for consumer, provider in edges
     )
     return "\n".join((*lines, "}", ""))
+
+
+def module_diagram(boot: Boot) -> str:
+    """Render the same declared dependencies as a Mermaid diagram."""
+    nodes, edges = graph_data(boot)
+    if not nodes:
+        return ""
+    identifiers = {key: f"n{index}" for index, key in enumerate(sorted(nodes))}
+    lines = ["flowchart TD"]
+    lines.extend(
+        f'  {identifiers[key]}["{escape(label)}"]'
+        for key, label in sorted(nodes.items())
+    )
+    lines.extend(
+        f"  {identifiers[consumer]} --> {identifiers[provider]}"
+        for consumer, provider in edges
+    )
+    return "\n".join((*lines, ""))

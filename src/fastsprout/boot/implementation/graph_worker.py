@@ -11,7 +11,7 @@ __all__: list[str] = []
 
 
 def main() -> None:
-    application, mode, destination, search_paths, _, _ = sys.argv[1:]
+    application, mode, destination, search_paths, _, _, _ = sys.argv[1:]
     selected = worker_application(application, mode, search_paths)
     Path(destination).write_text(
         json.dumps(module_graph(selected)), encoding="utf-8"

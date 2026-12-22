@@ -11,7 +11,10 @@ from typer.testing import CliRunner
 
 from fastsprout.boot import Boot
 from fastsprout.boot.cli import boot
-from fastsprout.boot.implementation.module_graph import module_graph
+from fastsprout.boot.implementation.module_graph import (
+    module_diagram,
+    module_graph,
+)
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.rest import Rest
 from fastsprout.modular import Facade, Module
@@ -44,6 +47,13 @@ def test_module_graph_is_deterministic_and_does_not_activate_modules(
         in first_graph
     )
     assert first.events == second.events == []
+    diagram = module_diagram(Boot(api))
+    assert "n1 --> n0" in diagram
+    assert "&lt;locals&gt;" in diagram
+
+
+def test_empty_graph_does_not_render_a_diagram() -> None:
+    assert module_diagram(Boot()) == ""
 
 
 def test_cli_graph_runs_without_the_application_environment(
@@ -146,6 +156,7 @@ def test_graph_worker_writes_a_graph(
             json.dumps([str(tmp_path)]),
             "graph",
             "true",
+            "false",
         ],
     )
 

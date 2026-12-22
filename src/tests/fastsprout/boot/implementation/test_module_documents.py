@@ -156,6 +156,7 @@ def test_worker_includes_guides_from_module_dependencies(
             json.dumps([str(installed_modules)]),
             "docs",
             "true",
+            "true",
         ],
     )
 
@@ -165,4 +166,5 @@ def test_worker_includes_guides_from_module_dependencies(
 
     reference, documents = json.loads(output.read_text())
     assert "[example-a](modules/example-a/index.md)" in reference
+    assert "```mermaid\nflowchart TD\n" in reference
     assert b64decode(documents["example-a/index.md"]) == b"# Guide\n"

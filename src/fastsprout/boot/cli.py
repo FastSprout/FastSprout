@@ -78,12 +78,15 @@ def export_docs(
             "--services/--no-services", help="Include service references"
         ),
     ] = True,
+    graph: Annotated[
+        bool, typer.Option("--graph", help="Include a dependency diagram")
+    ] = False,
 ) -> None:
     """Generate public module API references."""
     settings = export_startup(application, mode)
     try:
         project = Path.cwd()
-        result = inspect_project(settings, project, "docs", services)
+        result = inspect_project(settings, project, "docs", services, graph)
         write_documentation(project, result)
         write_skill(project)
     except FastSproutError as error:
