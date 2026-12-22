@@ -159,6 +159,11 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **AND** an unavailable source is reported in place of its signature
 - **AND** inspecting a wrapped FastSprout action does not invoke a custom `__wrapped__` attribute hook
 
+#### Scenario: An action uses a publicly exported schema
+- **WHEN** a schema used by a namespace action is also exported by the module facade
+- **THEN** documentation keeps every explicitly exported alias without adding a duplicate reference through the schema's internal path
+- **AND** other referenced schemas remain documented when service references are disabled
+
 ### Requirement: A skill directs LLMs to current project knowledge
 A skill SHALL guide LLMs to inspect current project documentation, public facades, settings, service and action contracts, and dependencies before changing code. It SHALL refer to generated references and authored module guides rather than hardcoding a project's changing module inventory. MCP is not required for this increment.
 

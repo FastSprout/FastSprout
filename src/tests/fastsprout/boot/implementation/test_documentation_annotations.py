@@ -165,3 +165,43 @@ def test_documentation_does_not_evaluate_native_deferred_annotations(
     assert "::: example_a.RequestSchema\n" in reference
     assert "::: example_a.ResultSchema\n" in reference
     assert module.events == []
+
+
+@pytest.mark.parametrize("services", [True, False])
+def test_public_schema_aliases_are_not_repeated_as_internal_paths(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    services: bool,
+) -> None:
+    # given
+    monkeypatch.delitem(sys.modules, "example_contracts", raising=False)
+    (installed_modules / "example_contracts.py").write_text(
+        "from fastsprout.core import BaseSchema\n"
+        "class ResultSchema(BaseSchema):\n    value: str\n"
+        "class RequestSchema(BaseSchema):\n    value: str\n"
+    )
+    source = installed_modules / "example_a.py"
+    source.write_text(
+        source.read_text()
+        + "\nfrom example_contracts import ResultSchema, RequestSchema\n"
+        + "from fastsprout.interfaces.rest import rest\n"
+        + "Result = ResultSchema\n"
+        + "OtherResult = ResultSchema\n"
+        + "__all__ = ['Public', 'Result', 'OtherResult']\n"
+        + "@rest.query\n"
+        + "async def lookup(request: RequestSchema) -> ResultSchema:\n"
+        + "    raise AssertionError('action must not run')\n"
+    )
+    selected = load_installed_module("example_a")
+    api = Rest()
+    api.include(selected.module)
+
+    # when
+    reference = documentation(Boot(api), services=services)
+
+    # then
+    assert "::: example_a.Result\n" in reference
+    assert "::: example_a.OtherResult\n" in reference
+    assert "::: example_contracts.ResultSchema\n" not in reference
+    assert "::: example_contracts.RequestSchema\n" in reference
+    assert selected.events == []

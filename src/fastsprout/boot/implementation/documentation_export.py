@@ -123,7 +123,7 @@ def typed_contracts(values: Iterable[object]) -> set[type[object]]:
 
 def facade_exports(
     graph: ModuleGraph, facade: type[Facadeable], *, services: bool
-) -> tuple[str, tuple[str, ...]]:
+) -> tuple[str, tuple[str, ...], frozenset[int]]:
     owner = graph.owner(facade)
     entry = graph.selected_package(owner).contract if owner else None
     name = entry.module if entry else facade.__module__
@@ -163,7 +163,8 @@ def facade_exports(
             if (path := importable_name(value)) is not None
         )
     )
-    return owner or f"{facade.__module__}.{facade.__qualname__}", members
+    label = owner or f"{facade.__module__}.{facade.__qualname__}"
+    return label, members, frozenset(map(id, exported))
 
 
 def namespace_members(
@@ -224,6 +225,7 @@ def namespace_exports(
     yield from sorted(
         contract_name
         for contract in contracts
+        if id(contract) not in omit
         if (contract_name := importable_name(contract)) is not None
     )
 
@@ -234,6 +236,7 @@ def facade_namespace_exports(
     peers: set[type[Facadeable]],
     *,
     services: bool,
+    exported: frozenset[int],
 ) -> Iterator[str]:
     if "<locals>" in facade.__qualname__:
         return
@@ -251,7 +254,7 @@ def facade_namespace_exports(
     facades = set().union(*declarations.values())
     facades.update(peer for peer in peers if peer.__module__ in owners)
     facades.add(facade)
-    omit = frozenset(facade_members(facades, read_annotations=annotations))
+    omit = exported | facade_members(facades, read_annotations=annotations)
     for source, ambiguous in owned_namespaces(declarations, facades, facade):
         if not ambiguous:
             yield from namespace_exports(
@@ -266,10 +269,12 @@ def documentation(boot: Boot, *, services: bool = True) -> str:
     modules = graph.order()
     peers = {module.facade for module in modules}
     for module in modules:
-        owner, exports = facade_exports(graph, module.facade, services=services)
+        owner, exports, exported = facade_exports(
+            graph, module.facade, services=services
+        )
         sections.append(f"## {owner}\n")
         declarations = facade_namespace_exports(
-            graph, module.facade, peers, services=services
+            graph, module.facade, peers, services=services, exported=exported
         )
         sections.extend(
             f"::: {name}\n{OPTIONS}"
