@@ -1,14 +1,127 @@
 """Show statically identifiable imports outside a module facade."""
 
+from collections.abc import Iterator
 from importlib.metadata import Distribution
 from pathlib import Path
 
+import pytest
+
 from fastsprout.boot import Boot
+from fastsprout.boot.implementation.facade_imports import (
+    unexported_facade_import,
+)
 from fastsprout.boot.implementation.module_graph import module_graph
 from fastsprout.boot.implementation.source_boundaries import source_boundaries
 from fastsprout.interfaces.rest import Rest
 
 from .conftest import load_installed_module
+
+
+class ExplodingExports(list[str]):
+    def __iter__(self) -> Iterator[str]:
+        raise AssertionError("custom exports must not be iterated")
+
+
+def test_unknown_facade_is_not_imported(tmp_path: Path) -> None:
+    assert not unexported_facade_import(
+        tmp_path / "missing.py", "absent_facade", {1}
+    )
+
+
+def test_graph_flags_unexported_facade_symbols(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = installed_modules / "example_a.py"
+    provider.write_text(provider.read_text() + "\n__all__ = ['Public']\n")
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    line = len(source.read_text().splitlines()) + 1
+    source.write_text(
+        source.read_text()
+        + "from example_a import (\n    events as other_events,\n)\n"
+    )
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "possible facade violation" in output
+    assert str(line) in output
+    assert consumer.events == []
+
+
+@pytest.mark.parametrize(
+    "exports", [None, ["Public", 1], ExplodingExports(["Public"])]
+)
+def test_graph_does_not_guess_unknown_facade_exports(
+    installed_modules: Path, exports: object
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    vars(provider)["__all__"] = exports
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    source.write_text(source.read_text() + "from example_a import events\n")
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "possible facade violation" not in output
+
+
+def test_graph_does_not_guess_without_recorded_source(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    vars(provider)["__all__"] = ["Public"]
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    source.write_text(source.read_text() + "from example_a import events\n")
+    (installed_modules / "example_b.pyi").touch()
+    record = installed_modules / "example_b-1.0.dist-info/RECORD"
+    record.write_text("example_b.pyi,,\n")
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "possible facade violation" not in output
+
+
+def test_graph_allows_exported_and_wildcard_facade_imports(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    vars(provider)["__all__"] = ["Public"]
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    source.write_text(
+        source.read_text()
+        + "from example_a import Public as exported\n"
+        + "from example_a import *\n"
+    )
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"source:example_b" -> "source:example_a"' in output
+    assert "possible facade violation" not in output
 
 
 def test_graph_flags_import_from_another_modules_private_file(

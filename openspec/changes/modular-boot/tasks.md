@@ -735,6 +735,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 11. Optional inspection tooling — deferred
 
 - [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+  - [x] Flag direct named imports absent from another selected facade's plain `__all__` when source ownership is unambiguous; retain multiline import locations and leave unknown exports unclassified.
   - [x] Leave distribution import attribution unknown when its file records are unavailable; retain source-level imports and declared requirements.
   - [x] Report a missing required distribution through the graph CLI before module startup instead of generating an incomplete graph.
   - [x] Show cyclic declared module dependencies in the DOT graph without starting modules; retain Boot's startup rejection, including explicit self-dependencies.

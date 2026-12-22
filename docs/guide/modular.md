@@ -279,7 +279,10 @@ selected module exists, the graph shows that module as the inferred target.
 Bytecode-only packages and packages loaded from ZIP archives are marked
 as unavailable. For selected distributions with readable file records and
 facade entry points, imports from another distribution outside its facade are
-marked as possible facade violations. This check is incomplete: missing or
+marked as possible facade violations. Named imports absent from a facade's
+plain `__all__` are also flagged when the importing file has an unambiguous
+record. Wildcard imports, dynamic attribute access, and unknown exports are
+not checked. This check is incomplete: missing or
 shared ownership, editable installations, and collapsed external packages may
 leave imports unchecked. A statically inferred import may also refer to an
 attribute; use the module boundary linter to investigate reported imports.

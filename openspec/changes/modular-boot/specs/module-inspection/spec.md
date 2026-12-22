@@ -48,6 +48,12 @@ Optional dependency graphs SHALL use the existing import-linter/Grimp data and m
 - **THEN** the graph preserves observed source imports and declared requirements
 - **AND** it does not attribute those imports to that distribution or report an undeclared dependency
 
+#### Scenario: An import names a symbol outside the public facade
+- **WHEN** a recorded source file in one distribution directly imports a name absent from another selected facade's plain `__all__`
+- **THEN** the graph marks the import edge as a possible facade violation with its source line
+- **AND** aliases and multiline imports are checked without executing the importing file
+- **AND** unknown exports or ambiguous ownership are left unclassified
+
 #### Scenario: Declared module dependencies contain a cycle
 - **WHEN** selected modules declare cyclic distribution dependencies
 - **THEN** the graph shows the dependency edges and identifies the cyclic region

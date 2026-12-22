@@ -14,6 +14,7 @@ from grimp.exceptions import GrimpException, SourceSyntaxError
 from fastsprout.core import FastSproutError
 
 from .cycle_regions import cycle_regions
+from .facade_imports import unexported_facade_import
 from .single_module_graph import scan_single_module
 from .source_boundaries import SourceBoundaries
 
@@ -64,20 +65,25 @@ def possible_violation(
     imported: str,
     roots: set[str],
     boundaries: SourceBoundaries | None,
+    locations: set[int],
 ) -> bool:
-    if boundaries is None or imported in boundaries.facades:
+    if boundaries is None:
         return False
     left = boundaries.owners.get(importer, set())
     right = boundaries.owners.get(imported, set())
-    return (
-        len(left) == len(right) == 1
-        and left != right
-        and not (
-            imported in boundaries.packages
-            and (
-                not selected(imported, roots)
-                or graph.is_module_squashed(imported)
-            )
+    if len(left) != 1 or len(right) != 1 or left == right:
+        return False
+    if imported in boundaries.facades:
+        paths = boundaries.paths.get(importer, set())
+        return (
+            len(paths) == 1
+            and (path := next(iter(paths))).is_file()
+            and unexported_facade_import(path, imported, locations)
+        )
+    return not (
+        imported in boundaries.packages
+        and (
+            not selected(imported, roots) or graph.is_module_squashed(imported)
         )
     )
 
@@ -105,7 +111,12 @@ def source_edges(
             kind = "source" if selected(imported, roots) else "external"
             target = json.dumps(f"{kind}:{imported}", ensure_ascii=False)
             violation = possible_violation(
-                graph, importer, imported, roots, boundaries
+                graph,
+                importer,
+                imported,
+                roots,
+                boundaries,
+                {item["line_number"] for item in details},
             )
             label = json.dumps(
                 f"line {lines}"

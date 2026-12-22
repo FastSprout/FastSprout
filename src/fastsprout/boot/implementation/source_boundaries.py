@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from importlib.metadata import Distribution
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from fastsprout.boot.constants import MODULE_ENTRY_POINT
@@ -17,6 +17,7 @@ class SourceBoundaries(NamedTuple):
     facades: set[str]
     packages: set[str]
     roots: dict[str, set[str]]
+    paths: dict[str, set[Path]]
 
 
 def module_name(path: PurePosixPath) -> tuple[str, bool] | None:
@@ -60,6 +61,20 @@ def record_sources(
                 roots.setdefault(owner, set()).add(name.partition(".")[0])
 
 
+def record_paths(
+    distribution: Distribution,
+    files: Sequence[PurePosixPath],
+    paths: dict[str, set[Path]],
+) -> None:
+    for path in files:
+        if path.suffix == ".py" and (found := module_name(path)):
+            try:
+                location = Path(str(distribution.locate_file(path)))
+            except (OSError, UnicodeError, TypeError, ValueError):
+                continue
+            paths.setdefault(found[0], set()).add(location)
+
+
 def source_boundaries(
     distributions: dict[str, Distribution],
 ) -> SourceBoundaries:
@@ -67,10 +82,12 @@ def source_boundaries(
     facades: set[str] = set()
     packages: set[str] = set()
     roots: dict[str, set[str]] = {}
+    paths: dict[str, set[Path]] = {}
     for owner, distribution in distributions.items():
         if (sources := distribution_sources(distribution)) is None:
             continue
         public, files = sources
         facades.update(public)
         record_sources(owner, files, owners, packages, roots)
-    return SourceBoundaries(owners, facades, packages, roots)
+        record_paths(distribution, files, paths)
+    return SourceBoundaries(owners, facades, packages, roots, paths)

@@ -9,7 +9,7 @@ from grimp import ImportGraph
 
 from fastsprout.core import FastSproutError
 
-__all__ = ["scan_single_module"]
+__all__ = ["read_source", "scan_single_module"]
 
 
 def imported_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
