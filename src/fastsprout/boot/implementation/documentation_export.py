@@ -34,6 +34,7 @@ from .documentation_types import (
     facade_actions,
     generic_bases,
     group_fields,
+    local_action_docs,
     service_types,
 )
 from .inspection import module_selection
@@ -274,6 +275,7 @@ def documentation(boot: Boot, *, services: bool = True) -> str:
             f"::: {name}\n{OPTIONS}"
             for name in dict.fromkeys((*exports, *declarations))
         )
+        sections.extend(local_action_docs(module.facade))
     for name in namespaces:
         sections.append(f"## {name}\n")
         sections.extend(

@@ -828,6 +828,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
   - [x] Include schemas referenced by separately defined public facade actions, including nested schemas and with service references disabled; exclude private facade fields.
   - [x] Render typed signatures for importable public facade actions, including streams, without executing them or documenting private facade fields.
+  - [x] Render source signatures for public facade actions defined inside functions, without evaluating runtime defaults; report unavailable source.
   - [x] Inspect wrapped facade actions without invoking custom `__wrapped__` attribute hooks when generating documentation.
   - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
   - [x] Document unambiguously owned interface actions declared alongside a facade without requiring facade exports or executing the actions.

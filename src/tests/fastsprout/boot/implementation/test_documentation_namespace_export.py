@@ -6,7 +6,10 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.boot.implementation.documentation_types import action_name
+from fastsprout.boot.implementation.documentation_types import (
+    action_name,
+    local_action_docs,
+)
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import Rest, rest
 from fastsprout.modular import Facade, Module
@@ -18,6 +21,75 @@ class Inline(Facade): ...
 
 
 class TestDocumentationNamespaceExport:
+    def test_local_facade_action_documents_its_source_signature(
+        self, installed_modules: Path
+    ) -> None:
+        # given
+        source = installed_modules / "example_a.py"
+        source.write_text(
+            source.read_text().replace(
+                "class Public(Facade):\n",
+                "from fastsprout.core import BaseSchema\n"
+                "from fastsprout.interfaces.rest import rest\n"
+                "class RequestSchema(BaseSchema):\n    value: str\n"
+                "class ResultSchema(BaseSchema):\n    value: str\n"
+                "def make_action():\n"
+                "    @rest.query\n"
+                "    async def lookup(request: RequestSchema = default) -> ResultSchema:\n"
+                "        raise AssertionError('action must not run')\n"
+                "    return lookup\n"
+                "default = RequestSchema(value='runtime-secret')\n"
+                "lookup = make_action()\n"
+                "class Public(Facade):\n"
+                "    search = lookup\n"
+                "    _private = lookup\n",
+            )
+        )
+        selected = load_installed_module("example_a")
+        api = Rest()
+        api.include(selected.module)
+
+        # when
+        reference = documentation(Boot(api))
+        without_services = documentation(Boot(api), services=False)
+
+        # then
+        for result in (reference, without_services):
+            assert (
+                "async def search(request: RequestSchema=default) -> ResultSchema:\n    ..."
+                in result
+            )
+            assert "runtime-secret" not in result
+            assert "Public._private" not in result
+        assert selected.events == []
+
+    def test_local_action_without_source_is_reported(
+        self, installed_modules: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # given
+        @rest.query
+        async def lookup() -> BaseSchema:
+            raise AssertionError("action must not run")
+
+        class Public(Facade):
+            search = lookup
+
+        def unavailable(_: object) -> str:
+            raise OSError("source unavailable")
+
+        monkeypatch.setattr(
+            "fastsprout.boot.implementation.documentation_types.getsource",
+            unavailable,
+        )
+        api = Rest()
+        api.include(Module(Public))
+
+        # when
+        reference = documentation(Boot(api))
+
+        # then
+        assert "Public.search`\n\nSignature unavailable." in reference
+
     def test_facade_action_signature_does_not_invoke_wrapped_hook(
         self, installed_modules: Path
     ) -> None:
@@ -60,6 +132,25 @@ class TestDocumentationNamespaceExport:
         # then
         assert action_name(local) is None
         assert action_name(len) is None
+
+    def test_action_with_cyclic_wrapper_reports_unavailable_signature(
+        self,
+    ) -> None:
+        # given
+        @rest.query
+        async def lookup() -> BaseSchema:
+            return BaseSchema()
+
+        class Public(Facade):
+            search = lookup
+
+        vars(lookup)["__wrapped__"] = lookup
+
+        # when
+        reference = "".join(local_action_docs(Public))
+
+        # then
+        assert "Public.search`\n\nSignature unavailable." in reference
 
     def test_facade_action_contracts_are_documented_without_exports(
         self, installed_modules: Path

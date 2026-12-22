@@ -142,6 +142,8 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** its input, result, and nested public schemas are included without requiring separate exports
 - **AND** disabling service documentation does not remove those contracts or expose private fields
 - **AND** an importable action is documented with its typed signature without executing it
+- **AND** an action defined inside a function is documented from its source signature when available, without exposing evaluated runtime defaults
+- **AND** an unavailable source is reported in place of its signature
 - **AND** inspecting a wrapped FastSprout action does not invoke a custom `__wrapped__` attribute hook
 
 ### Requirement: A skill directs LLMs to current project knowledge

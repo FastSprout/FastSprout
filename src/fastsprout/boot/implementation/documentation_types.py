@@ -1,9 +1,11 @@
 """Find public service types from facade and group annotations."""
 
+import ast
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import fields
-from inspect import get_annotations, getattr_static
+from inspect import get_annotations, getattr_static, getsource
+from textwrap import dedent
 from types import SimpleNamespace
 from typing import get_args, get_type_hints
 
@@ -22,6 +24,7 @@ __all__ = [
     "facade_actions",
     "generic_bases",
     "group_fields",
+    "local_action_docs",
     "service_types",
 ]
 
@@ -41,7 +44,9 @@ def action_name(value: object) -> str | None:
     return None
 
 
-def facade_actions(facade: type[object]) -> Iterator[str]:
+def declared_facade_actions(
+    facade: type[object],
+) -> Iterator[tuple[str, object]]:
     members = {
         name: value
         for base in reversed(facade.__mro__)
@@ -54,8 +59,42 @@ def facade_actions(facade: type[object]) -> Iterator[str]:
             or not (isinstance(value, FunctionAction) or has_declaration(value))
         ):
             continue
+        yield name, value
+
+
+def facade_actions(facade: type[object]) -> Iterator[str]:
+    for _, value in declared_facade_actions(facade):
         if path := action_name(value):
             yield path
+
+
+def local_action_docs(facade: type[object]) -> Iterator[str]:
+    for name, value in declared_facade_actions(facade):
+        if action_name(value) is not None or not name.isidentifier():
+            continue
+        function = original_function(
+            getattr_static(value, STREAM_SOURCE, value)
+        )
+        if function is None:
+            yield f"### `{facade.__qualname__}.{name}`\n\nSignature unavailable.\n"
+            continue
+        yield f"### `{facade.__qualname__}.{name}`\n\n{source_signature(function, name)}\n"
+
+
+def source_signature(function: Callable[..., object], name: str) -> str:
+    try:
+        tree = ast.parse(dedent(getsource(function)))
+        node = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        )
+    except (OSError, TypeError, SyntaxError, StopIteration):
+        return "Signature unavailable."
+    node.name = name
+    node.decorator_list = []
+    node.body = [ast.Expr(value=ast.Constant(value=Ellipsis))]
+    return f"```python\n{ast.unparse(node)}\n```"
 
 
 def annotations(
