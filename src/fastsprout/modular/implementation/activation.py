@@ -35,6 +35,7 @@ from fastsprout.core.depends.scope import (
 from ..protocols import Facadeable, Moduleable
 from .facade import (
     Facade,
+    bind_function_field,
     prepare_facade_members,
     resolve_facade_fields,
     validate_facade_actions,
@@ -152,17 +153,18 @@ def bind_private_members(
             rollback.callback(unbind_group_provider, group, provider)
 
 
-def bind_facade_providers(facade: Facadeable, provider: ModuleProvider) -> None:
+def bind_facade_providers(
+    facade: Facadeable, provider: ModuleProvider, rollback: ExitStack
+) -> None:
     name = type(facade).__qualname__
-    with ExitStack() as rollback:
-        bind_private_members(facade, provider, rollback)
-        for field in declared_fields(facade):
-            group = getattr(facade, field, None)
-            bound = bind_public_member(group, provider, f"{name}.{field}")
-            if bound is not None:
-                rollback.callback(unbind_group_provider, bound, provider)
-        bind_facade_receiver(facade, provider, name)
-        rollback.pop_all()
+    bind_private_members(facade, provider, rollback)
+    for field in declared_fields(facade):
+        group = getattr(facade, field, None)
+        bound = bind_public_member(group, provider, f"{name}.{field}")
+        if bound is not None:
+            rollback.callback(unbind_group_provider, bound, provider)
+        bind_function_field(facade, field, group, provider, rollback)
+    bind_facade_receiver(facade, provider, name)
 
 
 def configure_module(
@@ -244,6 +246,8 @@ async def open_facade[F: Facadeable, S: BaseSettings](
     register_activation(module.facade, resources)
     binding = ExitStack()
     resources.callback(binding.close)
+    rollback = ExitStack()
+    resources.callback(rollback.close)
     async with module_scope(
         settings,
         configure,
@@ -262,7 +266,7 @@ async def open_facade[F: Facadeable, S: BaseSettings](
         prepare_facade_members(type(facade))
         validate_facade_actions(type(facade))
         await resolve_facade_fields(facade, injector)
-        bind_facade_providers(facade, provider)
+        bind_facade_providers(facade, provider, rollback)
         overrides = injector.dependency_overrides
         declaration = module.facade
         if (previous := overrides.get(declaration)) is None:
@@ -272,4 +276,5 @@ async def open_facade[F: Facadeable, S: BaseSettings](
         overrides[declaration] = lambda: facade
         if on_ready is not None:
             await on_ready(facade, provider)
+    rollback.pop_all()
     return facade

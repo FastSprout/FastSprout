@@ -126,6 +126,14 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** a saved action rejects calls after its module closes
 - **AND** another module cannot re-export the bound action as its own
 
+#### Scenario: A structural facade stores a function action on its instance
+- **WHEN** an annotated structural facade field stores a standalone function action
+- **THEN** calls use that facade's module settings and reject calls after shutdown
+- **AND** failed activation keeps its providers through resource cleanup and restores the original field
+- **AND** an action saved during failed activation rejects later calls
+- **AND** the facade does not need to support weak references
+- **AND** a field that cannot be assigned reports a FastSprout error
+
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
 - **THEN** module activation uses its default without requiring that type at runtime

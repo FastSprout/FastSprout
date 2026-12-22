@@ -3,6 +3,7 @@
 import pydoc
 import sys
 from collections.abc import Callable
+from contextlib import ExitStack
 from inspect import (
     getattr_static,
     getclosurevars,
@@ -21,6 +22,8 @@ from fastsprout.core.depends.invocation import (
     is_sync_action,
 )
 from fastsprout.core.depends.providers import (
+    ModuleProvider,
+    bind_group_provider,
     bind_unowned_group,
     group_provider,
     has_group_provider,
@@ -42,6 +45,7 @@ from .ownership import (
 
 __all__ = [
     "Facade",
+    "bind_function_field",
     "prepare_facade_members",
     "resolve_facade_fields",
     "validate_facade_actions",
@@ -220,3 +224,38 @@ class Facade:
         ):
             return pydoc.plain(pydoc.render_doc(namespace))
         return pydoc.plain(pydoc.render_doc(cls))
+
+
+class FunctionOwner:
+    pass
+
+
+def closed_function_provider() -> DependencyInjector:
+    raise FastSproutError("Module activation is closed")
+
+
+def bind_function_field(
+    facade: object,
+    field: str,
+    member: object,
+    provider: ModuleProvider,
+    rollback: ExitStack,
+) -> None:
+    if (
+        isinstance(facade, Facade)
+        or type(member) is not FunctionAction
+        or member.binding_owner is not None
+    ):
+        return
+    name = f"{type(facade).__qualname__}.{field}"
+    owner = FunctionOwner()
+    bound = member.bind_owner(owner)
+    bind_group_provider(owner, provider, name)
+    rollback.callback(
+        bind_group_provider, owner, closed_function_provider, name
+    )
+    try:
+        setattr(facade, field, bound)
+    except (AttributeError, TypeError) as error:
+        raise FastSproutError(f"Cannot bind {name} to its module") from error
+    rollback.callback(setattr, facade, field, member)
