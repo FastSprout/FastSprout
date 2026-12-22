@@ -77,9 +77,11 @@ def graph_data(
 def module_graph(boot: Boot) -> str:
     """Describe declared consumer-to-provider dependencies without startup."""
     nodes, edges, roots, distributions = graph_data(boot)
-    analysis = analyze_sources(
-        set().union(*roots.values()), source_boundaries(distributions)
-    )
+    boundaries = source_boundaries(distributions)
+    for key in roots:
+        if key.startswith("distribution:"):
+            roots[key].update(boundaries.roots.get(nodes[key], set()))
+    analysis = analyze_sources(set().union(*roots.values()), boundaries)
     counts = Counter(root for items in roots.values() for root in items)
     lines = ["digraph modules {"]
     lines.extend(

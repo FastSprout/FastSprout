@@ -16,6 +16,7 @@ class SourceBoundaries(NamedTuple):
     owners: dict[str, set[str]]
     facades: set[str]
     packages: set[str]
+    roots: dict[str, set[str]]
 
 
 def module_name(path: PurePosixPath) -> tuple[str, bool] | None:
@@ -47,6 +48,7 @@ def record_sources(
     files: Sequence[PurePosixPath],
     owners: dict[str, set[str]],
     packages: set[str],
+    roots: dict[str, set[str]],
 ) -> None:
     for path in files:
         if (found := module_name(path)) is not None:
@@ -54,6 +56,8 @@ def record_sources(
             owners.setdefault(name, set()).add(owner)
             if package:
                 packages.add(name)
+            if path.suffix == ".py":
+                roots.setdefault(owner, set()).add(name.partition(".")[0])
 
 
 def source_boundaries(
@@ -62,10 +66,11 @@ def source_boundaries(
     owners: dict[str, set[str]] = {}
     facades: set[str] = set()
     packages: set[str] = set()
+    roots: dict[str, set[str]] = {}
     for owner, distribution in distributions.items():
         if (sources := distribution_sources(distribution)) is None:
             continue
         public, files = sources
         facades.update(public)
-        record_sources(owner, files, owners, packages)
-    return SourceBoundaries(owners, facades, packages)
+        record_sources(owner, files, owners, packages, roots)
+    return SourceBoundaries(owners, facades, packages, roots)

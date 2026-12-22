@@ -40,6 +40,39 @@ def test_declared_dependency_reports_observed_source_import(
     assert "no active dependency" not in output
 
 
+def test_distribution_graph_includes_imports_from_its_other_source_roots(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    consumer = load_installed_module("example_b")
+    source = installed_modules / "example_b.py"
+    source.write_text(
+        source.read_text().replace(
+            "from example_a import Public as A\n", "A = object\n"
+        )
+    )
+    (installed_modules / "example_b_internal.py").write_text(
+        "from example_a import Public\nraise RuntimeError('must not execute')\n"
+    )
+    (installed_modules / "example_b-1.0.dist-info/RECORD").write_text(
+        "example_b.py,,\nexample_b_internal.py,,\n"
+    )
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert (
+        '"distribution:example-b" -> "distribution:example-a" '
+        '[label="observed source import"];'
+    ) in output
+    assert '"source:example_b_internal" -> "source:example_a"' in output
+    assert provider.events == consumer.events == []
+
+
 def test_declared_dependency_without_static_import_is_not_called_unused(
     installed_modules: Path,
 ) -> None:
@@ -86,6 +119,33 @@ def test_missing_source_does_not_claim_a_dependency_is_unused(
     assert (installed_modules / "example_a.py").is_file()
     assert '"distribution:example-b" -> "distribution:example-a";' in output
     assert "example_a (source analysis unavailable)" in output
+
+
+def test_missing_additional_source_root_does_not_claim_import_status(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    consumer = load_installed_module("example_b")
+    (installed_modules / "example_b_missing.py").write_text("value = 1\n")
+    record = installed_modules / "example_b-1.0.dist-info/RECORD"
+    record.write_text("example_b.py,,\nexample_b_missing.py,,\n")
+    original = source_graph_module.source_file
+    monkeypatch.setattr(
+        source_graph_module,
+        "source_file",
+        lambda name: None if name == "example_b_missing" else original(name),
+    )
+    api = Rest()
+    api.include(consumer.module)
+
+    # when
+    output = module_graph(Boot(api))
+
+    # then
+    assert '"distribution:example-b" -> "distribution:example-a";' in output
+    assert "example_b_missing (source analysis unavailable)" in output
+    assert "observed source import" not in output
 
 
 def test_shared_source_root_does_not_attribute_an_import_to_one_module() -> (

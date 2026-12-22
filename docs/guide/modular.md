@@ -262,8 +262,10 @@ the imports. It does not enumerate every possible cycle path.
 For example, the bundled modules include an observed import from
 `service_b.actions.prepare_quote` to `service_a.facade`.
 
-Source analysis starts from each selected facade and contract entry point. Grimp
-analyzes whole top-level packages, including other modules in those packages;
+Source analysis starts from each selected facade and contract entry point.
+For installed distributions with readable file records, it also includes
+other top-level Python sources owned by those distributions. Grimp analyzes
+whole top-level packages, including other modules in those packages;
 standalone Python files are parsed without executing them. For standalone files,
 the graph records absolute imports and does not resolve relative or dynamic
 imports. A `from package import name` can refer to an attribute; when a matching

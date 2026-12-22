@@ -34,7 +34,7 @@ def test_graph_flags_import_from_another_modules_private_file(
     output = module_graph(Boot(api))
 
     # then
-    assert '"source:example_b" -> "external:example_a_private"' in output
+    assert '"source:example_b" -> "source:example_a_private"' in output
     assert "possible facade violation" in output
     assert output.count("possible facade violation") == 1
     assert f"line {len(text.splitlines()) + 1}" in output
@@ -60,8 +60,9 @@ def test_ambiguous_source_ownership_is_not_reported_as_a_violation(
     output = module_graph(Boot(api))
 
     # then
-    assert '"source:example_b" -> "external:example_a_shared"' in output
+    assert '"source:example_b" -> "source:example_a_shared"' in output
     assert "possible facade violation" not in output
+    assert '"distribution:example-b" -> "distribution:example-a";' in output
 
 
 def test_imports_inside_the_same_distribution_are_allowed(
@@ -85,11 +86,11 @@ def test_imports_inside_the_same_distribution_are_allowed(
     output = module_graph(Boot(api))
 
     # then
-    assert '"source:example_b" -> "external:example_b_internal"' in output
+    assert '"source:example_b" -> "source:example_b_internal"' in output
     assert "possible facade violation" not in output
 
 
-def test_squashed_package_does_not_identify_its_imported_submodule(
+def test_recorded_package_identifies_its_imported_submodule(
     installed_modules: Path,
 ) -> None:
     # given
@@ -115,8 +116,8 @@ def test_squashed_package_does_not_identify_its_imported_submodule(
     output = module_graph(Boot(api))
 
     # then
-    assert '"source:example_b" -> "external:example_a_aux"' in output
-    assert "possible facade violation" not in output
+    assert '"source:example_b" -> "source:example_a_aux.facade"' in output
+    assert "possible facade violation" in output
 
 
 def test_invalid_record_is_left_unclassified(installed_modules: Path) -> None:
@@ -159,9 +160,11 @@ def test_recorded_package_is_identified(installed_modules: Path) -> None:
     (package / "facade.pyi").touch()
     (package / "data.json").touch()
     (package / "bad-name.py").touch()
+    (installed_modules / "type_only.pyi").touch()
     (info / "RECORD").write_text(
         "example_a/__init__.py,,\nexample_a/facade.pyi,,\n"
         "example_a/data.json,,\nexample_a/bad-name.py,,\n../../outside.py,,\n"
+        "type_only.pyi,,\n"
     )
 
     # when
@@ -172,4 +175,6 @@ def test_recorded_package_is_identified(installed_modules: Path) -> None:
     assert result.owners == {
         "example_a": {"example-a"},
         "example_a.facade": {"example-a"},
+        "type_only": {"example-a"},
     }
+    assert result.roots == {"example-a": {"example_a"}}
