@@ -45,22 +45,27 @@ def source_edges(graph: ImportGraph) -> Iterable[str]:
             target = json.dumps(f"source:{imported}", ensure_ascii=False)
             label = json.dumps(f"line {lines}", ensure_ascii=False)
             yield f"    {source} -> {target} [style=dashed, label={label}];"
-    if has_source_cycle(graph):
-        yield '    "diagnostic:import-cycle" [label="Source import cycle detected", shape=note];'
+    if cycle := source_cycle(graph):
+        label = json.dumps(
+            "Source import cycle: " + " -> ".join(cycle), ensure_ascii=False
+        )
+        yield f'    "diagnostic:import-cycle" [label={label}, shape=note];'
 
 
-def has_source_cycle(graph: ImportGraph) -> bool:
+def source_cycle(graph: ImportGraph) -> tuple[str, ...]:
     sorter = TopologicalSorter(
         {
-            name: graph.find_modules_directly_imported_by(name)
-            for name in graph.modules
+            name: sorted(graph.find_modules_directly_imported_by(name))
+            for name in sorted(graph.modules)
         }
     )
     try:
         sorter.prepare()
-    except CycleError:
-        return True
-    return False
+    except CycleError as error:
+        return tuple(
+            reversed([name for name in error.args[1] if isinstance(name, str)])
+        )
+    return ()
 
 
 def source_graph(roots: set[str]) -> list[str]:

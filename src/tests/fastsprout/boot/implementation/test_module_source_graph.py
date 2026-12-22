@@ -7,9 +7,11 @@ from types import ModuleType
 from zipfile import ZipFile
 
 import pytest
+from typer.testing import CliRunner
 
 import fastsprout.boot.implementation.source_graph as source_graph_module
 from fastsprout.boot import Boot
+from fastsprout.boot.cli import boot
 from fastsprout.boot.implementation.module_graph import module_graph
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.rest import Rest
@@ -57,7 +59,7 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
     ) in first
     assert "fsgraph_consumer.service" not in sys.modules
     assert "fsgraph_provider.domain" not in sys.modules
-    assert "Source import cycle detected" not in first
+    assert "Source import cycle:" not in first
 
 
 def test_source_import_cycle_is_reported_without_importing_modules(
@@ -77,7 +79,10 @@ def test_source_import_cycle_is_reported_without_importing_modules(
     output = module_graph(Boot(api))
 
     # then
-    assert "Source import cycle detected" in output
+    assert (
+        "Source import cycle: fsgraph_cycle.first -> fsgraph_cycle.second "
+        "-> fsgraph_cycle.first"
+    ) in output
     assert (
         '"source:fsgraph_cycle.first" -> "source:fsgraph_cycle.second" '
         '[style=dashed, label="line 1"];'
@@ -112,11 +117,47 @@ def test_source_import_cycle_between_selected_packages(
     output = module_graph(Boot(api))
 
     # then
-    assert "Source import cycle detected" in output
+    assert (
+        "Source import cycle: fsgraph_left -> fsgraph_right -> fsgraph_left"
+        in output
+    )
     assert '"source:fsgraph_left" -> "source:fsgraph_right"' in output
     assert '"source:fsgraph_right" -> "source:fsgraph_left"' in output
     assert "fsgraph_left" not in sys.modules
     assert "fsgraph_right" not in sys.modules
+
+
+def test_cycle_path_is_directional_and_stable_across_cli_processes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    package = tmp_path / "fsgraph_path"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    for source, target in (("a", "b"), ("b", "c"), ("c", "a")):
+        (package / f"{source}.py").write_text(f"from . import {target}\n")
+    (tmp_path / "app.py").write_text(
+        "from fastsprout.boot import Boot\n"
+        "from fastsprout.modular import Module\n"
+        "class Adapter:\n"
+        "    modules = (Module.from_namespace('fsgraph_path'),)\n"
+        "    async def __call__(self, host): raise RuntimeError('started')\n"
+        "boot = Boot(Adapter())\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    command = ["boot", "graph", "--application", "app:boot"]
+
+    # when
+    first = CliRunner().invoke(boot, command)
+    second = CliRunner().invoke(boot, command)
+
+    # then
+    assert first.exit_code == second.exit_code == 0, first.output
+    assert first.output == second.output
+    assert (
+        "Source import cycle: fsgraph_path.a -> fsgraph_path.b "
+        "-> fsgraph_path.c -> fsgraph_path.a"
+    ) in first.output
 
 
 def test_single_file_namespace_identifies_unavailable_analysis(
