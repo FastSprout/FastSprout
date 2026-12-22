@@ -9,8 +9,8 @@ then checks the result against B's budget policy. Boot runs both in one process.
 Service A declares its pricing group on the facade. `Pricingable` describes
 the operations callers can use without naming the implementation.
 
-```python
---8 < --"examples/modular/module_service_a/src/service_a/facade/__init__.py"
+```{.python}
+--8<-- "examples/modular/module_service_a/src/service_a/facade/__init__.py"
 ```
 
 Import the facade and its public types from `service_a.facade`, including in
@@ -19,16 +19,30 @@ type annotations. That file lists its exports in `__all__`. Use
 
 ## Bind the implementation
 
-The module's `configure` callback binds `Pricingable` to the `Pricing`
+The module's `configure` callback binds `Pricingable` to the `PricingService`
 action group. Importing the declaration does not start the module.
 
-```python
---8 < --"examples/modular/module_service_a/src/service_a/module.py"
+```{.python}
+--8<-- "examples/modular/module_service_a/src/service_a/module.py"
 ```
 
-`Pricing.calculate` receives `ServiceASettings` through `Depends()`. The
-module declares the settings class and loads it from the environment at each
-activation. To set values explicitly in a test, pass an instance to
+`PricingService.calculate` receives `ServiceASettings` through `Depends()`.
+The action calls `calculate_total`, which raises the public `InvalidQuantity`
+error when the quantity is outside the configured range:
+
+```{.python}
+--8<-- "examples/modular/module_service_a/src/service_a/actions/pricing.py"
+```
+
+The module declares its settings class and loads it from the environment at
+each activation. Its `SERVICE_A_` prefix keeps these values separate from
+Service B's settings:
+
+```{.python}
+--8<-- "examples/modular/module_service_a/src/service_a/settings/main.py"
+```
+
+To set values explicitly in a test, pass an instance to
 `Module(ServiceAFacade, settings, configure=configure)`.
 
 ## Package metadata
@@ -88,8 +102,8 @@ lists dependencies the implementation needs.
 B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequest`
 to A and checks the returned price using B's own settings.
 
-```python
---8 < --"examples/modular/module_service_b/src/service_b/actions/prepare_quote.py"
+```{.python}
+--8<-- "examples/modular/module_service_b/src/service_b/actions/prepare_quote.py"
 ```
 
 ```mermaid
