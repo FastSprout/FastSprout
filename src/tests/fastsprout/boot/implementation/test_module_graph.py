@@ -24,7 +24,7 @@ from .conftest import load_installed_module
 
 
 def test_module_graph_is_deterministic_and_does_not_activate_modules(
-    installed_modules: Path,
+    installed_modules: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class LocalFacade(Facade): ...
 
@@ -34,6 +34,11 @@ def test_module_graph_is_deterministic_and_does_not_activate_modules(
     api.include(
         second.module, Module(LocalFacade), Module.from_namespace("example_app")
     )
+
+    def reject_execution(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("Adapter must not run while inspecting modules")
+
+    monkeypatch.setattr(api, "run_actions", reject_execution)
 
     first_graph = module_graph(Boot(api))
     second_graph = module_graph(Boot(api))
@@ -64,11 +69,13 @@ def test_cli_graph_runs_without_the_application_environment(
 ) -> None:
     (installed_modules / "graph_app.py").write_text(
         "import os\nassert 'PRIVATE_TOKEN' not in os.environ\n"
+        "assert not os.path.exists('.env')\n"
         "from fastsprout.boot import Boot\n"
         "from fastsprout.interfaces.rest import Rest\n"
         "from example_b import module\n"
         "api = Rest()\napi.include(module)\napp = Boot(api)\n"
     )
+    (installed_modules / ".env").write_text("PRIVATE_TOKEN=dotenv-secret\n")
     monkeypatch.setenv("PRIVATE_TOKEN", "secret")
     monkeypatch.chdir(installed_modules)
     command = ["boot", "graph", "--application", "graph_app:app"]
