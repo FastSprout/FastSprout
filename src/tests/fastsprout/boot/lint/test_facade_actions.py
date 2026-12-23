@@ -14,9 +14,36 @@ from tests.tools.test_pylint import lint
 
 
 @pytest.mark.parametrize("declared", [True, False])
+@pytest.mark.parametrize(
+    ("binding", "expression", "returned_diagnostic"),
+    [
+        ("", "self._catalog._pricing", ("foreign-module-action-group", 15)),
+        (
+            "        group = self._catalog._pricing\n        alias = group\n",
+            "alias",
+            ("foreign-module-action-group", 17),
+        ),
+        (
+            "        action = self._catalog._pricing.price\n",
+            "action",
+            ("foreign-module-action", 16),
+        ),
+        (
+            "        group = self._catalog._pricing\n        group = object()\n",
+            "group",
+            None,
+        ),
+        ("        group = self._catalog._pricing.price()\n", "group", None),
+    ],
+)
 def test_inline_modules_reject_foreign_groups(
-    package: Path, declared: bool
+    package: Path,
+    declared: bool,
+    binding: str,
+    expression: str,
+    returned_diagnostic: tuple[str, int] | None,
 ) -> None:
+    # given
     source = package / "inline.py"
     source.write_text(
         "from fastsprout.actions import action\n"
@@ -33,21 +60,23 @@ def test_inline_modules_reject_foreign_groups(
         "        self.pricing = catalog._pricing\n"
         "    @property\n"
         "    def group(self) -> PricingService:\n"
-        "        return self._catalog._pricing\n"
+        f"{binding}"
+        f"        return {expression}\n"
         "catalog = Module(Catalog)\n"
         + ("consumer = Module(Consumer)\n" if declared else "")
         + "raise AssertionError('The linter must not run application code')\n"
     )
-    assert lint(
-        source, "--disable=all", "--enable=foreign-module-action-group"
-    ) == (
-        [
-            ("foreign-module-action-group", 12),
-            ("foreign-module-action-group", 15),
-        ]
-        if declared
-        else []
+    # when
+    diagnostics = lint(
+        source,
+        "--disable=all",
+        "--enable=foreign-module-action-group,foreign-module-action",
     )
+    # then
+    expected = [("foreign-module-action-group", 12)] if declared else []
+    if declared and returned_diagnostic is not None:
+        expected.append(returned_diagnostic)
+    assert diagnostics == expected
 
 
 @pytest.mark.parametrize("decorator", ["action", "native", "alias", "chain"])

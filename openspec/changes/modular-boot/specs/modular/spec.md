@@ -173,6 +173,7 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **THEN** the linter reports the return when the typed dependency and foreign capability are identifiable from source
 - **AND** the same check applies to `functools.cached_property`
 - **AND** the return can be inferred without an explicit return annotation
+- **AND** the linter follows unambiguous local aliases returned by the property
 - **AND** a call through the dependency's facade remains valid
 
 #### Scenario: A typed property partially applies a dependency's action

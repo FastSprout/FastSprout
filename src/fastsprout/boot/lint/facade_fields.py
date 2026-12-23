@@ -25,7 +25,7 @@ from .shared_facade import (
     known_metaclass,
 )
 
-__all__ = ["FacadeFieldsChecker"]
+__all__ = ["FacadeFieldsChecker", "returned_value"]
 
 
 def returned_value(

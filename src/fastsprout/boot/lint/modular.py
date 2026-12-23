@@ -18,6 +18,7 @@ from pylint.typing import MessageDefinitionTuple
 from fastsprout.boot.constants import MODULE_ENTRY_POINT
 from fastsprout.boot.implementation.entry_points import module_entry_points
 
+from .facade_fields import returned_value
 from .modular_actions import (
     ReexportSource,
     action_decorated,
@@ -255,7 +256,8 @@ class ModuleBoundaryChecker(BaseChecker):
             and not method.name.startswith("_")
             and decorated_with_property(method)
             and isinstance(owner := method.parent, nodes.ClassDef)
-            and (source := reexport_source(node.value)) is not None
+            and (source := reexport_source(returned_value(node.value, method)))
+            is not None
         ):
             self.check_reexport(
                 node,
