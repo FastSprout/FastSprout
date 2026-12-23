@@ -52,6 +52,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Diagnose re-exports through `cached_property` with the same rules as ordinary properties, while allowing calls and non-action values.
   - [x] Diagnose statically identifiable property re-exports even without a return annotation, including properties overriding an inherited field annotation.
   - [x] Follow unambiguous local aliases in facade properties when diagnosing foreign actions or groups, without guessing reassigned values.
+  - [x] Check reachable conditional and assignment-expression property results without repeated diagnostics.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.

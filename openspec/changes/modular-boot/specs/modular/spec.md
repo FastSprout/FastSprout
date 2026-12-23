@@ -174,6 +174,7 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **AND** the same check applies to `functools.cached_property`
 - **AND** the return can be inferred without an explicit return annotation
 - **AND** the linter follows unambiguous local aliases returned by the property
+- **AND** it checks reachable conditional values without duplicating a diagnostic
 - **AND** a call through the dependency's facade remains valid
 
 #### Scenario: A typed property partially applies a dependency's action
