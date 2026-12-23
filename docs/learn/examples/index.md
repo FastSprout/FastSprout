@@ -248,4 +248,3 @@ Find an example by layer. Each page shows the code and its recorded output.
 ## Modular and Boot
 
 - [Run two modules with Boot](modular/index.md)
-- [Understand Modular packages and their dependencies](../../guide/modular.md)
