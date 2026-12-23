@@ -225,13 +225,30 @@ def test_generated_directory_symlink_is_not_used(
     assert any(saved.iterdir())
 
 
-@pytest.mark.parametrize("name", ["generated", "generated/modules"])
-def test_generated_directory_cannot_replace_user_file(
+def test_documentation_directory_symlink_is_not_used(tmp_path: Path) -> None:
+    # given
+    write_documentation(tmp_path, ["old", {"module/old.md": ""}, "old"])
+    docs = tmp_path / "docs"
+    saved = tmp_path / "saved"
+    docs.rename(saved)
+    docs.symlink_to(saved, target_is_directory=True)
+
+    # when
+    with pytest.raises(FastSproutError, match="overwrite"):
+        write_documentation(tmp_path, ["new", {}, "new"])
+
+    # then
+    assert (saved / "generated/api.md").read_text() == "old"
+    assert (saved / "generated/modules/module/old.md").is_file()
+
+
+@pytest.mark.parametrize("name", ["", "generated", "generated/modules"])
+def test_documentation_directory_cannot_replace_user_file(
     tmp_path: Path, name: str
 ) -> None:
     # given
     target = tmp_path / "docs" / name
-    target.parent.mkdir(parents=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("User file")
 
     # when

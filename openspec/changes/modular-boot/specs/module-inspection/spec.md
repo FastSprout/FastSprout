@@ -139,6 +139,7 @@ Project documentation generation SHALL remain optional. When selected, it SHALL 
 - **THEN** generation reports the conflicting path before deleting or replacing existing documentation
 - **AND** a stale generated file can become a directory when no authored content is in its way
 - **AND** generated output paths do not follow symbolic links to authored files
+- **AND** a symbolic link or file at `docs/` is rejected before changing generated output
 
 #### Scenario: A service has no authored description
 - **WHEN** a public service or action has no docstring or handwritten description

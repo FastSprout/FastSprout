@@ -121,7 +121,7 @@ def check_conflicts(
 
 
 def check_output_paths(generated: Path, root: Path) -> None:
-    for directory in (generated, root):
+    for directory in (generated.parent, generated, root):
         if directory.is_symlink() or (
             directory.exists() and not directory.is_dir()
         ):
