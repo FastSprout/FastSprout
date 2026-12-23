@@ -135,7 +135,8 @@ def assigned_value(name: nodes.Name) -> nodes.NodeNG | None:
 
 
 def fresh_service(call: nodes.Call) -> nodes.ClassDef | None:
-    action, _ = partial_target(call.func)
+    target, _ = partial_target(call.func)
+    action: nodes.NodeNG | None = target
     if isinstance(action, nodes.Name):
         action = assigned_value(action)
     receiver: nodes.NodeNG | None = (

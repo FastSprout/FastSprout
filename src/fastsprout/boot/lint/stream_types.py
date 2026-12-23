@@ -1,13 +1,13 @@
 """Recognize async stream return annotations without evaluating them."""
 
-from collections.abc import Iterator
-from typing import Annotated, NamedTuple, cast
+from collections.abc import Iterator, Sequence
+from typing import NamedTuple, cast
 
 import astroid.nodes as nodes
 from astroid.bases import Proxy
 from astroid.builder import extract_node
 from astroid.exceptions import AstroidError
-from astroid.util import safe_infer
+from astroid.util import UninferableBase, safe_infer
 
 __all__ = ["annotation_layers", "typed_stream"]
 
@@ -103,6 +103,7 @@ def imported_alias(binding: object, name: str) -> AliasDefinition | None:
 def type_alias(
     name: nodes.Name | nodes.Attribute,
 ) -> AliasDefinition | None:
+    bindings: Sequence[nodes.NodeNG | Proxy | UninferableBase]
     if isinstance(name, nodes.Name):
         local_name = name.name
         _, bindings = name.lookup(local_name)
@@ -130,8 +131,7 @@ def annotated_item(node: object) -> nodes.NodeNG | None:
     first: object = node.slice.elts[0]
     if (
         isinstance(declared, nodes.ClassDef | nodes.FunctionDef)
-        and declared.qname()
-        == f"{Annotated.__module__}.{Annotated.__qualname__}"
+        and declared.qname() == "typing.Annotated"
         and isinstance(first, nodes.NodeNG)
     ):
         return first

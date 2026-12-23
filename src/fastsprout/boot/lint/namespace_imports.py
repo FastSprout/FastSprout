@@ -1,9 +1,10 @@
 """Find module declarations re-exported from the same package."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import astroid.nodes as nodes
+from astroid.bases import Proxy
 from astroid.exceptions import AstroidError
 from astroid.manager import AstroidManager
 from astroid.util import safe_infer
@@ -21,6 +22,9 @@ __all__ = [
 def declared_values(module: nodes.Module) -> tuple[nodes.NodeNG, ...]:
     bindings: dict[str, nodes.NodeNG] = {}
     for statement in module.body:
+        pairs: Iterable[
+            tuple[nodes.NodeNG | Proxy, nodes.NodeNG | Proxy | None]
+        ]
         if isinstance(statement, nodes.AnnAssign):
             pairs = ((statement.target, statement.value),)
         elif isinstance(statement, nodes.Assign):

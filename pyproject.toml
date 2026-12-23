@@ -161,6 +161,10 @@ mypy-init-return = true
 module = ["pydantic_settings_export", "pydantic_settings_export.*"]
 follow_untyped_imports = true
 
+[[tool.mypy.overrides]]
+module = ["astroid", "astroid.*"]
+follow_untyped_imports = true
+
 [tool.pyright]
 include = ["src", "docs_src", "examples"]
 typeCheckingMode = "standard"
