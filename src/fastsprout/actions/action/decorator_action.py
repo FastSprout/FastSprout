@@ -205,7 +205,9 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             setattr(
                 action_group,
                 name,
-                ActionGroupDependency(member, annotations.get(name, object)),
+                ActionGroupDependency(
+                    member, annotations.get(name, object), name
+                ),
             )
             continue
         if name.startswith("_") or not inspect.iscoroutinefunction(member):

@@ -89,6 +89,12 @@ Run one module directly from the repository root, without an adapter:
 uv run --extra modular python examples/boot/single_module.py
 ```
 
+For a service containing another action group, run:
+
+```bash
+uv run --extra modular python examples/boot/nested_groups.py
+```
+
 The adapter selects the modules it exposes. Boot starts their dependencies
 from installed package metadata before running the adapter.
 

@@ -16,6 +16,10 @@ from pydantic import ValidationError
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions.action import Action
+from fastsprout.actions.action.group_ownership import (
+    bind_public_member,
+    check_action_members,
+)
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.bindings import dependency_bindings
@@ -41,7 +45,6 @@ from .facade import (
     resolve_facade_fields,
     validate_facade_actions,
 )
-from .group_ownership import bind_public_member, check_action_members
 from .ownership import (
     declared_fields,
     has_native_receiver,

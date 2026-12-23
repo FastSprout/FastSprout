@@ -13,6 +13,11 @@ from packaging.version import InvalidVersion, Version
 
 from fastsprout.actions.action import Action, FunctionAction
 from fastsprout.actions.action.decorator_action import ActionGroupDependency
+from fastsprout.actions.action.group_ownership import (
+    bind_public_member,
+    class_members,
+    is_native_group,
+)
 from fastsprout.actions.service import DataS
 from fastsprout.core.action import CallableActionable
 from fastsprout.core.depends.invocation import (
@@ -31,13 +36,10 @@ from fastsprout.interfaces.common import (
 from fastsprout.interfaces.common.declaration import GroupActionBinding
 
 from ..protocols import Facadeable
-from .group_ownership import bind_public_member
 from .ownership import (
-    class_members,
     declared_fields,
     facade_annotations,
     is_invocation_dependency,
-    is_native_group,
     is_typed_property,
 )
 

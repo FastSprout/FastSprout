@@ -56,6 +56,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
 - [x] Bind stored public nested action groups to their owning module for direct calls as well as adapter exposure; verify settings, ownership, shutdown, cyclic references and failed-start rollback.
 - [x] Bind stored public class actions inside action groups with the same ownership, settings and lifecycle as their containing module.
+- [x] Bind action groups and class actions supplied by service `Depends()` fields to the module, including nested groups, shutdown and foreign-owner checks; publish a runnable example in the documentation.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.
 - [x] Verify the linter detects re-exporting another facade's private group through a field or property without importing provider code. Runtime ownership of that private group remains open.

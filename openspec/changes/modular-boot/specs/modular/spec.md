@@ -169,6 +169,13 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **THEN** the action retains its identity, uses the owning module's settings, and rejects calls after the module closes
 - **AND** another module cannot expose that action as its own
 
+#### Scenario: A group receives a nested capability as a dependency
+- **WHEN** an action group uses `Depends()` to receive another group or class action
+- **THEN** calls use the owning module's settings and saved capabilities reject calls after shutdown
+- **AND** a dependency that would expose another module's owned capability raises a FastSprout error
+- **AND** a private dependency may call another module's capability without taking ownership of it
+- **AND** ordinary non-action dependencies keep their existing behavior
+
 #### Scenario: A consumer exposes its dependency's group
 - **WHEN** module B exposes a group owned by module A as a group of B
 - **THEN** the linter reports the invalid module boundary when the declaration is statically detectable

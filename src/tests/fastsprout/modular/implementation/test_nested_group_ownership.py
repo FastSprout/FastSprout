@@ -111,6 +111,58 @@ async def test_nested_class_action_keeps_its_module_ownership() -> None:
         await read(LabelSchema(label="value"))
 
 
+async def test_nested_dependency_group_uses_module_settings() -> None:
+    @action
+    class RootService:
+        branch: ParentService = Depends()
+
+    class Owner(Facade):
+        root: RootService
+
+    async with Module(Owner, Settings(label="owner")) as owner:
+        child = owner.root.branch.child
+        saved = child.read
+        assert (await saved()).label == "owner"
+
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await saved()
+
+
+async def test_nested_dependency_class_action_uses_module_settings() -> None:
+    @action
+    class RootService:
+        read: ReadLabel = Depends()
+
+    class Owner(Facade):
+        root: RootService
+
+    async with Module(Owner, Settings(label="owner")) as owner:
+        read = owner.root.read
+        assert (await read(LabelSchema(label="value"))).label == "owner:value"
+
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await read(LabelSchema(label="value"))
+
+
+async def test_nested_dependency_cannot_expose_another_modules_group() -> None:
+    async with Module(Catalog, Settings(label="catalog")) as catalog:
+
+        def foreign() -> ChildService:
+            return catalog.parent.child
+
+        @action
+        class RootService:
+            child: ChildService = Depends(foreign)
+
+        class Other(Facade):
+            root: RootService
+
+        async with Module(Other) as other:
+            with pytest.raises(FastSproutError, match="already owned"):
+                _ = other.root.child
+        assert (await catalog.parent.child.read()).label == "catalog"
+
+
 async def test_failed_nested_binding_releases_new_groups() -> None:
     first = ChildService()
 

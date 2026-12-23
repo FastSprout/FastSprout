@@ -148,6 +148,10 @@ A uses its unit price to calculate the total, while B uses its own limit to
 accept or reject the quote. A test can instead pass an existing settings
 instance when declaring a module; Boot does not need a separate settings map.
 
+A service can receive a nested action group with `Depends()`. Calls to the
+nested group use its module's settings, including when called directly from
+Python. See the [runnable example](../learn/examples/modular/index.md#call-a-nested-service).
+
 A module can opt in to a dotenv file in its own settings:
 
 ```python

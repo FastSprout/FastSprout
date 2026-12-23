@@ -11,6 +11,7 @@ from weakref import ref
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.action.decorator_action import group_action
+from fastsprout.actions.action.group_ownership import bind_public_member
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
@@ -34,7 +35,6 @@ from fastsprout.interfaces.common.declaration import (
     prepare_static_stream,
 )
 
-from .group_ownership import bind_public_member
 from .ownership import (
     facade_annotations,
     is_native_group,

@@ -8,12 +8,15 @@ from types import GetSetDescriptorType, MemberDescriptorType, ModuleType
 from typing import Annotated, get_origin, get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
-from fastsprout.actions.action.class_action import reject_dataclass_action
 from fastsprout.actions.action.function_action import (
     GroupFunctionAction,
     MethodAction,
 )
 from fastsprout.actions.action.group_dependency import ActionGroupDependency
+from fastsprout.actions.action.group_ownership import (
+    class_members,
+    is_native_group,
+)
 from fastsprout.core.depends import inject_depends
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
@@ -36,8 +39,6 @@ if sys.version_info >= (3, 14):  # pragma: no cover
     )
 
 __all__ = [
-    "action_sources",
-    "class_members",
     "declared_fields",
     "facade_annotations",
     "has_native_receiver",
@@ -128,13 +129,6 @@ def is_typed_property(member: object) -> bool:
     )
 
 
-def is_native_group(member: object) -> bool:
-    native = getattr_static(type(member), "__action_group__", False) is True
-    if native:
-        reject_dataclass_action(type(member))
-    return native
-
-
 def is_plain_class(provider: object) -> bool:
     return (
         isinstance(provider, type)
@@ -170,30 +164,6 @@ def is_public_capability(member: object) -> bool:
         or is_native_group(member)
         or is_sync_action(member)
     )
-
-
-def action_sources(action: object) -> Iterator[object]:
-    seen: set[int] = set()
-    while id(action) not in seen:
-        seen.add(id(action))
-        yield action
-        get = getattr_static if isinstance(action, FunctionAction) else getattr
-        if isinstance(action, partial):
-            action = action.func
-        elif (callable(action) or isinstance(action, StaticStreamAction)) and (
-            wrapped := get(action, "__wrapped__", None)
-        ) is not None:
-            action = wrapped
-        else:
-            break
-
-
-def class_members(value: object) -> dict[str, object]:
-    return {
-        name: member
-        for base in reversed(type(value).__mro__)
-        for name, member in vars(base).items()
-    }
 
 
 def slot_value(owner: object, slot: MemberDescriptorType) -> object:
