@@ -49,8 +49,8 @@ and host contracts.
 
 `CatalogService` receives its `PricesService` through `Depends()`. The nested
 service uses the settings owned by `Shop` and returns `21.75` for three items.
-Save this example as `nested_groups.py`, install `fastsprout[modular]`, and run
-`python nested_groups.py`.
+After installing the bundled wheels above, save this example as
+`nested_groups.py` and run `python nested_groups.py`.
 
 ```{.python}
 --8<-- "examples/boot/nested_groups.py"
