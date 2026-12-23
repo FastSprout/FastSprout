@@ -34,8 +34,8 @@ from fastsprout.interfaces.common.declaration import (
     prepare_static_stream,
 )
 
+from .group_ownership import bind_public_member
 from .ownership import (
-    bind_public_member,
     facade_annotations,
     is_native_group,
     is_public_capability,

@@ -39,7 +39,8 @@ from fastsprout.interfaces.common.protocols.moduleable import (
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
 from .facade import declared_members
-from .ownership import bind_public_member, facade_annotations
+from .group_ownership import bind_public_member
+from .ownership import facade_annotations
 from .package_discovery import (
     declared_action_sources,
     loaded_children,

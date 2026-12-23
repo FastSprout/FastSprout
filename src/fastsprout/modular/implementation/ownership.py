@@ -14,17 +14,12 @@ from fastsprout.actions.action.function_action import (
     MethodAction,
 )
 from fastsprout.actions.action.group_dependency import ActionGroupDependency
-from fastsprout.core import DependencyInjector
 from fastsprout.core.depends import inject_depends
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
 )
-from fastsprout.core.depends.providers import (
-    bind_group_provider,
-    check_group_owner,
-    use_group_provider,
-)
+from fastsprout.core.depends.providers import use_group_provider
 from fastsprout.core.depends.signature import closure_namespace
 from fastsprout.core.depends.stream.action import StaticStreamAction
 
@@ -42,8 +37,6 @@ if sys.version_info >= (3, 14):  # pragma: no cover
 
 __all__ = [
     "action_sources",
-    "bind_public_member",
-    "check_action_members",
     "class_members",
     "declared_fields",
     "facade_annotations",
@@ -195,23 +188,6 @@ def action_sources(action: object) -> Iterator[object]:
             break
 
 
-def check_action_owner(
-    action: object, provider: Callable[[], DependencyInjector], field: str
-) -> None:
-    for source in action_sources(action):
-        if isinstance(source, Action):
-            check_group_owner(source, provider, field)
-        elif (callable(source) or isinstance(source, StaticStreamAction)) and (
-            isinstance(source, FunctionAction | StaticStreamAction)
-            or is_dependency_stream(source)
-            or is_sync_action(source)
-        ):
-            owner = getattr(
-                source, "__self__", getattr(source, "binding_owner", None)
-            )
-            check_group_owner(owner, provider, field)
-
-
 def class_members(value: object) -> dict[str, object]:
     return {
         name: member
@@ -248,53 +224,3 @@ def has_native_receiver(value: object) -> bool:
         or is_sync_action(member)
         for member in class_members(value).values()
     )
-
-
-def check_action_members(
-    owner: object, provider: Callable[[], DependencyInjector], field: str
-) -> None:
-    members = class_members(owner)
-    members.update(getattr(owner, "__dict__", {}))
-    for name, member in members.items():
-        if not name.startswith("_"):
-            if isinstance(member, MemberDescriptorType):
-                member = getattr(owner, name, None)
-            path = f"{field}.{name}"
-            if is_native_group(member):
-                check_group_owner(member, provider, path)
-            else:
-                check_action_owner(member, provider, path)
-
-
-def bound_group(member: object) -> object | None:
-    for target in action_sources(member):
-        if (
-            isinstance(target, FunctionAction)
-            or is_dependency_stream(target)
-            or is_sync_action(target)
-        ):
-            owner = getattr(
-                target, "binding_owner", getattr(target, "__self__", None)
-            )
-            if is_native_group(owner):
-                return owner
-    return None
-
-
-def bind_public_member(
-    member: object, provider: Callable[[], DependencyInjector], field: str
-) -> object | None:
-    if isinstance(member, Action):
-        reject_dataclass_action(type(member))
-    if (owner := bound_group(member)) is not None:
-        check_action_owner(member, provider, field)
-        member = owner
-    if is_native_group(member):
-        check_action_members(member, provider, field)
-        bind_group_provider(member, provider, field)
-        return member
-    if isinstance(member, Action):
-        bind_group_provider(member, provider, field)
-        return member
-    check_action_owner(member, provider, field)
-    return None

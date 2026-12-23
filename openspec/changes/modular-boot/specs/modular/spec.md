@@ -158,6 +158,17 @@ A facade SHALL expose selected native action groups, data services, and individu
 ### Requirement: Action groups belong to one module
 A module SHALL NOT expose another module's action group as its own capability. The module boundary linter SHALL report detectable violations, and runtime activation SHALL reject attempts to expose a group already owned by another active module as its own with a FastSprout error. Calling a dependency's group through the dependency's own public facade SHALL remain supported.
 
+#### Scenario: A group contains another public action group
+- **WHEN** a module binds an action group containing a stored public nested group
+- **THEN** direct Python calls to the nested group use the owning module's settings, including without an interface adapter
+- **AND** the nested group retains its identity and rejects calls after the module closes
+- **AND** another module cannot expose it as its own, and failed activation releases newly acquired groups
+
+#### Scenario: A group contains a class action
+- **WHEN** a module binds an action group containing a stored public class-action instance
+- **THEN** the action retains its identity, uses the owning module's settings, and rejects calls after the module closes
+- **AND** another module cannot expose that action as its own
+
 #### Scenario: A consumer exposes its dependency's group
 - **WHEN** module B exposes a group owned by module A as a group of B
 - **THEN** the linter reports the invalid module boundary when the declaration is statically detectable

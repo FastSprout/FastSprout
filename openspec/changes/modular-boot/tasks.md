@@ -54,6 +54,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Follow unambiguous local aliases in facade properties when diagnosing foreign actions or groups, without guessing reassigned values.
   - [x] Check reachable conditional and assignment-expression property results without repeated diagnostics.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
+- [x] Bind stored public nested action groups to their owning module for direct calls as well as adapter exposure; verify settings, ownership, shutdown, cyclic references and failed-start rollback.
+- [x] Bind stored public class actions inside action groups with the same ownership, settings and lifecycle as their containing module.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.
 - [x] Verify the linter detects re-exporting another facade's private group through a field or property without importing provider code. Runtime ownership of that private group remains open.
@@ -82,6 +84,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.
 - [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
   Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
+  A nested group returned by an action-group property is not bound by the stored-member traversal and still needs lifecycle handling without evaluating properties during startup.
   A facade property returning a coroutine from an unbound action loses its module context when awaited, including after shutdown. The behavior must be resolved without silently changing coroutine identity.
   - [x] Bind a shared function action declared as a structural facade's class field to that facade's module, preserving independent settings and rejecting re-export or calls after shutdown.
   - [x] Preserve interface declarations when a separately declared function action is assigned to a facade or action group; verify REST routes and streaming dependencies.

@@ -41,9 +41,8 @@ from .facade import (
     resolve_facade_fields,
     validate_facade_actions,
 )
+from .group_ownership import bind_public_member, check_action_members
 from .ownership import (
-    bind_public_member,
-    check_action_members,
     declared_fields,
     has_native_receiver,
     private_members,

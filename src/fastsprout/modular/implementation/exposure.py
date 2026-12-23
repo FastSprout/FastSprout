@@ -31,8 +31,8 @@ from fastsprout.interfaces.common import (
 from fastsprout.interfaces.common.declaration import GroupActionBinding
 
 from ..protocols import Facadeable
+from .group_ownership import bind_public_member
 from .ownership import (
-    bind_public_member,
     class_members,
     declared_fields,
     facade_annotations,
