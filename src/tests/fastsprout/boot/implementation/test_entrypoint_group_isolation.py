@@ -82,7 +82,7 @@ def test_recovered_entry_preserves_distribution_metadata(
     (entry,) = entries.select(group="fastsprout.modules")
     assert entry.dist is not None
     assert entry.dist.metadata["Name"] == "example-a"
-    assert Path(entry.dist.locate_file("example_a.py")) == (
+    assert Path(str(entry.dist.locate_file("example_a.py"))) == (
         installed_modules / "example_a.py"
     )
 
@@ -95,7 +95,7 @@ def test_entry_point_file_disappears_during_fallback(tmp_path: Path) -> None:
         def entry_points(self) -> importlib.metadata.EntryPoints:
             raise failure
 
-    with pytest.raises(ValueError) as caught:
-        module_entry_points(RemovedEntryPoints(tmp_path))
+    entries, error = module_entry_points(RemovedEntryPoints(tmp_path))
 
-    assert caught.value is failure
+    assert not entries
+    assert error == ("entry-point", failure)

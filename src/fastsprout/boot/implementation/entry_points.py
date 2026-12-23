@@ -143,10 +143,10 @@ def module_entry_points(
             for entry in contracts
             if entry.name.isprintable() and entry.value.isprintable()
         ), ("entry-point", error)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as error:
         text = distribution.read_text(ENTRY_POINTS_FILE)
         if text is None:
-            raise
+            return metadata.EntryPoints(), ("entry-point", error)
     return read_module_groups(distribution, text)
 
 

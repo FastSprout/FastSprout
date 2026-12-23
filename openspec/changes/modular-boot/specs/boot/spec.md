@@ -192,6 +192,7 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** when a readable contract identifies the directly selected facade, that selection also fails before activation with the decoding error as its cause
 - **AND** entries under a damaged section header are not treated as contracts from the preceding section
 - **AND** the same isolation applies if decoding fails while recovering from malformed entry points
+- **AND** recovery also reports a required distribution if its entry-point file disappears after the initial parsing error
 
 #### Scenario: An entry-point import exits the process
 - **WHEN** an installed contract or implementation raises `SystemExit` during import

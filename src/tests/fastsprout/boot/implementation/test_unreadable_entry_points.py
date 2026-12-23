@@ -227,11 +227,12 @@ async def test_unreadable_file_records_do_not_block_inline_modules(
     assert load_installed_module("example_a").events == []
 
 
-@pytest.mark.parametrize("required", [False, True])
-async def test_encoding_error_during_malformed_entry_point_recovery(
-    installed_modules: Path, monkeypatch: pytest.MonkeyPatch, required: bool
+@pytest.fixture
+def malformed_recovery(
+    installed_modules: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: Literal["encoding", "missing"],
 ) -> None:
-    # given
     entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
     entries.write_text("[console_scripts]\ninvalid\n")
     original = importlib.metadata.PathDistribution.read_text
@@ -247,6 +248,8 @@ async def test_encoding_error_during_malformed_entry_point_recovery(
         ):
             reads += 1
             if reads == 2:
+                if failure == "missing":
+                    return None
                 raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
         return original(distribution, filename)
 
@@ -254,6 +257,15 @@ async def test_encoding_error_during_malformed_entry_point_recovery(
         importlib.metadata.PathDistribution, "read_text", read_text
     )
 
+
+@pytest.mark.parametrize("required", [False, True])
+@pytest.mark.parametrize("failure", ["encoding", "missing"])
+async def test_read_error_during_malformed_entry_point_recovery(
+    malformed_recovery: None,
+    required: bool,
+    failure: Literal["encoding", "missing"],
+) -> None:
+    # given
     class Inline(Facade):
         pass
 
@@ -270,7 +282,8 @@ async def test_encoding_error_during_malformed_entry_point_recovery(
         ) as caught:
             await Boot(AdapterWithoutFacadeLookup(module)).run()
         # then
-        assert isinstance(caught.value.__cause__, UnicodeDecodeError)
+        expected = UnicodeDecodeError if failure == "encoding" else TypeError
+        assert isinstance(caught.value.__cause__, expected)
         assert load_installed_module("example_a").events == []
     else:
         await Boot(AdapterWithoutFacadeLookup(module)).run()
