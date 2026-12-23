@@ -253,7 +253,6 @@ class ModuleBoundaryChecker(BaseChecker):
         if (
             isinstance(method, nodes.FunctionDef)
             and not method.name.startswith("_")
-            and method.returns is not None
             and decorated_with_property(method)
             and isinstance(owner := method.parent, nodes.ClassDef)
             and (source := reexport_source(node.value)) is not None
