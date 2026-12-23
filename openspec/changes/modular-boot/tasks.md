@@ -837,6 +837,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
 - [x] Type-check generic module activation for both settings classes and instances with mypy and Pyright.
 - [x] 13.2 Add a Typer Boot command that selects the execution mode for modules declared in Python code, without listing modules on the command line. Define startup parameters with pydantic-settings. Verify dependency ordering, selecting B without exposing its dependency A, shared activation for multiple interfaces, diagnostics and coordinated shutdown.
+  - [x] Preserve application changes to the import search path when the Boot CLI removes its temporary project path.
+    Verified `fastsprout boot run` from an installed wheel on Python 3.12–3.14 when the application removes the temporary entry.
 - [x] 13.3 Connect REST to Boot startup with a usable server configuration and no handwritten application entrypoint. Verify native FastAPI routes and lifespan remain available, server settings stay separate from module settings, and each worker opens and closes its own activation. Define a separate point for once-before-all-workers work.
   A fresh wheel passed the REST startup tests outside the checkout on Python 3.12, 3.13 and 3.14. Each run started two Gunicorn workers and checked module and FastAPI startup and cleanup, the once-only preparation callback, native and versioned routes, and module-owned settings.
 - [x] 13.3a Start a directly declared Boot without a mode mapping, including REST worker startup; retain named mode mappings and report incompatible configuration. Update the runnable REST example and guide.

@@ -336,6 +336,10 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **AND** REST workers load the same declaration without a mode name
 - **AND** supplying a mode for the direct declaration reports an error
 
+#### Scenario: An application changes the import search path
+- **WHEN** an application removes the temporary project path or adds a distinct entry equal to it while it runs
+- **THEN** CLI cleanup removes only its own entry if it still exists and preserves the application's changes
+
 #### Scenario: Select a configured execution mode
 - **WHEN** the application exports a mapping of execution mode names to configured `Boot` instances
 - **THEN** the CLI selects the import path and mode from options or the `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE` environment variables

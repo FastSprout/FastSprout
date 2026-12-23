@@ -141,16 +141,11 @@ def run(
     mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
 ) -> None:
     """Start a project's configured execution mode."""
-    options: dict[str, str] = {}
-    if application is not None:
-        options["application"] = application
-    if mode is not None:
-        options["mode"] = mode
     search_path = str(Path.cwd())
     sys.path.insert(0, search_path)
     try:
+        settings = export_startup(application, mode)
         try:
-            settings = StartupSettings(**options)
             selected = select_mode(settings)
         except (FastSproutError, ValidationError) as error:
             raise CommandArgumentError(str(error)) from error
@@ -160,7 +155,10 @@ def run(
         finally:
             current_startup.reset(token)
     finally:
-        sys.path.remove(search_path)
+        for index, path in enumerate(sys.path):
+            if path is search_path:
+                del sys.path[index]
+                break
 
 
 @boot_commands.command()
