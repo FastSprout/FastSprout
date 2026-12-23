@@ -838,6 +838,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] Type-check generic module activation for both settings classes and instances with mypy and Pyright.
 - [x] Keep settings validation errors free of input-derived mapping keys and unexpected dotenv keys while retaining declared fields, aliases, and validation codes.
   Fresh installed wheels verified the redacted error and traceback on Python 3.12–3.14.
+- [x] Report settings-source decoding failures as FastSprout errors while retaining `SettingsError` compatibility and omitting source error details.
+  Installed wheels passed the malformed environment JSON check on Python 3.12–3.14.
 - [x] 13.2 Add a Typer Boot command that selects the execution mode for modules declared in Python code, without listing modules on the command line. Define startup parameters with pydantic-settings. Verify dependency ordering, selecting B without exposing its dependency A, shared activation for multiple interfaces, diagnostics and coordinated shutdown.
   - [x] Preserve application changes to the import search path when the Boot CLI removes its temporary project path.
     Verified `fastsprout boot run` from an installed wheel on Python 3.12–3.14 when the application removes the temporary entry.

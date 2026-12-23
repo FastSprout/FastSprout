@@ -400,6 +400,11 @@ A module SHALL own its settings independently of deployment mode, Boot CLI, and 
 - **THEN** the error reports the validation code and a declared top-level field or alias when available
 - **AND** it does not include mapping keys, unexpected dotenv keys, or input values
 
+#### Scenario: A settings source cannot be read
+- **WHEN** a module's environment or another settings source fails to decode its configuration
+- **THEN** activation reports a FastSprout error compatible with the original settings-source error type
+- **AND** the error identifies the settings class without exposing source values or source error details
+
 #### Scenario: The deployment topology changes
 - **WHEN** the same module is selected in a modular monolith or deployed separately
 - **THEN** its business code and facade contract do not need deployment-mode branches

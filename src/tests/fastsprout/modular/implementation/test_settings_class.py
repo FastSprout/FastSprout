@@ -6,7 +6,7 @@ from typing import ClassVar
 
 import pytest
 from pydantic import AliasChoices, AliasPath, Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
 from fastsprout.actions import action
 from fastsprout.core import Depends, FastSproutError
@@ -112,6 +112,42 @@ async def test_invalid_mapping_key_is_not_exposed_in_settings_error(
     # then
     assert "secret-key" not in "".join(format_exception(failure.value))
     assert "secret-value" not in "".join(format_exception(failure.value))
+
+
+async def test_invalid_settings_source_is_reported_without_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    class MappingSettings(BaseSettings):
+        limits: dict[str, int]
+
+    monkeypatch.setenv("LIMITS", "secret-not-json")
+
+    # when
+    with pytest.raises(FastSproutError, match="MappingSettings") as failure:
+        async with Module(Catalog, MappingSettings):
+            pytest.fail("Invalid settings were accepted")
+
+    # then
+    assert isinstance(failure.value, SettingsError)
+    assert isinstance(failure.value, ValueError)
+    assert "secret-not-json" not in "".join(format_exception(failure.value))
+
+
+async def test_custom_settings_source_error_does_not_expose_details() -> None:
+    # given
+    class CustomSettings(BaseSettings):
+        def __init__(self) -> None:
+            raise SettingsError("secret-source-error")
+
+    # when
+    with pytest.raises(FastSproutError, match="CustomSettings") as failure:
+        async with Module(Catalog, CustomSettings):
+            pytest.fail("Invalid settings were accepted")
+
+    # then
+    assert isinstance(failure.value, SettingsError)
+    assert "secret-source-error" not in "".join(format_exception(failure.value))
 
 
 @pytest.mark.parametrize(
