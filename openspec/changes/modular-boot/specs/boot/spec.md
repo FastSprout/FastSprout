@@ -237,6 +237,10 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 ### Requirement: Discovery does not activate implementations
 Discovery SHALL use installed package metadata and standard entry points. Discovering a contract and selecting a provider SHALL NOT activate it. Selecting a remote provider SHALL avoid importing its local implementation and runtime dependencies.
 
+#### Scenario: Discovery orders installed modules without activation
+- **WHEN** Boot discovers a selected module and its installed module dependency
+- **THEN** it orders the dependency before the consumer without configuring either module or opening its resources
+
 #### Scenario: An unrelated entry-point group contains invalid UTF-8
 - **WHEN** an installed distribution has invalid UTF-8 only inside an identifiable non-FastSprout entry-point group
 - **THEN** Boot ignores the unrelated group and uses the readable FastSprout entries, if any
