@@ -241,8 +241,8 @@ async def module_scope(
     module_resources.ready = True
 
 
-async def open_facade[F: Facadeable, S: BaseSettings](
-    module: Moduleable[F, S],
+async def open_facade[F: Facadeable](
+    module: Moduleable[F, BaseSettings],
     injector: DependencyInjector,
     resources: AsyncExitStack,
     *,

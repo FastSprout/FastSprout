@@ -20,12 +20,16 @@ A shared module declaration SHALL own its optional settings and MAY expose a fac
 - **AND** callers need no separate settings argument or aggregate configuration collection on Boot or the adapters
 
 ### Requirement: Optional module-owned configuration
-Module SHALL accept Module(Facade, settings) with settings: S | None = None and retain the exact supplied instance or None. The caller SHALL supply required values when constructing settings. Moduleable.settings SHALL expose S | None, without settings_factory or create_settings.
+Module SHALL accept Module(Facade, settings) with a settings instance, settings class, or None. It SHALL retain the exact supplied instance or class; a class SHALL be instantiated at activation. Moduleable.settings SHALL expose S | type[S] | None, without settings_factory or create_settings.
 
 #### Scenario: A module receives explicit settings
 - **WHEN** a caller passes a validated settings instance constructed with required values
 - **THEN** the module retains that exact instance and its concrete type
 - **AND** another declaration can receive a different instance without global environment mutation
+
+#### Scenario: Generic module activation remains typed
+- **WHEN** typed code activates a module whose settings may be a class or an instance
+- **THEN** mypy and Pyright accept the activation and preserve the facade type
 
 #### Scenario: An example runs one module directly
 - **WHEN** the standalone example opens its module with explicit settings

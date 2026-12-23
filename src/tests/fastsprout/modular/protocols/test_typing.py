@@ -12,3 +12,10 @@ class TestModularTyping:
 
         # then
         type_checker.check(source)
+
+    def test_generic_activation(self, type_checker: TypeChecker) -> None:
+        # given
+        source = Path(__file__).with_name("typing_activation.py.txt")
+
+        # then
+        type_checker.check(source)

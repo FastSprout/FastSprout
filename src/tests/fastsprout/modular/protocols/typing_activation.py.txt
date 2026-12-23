@@ -1,0 +1,13 @@
+from contextlib import AsyncExitStack
+
+from pydantic_settings import BaseSettings
+
+from fastsprout.core import DependencyInjector
+from fastsprout.modular import Facadeable, Module
+from fastsprout.modular.implementation.activation import open_facade
+
+
+async def activate[F: Facadeable, S: BaseSettings | type[BaseSettings]](
+    module: Module[F, S], injector: DependencyInjector, resources: AsyncExitStack
+) -> F:
+    return await open_facade(module, injector, resources)
