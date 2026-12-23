@@ -4,7 +4,12 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 from inspect import get_annotations, getattr_static, signature
-from types import GetSetDescriptorType, MemberDescriptorType, ModuleType
+from types import (
+    FunctionType,
+    GetSetDescriptorType,
+    MemberDescriptorType,
+    ModuleType,
+)
 from typing import Annotated, get_origin, get_type_hints
 
 from fastsprout.actions.action import Action, FunctionAction
@@ -104,7 +109,15 @@ def imported_module(value: object, origin: object, root: str) -> bool:
 def facade_annotations(
     owner: type[object] | Callable[..., object],
 ) -> Mapping[str, object]:
-    if isinstance(owner, type) and "__annotations__" in vars(owner):
+    if isinstance(owner, type) and (
+        "__annotations__" in vars(owner)
+        or "__annotations_cache__" in vars(owner)
+    ):
+        return get_annotations(owner)
+    if (
+        isinstance(owner, FunctionType)
+        and getattr(owner, "__annotate__", None) is None
+    ):
         return get_annotations(owner)
     return read_annotations(owner)
 
