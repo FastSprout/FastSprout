@@ -69,6 +69,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
   Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved. When a required distribution's entire entry-point file is unreadable, discovery cannot yet distinguish a module from an ordinary Python dependency.
   - [x] Isolate entry-point read errors for unrelated inline modules and report them for required module distributions before activation.
+  - [x] Isolate an encoding failure during recovery from malformed entry points, while reporting it for a required distribution.
   - [x] Isolate `SystemExit` from unrelated entry-point imports and report it as the cause of a FastSprout error for required entries, while preserving interrupts and cancellation.
   - [x] Report a failed contract load for a selected facade when the already-loaded entry point identifies that exact class; ignore unrelated failures and preserve the original cause.
   - [x] Isolate contract validation failures in unrelated packages, and report them with their cause when the package is required.

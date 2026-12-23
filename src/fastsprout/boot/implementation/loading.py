@@ -90,7 +90,7 @@ def safe_entry_points(
 ) -> tuple[metadata.EntryPoints, EntryPointError | None]:
     try:
         return module_entry_points(distribution)
-    except OSError as error:
+    except (OSError, UnicodeDecodeError) as error:
         return metadata.EntryPoints(), ("entry-point", error)
 
 

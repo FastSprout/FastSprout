@@ -225,3 +225,52 @@ async def test_unreadable_file_records_do_not_block_inline_modules(
 
     # then
     assert load_installed_module("example_a").events == []
+
+
+@pytest.mark.parametrize("required", [False, True])
+async def test_encoding_error_during_malformed_entry_point_recovery(
+    installed_modules: Path, monkeypatch: pytest.MonkeyPatch, required: bool
+) -> None:
+    # given
+    entries = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
+    entries.write_text("[console_scripts]\ninvalid\n")
+    original = importlib.metadata.PathDistribution.read_text
+    reads = 0
+
+    def read_text(
+        distribution: importlib.metadata.PathDistribution, filename: str
+    ) -> str | None:
+        nonlocal reads
+        if (
+            filename == "entry_points.txt"
+            and distribution.metadata.get("Name") == "example-a"
+        ):
+            reads += 1
+            if reads == 2:
+                raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
+        return original(distribution, filename)
+
+    monkeypatch.setattr(
+        importlib.metadata.PathDistribution, "read_text", read_text
+    )
+
+    class Inline(Facade):
+        pass
+
+    module = (
+        load_installed_module("example_b").module
+        if required
+        else Module(Inline)
+    )
+
+    # when
+    if required:
+        with pytest.raises(
+            FastSproutError, match="metadata in example-a"
+        ) as caught:
+            await Boot(AdapterWithoutFacadeLookup(module)).run()
+        # then
+        assert isinstance(caught.value.__cause__, UnicodeDecodeError)
+        assert load_installed_module("example_a").events == []
+    else:
+        await Boot(AdapterWithoutFacadeLookup(module)).run()
