@@ -7,6 +7,7 @@
 - [x] Add separate graphs for declared package dependencies and runtime facade calls. Identify automated graph generation and microservice deployment as future capabilities.
 - [x] Link the guide from the main documentation and existing examples. Verify snippets and commands against the implementation, run relevant examples and build documentation strictly.
 - [x] Publish a runnable example bundle built from the same source as the docs. Verify installation and execution without a checkout. Generate metadata badges without fetching repository source at runtime.
+  In a clean Python 3.13 environment, the documented pip commands installed the bundled wheels and Boot/docs extras; the adapter and both documentation-generation commands ran successfully.
 - [x] Run the nested-service example from the rendered page using the bundled FastSprout wheel, even when PyPI does not yet contain that version's Modular extra.
 - [x] Surface the runnable Modular and Boot example under Examples and expose both packages in Layers and API Reference.
 - [x] Reduce the top navigation to Getting Started, Layers, Examples, API Reference and Project without changing existing URLs.
