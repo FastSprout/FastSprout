@@ -171,6 +171,7 @@ A module SHALL NOT expose another module's action group as its own capability. T
 #### Scenario: A typed property returns a dependency's action or group
 - **WHEN** a public property directly returns an action or group from a dependency stored by the facade's constructor
 - **THEN** the linter reports the return when the typed dependency and foreign capability are identifiable from source
+- **AND** the same check applies to `functools.cached_property`
 - **AND** a call through the dependency's facade remains valid
 
 #### Scenario: A typed property partially applies a dependency's action

@@ -9,11 +9,9 @@ from urllib.request import url2pathname
 
 import astroid.nodes as nodes
 from astroid import MANAGER
-from astroid.exceptions import (
-    AstroidError,
-    AstroidImportError,
-)
+from astroid.exceptions import AstroidError, AstroidImportError
 from pylint.checkers import BaseChecker
+from pylint.checkers.utils import decorated_with_property
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
@@ -256,7 +254,7 @@ class ModuleBoundaryChecker(BaseChecker):
             isinstance(method, nodes.FunctionDef)
             and not method.name.startswith("_")
             and method.returns is not None
-            and "builtins.property" in method.decoratornames()
+            and decorated_with_property(method)
             and isinstance(owner := method.parent, nodes.ClassDef)
             and (source := reexport_source(node.value)) is not None
         ):

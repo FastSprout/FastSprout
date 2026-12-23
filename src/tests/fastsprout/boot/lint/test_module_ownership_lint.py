@@ -7,6 +7,9 @@ import pytest
 
 from tests.tools.test_pylint import lint
 
+ACTION = "foreign-module-action"
+ACTION_GROUP = "foreign-module-action-group"
+
 
 @pytest.mark.parametrize(
     ("action_import", "decorator"),
@@ -153,25 +156,18 @@ from tests.tools.test_pylint import lint
         ("self.pricing", "catalog.plain", []),
         ("self._pricing", "catalog.pricing", []),
         ("self._pricing", "catalog.quote", []),
-        (
-            "property",
-            "self._catalog._internal",
-            [("foreign-module-action-group", 9)],
-        ),
+        ("property", "self._catalog._internal", [(ACTION_GROUP, 9)]),
         ("property", "self._catalog.quote", [("foreign-module-action", 9)]),
-        (
-            "property",
-            "self._catalog.pricing.price",
-            [("foreign-module-action", 9)],
-        ),
-        (
-            "property",
-            "getattr(self._catalog, 'pricing')",
-            [("foreign-module-action-group", 9)],
-        ),
+        ("property", "self._catalog.pricing.price", [(ACTION, 9)]),
+        ("property", "getattr(self._catalog, 'pricing')", [(ACTION_GROUP, 9)]),
         ("property", "self._catalog.count", []),
         ("property", "self._catalog.pricing.price()", []),
         ("property", "Pricing()", []),
+        ("cached_property", "self._catalog.pricing", [(ACTION_GROUP, 9)]),
+        ("cached_property", "self._catalog.quote", [(ACTION, 9)]),
+        ("cached_property", "self._catalog.cached", [(ACTION_GROUP, 9)]),
+        ("cached_property", "self._catalog.count", []),
+        ("cached_property", "self._catalog.pricing.price()", []),
         ("ambiguous_binding", "self._catalog.pricing", []),
         ("computed_binding", "self._catalog.pricing", []),
         ("private_property", "self._catalog.pricing", []),
@@ -208,6 +204,7 @@ def test_module_capability_reexport(
     )
     (tmp_path / provider / "facade.py").write_text(
         "from fastsprout.actions import Action, DataS, Service\n"
+        "from functools import cached_property\n"
         f"{action_import}\n"
         "from fastsprout.core import Schema\n"
         "__all__ = ['Public', 'Pricing']\n"
@@ -244,6 +241,8 @@ def test_module_capability_reexport(
         "        self.purchase = Purchase()\n"
         "    @property\n"
         "    def pricing_property(self) -> Pricing: return self.pricing\n"
+        "    @cached_property\n"
+        "    def cached(self) -> Pricing: return self.pricing\n"
         "    @property\n"
         "    def count_property(self) -> int: return self.count\n"
         f"    @{decorator}()\n"
@@ -257,18 +256,18 @@ def test_module_capability_reexport(
     }.get(field, "        self._catalog = catalog\n")
     declaration = (
         f"from {provider}.facade import Public as Catalog, Pricing\n"
-        "from functools import partial as bind\n"
+        "from functools import cached_property, partial as bind\n"
         "class Public:\n"
         "    pricing: Pricing\n"
         "    _pricing: Pricing\n"
         "    def __init__(self, *, catalog: Catalog):\n"
         f"{dependency_binding}"
     )
-    if field in {"property", "private_property"}:
-        name = "pricing" if field == "property" else "_pricing"
+    if field in {"property", "cached_property", "private_property"}:
+        name = "_pricing" if field == "private_property" else "pricing"
         declaration = declaration.replace("    pricing: Pricing\n", "")
         declaration += (
-            "    @property\n"
+            f"    @{'cached_property' if field == 'cached_property' else 'property'}\n"
             f"    def {name}(self) -> Pricing:\n"
             f"        return {assignment}\n"
         )
