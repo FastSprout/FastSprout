@@ -744,12 +744,14 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 9.3a Use FastSprout's public imports in generated application code, tests, and docs; name generated entities with the `Entity` suffix.
 - [x] 9.4 Initialize Git and install standard prek hooks by default, reusing an existing repository root with per-project configuration; verify a real invalid commit is rejected without manual prek install, with no nested .git or custom dispatcher, and explicit opt-out works.
 - [x] 9.5 Generate from an installed wheel for multiple valid project names and selected layers; verify clean dependency resolution, lock, installation, execution, package builds, and project checks without parent environments or inaccessible paths.
+- [ ] After a release containing Modular is published, generate a project with default package-index settings and verify installation and execution from that index. The published 0.2.0 package does not provide the `modular` extra.
 
 ## 10. Generated GitLab CI and GitHub Actions — deferred
 
 - [x] 10.1 Update both generated workflows using metadata-compatible Python matrices and relevant lint/format/typing/import/test/package checks with reports and artifacts; validate their syntax and equivalent local commands.
 - [x] 10.2 Avoid duplicate review pipelines and repeated full tests for verified development-to-main merges and tags, while keeping docs opt-in; verify the relevant event/ref combinations.
 - [ ] 10.3 Verify actual generated projects in both remote CI providers when execution is authorized; record successful runs and rejection of a representative invalid change separately from local checks.
+  - [x] Validate a generated GitLab workflow with GitLab's CI lint API. A valid configuration does not establish that its jobs ran successfully.
 
 ## 11. Optional inspection tooling — deferred
 
