@@ -1,12 +1,12 @@
 """Bind public action groups to their owning module."""
 
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack
-from functools import partial
+from contextlib import ExitStack, contextmanager
+from functools import cached_property, partial
 from inspect import getattr_static
-from types import MemberDescriptorType
+from types import MemberDescriptorType, new_class
 
-from fastsprout.core import DependencyInjector
+from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
@@ -15,7 +15,10 @@ from fastsprout.core.depends.providers import (
     bind_group_provider,
     bind_unowned_group,
     check_group_owner,
+    current_provider,
+    group_provider,
     unbind_group_provider,
+    use_group_provider,
 )
 from fastsprout.core.depends.stream.action import StaticStreamAction
 
@@ -23,13 +26,50 @@ from .class_action import Action, reject_dataclass_action
 from .function_action import FunctionAction
 
 __all__ = [
+    "ActionTypeError",
     "action_sources",
     "bind_private_member",
     "bind_public_member",
     "check_action_members",
     "class_members",
+    "closed_function_provider",
+    "group_property_scope",
     "is_native_group",
+    "prepare_group_properties",
+    "weak_group",
 ]
+
+GROUP_PROPERTIES = "__fastsprout_group_properties__"
+
+
+class ActionTypeError(FastSproutError, TypeError):
+    """An action declaration has an unsupported type."""
+
+
+class ActionGroupBase:
+    __slots__ = ()
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        if cls.__bases__[0] is not ActionGroupBase:
+            super().__init_subclass__(**kwargs)
+
+
+def weak_group[T](group: type[T]) -> type[T]:
+    if group.__weakrefoffset__:
+        return group
+    if group.__itemsize__:
+        raise ActionTypeError(f"Cannot add weakrefs to {group.__qualname__}")
+    return new_class(
+        group.__name__,
+        (ActionGroupBase, group),
+        exec_body=lambda namespace: namespace.update(
+            __slots__=("__weakref__",),
+            __module__=group.__module__,
+            __qualname__=group.__qualname__,
+            __doc__=group.__doc__,
+            __action_group__=True,
+        ),
+    )
 
 
 def is_native_group(member: object) -> bool:
@@ -214,3 +254,44 @@ def bind_public_member(
         return member
     check_action_owner(member, provider, field)
     return None
+
+
+def closed_function_provider() -> DependencyInjector:
+    raise FastSproutError("Module activation is closed")
+
+
+@contextmanager
+def group_property_scope(group: object) -> Iterator[None]:
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(use_group_provider(group))
+        except FastSproutError:
+            token = current_provider.set(closed_function_provider)
+            stack.callback(current_provider.reset, token)
+        yield
+
+
+def prepare_group_properties[T](group: type[T]) -> type[T]:
+    getattribute = group.__getattribute__
+    if getattr(getattribute, GROUP_PROPERTIES, False):
+        return group
+
+    def read(instance: T, name: str) -> object:
+        if name.startswith("_") or not isinstance(
+            getattr_static(type(instance), name, None),
+            property | cached_property,
+        ):
+            return getattribute(instance, name)
+        with group_property_scope(instance):
+            value: object = getattribute(instance, name)
+        if (is_native_group(value) or isinstance(value, Action)) and (
+            provider := group_provider(instance)
+        ) is not None:
+            bind_public_member(
+                value, provider, f"{type(instance).__qualname__}.{name}"
+            )
+        return value
+
+    vars(read)[GROUP_PROPERTIES] = True
+    type.__setattr__(group, "__getattribute__", read)
+    return group

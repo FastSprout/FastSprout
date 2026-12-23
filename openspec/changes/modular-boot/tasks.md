@@ -87,7 +87,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.
 - [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
   Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
-  A nested group returned by an action-group property is not bound by the stored-member traversal and still needs lifecycle handling without evaluating properties during startup.
+  Nested groups returned by action-group properties bind on access without evaluating their getters during startup.
   A facade property returning a coroutine from an unbound action loses its module context when awaited, including after shutdown. The behavior must be resolved without silently changing coroutine identity.
   - [x] Bind a shared function action declared as a structural facade's class field to that facade's module, preserving independent settings and rejecting re-export or calls after shutdown.
   - [x] Preserve interface declarations when a separately declared function action is assigned to a facade or action group; verify REST routes and streaming dependencies.
@@ -95,6 +95,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Reject a saved private group after shutdown even if the owning facade never read it.
   - [x] Prevent dependency resolution during a closed facade property read from using the caller's module, while keeping plain metadata readable and restoring the caller's context.
   - [x] Bind a class action stored privately on a structural facade instance and exposed through a property without evaluating the property or changing the action's identity. Preserve foreign private references and roll back ownership after failed activation.
+  - [x] Bind groups and class actions returned by service properties on access, preserving identity, module settings, cached properties and foreign ownership checks. Keep property getters lazy and resolve their dependencies in the owning module.
 - [x] 3.6a Report a statically identifiable direct service action call after its `async with Module(...)` context has closed; leave unknown or reassigned facades to runtime checks.
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.
 - [x] Reject access to a public unannotated group through a closed facade, whether or not the group was accessed before shutdown.

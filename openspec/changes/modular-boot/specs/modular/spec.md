@@ -173,6 +173,14 @@ A module SHALL NOT expose another module's action group as its own capability. T
 - **THEN** the action retains its identity, uses the owning module's settings, and rejects calls after the module closes
 - **AND** another module cannot expose that action as its own
 
+#### Scenario: A service property returns a nested capability
+- **WHEN** a module-owned service returns an action group or class action from a property or cached property
+- **THEN** the getter resolves dependencies using the service's module
+- **AND** the returned object keeps its identity and uses that module's settings
+- **AND** an object already owned by another module is rejected on access
+- **AND** saved actions reject calls after shutdown without resolving new dependencies
+- **AND** module activation does not evaluate the property
+
 #### Scenario: A group receives a nested capability as a dependency
 - **WHEN** an action group uses `Depends()` to receive another group or class action
 - **THEN** calls use the owning module's settings and saved capabilities reject calls after shutdown

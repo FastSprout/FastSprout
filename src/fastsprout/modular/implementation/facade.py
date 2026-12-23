@@ -11,7 +11,11 @@ from weakref import ref
 
 from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.action.decorator_action import group_action
-from fastsprout.actions.action.group_ownership import bind_public_member
+from fastsprout.actions.action.group_ownership import (
+    bind_public_member,
+    closed_function_provider,
+    group_property_scope,
+)
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
@@ -22,10 +26,8 @@ from fastsprout.core.depends.providers import (
     ModuleProvider,
     bind_group_provider,
     bind_unowned_group,
-    current_provider,
     group_provider,
     has_group_provider,
-    use_group_provider,
 )
 from fastsprout.core.depends.stream import is_async_stream
 from fastsprout.interfaces.common import bindings
@@ -219,12 +221,7 @@ def read_facade_member(facade: "Facade", name: str) -> object:
     if isinstance(
         facade_descriptor(type(facade), name), property | cached_property
     ):
-        with ExitStack() as stack:
-            try:
-                stack.enter_context(use_group_provider(facade))
-            except FastSproutError:
-                token = current_provider.set(closed_function_provider)
-                stack.callback(current_provider.reset, token)
+        with group_property_scope(facade):
             return super(Facade, facade).__getattribute__(name)
     return super(Facade, facade).__getattribute__(name)
 
@@ -267,10 +264,6 @@ class Facade:
 
 class FunctionOwner:
     pass
-
-
-def closed_function_provider() -> DependencyInjector:
-    raise FastSproutError("Module activation is closed")
 
 
 def bind_function_field(

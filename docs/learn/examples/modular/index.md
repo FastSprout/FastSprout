@@ -55,3 +55,16 @@ After installing the bundled wheels above, save this example as
 ```{.python}
 --8<-- "examples/boot/nested_groups.py"
 ```
+
+## Return a group from a property
+
+A service property can create a group on access. The group uses the owning
+module's settings and stays valid until that module closes. Each access in this
+example creates a new group; save the result to reuse the same instance.
+
+After installing the bundled wheels above, save this example as
+`property_groups.py` and run `python property_groups.py`.
+
+```{.python}
+--8<-- "examples/boot/property_groups.py"
+```
