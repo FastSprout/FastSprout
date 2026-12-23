@@ -836,6 +836,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.
 - [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
 - [x] Type-check generic module activation for both settings classes and instances with mypy and Pyright.
+- [x] Keep module settings tests compatible with the action type contract in mypy and Pyright while checking injected settings identity.
+  The full non-integration suite passed with 100% coverage before this test-only adjustment; the updated settings tests and both type checkers pass separately.
 - [x] Keep settings validation errors free of input-derived mapping keys and unexpected dotenv keys while retaining declared fields, aliases, and validation codes.
   Fresh installed wheels verified the redacted error and traceback on Python 3.12–3.14.
 - [x] Report settings-source decoding failures as FastSprout errors while retaining `SettingsError` compatibility and omitting source error details.

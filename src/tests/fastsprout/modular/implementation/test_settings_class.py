@@ -24,8 +24,8 @@ class PricesService:
         self.settings = settings
 
     @action
-    async def read(self, settings: Settings = Depends()) -> Settings:
-        return settings
+    async def read(self, settings: Settings = Depends()) -> None:
+        assert settings is self.settings
 
 
 class Catalog(Facade):
@@ -42,12 +42,12 @@ async def test_settings_class_is_loaded_at_each_activation(
 
     # when
     async with module as catalog:
-        first = await catalog.prices.read()
-        assert first is catalog.prices.settings
+        await catalog.prices.read()
+        first = catalog.prices.settings
     monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "second")
     async with module as catalog:
-        second = await catalog.prices.read()
-        assert second is catalog.prices.settings
+        await catalog.prices.read()
+        second = catalog.prices.settings
 
     # then
     assert module.settings is Settings
@@ -68,7 +68,8 @@ async def test_invalid_settings_fail_before_activation_and_allow_retry(
             pytest.fail("Settings validation must happen before activation")
     monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "recovered")
     async with module as catalog:
-        settings = await catalog.prices.read()
+        await catalog.prices.read()
+        settings = catalog.prices.settings
 
     # then
     assert settings.label == "recovered"
@@ -222,7 +223,8 @@ async def test_explicit_settings_instance_takes_precedence(
 
     # when
     async with Module(Catalog, expected) as catalog:
-        actual = await catalog.prices.read()
+        await catalog.prices.read()
+        actual = catalog.prices.settings
 
     # then
     assert actual is expected
@@ -243,13 +245,16 @@ async def test_module_settings_can_opt_in_to_dotenv(
 
     # when
     async with Module(Catalog, DotenvSettings) as catalog:
-        from_file = await catalog.prices.read()
+        await catalog.prices.read()
+        from_file = catalog.prices.settings
     monkeypatch.setenv("FASTSPROUT_TEST_MODULE_LABEL", "from-environment")
     async with Module(Catalog, DotenvSettings) as catalog:
-        from_environment = await catalog.prices.read()
+        await catalog.prices.read()
+        from_environment = catalog.prices.settings
     explicit = DotenvSettings(label="explicit")
     async with Module(Catalog, explicit) as catalog:
-        from_instance = await catalog.prices.read()
+        await catalog.prices.read()
+        from_instance = catalog.prices.settings
 
     # then
     assert from_file.label == "from-file"
