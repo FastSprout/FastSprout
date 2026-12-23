@@ -4,29 +4,36 @@ import pytest
 from sqlalchemy import Column, Uuid
 from sqlmodel.main import FieldInfo
 
+from fastsprout.core import FastSproutError
 from fastsprout.data.backend.sql.helpers import PrimaryKey, get_primary_key
 from fastsprout.testing.core import given, then, when
 
-from .conftest import CustomSQLBase, Hero, NamedColumnEntity
+from .conftest import CustomSQLBaseEntity, HeroEntity, NamedColumnEntity
 
 
 class TestPrimaryKey:
     @given("a mapped model or an unmapped SQL base")
     def entity(
         self, model: str
-    ) -> type[Hero] | type[NamedColumnEntity] | type[CustomSQLBase]:
+    ) -> type[HeroEntity] | type[NamedColumnEntity] | type[CustomSQLBaseEntity]:
         models: dict[
-            str, type[Hero] | type[NamedColumnEntity] | type[CustomSQLBase]
+            str,
+            type[HeroEntity]
+            | type[NamedColumnEntity]
+            | type[CustomSQLBaseEntity],
         ] = {
-            "default": Hero,
+            "default": HeroEntity,
             "renamed": NamedColumnEntity,
-            "unmapped": CustomSQLBase,
+            "unmapped": CustomSQLBaseEntity,
         }
         return models[model]
 
     @when("the model's primary key attribute names are requested")
     def names(
-        self, entity: type[Hero] | type[NamedColumnEntity] | type[CustomSQLBase]
+        self,
+        entity: type[HeroEntity]
+        | type[NamedColumnEntity]
+        | type[CustomSQLBaseEntity],
     ) -> tuple[str, ...] | ValueError:
         try:
             return get_primary_key(entity)
@@ -42,6 +49,7 @@ class TestPrimaryKey:
             assert names == ("id",)
         else:
             assert isinstance(names, ValueError)
+            assert isinstance(names, FastSproutError)
             assert "not a valid SQLModel model" in str(names)
 
     @given("an optional custom primary key column")

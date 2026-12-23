@@ -1,0 +1,25 @@
+from typing import assert_type
+
+from fastsprout.actions import action
+from fastsprout.actions.action.decorator_action import ActionGroupDependency
+from fastsprout.core import Depends
+from fastsprout.core.depends import DependsClass
+
+
+class Value: ...
+
+
+def provider() -> Value:
+    return Value()
+
+
+assert_type(ActionGroupDependency(DependsClass(), Value), ActionGroupDependency[Value])
+assert_type(ActionGroupDependency(DependsClass(), provider), ActionGroupDependency[Value])
+
+
+@action
+class Group:
+    value: Value = Depends()
+
+
+assert_type(Group().value, Value)

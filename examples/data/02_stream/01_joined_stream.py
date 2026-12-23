@@ -1,8 +1,7 @@
 """Join three entity streams without a router or database."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from typing import assert_type
+from typing import AsyncIterator, assert_type
 
 from fastsprout.core import dataclass
 from fastsprout.data import JoinedStream

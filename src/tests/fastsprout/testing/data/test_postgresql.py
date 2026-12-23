@@ -12,7 +12,7 @@ from fastsprout.testing.core import given, then, when
 from fastsprout.testing.data import TestPostgreSQL, TestSQLDatabase
 
 from .base_test_database import BaseTestSQLDatabase
-from .conftest import ContextRecord
+from .conftest import ContextRecordEntity
 
 
 @pytest.mark.integration
@@ -21,7 +21,7 @@ class TestPostgreSQLContext(BaseTestSQLDatabase):
     def make_database(
         self,
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
-        return TestPostgreSQL(ContextRecord)
+        return TestPostgreSQL(ContextRecordEntity)
 
     @given("a PostgreSQL container with custom credentials")
     def postgres(self) -> PostgresContainer:
@@ -40,7 +40,7 @@ class TestPostgreSQLContext(BaseTestSQLDatabase):
         user, database_name, failure = "", "", None
         try:
             async with TestPostgreSQL(
-                ContextRecord, container=postgres
+                ContextRecordEntity, container=postgres
             ) as database:
                 async with database.session() as session:
                     user = str(
@@ -67,7 +67,7 @@ class TestPostgreSQLContext(BaseTestSQLDatabase):
         assert str(failure) == "body failed"
         with pytest.raises(NotFound):
             postgres.get_wrapped_container().reload()
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)
 
     @when("container startup is cancelled")
     async def cancelled_startup(
@@ -81,7 +81,7 @@ class TestPostgreSQLContext(BaseTestSQLDatabase):
             return original()
 
         async def use_database() -> None:
-            async with TestPostgreSQL(ContextRecord, container=postgres):
+            async with TestPostgreSQL(ContextRecordEntity, container=postgres):
                 await Event().wait()
 
         monkeypatch.setattr(postgres, "start", start)
@@ -103,4 +103,4 @@ class TestPostgreSQLContext(BaseTestSQLDatabase):
         assert isinstance(cancelled_startup, CancelledError)
         with pytest.raises(NotFound):
             postgres.get_wrapped_container().reload()
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)

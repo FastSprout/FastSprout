@@ -1,6 +1,6 @@
 [project]
 name = "fastsprout"
-version = "0.2.0"
+version = "0.3.0"
 description = "FastSprout - Python backend framework that grows from a seed. Modular monolith first. Async-native. Built on FastAPI."
 readme = "README.md"
 license = "Apache-2.0"
@@ -30,10 +30,16 @@ classifiers = [
 dependencies = ["pydantic>=2.13.5", "typing-extensions>=4.14"]
 
 
+[project.scripts]
+fastsprout = "fastsprout.boot.cli:boot"
+
+[project.entry-points."mkdocs.plugins"]
+fastsprout-settings = "fastsprout.modular.documentation:SettingsExportPlugin"
+
 [project.optional-dependencies]
-data-sql = ["sqlmodel==0.0.42", 'sqlalchemy[asyncio]']
+data-sql = ["sqlmodel==0.0.44", 'sqlalchemy[asyncio]']
 events = ["bubus>=1.5.6", "croniter>=6.2.4"]
-testing = ["hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
+testing = ["httpx>=0.28,<1", "hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
 standard = ["fastsprout[data-sql,events]"]
 testing-data = [
     "asyncmy>=0.2.10",
@@ -62,6 +68,25 @@ events-kafka = [
     "faststream[kafka]>=0.7.5,<0.8",
 ]
 
+modular = ["pydantic-settings>=2,<3", "packaging>=24"]
+rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
+
+boot = [
+    "fastsprout[modular]",
+    "copier>=9.11,<10",
+    "grimp>=3.17,<4",
+    "packaging>=26.3,<27",
+    "prek>=0.5.3,<1",
+    "ruff>=0.12.1,<1",
+    "typer>=0.27,<1",
+    "uv>=0.7,<1",
+]
+docs = [
+    "mkdocs-material>=9.7,<10",
+    "mkdocstrings[python]>=1.0.6,<2",
+    "pydantic-settings-export[email,regions]>=1.2,<2",
+]
+
 [dependency-groups]
 dev = [
     "fastsprout[testing]",
@@ -87,16 +112,16 @@ docs = [
     "beautifulsoup4>=4.13,<5",
     "markdownify>=1.2,<2",
     "mkdocs-material>=9.7,<10",
-    "mkdocstrings[python]>=0.30,<1",
+    "mkdocstrings[python]>=1.0.6,<2",
     "packaging>=24",
     "ruff>=0.12.1",
 ]
 
 
 [project.urls]
-Homepage = "https://github.com/FastSprout/fastsprout"
-Documentation = "https://github.com/FastSprout/fastsprout/tree/development/docs"
-Repository = "https://github.com/FastSprout/fastsprout"
+Homepage = "https://fastsprout.dev/"
+Documentation = "https://fastsprout.dev/"
+Repository = "https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout"
 Issues = "https://github.com/FastSprout/fastsprout/issues"
 
 [build-system]
@@ -118,7 +143,7 @@ lint.select = ["B", "C9", "E", "F", "I", "N", "RUF", "UP", "T"]
 line-length = 80
 
 [tool.ruff.lint.per-file-ignores]
-"examples/*.py" = ["T201", 'B008']
+"examples/*.py" = ["T201", 'B008', "UP035"]
 # Numeric prefixes define the chapter order of runnable documentation examples.
 "examples/**/[0-9]*_*.py" = ["N999"]
 "docs_src/*.py" = ["T201", 'B008']
@@ -127,33 +152,89 @@ line-length = 80
 max-complexity = 5
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastsprout.core.Depends"]
+extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]
 
 [tool.ruff.lint.flake8-annotations]
 mypy-init-return = true
 
-[tool.basedpyright]
-include = ["src", "examples"]
-typeCheckingMode = "standard"
+[[tool.mypy.overrides]]
+module = ["pydantic_settings_export", "pydantic_settings_export.*"]
+follow_untyped_imports = true
 
-[[tool.basedpyright.executionEnvironments]]
+[[tool.mypy.overrides]]
+module = ["astroid", "astroid.*"]
+follow_untyped_imports = true
+
+[tool.pyright]
+include = ["src", "docs_src", "examples"]
+typeCheckingMode = "standard"
+extraPaths = ["src"]
+
+[[tool.pyright.executionEnvironments]]
 root = "src/tests/fastsprout"
 extraPaths = ["src", "."]
 reportArgumentType = false
 reportOptionalCall = false
 reportCallIssue = false
 
+[[tool.pyright.executionEnvironments]]
+root = "examples/modular/module_service_a"
+extraPaths = ["src", "examples/modular/module_service_a/src"]
+
+[[tool.pyright.executionEnvironments]]
+root = "examples/modular/module_service_b"
+extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
+
+[[tool.pyright.executionEnvironments]]
+root = "examples/boot"
+extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/module_service_b/src"]
+
 [tool.pylint.main]
+ignore = ["CVS", ".venv"]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["tools.pylint.exports", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing"]
+load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes", "tools.pylint.imports"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
 enable = [
     "too-many-lines",
     "import-outside-toplevel",
+    "non-fastsprout-exception",
+    "non-ascii-source",
+    "disallowed-import",
+    "local-import",
+    "lazy-import",
+    "explicit-any",
+    "interface-decorator-order",
+    "dataclass-action",
+    "incompatible-rest-decorators",
+    "rest-datas-declaration",
+    "reserved-bulk-route",
+    "invalid-datas-chunk-size",
+    "invalid-datas-operations",
+    "invalid-rest-selection-target",
+    "sync-action-async-dependency",
+    "unmanaged-yield-stream",
+    "invalid-datas-dependencies",
+    "invalid-datas-page-schema",
+    "invalid-datas-schema",
+    "invalid-datas-joins",
+    "api-router-in-service",
+    "service-class-name",
+    "missing-action-decorator",
+    "missing-action-result",
     "missing-module-all",
     "import-outside-all",
+    "foreign-module-action-group",
+    "foreign-module-action",
+    "local-facade-service",
+    "fresh-facade-service",
+    "shared-facade-action",
+    "module-boundary",
+    "ambiguous-module-action",
+    "protocol-name",
+    "schema-class-name",
+    "entity-class-name",
     "private-name",
     "private-module-name",
     "missing-package-init",
@@ -187,6 +268,8 @@ markers = [
 # SQLAlchemy's async bridge switches greenlets during database calls.
 concurrency = ["greenlet", "thread"]
 patch = ["subprocess"]
+# Copier executes Jinja resources during rendering, not FastSprout Python modules.
+omit = ["*.jinja"]
 
 [tool.coverage.report]
 fail_under = 100

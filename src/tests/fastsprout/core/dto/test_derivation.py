@@ -19,14 +19,15 @@ from fastsprout.core.dto.conversion import (
     project_read,
     supplied_names,
 )
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.testing.core import given, then, when
 
 
-class Source(BaseSchema):
+class SourceSchema(BaseSchema):
     name: Field[str]
 
 
-class ForeignInput(BaseSchema):
+class ForeignInputSchema(BaseSchema):
     other: str
 
 
@@ -35,10 +36,12 @@ class TestConversion:
     def rejected(self, reading: bool) -> TypeError | AttributeError | None:
         try:
             if reading:
-                project_read(Source(name="source"), ForeignInput)
+                project_read(SourceSchema(name="source"), ForeignInputSchema)
             else:
                 prepare_create(
-                    Source, ForeignInput, ForeignInput(other="value")
+                    SourceSchema,
+                    ForeignInputSchema,
+                    ForeignInputSchema(other="value"),
                 )
         except (TypeError, AttributeError) as error:
             return error
@@ -56,11 +59,12 @@ class TestConversion:
         message: str,
     ) -> None:
         assert isinstance(rejected, error)
+        assert isinstance(rejected, FastSproutError)
         assert message in str(rejected)
 
     @when("the supplied fields of a read DTO are inspected")
     def supplied(self) -> set[str]:
-        return supplied_names(derive_read_dto(Source)(name="source"))
+        return supplied_names(derive_read_dto(SourceSchema)(name="source"))
 
     @then("DTO supplied fields contain their initialized values")
     def test_supplied(self, supplied: set[str]) -> None:
@@ -111,6 +115,7 @@ class TestPlainDefaults:
     @then("a corrupted cache cannot return a DTO of another source")
     def test_corrupted_cache(self, corrupted_cache: TypeError | None) -> None:
         assert isinstance(corrupted_cache, TypeError)
+        assert isinstance(corrupted_cache, FastSproutError)
         assert "must derive from its source" in str(corrupted_cache)
 
 
@@ -123,24 +128,24 @@ class TestPlainDefaults:
     ],
 )
 def test_derivation_caches_each_source_and_mode_separately(
-    derive: Callable[[type[Source]], type[Source]],
+    derive: Callable[[type[SourceSchema]], type[SourceSchema]],
     mode: type[ReadDTO | WriteDTO | ReadWriteDTO],
 ) -> None:
-    parent = derive(Source)
+    parent = derive(SourceSchema)
 
-    class ExtendedSource(Source):
+    class ExtendedSource(SourceSchema):
         label: Field[str] = Field(default="label")
 
     child = derive(ExtendedSource)
-    assert derive(Source) is parent
+    assert derive(SourceSchema) is parent
     assert derive(ExtendedSource) is child
     assert issubclass(child, mode)
     assert child.__fastsprout_source__ is ExtendedSource
     assert "label" in child.__fastsprout_definition__.allowed
     assert child is not parent
     variants = {
-        derive_read_dto(Source),
-        derive_write_dto(Source),
-        derive_read_write_dto(Source),
+        derive_read_dto(SourceSchema),
+        derive_write_dto(SourceSchema),
+        derive_read_write_dto(SourceSchema),
     }
     assert len(variants) == 3

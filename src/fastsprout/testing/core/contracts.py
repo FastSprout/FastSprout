@@ -20,6 +20,7 @@ from typeguard import CollectionCheckStrategy, ForwardRefPolicy, check_type
 from typing_extensions import NoDefault, TypeForm
 
 from fastsprout.core import dataclass
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.types.protocols.ables import Hashable
 
 __all__ = [
@@ -64,8 +65,8 @@ def require_type_defaults[T](annotation: TypeForm[T]) -> None:
 
 def require_type[T](annotation: TypeForm[T]) -> None:
     annotation = resolve_alias(annotation)
-    if annotation in (Signature.empty, typing.Any, object):
-        raise TypeError("A concrete type annotation is required")
+    if annotation is typing.Any or annotation in (Signature.empty, object):
+        raise FastSproutTypeError("A concrete type annotation is required")
     require_type_defaults(annotation)
     if annotation in (
         list,
@@ -79,7 +80,9 @@ def require_type[T](annotation: TypeForm[T]) -> None:
         Iterable,
         AsyncIterable,
     ) or (get_origin(annotation) and not get_args(annotation)):
-        raise TypeError("Collection annotations require type arguments")
+        raise FastSproutTypeError(
+            "Collection annotations require type arguments"
+        )
     for argument in get_args(annotation):
         for hint in argument if isinstance(argument, list) else (argument,):
             require_type(hint)
@@ -93,7 +96,7 @@ def checked_signature[**P, R](function: Callable[P, R]) -> Signature:
             try:
                 require_type(hints.get(name, Signature.empty))
             except TypeError as error:
-                raise TypeError(
+                raise FastSproutTypeError(
                     f"{function.__qualname__}: {name}: {error}"
                 ) from error
     return parameters.replace(

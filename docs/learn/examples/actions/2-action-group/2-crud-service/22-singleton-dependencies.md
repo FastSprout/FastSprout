@@ -3,7 +3,7 @@
 <!-- example-source: examples/actions/02_action_group/02_crud_service/22_singleton_dependencies.py -->
 
 Share an explicitly configured Service instance across DataS operations.
-Depends(checks.access) and checks.audit.dependency keep the supplied object.
+Depends(checks.access) and Depends(checks.audit) keep the supplied object.
 This instance permits deletion and is reused for create, delete, and exists.
 
 ## Source

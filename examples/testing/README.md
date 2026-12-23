@@ -10,6 +10,12 @@ Run from the repository root:
 uv run --extra testing-data --extra testing-events pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/01_core/01_function_steps.py
 ```
 
+Run the REST example without a server or a container:
+
+```bash
+uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
+```
+
 ## 1. Core
 
 | File | Shows |
@@ -36,3 +42,9 @@ uv run --extra testing-data --extra testing-events pytest -p fastsprout.testing.
 | [03_events/03_async_queue.py](03_events/03_async_queue.py) | Test local event delivery through an asyncio queue. |
 | [03_events/04_nats.py](03_events/04_nats.py) | Deliver an EventBus event through a disposable NATS broker. |
 | [03_events/05_kafka.py](03_events/05_kafka.py) | Run EventBus subscribers against a disposable Kafka broker. |
+
+## 4. Interfaces
+
+| File | Shows |
+| --- | --- |
+| [04_interfaces/01_rest.py](04_interfaces/01_rest.py) | Check HTTP request validation with pytest, without starting Gunicorn. |

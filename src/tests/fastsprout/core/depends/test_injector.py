@@ -1,9 +1,15 @@
 import inspect
+from collections.abc import Coroutine
 from typing import Annotated
 
 import pytest
 
-from fastsprout.core import DependencyInjector, Depends, inject_depends
+from fastsprout.core import (
+    DependencyInjector,
+    Depends,
+    FastSproutError,
+    inject_depends,
+)
 from fastsprout.testing.core import given, then, when
 
 
@@ -36,7 +42,9 @@ class TestDependencyErrors:
     @then("circular providers fail before executing the dependency")
     def test_circular(self, circular: RuntimeError | None) -> None:
         assert isinstance(circular, RuntimeError)
+        assert isinstance(circular, FastSproutError)
         assert "Circular dependency" in str(circular)
+        assert "recursive" in str(circular)
 
     @when("arguments are injected synchronously without an enclosing scope")
     def injected(self, injector: DependencyInjector) -> inspect.BoundArguments:
@@ -56,20 +64,27 @@ class TestDependencyErrors:
         assert injected.arguments == {"value": 8}
 
     @when("an implicit dependency has an ambiguous union annotation")
-    def ambiguous(self, injector: DependencyInjector) -> TypeError | None:
+    async def ambiguous(
+        self, injector: DependencyInjector, asynchronous: bool
+    ) -> TypeError | None:
         @injector
         def read(value: int | str = Depends()) -> int | str:
             return value
 
         try:
-            read()
+            if asynchronous:
+                await injector.aresolve(Depends(), int | str)
+            else:
+                read()
         except TypeError as error:
             return error
         return None
 
+    @pytest.mark.parametrize("asynchronous", [False, True])
     @then("ambiguous annotations require an explicit provider")
     def test_ambiguous_provider(self, ambiguous: TypeError | None) -> None:
         assert isinstance(ambiguous, TypeError)
+        assert isinstance(ambiguous, FastSproutError)
         assert "provider or a callable annotation" in str(ambiguous)
 
     @when("a synchronous invocation requests an asynchronous provider")
@@ -90,9 +105,62 @@ class TestDependencyErrors:
     @then("the coroutine is rejected instead of leaking from a sync call")
     def test_async_in_sync(self, asynchronous: TypeError | None) -> None:
         assert isinstance(asynchronous, TypeError)
+        assert isinstance(asynchronous, FastSproutError)
         assert "Async dependency needs async inject_depends" in str(
             asynchronous
         )
+
+
+def test_sync_rejection_closes_coroutine() -> None:
+    # given
+    async def result() -> int:
+        return 42
+
+    created: list[Coroutine[object, object, int]] = []
+
+    def provider() -> Coroutine[object, object, int]:
+        coroutine = result()
+        created.append(coroutine)
+        return coroutine
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        DependencyInjector().resolve(Depends(provider), int)
+
+    # then
+    assert isinstance(error.value, TypeError)
+    assert inspect.getcoroutinestate(created[0]) == inspect.CORO_CLOSED
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_cycle_diagnostic_excludes_provider_representation(
+    asynchronous: bool,
+) -> None:
+    # given
+    def source() -> int:
+        return 1
+
+    class RecursiveProvider:
+        def __call__(self, value: int = Depends(source)) -> int:
+            return value
+
+        def __repr__(self) -> str:
+            return "sensitive-value"
+
+    injector = DependencyInjector()
+    injector.dependency_overrides[source] = RecursiveProvider()
+
+    # when
+    with pytest.raises(FastSproutError) as error:
+        if asynchronous:
+            await injector.aresolve(Depends(source), int)
+        else:
+            injector.resolve(Depends(source), int)
+
+    # then
+    assert isinstance(error.value, RuntimeError)
+    assert "RecursiveProvider" in str(error.value)
+    assert "sensitive-value" not in str(error.value)
 
 
 def test_injector_overrides_provider_and_caches_per_call():
@@ -182,3 +250,27 @@ async def test_dependencies_share_cache_only_within_one_operation():
         supplied=inspect.signature(execute).bind("delete"),
     )
     assert calls == ["source", "nested", "create", "source", "nested", "delete"]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_explicit_falsy_provider_is_used(asynchronous: bool) -> None:
+    # given
+    class Provider:
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self) -> int:
+            return 42
+
+    injector = DependencyInjector()
+    marker = Depends(Provider())
+
+    # when
+    value = (
+        await injector.aresolve(marker, int)
+        if asynchronous
+        else injector.resolve(marker, int)
+    )
+
+    # then
+    assert value == 42

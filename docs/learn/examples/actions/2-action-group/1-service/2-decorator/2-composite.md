@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/02_decorator/02_composite.py -->
 
-Action service — composite.
+Group rendering and signing on an @action class.
 
 ## Source
 

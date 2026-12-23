@@ -4,18 +4,16 @@ Page.total and count describe the selection before pagination.
 
 import asyncio
 from typing import Annotated
-from uuid import UUID, uuid4
 
 from common import backend, database
-from pydantic import Field as PydanticField
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS, Page
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, PydanticField, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -23,11 +21,11 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-class HeroPage(Page[Hero]):
+class HeroPage(Page[HeroEntity]):
     limit: Annotated[int | None, PydanticField(ge=0, le=1000)] = 10
 
 
-heroes = DataS(Hero, page=HeroPage)
+heroes = DataS(HeroEntity, page=HeroPage)
 
 
 async def main() -> None:
@@ -43,10 +41,10 @@ async def main() -> None:
                 )
 
             query = (
-                datar.ability(Hero)
-                .query_for(Hero)
-                .where(Hero.power.gte(80))
-                .order_by(Hero.power, reverse=True)
+                datar.ability(HeroEntity)
+                .query_for(HeroEntity)
+                .where(HeroEntity.power.gte(80))
+                .order_by(HeroEntity.power, reverse=True)
                 .offset(1)
                 .limit(1)
             )

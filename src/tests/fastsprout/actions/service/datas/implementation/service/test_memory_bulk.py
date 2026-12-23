@@ -1,6 +1,7 @@
 import pytest
 
 from fastsprout.actions import DataS
+from fastsprout.core import FastSproutError
 from fastsprout.data import DataR
 from fastsprout.data.capabilities.query import Eq, where
 from fastsprout.data.utils.iterable import resolve_any_iterable
@@ -11,11 +12,15 @@ from ...common import (
     MemoryCreate,
     MemoryPatch,
     MemoryQuery,
-    MemoryRecord,
+    MemoryRecordEntity,
 )
 
 type MemoryDataS = DataS[
-    MemoryRecord, MemoryRecord, MemoryCreate, MemoryRecord, MemoryPatch
+    MemoryRecordEntity,
+    MemoryRecordEntity,
+    MemoryCreate,
+    MemoryRecordEntity,
+    MemoryPatch,
 ]
 
 
@@ -27,7 +32,10 @@ class BaseMemoryBulk:
         self,
     ) -> MemoryDataS:
         return DataS(
-            MemoryRecord, create=MemoryCreate, patch=MemoryPatch, chunk_size=2
+            MemoryRecordEntity,
+            create=MemoryCreate,
+            patch=MemoryPatch,
+            chunk_size=2,
         )
 
     @when("dataclass payloads are bulk-created from the requested iterable")
@@ -36,7 +44,7 @@ class BaseMemoryBulk:
         service: MemoryDataS,
         memory_context: DataR,
         asynchronous: bool,
-    ) -> list[MemoryRecord]:
+    ) -> list[MemoryRecordEntity]:
         payloads = (MemoryCreate(name) for name in self.names)
         return await service.bulk_create(
             resolve_any_iterable(payloads) if asynchronous else payloads,
@@ -48,9 +56,9 @@ class BaseMemoryBulk:
         self,
         service: MemoryDataS,
         memory_context: DataR,
-        created: list[MemoryRecord],
+        created: list[MemoryRecordEntity],
         asynchronous: bool,
-    ) -> list[MemoryRecord]:
+    ) -> list[MemoryRecordEntity]:
         patches = ((row.id, MemoryPatch(score=20)) for row in created)
         return await service.bulk_patch(
             resolve_any_iterable(patches) if asynchronous else patches,
@@ -62,7 +70,7 @@ class BaseMemoryBulk:
         self,
         service: MemoryDataS,
         memory_context: DataR,
-        patched: list[MemoryRecord],
+        patched: list[MemoryRecordEntity],
         asynchronous: bool,
     ) -> int:
         identifiers = (row.id for row in patched)
@@ -75,12 +83,14 @@ class BaseMemoryBulk:
 @pytest.mark.parametrize("asynchronous", [False, True])
 class TestBulkSchemas(BaseMemoryBulk):
     @then("bulk create preserves the dataclass input order")
-    def test_created(self, created: list[MemoryRecord]) -> None:
+    def test_created(self, created: list[MemoryRecordEntity]) -> None:
         assert [row.name for row in created] == list(self.names)
 
     @then("bulk patch preserves IDs and applies every payload")
     def test_patched(
-        self, created: list[MemoryRecord], patched: list[MemoryRecord]
+        self,
+        created: list[MemoryRecordEntity],
+        patched: list[MemoryRecordEntity],
     ) -> None:
         assert [row.id for row in patched] == [row.id for row in created]
         assert [row.score for row in patched] == [20, 20, 20]
@@ -104,9 +114,8 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
     def invalid_chunk_sizes(self) -> list[ValueError]:
         failures: list[ValueError] = []
         for size in (0, -1):
-            invalid = DataS(MemoryRecord, chunk_size=size)
             try:
-                invalid.bulk_create([])
+                DataS(MemoryRecordEntity, chunk_size=size)
             except ValueError as error:
                 failures.append(error)
         return failures
@@ -118,24 +127,25 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
         self,
         service: MemoryDataS,
         memory_context: DataR,
-        created: list[MemoryRecord],
+        created: list[MemoryRecordEntity],
         invalid_chunk_sizes: list[ValueError],
     ) -> None:
         assert len(invalid_chunk_sizes) == 2
         assert all(
-            "chunk_size must be positive" in str(error)
+            isinstance(error, FastSproutError)
+            and "chunk_size must be positive" in str(error)
             for error in invalid_chunk_sizes
         )
         query = (
-            MemoryQuery(MemoryRecord)
-            .where(where(MemoryRecord.name, "BAT"))
+            MemoryQuery(MemoryRecordEntity)
+            .where(where(MemoryRecordEntity.name, "BAT"))
             .limit(1)
         )
         page = await service.list(query, datar=memory_context)
         assert page.total == 2
         assert [row.name for row in page.items] == ["Batman"]
         assert await service.count(query, datar=memory_context) == 2
-        selection = MemoryQuery(MemoryRecord, statement="Robin")
+        selection = MemoryQuery(MemoryRecordEntity, statement="Robin")
         assert await service.count(selection, datar=memory_context) == 1
         assert [
             row.name
@@ -145,14 +155,14 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
         ] == ["Robin"]
         with pytest.raises(AttributeError, match="public field"):
             await service.count(
-                MemoryQuery(MemoryRecord).where(
-                    where(MemoryRecord.system_key, Eq("system"))
+                MemoryQuery(MemoryRecordEntity).where(
+                    where(MemoryRecordEntity.system_key, Eq("system"))
                 ),
                 datar=memory_context,
             )
 
     @then("non-SQL dataclass patches apply to every record")
-    def test_patched(self, patched: list[MemoryRecord]) -> None:
+    def test_patched(self, patched: list[MemoryRecordEntity]) -> None:
         assert [row.score for row in patched] == [20, 20, 20]
 
     @when("patched entities are passed to bulk update")
@@ -160,14 +170,14 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
         self,
         service: MemoryDataS,
         memory_context: DataR,
-        patched: list[MemoryRecord],
-    ) -> list[MemoryRecord]:
+        patched: list[MemoryRecordEntity],
+    ) -> list[MemoryRecordEntity]:
         return await service.bulk_update(
             iter(patched), datar=memory_context
         ).to_list()
 
     @then("non-SQL bulk update preserves the entity order")
-    def test_updated(self, updated: list[MemoryRecord]) -> None:
+    def test_updated(self, updated: list[MemoryRecordEntity]) -> None:
         assert [row.name for row in updated] == list(self.names)
 
     @when("the updated entities are bulk-deleted")
@@ -175,7 +185,7 @@ class TestMemoryQueryAndBulk(BaseMemoryBulk):
         self,
         service: MemoryDataS,
         memory_context: DataR,
-        updated: list[MemoryRecord],
+        updated: list[MemoryRecordEntity],
     ) -> int:
         return await service.bulk_delete(
             (row.id for row in updated), datar=memory_context

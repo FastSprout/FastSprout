@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/01_action/04_function_with_depends/02_dataclass.py -->
 
-Action — function with Depends - Typed dataclass object.
+Inject HeroPower into a function action that uses typed dataclasses.
 
 ## Source
 

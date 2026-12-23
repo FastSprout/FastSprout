@@ -6,6 +6,7 @@ import pytest
 
 import fastsprout.events.bus as bus_module
 from fastsprout.core import Depends, inject_depends
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.events import EventBus, EventState, pub, sub
 from fastsprout.events.bus import IN_MEMORY_EVENT_BUS
 from fastsprout.testing.core import given, then, when
@@ -105,7 +106,9 @@ class TestPublisher:
         assert state is not None
         assert state.event is event
         successful, pending = state.result
-        assert [result.value for result in successful] == [2]
+        assert len(successful) == 1
+        assert isinstance(successful[0], Message)
+        assert successful[0].value == 2
         assert pending == []
 
     @when("a publisher and subscriber receive their declared dependencies")
@@ -136,7 +139,9 @@ class TestPublisher:
     ) -> None:
         assert injected_publication is not None
         successful, pending = injected_publication.result
-        assert [result.value for result in successful] == [4]
+        assert len(successful) == 1
+        assert isinstance(successful[0], Message)
+        assert successful[0].value == 4
         assert pending == []
 
 
@@ -217,6 +222,7 @@ class TestScheduler:
         self, rejected_schedule: ValueError | None
     ) -> None:
         assert isinstance(rejected_schedule, ValueError)
+        assert isinstance(rejected_schedule, FastSproutError)
 
     @when("cron scheduling is configured without its optional dependency")
     def missing_cron(
@@ -237,6 +243,7 @@ class TestScheduler:
         self, missing_cron: ModuleNotFoundError | None
     ) -> None:
         assert isinstance(missing_cron, ModuleNotFoundError)
+        assert isinstance(missing_cron, FastSproutError)
         assert "fastsprout[events]" in str(missing_cron)
 
     @when("a real per-second cron schedule runs once")

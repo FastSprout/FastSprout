@@ -1,5 +1,6 @@
 import pytest
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data.capabilities.query import Eq, Expression, In
 from fastsprout.data.capabilities.query.predicate import evaluate
 from fastsprout.testing.core import given, then, when
@@ -26,6 +27,7 @@ class TestEntityPredicates:
     @then("entity conditions require predicates or explicit field comparisons")
     def test_comparison_without_field(self, rejected: TypeError | None) -> None:
         assert isinstance(rejected, TypeError)
+        assert isinstance(rejected, FastSproutError)
         assert str(rejected) == (
             "Entity filters require field conditions or predicates"
         )

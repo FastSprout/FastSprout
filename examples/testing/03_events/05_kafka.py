@@ -7,13 +7,11 @@ Results belong to this adapter's local subscribers; publishing does not wait
 for handlers registered in another process.
 """
 
-from collections.abc import AsyncIterator
-
-import pytest
+from typing import AsyncIterator
 
 from fastsprout.events import Event, EventBus, sub
 from fastsprout.events.backend.kafka import KafkaBroker
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.events import TestKafka
 
 

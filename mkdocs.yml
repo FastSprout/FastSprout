@@ -2,8 +2,8 @@
 site_name: FastSprout
 site_description: Typed building blocks for Python backends.
 site_url: https://fastsprout.dev/dev/
-repo_url: https://github.com/FastSprout/fastsprout
-repo_name: FastSprout/fastsprout
+repo_url: https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout
+repo_name: FastSprout
 docs_dir: docs
 exclude_docs: |
   AGENTS.md
@@ -18,7 +18,7 @@ theme:
   logo: assets/fastsprout-mark.svg
   favicon: assets/fastsprout-mark.svg
   icon:
-    repo: fontawesome/brands/github
+    repo: fontawesome/brands/gitlab
   features:
     - navigation.instant
     - navigation.tracking
@@ -59,13 +59,18 @@ plugins:
 
 hooks:
   - scripts/docs_nav.py
+  - scripts/rest_example_names.py
 
 markdown_extensions:
   - admonition
   - attr_list
   - md_in_html
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.highlight:
@@ -94,8 +99,6 @@ extra:
       link: https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout
 
 nav:
-  - FastSprout: index.md
-  - Features: features.md
   - Getting Started:
       - 1. First action: getting-started.md
       - 2. Shared checks: tutorial/shared-checks.md
@@ -104,23 +107,34 @@ nav:
       - 5. Transactions: tutorial/transactions.md
       - 6. Queries: tutorial/queries.md
       - 7. Workflows: tutorial/workflows.md
-  - Actions: guide/actions.md
-  - Data: guide/data.md
-  - Events: guide/events.md
-  - Learn: learn/examples/index.md
-  - Reference:
-      - Overview: reference.md
-      - Dependencies: guide/dependencies.md
+  - Layers:
+      - Overview: features.md
+      - Core:
+          - Dependencies: guide/dependencies.md
+      - Actions: guide/actions.md
+      - Data: guide/data.md
+      - Events: guide/events.md
+      - Modular: guide/modular.md
+      - REST: guide/rest.md
+      - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
-      - Documentation: guide/documentation.md
+  - Examples: learn/examples/index.md
   - API Reference:
       - Overview: api/index.md
       - Core: api/core.md
-      - Actions: api/actions.md
-      - Data: api/data.md
-      - SQL: api/sql.md
       - Events: api/events.md
+      - Data:
+          - Data API: api/data.md
+          - SQL: api/sql.md
+      - Actions: api/actions.md
+      - Interfaces:
+          - Common: api/interfaces/common.md
+          - REST: api/interfaces/rest.md
+      - Modular: api/modular.md
+      - Boot: api/boot.md
       - Testing: api/testing.md
-  - About: about.md
-  - Security: security.md
-  - Release Notes: release-notes.md
+  - Project:
+      - About: about.md
+      - Security: security.md
+      - Release Notes: release-notes.md
+      - Documentation publishing: guide/documentation.md

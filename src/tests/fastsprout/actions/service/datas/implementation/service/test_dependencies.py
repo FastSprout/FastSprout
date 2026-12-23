@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 
 from fastsprout.actions import DataS, action
+from fastsprout.actions.action import FunctionAction
 from fastsprout.actions.service.datas import DataSOperation
 from fastsprout.core import Depends, IdentificatorType
 from fastsprout.data import DataR
@@ -18,7 +19,7 @@ class CheckDelete:
         assert await DataS(Record).exists(identifier, datar=datar)
 
 
-class GuardedRecords(DataS[Record]):
+class GuardedRecordsService(DataS[Record]):
     dependencies = (Depends(CheckDelete()),)
 
 
@@ -42,11 +43,11 @@ class TestDependencyValidation:
     @when("one service instance overrides inherited dependencies")
     async def overridden_delete(
         self, records: DataS[Record]
-    ) -> tuple[GuardedRecords, int, bool, bool]:
+    ) -> tuple[GuardedRecordsService, int, bool, bool]:
         created = await records.create(Record(name="Batman"))
-        inherited = GuardedRecords()
+        inherited = GuardedRecordsService()
         original = inherited.dependencies
-        overridden = GuardedRecords(dependencies=[])
+        overridden = GuardedRecordsService(dependencies=[])
         independent = overridden.dependencies is not original
         deleted = await overridden.delete(created.id)
         return (
@@ -58,7 +59,7 @@ class TestDependencyValidation:
 
     @then("overriding dependencies preserves inherited configuration")
     def test_dependency_configuration_is_inherited_and_replaceable(
-        self, overridden_delete: tuple[GuardedRecords, int, bool, bool]
+        self, overridden_delete: tuple[GuardedRecordsService, int, bool, bool]
     ) -> None:
         inherited, deleted, independent, unchanged = overridden_delete
         assert isinstance(inherited.dependencies[0].dependency, CheckDelete)
@@ -240,6 +241,8 @@ class TestDependencyValidation:
         @action
         async def reject() -> None:
             raise PermissionError("Cannot delete")
+
+        assert isinstance(check_key, FunctionAction)
 
         service = DataS(
             Record, dependencies=[check_key.dependency, Depends(reject)]

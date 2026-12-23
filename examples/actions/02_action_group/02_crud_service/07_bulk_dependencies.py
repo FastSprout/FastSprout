@@ -4,19 +4,18 @@ dependencies share one DataR; deleting the batch is denied separately.
 """
 
 import asyncio
-from collections.abc import Sequence
-from uuid import UUID, uuid4
+from typing import Sequence
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
 from fastsprout.actions.service.datas import DataSOperation
-from fastsprout.core import Depends, Field, ReadField, dataclass
+from fastsprout.core import UUID, Depends, Field, ReadField, dataclass, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -43,7 +42,7 @@ def check_access(
     print("Action:", operation)
 
 
-def validate_heroes(entities: Sequence[Hero] = ()) -> None:
+def validate_heroes(entities: Sequence[HeroEntity] = ()) -> None:
     for entity in entities:
         if entity.power < 0:
             raise ValueError("Power must be non-negative")
@@ -55,11 +54,15 @@ def observe_backend(operation: str, datar: DataR) -> None:
         print("Backend:", operation)
 
 
+class HeroesService(DataS[HeroEntity]):
+    config = DataS.options(chunk_size=2, dependencies=[Depends(check_access)])
+
+
 context = DataR(
     dependencies=[Depends(validate_heroes), Depends(observe_backend)]
 )
-heroes = DataS(Hero, chunk_size=2, dependencies=[Depends(check_access)])
-catalog = DataS(Hero)
+heroes = HeroesService()
+catalog = DataS(HeroEntity)
 
 
 async def main() -> None:

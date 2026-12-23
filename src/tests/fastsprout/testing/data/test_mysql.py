@@ -10,7 +10,7 @@ from fastsprout.testing.core import given, then, when
 from fastsprout.testing.data import TestMariaDB, TestMySQL, TestSQLDatabase
 
 from .base_test_database import BaseTestSQLDatabase
-from .conftest import ContextRecord
+from .conftest import ContextRecordEntity
 
 
 @pytest.mark.integration
@@ -21,7 +21,7 @@ class TestMySQLContext(BaseTestSQLDatabase):
     def make_database(
         self,
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
-        return TestMySQL(ContextRecord)
+        return TestMySQL(ContextRecordEntity)
 
     @given("a database container with custom credentials")
     def server(self) -> MySqlContainer:
@@ -38,7 +38,9 @@ class TestMySQLContext(BaseTestSQLDatabase):
     ) -> tuple[str, str, ValueError | None]:
         database_name, user, failure = "", "", None
         try:
-            async with TestMySQL(ContextRecord, container=server) as database:
+            async with TestMySQL(
+                ContextRecordEntity, container=server
+            ) as database:
                 async with database.session() as session:
                     database_name = str(
                         await session.scalar(text("SELECT DATABASE()"))
@@ -64,7 +66,7 @@ class TestMySQLContext(BaseTestSQLDatabase):
         assert str(failure) == "body failed"
         with pytest.raises(NotFound):
             server.get_wrapped_container().reload()
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)
 
 
 class TestMariaDBContext(TestMySQLContext):
@@ -73,4 +75,4 @@ class TestMariaDBContext(TestMySQLContext):
     def make_database(
         self,
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
-        return TestMariaDB(ContextRecord)
+        return TestMariaDB(ContextRecordEntity)

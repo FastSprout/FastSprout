@@ -13,28 +13,31 @@ from fastsprout.data.events import CreateEvent, UpdateEvent
 from fastsprout.events import EventBus
 from fastsprout.testing.core import given, then, when
 
-from .conftest import Hero
+from .conftest import HeroEntity
 
 
 class TestSQLUpsertable:
     @given("committed heroes and an upsert ability publishing data events")
     async def ability(
         self,
-        capability: type[SQLUpsertable[Hero]],
+        capability: type[SQLUpsertable[HeroEntity]],
         sql_signpost: SQLSignpost,
         sql_session: AsyncSession,
         bus: EventBus,
-    ) -> SQLUpsertable[Hero]:
+    ) -> SQLUpsertable[HeroEntity]:
         await sql_session.commit()
         return capability(sql_signpost, bus=bus)
 
     @when("one existing and one new hero are upserted and events finalized")
     async def found(
         self,
-        ability: SQLUpsertable[Hero],
+        ability: SQLUpsertable[HeroEntity],
         caplog: pytest.LogCaptureFixture,
-    ) -> Sequence[Hero]:
-        inputs = [Hero(id=2, name="updated", age=20), Hero(id=10, name="new")]
+    ) -> Sequence[HeroEntity]:
+        inputs = [
+            HeroEntity(id=2, name="updated", age=20),
+            HeroEntity(id=10, name="new"),
+        ]
         with caplog.at_level(logging.INFO, logger="sqlalchemy.engine"):
             found = await ability.bulk_upsert(inputs)
         async with ability.bind() as flow:
@@ -45,7 +48,7 @@ class TestSQLUpsertable:
     @then("upsert looks up only input IDs and emits the matching event kinds")
     async def test_event_lookup_is_limited_to_input_ids(
         self,
-        found: Sequence[Hero],
+        found: Sequence[HeroEntity],
         bus: EventBus,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -62,11 +65,11 @@ class TestSQLUpsertable:
         }
         created = [
             state.event.entity.id
-            async for state in await bus.get(CreateEvent[Hero])
+            async for state in await bus.get(CreateEvent[HeroEntity])
         ]
         updated = [
             state.event.entity.id
-            async for state in await bus.get(UpdateEvent[Hero])
+            async for state in await bus.get(UpdateEvent[HeroEntity])
         ]
         assert created == [10]
         assert updated == [2]

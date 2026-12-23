@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/01_action/04_function_with_depends/01_pyd.py -->
 
-Action — function with Depends - Pydantic object.
+Inject HeroPower into a function action that uses BaseSchema objects.
 
 ## Source
 
@@ -13,5 +13,5 @@ Action — function with Depends - Pydantic object.
 ## Result
 
 ```text
-HeroOut: name='Batman' power=HeroPower(value='Money')
+HeroOut: name='Batman' power=HeroPowerSchema(value='Money')
 ```

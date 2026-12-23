@@ -8,6 +8,12 @@ from tests.type_checking import TypeChecker
 pytest_plugins = ["fastsprout.testing.core.plugin", "pytester"]
 
 
+@pytest.fixture
+def package(tmp_path: Path) -> Path:
+    (tmp_path / "__init__.py").write_text("__all__ = []\n")
+    return tmp_path
+
+
 @pytest.fixture(scope="session")
 def checker_python_version() -> str:
     """Match checker targets to the interpreter selected by the CI matrix."""

@@ -1,10 +1,19 @@
 import contextvars
 from collections.abc import Callable
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, overload
+from typing import (
+    TYPE_CHECKING,
+    ClassVar,
+    Generic,
+    Self,
+    TypedDict,
+    cast,
+    overload,
+)
 
 from typing_extensions import TypeVar
 
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.core.types.undefined import Undefined, UndefinedType
 
 from .field_assigment import FieldAssignment
@@ -28,7 +37,12 @@ if TYPE_CHECKING:
         Writable,
     )
 
-__all__ = ["Field", "check_field_visibility", "model_building_context_var"]
+__all__ = [
+    "Field",
+    "FieldConstraints",
+    "check_field_visibility",
+    "model_building_context_var",
+]
 
 model_building_context_var: contextvars.ContextVar[bool] = (
     contextvars.ContextVar("fastsprout_model_building", default=False)
@@ -38,7 +52,7 @@ model_building_context_var: contextvars.ContextVar[bool] = (
 def check_field_visibility(owner: type, name: str) -> None:
     if name in vars(owner).get("__fastsprout_forbidden__", ()):
         operations = sorted(owner.__fastsprout_operations__)
-        raise AttributeError(
+        raise FastSproutAttributeError(
             f"Field {name!r} not accessible in DTO (operations: {operations})"
         )
 
@@ -48,19 +62,29 @@ FieldOwner = TypeVar("FieldOwner", default=object)
 FieldOrm = TypeVar("FieldOrm", default=None)
 
 
+class FieldConstraints(TypedDict, total=False):
+    gt: int | float
+    ge: int | float
+    lt: int | float
+    le: int | float
+    min_length: int
+    max_length: int
+    alias: str
+
+
 class Field(Generic[T, FieldOwner, FieldOrm]):
     """Typed field descriptor.
 
     Annotation form: `is_active: Field[bool]`
 
     Behavior:
-      - On class:    `Hero.is_active` → FieldRef[Hero, bool, OrmCtor]
+      - On class:    `Hero.is_active` -> FieldRef[Hero, bool, OrmCtor]
         (carries entity binding for repository.select; the SQLAlchemy
         overload types `.orm` as `Mapped[T]`)
-      - On instance: `hero.is_active` → bool (the value)
+      - On instance: `hero.is_active` -> bool (the value)
 
-    Defaults are declared through the specifier, not raw assignment —
-    this keeps both the type checker and the runtime model build happy:
+    Declare defaults with `Field(...)` so the type checker and the model
+    builder see the same field declaration:
 
         class Hero(BaseSchema):
             age: Field[int] = Field(default=0)
@@ -70,7 +94,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         Hero.is_active.set(True)        # FieldAssignment[bool]
     """
 
-    __slots__ = ("default", "default_factory", "name", "orm")
+    __slots__ = ("constraints", "default", "default_factory", "name", "orm")
     __fastsprout_ops__: ClassVar[frozenset[str]] = frozenset({"read", "write"})
 
     def __init__(
@@ -78,24 +102,47 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         *,
         default: T | UndefinedType = Undefined,
         default_factory: Callable[[], T] | None = None,
+        gt: int | float | None = None,
+        ge: int | float | None = None,
+        lt: int | float | None = None,
+        le: int | float | None = None,
+        min_length: int | None = None,
+        max_length: int | None = None,
+        alias: str | None = None,
     ) -> None:
         self.name: str = ""
         self.orm: FieldOrm | None = None
         self.default: T | UndefinedType = default
         self.default_factory: Callable[[], T] | None = default_factory
+        self.constraints: FieldConstraints = cast(
+            FieldConstraints,
+            {
+                key: value
+                for key, value in {
+                    "gt": gt,
+                    "ge": ge,
+                    "lt": lt,
+                    "le": le,
+                    "min_length": min_length,
+                    "max_length": max_length,
+                    "alias": alias,
+                }.items()
+                if value is not None
+            },
+        )
 
     @classmethod
     def descriptor(cls, name: str, orm: FieldOrm | None = None) -> Self:
         """Internal: build the descriptor installed on model classes.
 
-        Bypasses the public specifier constructor — framework use only
-        (metaclasses), never part of the user-facing API.
+        Metaclasses use this to bypass the public specifier constructor.
         """
         self = cls.__new__(cls)
         self.name = name
         self.orm = orm
         self.default = Undefined
         self.default_factory = None
+        self.constraints = {}
         return self
 
     def __set_name__(self, owner: type, name: str) -> None:
@@ -158,7 +205,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
         self: "Field[T, object, FieldOrm]",
         instance: None,
         owner: type[HasOrm[OrmCtor]],
-    ) -> FieldRef[Any, T, OrmCtor]: ...
+    ) -> FieldRef[HasOrm[OrmCtor], T, OrmCtor]: ...
     @overload
     def __get__[E](
         self: "Field[T, object, FieldOrm]", instance: None, owner: type[E]
@@ -169,11 +216,9 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
     ) -> FieldRef[FieldOwner, T, FieldOrm | None]: ...
     @overload
     def __get__(self, instance: FieldOwner, owner: type[FieldOwner]) -> T: ...
-    def __get__(
-        self, instance: object | None, owner: type
-    ) -> FieldRef[Any, T, Any] | T:
+    def __get__(self, instance: object | None, owner: type) -> object:
         if model_building_context_var.get() and instance is None:
-            raise AttributeError(self.name)
+            raise FastSproutAttributeError(self.name)
         self.check_visibility(owner)
         if instance is None:
             return FieldRef(self.name, owner, self.orm)
@@ -189,7 +234,7 @@ class Field(Generic[T, FieldOwner, FieldOrm]):
             return self.default_factory()
         if not isinstance(self.default, UndefinedType):
             return deepcopy(self.default)
-        raise AttributeError(
+        raise FastSproutAttributeError(
             f"{owner_name!r} object has no attribute {self.name!r}"
         )
 

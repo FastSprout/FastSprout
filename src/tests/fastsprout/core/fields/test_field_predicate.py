@@ -10,36 +10,38 @@ from fastsprout.core.fields.field_ref import FieldComparison, FieldRef
 from fastsprout.testing.core import given, then, when
 
 
-class Record(BaseSchema):
+class RecordSchema(BaseSchema):
     value: Field[int]
 
 
 class TestFieldPredicate:
     @given("the record's integer field reference")
-    def value_field(self) -> FieldRef[Record, int, None]:
-        return Record.value
+    def value_field(self) -> FieldRef[RecordSchema, int, None]:
+        return RecordSchema.value
 
     @when("two field references are compared")
     def equality(
-        self, value_field: FieldRef[Record, int, None]
-    ) -> FieldComparison[Record, Record, int, None, None]:
-        return value_field == Record.value
+        self, value_field: FieldRef[RecordSchema, int, None]
+    ) -> FieldComparison[RecordSchema, RecordSchema, int, None, None]:
+        return value_field == RecordSchema.value
 
     @then("field equality retains its operands and reference identity")
     def test_field_equality(
         self,
-        value_field: FieldRef[Record, int, None],
-        equality: FieldComparison[Record, Record, int, None, None],
+        value_field: FieldRef[RecordSchema, int, None],
+        equality: FieldComparison[RecordSchema, RecordSchema, int, None, None],
     ) -> None:
         field, comparison = value_field, equality
-        other: FieldRef[Record, int, None] = FieldRef("other", Record, None)
+        other: FieldRef[RecordSchema, int, None] = FieldRef(
+            "other", RecordSchema, None
+        )
         assert isinstance(comparison, FieldComparison)
         assert comparison.left is field
         assert comparison.right.name == "value"
         assert bool(comparison)
         assert not (field == other)
-        assert hash(field) == hash(Record.value)
-        assert field in {Record.value}
+        assert hash(field) == hash(RecordSchema.value)
+        assert field in {RecordSchema.value}
         assert (field == 1) is False
 
     @when(
@@ -53,12 +55,12 @@ class TestFieldPredicate:
                 consumed.append(value)
                 yield value
 
-        predicate = Record.value.in_(values())
+        predicate = RecordSchema.value.in_(values())
         initially_empty = not consumed
         found = await gather(
-            predicate(Record(value=2)), predicate(Record(value=7))
+            predicate(RecordSchema(value=2)), predicate(RecordSchema(value=7))
         )
-        missing = await predicate(Record(value=4))
+        missing = await predicate(RecordSchema(value=4))
         return initially_empty, list(found), missing, consumed
 
     @then("membership consumes its source lazily and shares its values")
@@ -85,8 +87,8 @@ class TestFieldPredicate:
             finally:
                 closed.set()
 
-        predicate = Record.value.in_(values())
-        task = create_task(predicate(Record(value=1)))
+        predicate = RecordSchema.value.in_(values())
+        task = create_task(predicate(RecordSchema(value=1)))
         await started.wait()
         task.cancel()
         try:
@@ -104,12 +106,12 @@ class TestFieldPredicate:
         assert closed
 
     @given("a record with the requested value")
-    def record(self, value: int) -> Record:
-        return Record(value=value)
+    def record(self, value: int) -> RecordSchema:
+        return RecordSchema(value=value)
 
     @when("the field reference reads the record")
-    def retrieved_value(self, record: Record) -> int:
-        return Record.value(record)
+    def retrieved_value(self, record: RecordSchema) -> int:
+        return RecordSchema.value(record)
 
     @then("a field reference reads its declared value as a stream getter")
     @pytest.mark.parametrize("value", [0, 7])
@@ -117,8 +119,8 @@ class TestFieldPredicate:
         assert retrieved_value == value
 
     @when("the record is checked against an inclusive range")
-    async def within_range(self, record: Record) -> bool:
-        return await Record.value.between(5, 10)(record)
+    async def within_range(self, record: RecordSchema) -> bool:
+        return await RecordSchema.value.between(5, 10)(record)
 
     @then("the range includes both endpoints and excludes outside values")
     @pytest.mark.parametrize(
@@ -132,20 +134,20 @@ class TestFieldPredicate:
     @when("the record is compared to an exclusive bound")
     async def compared(
         self,
-        record: Record,
-        comparison: Callable[[int], FieldPredicate[Record]],
+        record: RecordSchema,
+        comparison: Callable[[int], FieldPredicate[RecordSchema]],
     ) -> bool:
         return await comparison(5)(record)
 
     @pytest.mark.parametrize(
         "comparison, value, expected",
         [
-            (Record.value.lt, 4, True),
-            (Record.value.lt, 5, False),
-            (Record.value.lt, 6, False),
-            (Record.value.gt, 4, False),
-            (Record.value.gt, 5, False),
-            (Record.value.gt, 6, True),
+            (RecordSchema.value.lt, 4, True),
+            (RecordSchema.value.lt, 5, False),
+            (RecordSchema.value.lt, 6, False),
+            (RecordSchema.value.gt, 4, False),
+            (RecordSchema.value.gt, 5, False),
+            (RecordSchema.value.gt, 6, True),
         ],
     )
     @then("strict comparisons exclude their boundary")
@@ -153,7 +155,7 @@ class TestFieldPredicate:
         assert compared is expected
 
     @when("the source schema's visibility is read")
-    def source_visibility(self, record: Record) -> str:
+    def source_visibility(self, record: RecordSchema) -> str:
         return record.fastsprout_visibility
 
     @pytest.mark.parametrize("value", [1])
@@ -163,7 +165,7 @@ class TestFieldPredicate:
 
     @when("the value is evaluated against composed conditions")
     async def composed_match(
-        self, record: Record, condition: Filter[int]
+        self, record: RecordSchema, condition: Filter[int]
     ) -> bool:
         return await matches(record.value, condition)
 

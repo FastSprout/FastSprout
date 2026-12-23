@@ -1,8 +1,8 @@
 from collections.abc import AsyncGenerator
-from contextlib import aclosing
 from contextvars import ContextVar
 
 from fastsprout.core import dataclass
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.exceptions import MixedStreamContextsError, NoSessionError
 
 __all__ = ["StreamContext", "in_join_context"]
@@ -48,7 +48,7 @@ async def in_join_context[T](
 ) -> AsyncGenerator[T, None]:
     """Share ownership checks upstream without leaking state across yields."""
     scope = current_join.get() or JoinScope()
-    async with aclosing(source):
+    async with stream_source(source):
         while True:
             token = current_join.set(scope)
             try:

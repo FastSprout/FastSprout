@@ -3,10 +3,9 @@ RequestID and TenantID retain their own providers and can be serialized for work
 
 import asyncio
 from typing import assert_type
-from uuid import UUID
 
 from fastsprout.actions import action
-from fastsprout.core import Context, Schema
+from fastsprout.core import UUID, Context, Schema
 
 
 class RequestID(str, Schema): ...

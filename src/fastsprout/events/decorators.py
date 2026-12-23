@@ -1,7 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from datetime import timedelta
 from functools import wraps
-from typing import Any, Protocol, cast, overload
+from typing import Protocol, cast, overload
 
 from fastsprout.core import Depends
 from fastsprout.core.action import (
@@ -13,6 +13,7 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.schema import Schema
+from fastsprout.events.backend.protocols.brokerable import EventHandler
 from fastsprout.events.bus import EventBus
 from fastsprout.events.event import Event, ScheduleEvent
 
@@ -107,11 +108,13 @@ def pub(
     bus: EventBus = Depends(),
     on: str | timedelta | None = None,
 ) -> PubDecoratorable | SchedulePubDecoratorable:
-    def wrapper(func: Any) -> Any:
+    def wrapper[**P, R: Schema | Sequence[Schema] | None](
+        func: Callable[P, Coroutine[object, object, R]],
+    ) -> Callable[P, Coroutine[object, object, R]]:
         injected_func = inject_depends(func)
 
         @wraps(func)
-        async def publish_result(*args: Any, **kwargs: Any) -> Any:
+        async def publish_result(*args: P.args, **kwargs: P.kwargs) -> R:
             selected_bus = (
                 await inject_depends.aresolve(bus, EventBus)
                 if isinstance(bus, DependsClass)
@@ -134,11 +137,11 @@ def pub(
     return cast(PubDecoratorable, wrapper)
 
 
-def sub[T: Event, R: Schema](
+def sub[T: Event](
     *event_types: type[T],
     bus: EventBus = Depends(),
 ) -> SubDecoratorable:
-    def wrapper(func: Any) -> Any:
+    def wrapper(func: EventHandler[T]) -> EventHandler[T]:
         injected_func = inject_depends(func)
         selected_bus = (
             inject_depends.resolve(bus, EventBus)

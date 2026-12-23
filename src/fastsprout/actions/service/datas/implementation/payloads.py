@@ -7,6 +7,10 @@ from fastsprout.core.dto.conversion import (
     prepare_update,
     writable_names,
 )
+from fastsprout.core.exceptions import (
+    FastSproutLookupError,
+    FastSproutValueError,
+)
 from fastsprout.core.fields.visibility import EntityVisibility
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
@@ -20,7 +24,7 @@ __all__ = [
 ]
 
 
-async def prepare_new_entity[E: Entitieable, C: Schema | Entitieable](
+async def prepare_new_entity[E: Entitieable, C: Schema | EntityVisibility](
     source: type[E],
     schema: type[C],
     entity: C,
@@ -43,17 +47,25 @@ async def find_entity[E: Entitieable](
     )
 
 
-async def prepare_write[E: Entitieable, T: Schema | Entitieable](
+async def prepare_write[E: Entitieable](
     source: type[E],
     key: IdentificatorType,
-    data: T,
-    schema: type[T],
+    data: Schema | EntityVisibility,
+    schema: type[Schema | EntityVisibility],
     datar: DataR,
     *,
     partial: bool = False,
+    merge_missing: bool = False,
 ) -> E:
     stored = await require_entity(source, key, datar)
-    payload: E = prepare_update(source, schema, data, stored, partial=partial)
+    payload: E = prepare_update(
+        source,
+        schema,
+        data,
+        stored,
+        partial=partial,
+        merge_missing=merge_missing,
+    )
     return await materialize(
         source, payload, datar, creating=False, stored=stored
     )
@@ -64,7 +76,7 @@ async def require_entity[E: Entitieable](
 ) -> E:
     entity = await find_entity(source, key, datar)
     if entity is None:
-        raise LookupError(f"No {source.__name__} with id {key}")
+        raise FastSproutLookupError(f"No {source.__name__} with id {key}")
     return entity
 
 
@@ -79,7 +91,7 @@ async def materialize[E: Entitieable](
     relations: dict[int, EntityVisibility] | None = None,
 ) -> E:
     if id(entity) in ancestors:
-        raise ValueError("Cyclic CRUD payload")
+        raise FastSproutValueError("Cyclic CRUD payload")
     ancestors = (*ancestors, id(entity))
     relations = {} if relations is None else relations
     if creating:

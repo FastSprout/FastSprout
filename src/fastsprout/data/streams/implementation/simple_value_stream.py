@@ -8,6 +8,7 @@ from typing import cast, overload
 
 from fastsprout.core import hidden_lazy_await, lazy_await
 from fastsprout.core.types import AnyIterable
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.core.types.protocols.ables import Addable, RichComparisonable
 from fastsprout.data.streams.protocols import AsyncValueStreamable
 from fastsprout.data.types import (
@@ -39,8 +40,9 @@ class SimpleAsyncValueStream[T: Valuable](
         resolved_mapper = resolve_any_callable(mapper)
 
         async def gen():
-            async for item in self:
-                yield await resolved_mapper(item)
+            async with stream_source(self) as source:
+                async for item in source:
+                    yield await resolved_mapper(item)
 
         return SimpleAsyncValueStream[R](gen())
 
@@ -49,10 +51,11 @@ class SimpleAsyncValueStream[T: Valuable](
         resolved_predicate = resolve_any_callable(predicate)
 
         async def gen():
-            async for item in self:
-                keep = await resolved_predicate(item)
-                if keep:
-                    yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    keep = await resolved_predicate(item)
+                    if keep:
+                        yield item
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -60,11 +63,12 @@ class SimpleAsyncValueStream[T: Valuable](
     async def distinct(self):
         async def gen():
             seen = []
-            async for item in self:
-                if item in seen:
-                    continue
-                seen.append(item)
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if item in seen:
+                        continue
+                    seen.append(item)
+                    yield item
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -73,9 +77,10 @@ class SimpleAsyncValueStream[T: Valuable](
         resolved_consumer = resolve_any_callable(consumer)
 
         async def gen():
-            async for item in self:
-                await resolved_consumer(item)
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    await resolved_consumer(item)
+                    yield item
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -85,11 +90,12 @@ class SimpleAsyncValueStream[T: Valuable](
             if n <= 0:
                 return
             taken = 0
-            async for item in self:
-                yield item
-                taken += 1
-                if taken >= n:
-                    return
+            async with stream_source(self) as source:
+                async for item in source:
+                    yield item
+                    taken += 1
+                    if taken >= n:
+                        return
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -97,10 +103,11 @@ class SimpleAsyncValueStream[T: Valuable](
     async def drop(self, n: int):
         async def gen():
             index = 0
-            async for item in self:
-                if index >= n:
-                    yield item
-                index += 1
+            async with stream_source(self) as source:
+                async for item in source:
+                    if index >= n:
+                        yield item
+                    index += 1
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -109,10 +116,11 @@ class SimpleAsyncValueStream[T: Valuable](
         resolved_predicate = resolve_any_callable(predicate)
 
         async def gen():
-            async for item in self:
-                if not await resolved_predicate(item):
-                    return
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if not await resolved_predicate(item):
+                        return
+                    yield item
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -122,12 +130,13 @@ class SimpleAsyncValueStream[T: Valuable](
 
         async def gen():
             dropping = True
-            async for item in self:
-                if dropping:
-                    if await resolved_predicate(item):
-                        continue
-                    dropping = False
-                yield item
+            async with stream_source(self) as source:
+                async for item in source:
+                    if dropping:
+                        if await resolved_predicate(item):
+                            continue
+                        dropping = False
+                    yield item
 
         return SimpleAsyncValueStream[T](gen())
 
@@ -163,9 +172,10 @@ class SimpleAsyncValueStream[T: Valuable](
     @lazy_await
     async def sum(self) -> Valuable | None:
         buffer: Valuable | None = None
-        async for item in self:
-            if buffer is None:
-                buffer = item
-            else:
-                buffer += item
+        async with stream_source(self) as source:
+            async for item in source:
+                if buffer is None:
+                    buffer = item
+                else:
+                    buffer += item
         return buffer

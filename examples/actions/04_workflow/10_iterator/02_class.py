@@ -1,40 +1,42 @@
-"""Nest workflows built from a IteratorActionable class.
+"""Nest workflows built from an IteratorActionable class.
 Each document passes through the nested workflow to a rendering action.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.actions import Workflow
 from fastsprout.core import BaseSchema
 from fastsprout.core.action import IteratorActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     contents: tuple[str, ...]
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-class LoadDocuments(IteratorActionable[DocumentRequest, Document]):
+class LoadDocuments(IteratorActionable[DocumentRequestSchema, DocumentSchema]):
     async def __call__(
-        self, payload: DocumentRequest
-    ) -> AsyncIterator[Document]:
+        self, payload: DocumentRequestSchema
+    ) -> AsyncIterator[DocumentSchema]:
         for text in payload.contents:
             await asyncio.sleep(0)
             print("Reading:", text)
-            yield Document(content=text)
+            yield DocumentSchema(content=text)
 
 
 class Render:
-    async def __call__(self, document: Document) -> RenderedDocument:
-        return RenderedDocument(content=document.content.encode())
+    async def __call__(
+        self, document: DocumentSchema
+    ) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(content=document.content.encode())
 
 
 load_documents = Workflow(LoadDocuments())
@@ -42,7 +44,7 @@ workflow = Workflow(load_documents).then(Render())
 
 
 async def main() -> None:
-    request = DocumentRequest(contents=("Guide", "Reference"))
+    request = DocumentRequestSchema(contents=("Guide", "Reference"))
     documents = workflow(request)
     print("Stream ready; documents have not been read yet")
     async for document in documents:

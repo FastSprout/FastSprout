@@ -1,12 +1,8 @@
 # 4. Store and retrieve tasks
 
-The feature needs to save a task and find it by ID. `DataS(Task)` supplies
-those entity operations, so you can call `create` and `get` without writing
-their implementations.
-
-The `TaskService` from the previous step groups application checks and
-formatting. This entity service stores and retrieves records. An application
-operation can compose both when it needs to prepare a title and persist it.
+Use `DataS(TaskEntity)` to save a task with `create` and find it by ID with
+`get`. The `TaskService` from the previous step still handles title checks
+and formatting. An application operation can call both services.
 
 ## Enable SQL support
 
@@ -18,9 +14,9 @@ python -m pip install 'fastsprout[data-sql]' aiosqlite
 
 ## Create and get a task
 
-The example setup supplies a `Task` entity with `id`, `title`, and `completed`
-fields, plus a fresh in-memory database. The service is `DataS(Task)`.
-Save the shared setup under **SQLite setup and the Task entity** below as
+The example setup supplies `TaskEntity` with `id`, `title`, and `completed`
+fields, plus a fresh in-memory database. The service is `DataS(TaskEntity)`.
+Save the shared setup under **SQLite setup and TaskEntity** below as
 `docs_src/data/common.py`, then save this program as `docs_src/data/quickstart.py`.
 
 <!-- example-source: docs_src/data/quickstart.py -->
@@ -51,11 +47,11 @@ uses the entity as its default input and output schema.
 
 DataS also supplies update, patch, delete, count, list, and bulk operations.
 You can later choose separate input and output schemas and extend
-`DataS[Task]` with application methods. See the [Data guide](../guide/data.md#what-datas-adds-to-data-access)
+`DataS[TaskEntity]` with application methods. See the [Data guide](../guide/data.md#what-datas-adds-to-data-access)
 when you need those options.
 
 <details markdown="1">
-<summary>SQLite setup and the Task entity</summary>
+<summary>SQLite setup and TaskEntity</summary>
 
 The examples share this file, `docs_src/data/common.py`:
 
@@ -71,9 +67,7 @@ share a transaction.
 
 </details>
 
-In this setup, successful service calls settle independently. That is useful
-for a single operation. The next step shows what happens when two writes
-must succeed or fail together.
+In this setup, each successful service call commits independently.
 
 [Previous: Services](services.md) ·
 [Next: Roll back related writes](transactions.md)

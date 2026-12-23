@@ -4,10 +4,8 @@ Use `{name}` for strings, `{name:d}` for integers, and `{name:f}` for floats.
 Fixture dependencies determine execution order.
 """
 
-import pytest
-
 from fastsprout.core import Field, dataclass
-from fastsprout.testing.core import given, then, when
+from fastsprout.testing.core import given, pytest, then, when
 
 
 @dataclass

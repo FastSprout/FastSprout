@@ -3,24 +3,23 @@ The result changes after create and delete.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:

@@ -1,11 +1,9 @@
 # Data API
 
-`DataR` routes entity operations to persistence backends and shares their
-resources inside a context. Queries and streams describe and consume selections.
-For application-facing CRUD operations and schema projection, use `DataS` from
-`fastsprout.actions`. See [DataS, DataR, and persistence](../guide/data.md) for
-their relationship, or follow the [SQLite tutorial](../tutorial/entity-operations.md)
-to learn entity operations through a runnable example.
+`DataR` routes entity operations to their backends and shares resources
+within a context. A query selects records. A stream yields the results.
+Use `DataS` for CRUD operations with application-facing schemas. See the
+[data guide](../guide/data.md) or [run the SQLite tutorial](../tutorial/entity-operations.md).
 
 ::: fastsprout.data
     options:

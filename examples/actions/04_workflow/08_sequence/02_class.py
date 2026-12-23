@@ -3,40 +3,44 @@ The renderer receives one document at a time from the sequence.
 """
 
 import asyncio
-from collections.abc import Sequence
+from typing import Sequence
 
 from fastsprout.actions import Workflow
 from fastsprout.core import BaseSchema
 from fastsprout.core.action import SequenceActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     contents: tuple[str, ...]
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-class LoadDocuments(SequenceActionable[DocumentRequest, Document]):
-    async def __call__(self, payload: DocumentRequest) -> Sequence[Document]:
-        return tuple(Document(content=text) for text in payload.contents)
+class LoadDocuments(SequenceActionable[DocumentRequestSchema, DocumentSchema]):
+    async def __call__(
+        self, payload: DocumentRequestSchema
+    ) -> Sequence[DocumentSchema]:
+        return tuple(DocumentSchema(content=text) for text in payload.contents)
 
 
 class Render:
-    async def __call__(self, document: Document) -> RenderedDocument:
-        return RenderedDocument(content=document.content.encode())
+    async def __call__(
+        self, document: DocumentSchema
+    ) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(content=document.content.encode())
 
 
 workflow = Workflow(LoadDocuments()).then(Render())
 
 
 async def main() -> None:
-    request = DocumentRequest(contents=("Guide", "Reference"))
+    request = DocumentRequestSchema(contents=("Guide", "Reference"))
     async for document in workflow(request):
         print(document)
 

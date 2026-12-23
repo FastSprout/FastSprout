@@ -1,0 +1,56 @@
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
+
+from fastsprout.core import Context, Schema
+from fastsprout.core.context import ContextClass
+from fastsprout.core.depends.resolver import DependencyResolvable
+
+
+class Request(Schema): ...
+
+
+def synchronous() -> Request:
+    return Request()
+
+
+async def asynchronous() -> Request:
+    return Request()
+
+
+def synchronous_resource() -> Generator[Request, None, None]:
+    yield Request()
+
+
+async def asynchronous_resource() -> AsyncGenerator[Request, None]:
+    yield Request()
+
+
+def wrong_type() -> int:
+    return 1
+
+
+class ExistingMarker:
+    def resolve[T: Schema](
+        self,
+        annotation: type[T],
+        resolve_provider: Callable[[Callable[..., Schema]], Schema],
+    ) -> T:
+        raise NotImplementedError
+
+    async def aresolve[T: Schema](
+        self,
+        annotation: type[T],
+        resolve_provider: Callable[[Callable[..., Schema]], Awaitable[Schema]],
+    ) -> T:
+        raise NotImplementedError
+
+
+Context(synchronous)
+Context(asynchronous)
+Context(synchronous_resource)
+Context(asynchronous_resource)
+sync_marker: DependencyResolvable = ContextClass(synchronous)
+async_marker: DependencyResolvable = ContextClass(asynchronous)
+sync_resource_marker: DependencyResolvable = ContextClass(synchronous_resource)
+async_resource_marker: DependencyResolvable = ContextClass(asynchronous_resource)
+existing_marker: DependencyResolvable = ExistingMarker()
+Context(wrong_type)  # error: reportArgumentType; mypy: arg-type

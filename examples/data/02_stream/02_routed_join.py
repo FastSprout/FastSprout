@@ -1,26 +1,27 @@
 """Join entities from two separate databases through their signposts."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import assert_type
+from typing import AsyncIterator, assert_type
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Field as SQLField
-
-from fastsprout.core import Field, ReadField
+from fastsprout.core import Field, ReadField, asynccontextmanager
 from fastsprout.data import DataR
-from fastsprout.data.backend.sql import SQLEntity, SQLQuery
+from fastsprout.data.backend.sql import (
+    SQLEntity,
+    SQLField,
+    SQLQuery,
+    async_sessionmaker,
+    create_async_engine,
+    select,
+)
 from fastsprout.data.backend.sql.entity import SQLSignpost
 
 
-class Order(SQLEntity[int]):
+class OrderEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     customer_id: Field[int]
 
 
-class Customer(SQLEntity[int]):
+class CustomerEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
 
@@ -46,17 +47,25 @@ async def database[E: SQLEntity[int]](
 async def main() -> None:
     async with (
         database(
-            Order, [Order(id=1, customer_id=10), Order(id=2, customer_id=11)]
+            OrderEntity,
+            [
+                OrderEntity(id=1, customer_id=10),
+                OrderEntity(id=2, customer_id=11),
+            ],
         ),
         database(
-            Customer, [Customer(id=10, name="Ada"), Customer(id=11, name="Lin")]
+            CustomerEntity,
+            [
+                CustomerEntity(id=10, name="Ada"),
+                CustomerEntity(id=11, name="Lin"),
+            ],
         ),
         DataR() as data,
     ):
         # Join accepts the same queries as DataR.stream.
-        orders = data.join(SQLQuery(entity=Order))  # (1)!
+        orders = data.join(SQLQuery(entity=OrderEntity))  # (1)!
         everyone = orders.join(
-            SQLQuery(entity=Customer),
+            SQLQuery(entity=CustomerEntity),
             on=(
                 lambda row: row[0].customer_id,  # (2)!
                 lambda customer: customer.id,
@@ -65,16 +74,16 @@ async def main() -> None:
         # A query can restrict one source before the in-memory join.
         only_ada = orders.join(
             SQLQuery(
-                entity=Customer,
-                statement=select(Customer).where(
-                    Customer.name.orm == "Ada"  # (3)!
+                entity=CustomerEntity,
+                statement=select(CustomerEntity).where(
+                    CustomerEntity.name.orm == "Ada"  # (3)!
                 ),
             ),
             on=(lambda row: row[0].customer_id, lambda customer: customer.id),
         )
 
         rows = await only_ada.to_list()
-        assert_type(rows, list[tuple[Order, Customer]])
+        assert_type(rows, list[tuple[OrderEntity, CustomerEntity]])
         print([(order.id, customer.name) for order, customer in rows])
 
         # Branching does not change the earlier plan. Consume within DataR.

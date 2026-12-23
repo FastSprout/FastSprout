@@ -6,5 +6,5 @@ class Message(Event):
     value: int
 
 
-class Reply(BaseSchema):
+class ReplySchema(BaseSchema):
     value: int

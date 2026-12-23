@@ -1,0 +1,73 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_TARGET_PROJECT_ID && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "development" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(development|main)$/'
+    - when: never
+
+stages: [verify, build]
+
+variables:
+  UV_VERSION: "0.13.5"
+  PYTHON_VERSION: "3.13"
+  UV_PYTHON: "$PYTHON_VERSION"
+  UV_CACHE_DIR: .uv-cache
+  UV_LINK_MODE: copy
+  PYTHONPATH: src
+
+default:
+  image: ghcr.io/astral-sh/uv:$UV_VERSION-python$PYTHON_VERSION-trixie-slim
+  interruptible: true
+  cache:
+    key:
+      prefix: "uv-$PYTHON_VERSION"
+      files: [uv.lock, pyproject.toml]
+    paths: [.uv-cache/]
+  after_script:
+    - uv cache prune --ci
+
+quality:
+  stage: verify
+  timeout: 20m
+  script:
+    - uv sync --locked --extra runtime --group tests
+    - uv pip check
+    - uv run --no-sync ruff check src
+    - uv run --no-sync ruff format --check src
+    - uv run --no-sync lint-imports
+
+tests:
+  stage: verify
+  timeout: 20m
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.12", "3.13", "3.14"]
+  script:
+    - uv sync --locked --extra runtime --group tests
+    - uv run --no-sync basedpyright src
+    - uv run --no-sync basedpyright --verifytypes service_a --ignoreexternal
+    - uv run --no-sync pytest --junitxml=junit.xml --cov=service_a --cov-report=term-missing --cov-report=xml:coverage.xml
+  coverage: '/TOTAL\s+\d+\s+\d+\s+(\d+(?:\.\d+)?%)/'
+  artifacts:
+    when: always
+    name: "reports-$PYTHON_VERSION"
+    expire_in: 14 days
+    paths: [junit.xml, coverage.xml]
+    reports:
+      junit: junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+package:
+  stage: build
+  timeout: 20m
+  needs: [quality, tests]
+  script:
+    - uv sync --locked --extra runtime --group build
+    - uv build --no-sources
+    - uv run --no-sync twine check --strict dist/*
+  artifacts:
+    name: "$CI_PROJECT_NAME-$CI_COMMIT_SHORT_SHA"
+    expire_in: 14 days
+    paths: [dist/]

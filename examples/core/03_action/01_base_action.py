@@ -1,4 +1,4 @@
-"""Actionable — single typed result. Class and function styles."""
+"""Return one typed greeting from a class action and an async function."""
 
 import asyncio
 
@@ -7,25 +7,25 @@ from fastsprout.core.fields import Field
 from fastsprout.core.schema import BaseSchema
 
 
-class GreetIn(BaseSchema):
+class GreetInSchema(BaseSchema):
     name: Field[str]
 
 
-class GreetOut(BaseSchema):
+class GreetOutSchema(BaseSchema):
     message: Field[str]
 
 
-class Greet(Actionable[GreetIn, GreetOut]):
-    async def __call__(self, payload: GreetIn, /) -> GreetOut:
-        return GreetOut(message=f"hello, {payload.name}")
+class Greet(Actionable[GreetInSchema, GreetOutSchema]):
+    async def __call__(self, payload: GreetInSchema, /) -> GreetOutSchema:
+        return GreetOutSchema(message=f"hello, {payload.name}")
 
 
-async def greet(payload: GreetIn, /) -> GreetOut:
-    return GreetOut(message=f"hello, {payload.name}")
+async def greet(payload: GreetInSchema, /) -> GreetOutSchema:
+    return GreetOutSchema(message=f"hello, {payload.name}")
 
 
 async def main() -> None:
-    payload = GreetIn(name="world")
+    payload = GreetInSchema(name="world")
 
     print(await Greet()(payload))
     print(await greet(payload))

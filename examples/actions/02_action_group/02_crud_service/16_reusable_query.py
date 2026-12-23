@@ -3,17 +3,16 @@ The same query serves both list and count.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -21,18 +20,20 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-def hero_query(minimum_power: int, name_prefix: str) -> sql.SQLQuery[Hero]:
-    return sql.SQLQuery(Hero).where(
-        Hero.power.gte(minimum_power),
+def hero_query(
+    minimum_power: int, name_prefix: str
+) -> sql.SQLQuery[HeroEntity]:
+    return sql.SQLQuery(HeroEntity).where(
+        HeroEntity.power.gte(minimum_power),
         lambda hero: hero.name.startswith(name_prefix),
     )
 
 
-async def has_power(hero: Hero) -> bool:
+async def has_power(hero: HeroEntity) -> bool:
     return hero.power > 0
 
 
-class HeroesService(DataS[Hero]): ...
+class HeroesService(DataS[HeroEntity]): ...
 
 
 heroes = HeroesService()

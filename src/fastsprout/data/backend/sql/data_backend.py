@@ -1,4 +1,3 @@
-import asyncio
 from abc import ABC
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import (
@@ -6,12 +5,13 @@ from contextlib import (
     aclosing,
     asynccontextmanager,
 )
+from contextvars import ContextVar
 from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
-from fastsprout.core import Undefined, UndefinedType
+from fastsprout.core import FastSproutError, Undefined, UndefinedType
 from fastsprout.data.backend.implementation.data_backend import BaseDataBackend
 from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.capabilities.query import And, BaseQuery, Expression
@@ -63,7 +63,9 @@ class SQLDataBackend(
         bus: EventBus | UndefinedType | None = Undefined,
     ) -> None:
         super().__init__(signpost, bus=bus)
-        self.waited_events: list[Eventable] = []
+        self.waited_events: ContextVar[
+            tuple[SQLFinalizable, list[Eventable]] | None
+        ] = ContextVar("sql_transaction_events", default=None)
 
     @asynccontextmanager
     async def bind(self):
@@ -140,16 +142,23 @@ class SQLDataBackend(
     @asynccontextmanager
     async def transaction(self):
         async with self.bind() as flow:
+            events: list[Eventable] = []
+            parent = self.waited_events.get()
+            token = self.waited_events.set((flow, events))
             try:
                 async with flow.transaction() as transaction:
                     yield transaction
-                if self.waited_events:
+                if parent is not None and parent[0] is flow:
+                    parent[1].extend(events)
+                elif events:
                     flow.after_commit.append(
-                        partial(super().publish_to_bus, *self.waited_events)
+                        partial(super().publish_to_bus, *events)
                     )
             finally:
-                self.waited_events.clear()
+                self.waited_events.reset(token)
 
     async def publish_to_bus(self, /, *events: Eventable) -> None:
-        self.waited_events.extend(events)
-        await asyncio.sleep(0)
+        pending = self.waited_events.get()
+        if pending is None:
+            raise FastSproutError("SQL events require an active transaction")
+        pending[1].extend(events)

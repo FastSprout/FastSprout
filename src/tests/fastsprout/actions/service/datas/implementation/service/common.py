@@ -4,12 +4,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field as SQLField
 
-from fastsprout.actions import DataS, Service
+from fastsprout.actions import DataS, Service, action
 from fastsprout.actions.service.datas.implementation import commands, queries
 from fastsprout.core import Field, InternalField, ReadDTO, ReadField, WriteDTO
 from fastsprout.data import Relationship, sql
 
-from ...common import MemoryCreate, MemoryRecord
+from ...common import MemoryCreate, MemoryRecordEntity
 
 engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
 backend = sql.SQLSignpost(async_sessionmaker(engine, expire_on_commit=False))
@@ -23,48 +23,49 @@ class BaseSecretEntity(sql.SQLEntity[UUID], table=False):
     secret: InternalField[str]
 
 
-class SecretHero(BaseSecretEntity): ...
+class SecretHeroEntity(BaseSecretEntity): ...
 
 
-class SecretLeague(BaseSecretEntity): ...
+class SecretLeagueEntity(BaseSecretEntity): ...
 
 
-class SecretTeam(BaseSecretEntity):
-    league: Field[SecretLeague | None] = Relationship()
+class SecretTeamEntity(BaseSecretEntity):
+    league: Field[SecretLeagueEntity | None] = Relationship()
 
 
-class TeamHero(sql.SQLEntity[UUID]):
+class TeamHeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
-    team: Field[SecretTeam] = Relationship()
+    team: Field[SecretTeamEntity] = Relationship()
 
 
-class OptionalTeamHero(sql.SQLEntity[UUID]):
+class OptionalTeamHeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
-    team: Field[SecretTeam | None] = Relationship()
+    team: Field[SecretTeamEntity | None] = Relationship()
 
 
-class SecretHeroRead(ReadDTO, SecretHero): ...
+class SecretHeroRead(ReadDTO, SecretHeroEntity): ...
 
 
-class SecretHeroCreate(WriteDTO, SecretHero): ...
+class SecretHeroCreate(WriteDTO, SecretHeroEntity): ...
 
 
-class SecretTeamRead(ReadDTO, SecretTeam): ...
+class SecretTeamRead(ReadDTO, SecretTeamEntity): ...
 
 
-class HeroesService(DataS[SecretHero]):
+class HeroesService(DataS[SecretHeroEntity]):
+    @action
     async def strengthen(self, payload: int) -> int:
         return payload + 1
 
 
-class SelectedHeroActions(Service):
-    entity = SecretHero
+class SelectedHeroActionsService(Service):
+    entity = SecretHeroEntity
     read_schema = SecretHeroRead
     create_schema = SecretHeroCreate
     chunk_size = 1
@@ -75,12 +76,12 @@ class SelectedHeroActions(Service):
     strengthen = HeroesService.strengthen
 
 
-class OptionalTeamHeroCreate(WriteDTO, OptionalTeamHero): ...
+class OptionalTeamHeroCreate(WriteDTO, OptionalTeamHeroEntity): ...
 
 
-class SelectedMemoryActions(Service):
-    entity = MemoryRecord
-    read_schema = MemoryRecord
+class SelectedMemoryActionsService(Service):
+    entity = MemoryRecordEntity
+    read_schema = MemoryRecordEntity
     create_schema = MemoryCreate
     chunk_size = 2
 
@@ -90,4 +91,4 @@ class SelectedMemoryActions(Service):
     delete = commands.delete
 
 
-class SelectedMemory(DataS[MemoryRecord]): ...
+class SelectedMemoryService(DataS[MemoryRecordEntity]): ...

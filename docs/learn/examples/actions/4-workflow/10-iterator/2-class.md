@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/04_workflow/10_iterator/02_class.py -->
 
-Nest workflows built from a IteratorActionable class.
+Nest workflows built from an IteratorActionable class.
 Each document passes through the nested workflow to a rendering action.
 
 ## Source

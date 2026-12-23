@@ -2,7 +2,6 @@
 
 import builtins
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import aclosing
 from typing import overload
 
 from fastsprout.core import (
@@ -14,6 +13,11 @@ from fastsprout.core import (
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.base import DTO
 from fastsprout.core.dto.conversion import field_names, project_read
+from fastsprout.core.exceptions import (
+    FastSproutAttributeError,
+    FastSproutTypeError,
+)
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.capabilities.query import (
     And,
     BaseQuery,
@@ -33,7 +37,6 @@ from fastsprout.data.streams.protocols import (
 )
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.callable import resolve_any_callable
-from fastsprout.data.utils.iterable import resolve_any_iterable
 
 from ..protocols.owners import PageOwnable, QueryOwnable
 from ..schemas import read_source
@@ -58,17 +61,16 @@ __all__ = [
 def validated[
     E: Entitieable,
     R: Valuable | Entitieable,
-    Statement,
 ](
     self: QueryOwnable[E, R],
     datar: DataR,
-    query: BaseQuery[E, Statement] | FieldPredicate[E] | None,
+    query: BaseQuery[E, object] | FieldPredicate[E] | None,
     *predicates: FieldPredicate[E],
-) -> BaseQuery[E, Statement]:
+) -> BaseQuery[E, object]:
     if isinstance(query, BaseQuery) and predicates:
-        raise TypeError("Use a query or field predicates, not both")
+        raise FastSproutTypeError("Use a query or field predicates, not both")
     if isinstance(query, BaseQuery) and query.entity is not self.entity:
-        raise TypeError("Query must select the CRUD entity")
+        raise FastSproutTypeError("Query must select the CRUD entity")
     ability = datar.ability(self.entity)
     if isinstance(query, FieldPredicate):
         query = ability.query_for(self.entity).where(query)
@@ -77,7 +79,7 @@ def validated[
     if any(
         name not in field_names(read, "read") for name, _ in query.orderings
     ):
-        raise AttributeError("Sort field is not a public field")
+        raise FastSproutAttributeError("Sort field is not a public field")
     query = query.copy().where(*predicates)
     query.conditions = tuple(
         public_condition(self.entity, read, condition)
@@ -210,8 +212,8 @@ async def stream[E: Entitieable, R: Valuable | Entitieable, Statement](
     *predicates: FieldPredicate[E],
     datar: DataR = Depends(),
 ) -> AsyncGenerator[R, None]:
-    query = validated(self, datar, query, *predicates)
-    async with aclosing(resolve_any_iterable(datar.stream(query))) as rows:
+    selected_query = validated(self, datar, query, *predicates)
+    async with stream_source(datar.stream(selected_query)) as rows:
         async for entity in rows:
             yield project_read(entity, self.read_schema)
 
@@ -269,11 +271,15 @@ def public_leaf[E: Entitieable](
         async def visible(entity: E) -> bool:
             public = project_read(entity, read)
             if not isinstance(public, source):
-                raise TypeError("Read DTO must derive from the query entity")
+                raise FastSproutTypeError(
+                    "Read DTO must derive from the query entity"
+                )
             return await predicate(public)
 
         return visible
-    raise TypeError("Query conditions require field comparisons or predicates")
+    raise FastSproutTypeError(
+        "Query conditions require field comparisons or predicates"
+    )
 
 
 def public_field[E: Entitieable](
@@ -282,7 +288,11 @@ def public_field[E: Entitieable](
     condition: FieldPredicate[E],
 ) -> FieldPredicate[E]:
     if condition.source is not source:
-        raise TypeError("Query field must belong to the service entity")
+        raise FastSproutTypeError(
+            "Query field must belong to the service entity"
+        )
     if condition.name not in field_names(read, "read"):
-        raise AttributeError(f"Field {condition.name!r} is not a public field")
+        raise FastSproutAttributeError(
+            f"Field {condition.name!r} is not a public field"
+        )
     return condition

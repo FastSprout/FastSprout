@@ -1,4 +1,4 @@
-"""Action — class with typed custom object."""
+"""Create a hero with a class action and custom Schema classes."""
 
 import asyncio
 from typing import assert_type

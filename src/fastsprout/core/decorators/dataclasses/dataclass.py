@@ -3,6 +3,7 @@ from dataclasses import dataclass as stdlib_dataclass
 from dataclasses import field as stdlib_field
 from typing import dataclass_transform, overload
 
+from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.core.fields import Field
 from fastsprout.core.fields.metaclass import (
     collect_field_descriptors,
@@ -12,7 +13,14 @@ from fastsprout.core.fields.metaclass import (
 )
 from fastsprout.core.types.undefined import Undefined
 
-__all__ = ["typed_dataclass"]
+__all__ = ["reject_action_dataclass", "typed_dataclass"]
+
+
+def reject_action_dataclass(cls: type[object]) -> None:
+    if getattr(cls, "__action_group__", False) or getattr(
+        cls, "__fastsprout_class_action__", False
+    ):
+        raise FastSproutTypeError("Actions and services cannot be dataclasses")
 
 
 @overload
@@ -54,6 +62,7 @@ def typed_dataclass[C](
 def decorate_dataclass[C](
     cls: type[C], *, frozen: bool, kw_only: bool
 ) -> type[C]:
+    reject_action_dataclass(cls)
     annotations = read_annotations(dict(vars(cls)))
     descriptors = collect_field_descriptors(annotations)
     unwrap_field_annotations(annotations)

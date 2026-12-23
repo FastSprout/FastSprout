@@ -3,17 +3,16 @@ PATCH preserves omitted fields; an explicit None clears a nullable field.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import BaseSchema, Field, ReadField
+from fastsprout.core import UUID, BaseSchema, Field, ReadField, uuid4
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -22,14 +21,14 @@ class Hero(sql.SQLEntity[UUID]):
     note: Field[str | None] = Field(default="Ready")
 
 
-class HeroPatch(BaseSchema):
+class HeroPatchSchema(BaseSchema):
     power: Field[int] = Field(default=10)
     note: Field[str | None] = Field(default=None)
 
 
 # A custom patch schema gives the IDE a constructor with optional fields.
 # Create, read, and update use Hero.
-heroes = DataS(Hero, patch=HeroPatch)
+heroes = DataS(HeroEntity, patch=HeroPatchSchema)
 
 
 async def main() -> None:

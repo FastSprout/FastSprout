@@ -1,23 +1,27 @@
-"""Action service — standard."""
+"""Render and sign a document with methods on a Service subclass."""
 
 import asyncio
 from typing import assert_type
 
-from fastsprout.actions import Service
+from fastsprout.actions import Service, action
 from fastsprout.core import BaseSchema, Depends, Field
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class SignedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
+    content: Field[bytes]
+
+
+class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[str]
 
 
 class DocumentRenderer:
-    async def render(self, document: Document) -> bytes:
+    async def render(self, document: DocumentSchema) -> bytes:
         return document.content.encode()
 
 
@@ -30,13 +34,17 @@ class DocumentService(Service):
     renderer: DocumentRenderer = Depends()
     signer: Signer = Depends()
 
-    async def render(self, document: Document) -> bytes:
-        return await self.renderer.render(document)
+    @action
+    async def render(self, document: DocumentSchema) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(
+            content=await self.renderer.render(document)
+        )
 
-    async def sign(self, document: Document) -> SignedDocument:
-        content = await self.render(document)
+    @action
+    async def sign(self, document: DocumentSchema) -> SignedDocumentSchema:
+        content = (await self.render(document)).content
 
-        return SignedDocument(
+        return SignedDocumentSchema(
             content=content,
             signature=await self.signer.sign(content),
         )
@@ -44,13 +52,13 @@ class DocumentService(Service):
 
 async def main() -> None:
     documents = DocumentService()
-    document = Document(content="FastSprout")
+    document = DocumentSchema(content="FastSprout")
 
     content = await documents.render(document)
-    assert_type(content, bytes)
+    assert_type(content, RenderedDocumentSchema)
 
     signed = await documents.sign(document)
-    assert_type(signed, SignedDocument)
+    assert_type(signed, SignedDocumentSchema)
     print(signed)
 
 

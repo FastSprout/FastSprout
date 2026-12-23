@@ -4,17 +4,16 @@ Each chunk contains at most two heroes inside the same DataR transaction.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS
-from fastsprout.core import Field, ReadField
+from fastsprout.core import UUID, Field, ReadField, uuid4
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -22,7 +21,7 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int]
 
 
-heroes = DataS(Hero)
+heroes = DataS(HeroEntity)
 
 
 async def main() -> None:
@@ -30,7 +29,7 @@ async def main() -> None:
         async with DataR() as datar:
             async for hero in heroes.bulk_create(
                 (
-                    Hero(name=name, power=power)
+                    HeroEntity(name=name, power=power)
                     for name, power in (
                         ("Batman", 80),
                         ("Robin", 40),
@@ -41,7 +40,9 @@ async def main() -> None:
             ):
                 print("Created:", hero.name)
 
-            query = sql.SQLQuery(Hero).order_by(Hero.power, reverse=True)
+            query = sql.SQLQuery(HeroEntity).order_by(
+                HeroEntity.power, reverse=True
+            )
             first = await heroes.list(query.copy().limit(1), datar=datar)
             second = await heroes.list(
                 query.copy().after(first.items[0]).limit(1), datar=datar

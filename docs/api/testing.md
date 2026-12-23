@@ -42,3 +42,11 @@
 ::: fastsprout.testing.events.kafka.kafka
     options:
       heading: TestKafka
+
+## Interfaces
+
+Import `TestRest` from `fastsprout.testing.interfaces`.
+
+::: fastsprout.testing.interfaces.rest.rest_client
+    options:
+      heading: TestRest

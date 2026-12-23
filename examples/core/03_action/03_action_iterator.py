@@ -1,37 +1,39 @@
-"""IteratorActionable — async streaming (async-gen). Class and function styles."""
+"""Yield typed greetings from a class action and an async generator function."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.core.action import IteratorActionable
 from fastsprout.core.fields import Field
 from fastsprout.core.schema import BaseSchema
 
 
-class GreetBatchIn(BaseSchema):
+class GreetBatchInSchema(BaseSchema):
     name: Field[str]
     times: Field[int]
 
 
-class GreetOut(BaseSchema):
+class GreetOutSchema(BaseSchema):
     message: Field[str]
 
 
-class GreetBatch(IteratorActionable[GreetBatchIn, GreetOut]):
+class GreetBatch(IteratorActionable[GreetBatchInSchema, GreetOutSchema]):
     async def __call__(
-        self, payload: GreetBatchIn, /
-    ) -> AsyncIterator[GreetOut]:
+        self, payload: GreetBatchInSchema, /
+    ) -> AsyncIterator[GreetOutSchema]:
         for i in range(payload.times):
-            yield GreetOut(message=f"hello, {payload.name} #{i}")
+            yield GreetOutSchema(message=f"hello, {payload.name} #{i}")
 
 
-async def greet_batch(payload: GreetBatchIn, /) -> AsyncIterator[GreetOut]:
+async def greet_batch(
+    payload: GreetBatchInSchema, /
+) -> AsyncIterator[GreetOutSchema]:
     for i in range(payload.times):
-        yield GreetOut(message=f"hello, {payload.name} #{i}")
+        yield GreetOutSchema(message=f"hello, {payload.name} #{i}")
 
 
 async def main() -> None:
-    payload = GreetBatchIn(name="world", times=3)
+    payload = GreetBatchInSchema(name="world", times=3)
 
     print([g.message async for g in GreetBatch()(payload)])
     print([g.message async for g in greet_batch(payload)])

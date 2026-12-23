@@ -24,7 +24,7 @@ from fastsprout.data.backend.sql import SQLEntity
 from tests.type_checking import TypeChecker
 
 
-class Source(BaseSchema):
+class SourceSchema(BaseSchema):
     name: Field[str] = Field(default="name")
     read: ReadField[str] = ReadField(default="read")
     write: WriteField[str] = WriteField(default="write")
@@ -51,15 +51,15 @@ class Source(BaseSchema):
 def test_visibility(
     mode: type[DTO], allowed: set[str], visibility: str
 ) -> None:
-    model = derive_dto(Source, mode)
+    model = derive_dto(SourceSchema, mode)
     instance = model()
-    assert derive_dto(Source, mode) is model
+    assert derive_dto(SourceSchema, mode) is model
     assert set(vars(instance)) == allowed
     assert instance.fastsprout_visibility == visibility
     for name in allowed:
         assert getattr(instance, name) == name
         assert getattr(model, name).name == name
-    for name in Source.model_fields.keys() - allowed:
+    for name in SourceSchema.model_fields.keys() - allowed:
         with pytest.raises(AttributeError, match="not accessible"):
             getattr(instance, name)
         with pytest.raises(AttributeError, match="not accessible"):
@@ -73,13 +73,13 @@ def test_visibility(
 
 
 def test_explicit_classes_and_inheritance() -> None:
-    class ExtendedRead(ExtraReadDTO, Source): ...
+    class ExtendedRead(ExtraReadDTO, SourceSchema): ...
 
     class Child(ExtendedRead): ...
 
-    class ExtendedWrite(ExtraWriteDTO, Source): ...
+    class ExtendedWrite(ExtraWriteDTO, SourceSchema): ...
 
-    class ExtendedBoth(ExtraReadWriteDTO, Source): ...
+    class ExtendedBoth(ExtraReadWriteDTO, SourceSchema): ...
 
     read = Child()
     read.extra_read = "changed"
@@ -87,39 +87,39 @@ def test_explicit_classes_and_inheritance() -> None:
     assert ExtendedWrite().extra_write == "extra_write"
     assert ExtendedBoth().extra_read == "extra_read"
     assert ExtendedBoth().extra_write == "extra_write"
-    assert Child.__fastsprout_source__ is Source
+    assert Child.__fastsprout_source__ is SourceSchema
     assert Child.__fastsprout_operations__ == {"read", "extra_read"}
-    assert Source().extra_read == "extra_read"
-    assert Source().extra_write == "extra_write"
+    assert SourceSchema().extra_read == "extra_read"
+    assert SourceSchema().extra_write == "extra_write"
 
 
 def test_hidden_extra_default_is_not_evaluated() -> None:
     def expensive_default() -> str:
         pytest.fail("Ordinary DTOs must not evaluate extra field defaults")
 
-    class Expensive(BaseSchema):
+    class ExpensiveSchema(BaseSchema):
         details: ExtraReadField[str] = ExtraReadField(
             default_factory=expensive_default
         )
 
-    class Read(ReadDTO, Expensive): ...
+    class Read(ReadDTO, ExpensiveSchema): ...
 
     assert vars(Read()) == {}
 
 
 def test_sql_extra_fields() -> None:
-    class SQLSource(SQLEntity[int]):
+    class SQLSourceEntity(SQLEntity[int]):
         id: ReadField[int] = SQLField(primary_key=True)
         details: ExtraReadField[str]
         override: ExtraWriteField[int]
 
-    class Read(ExtraReadDTO, SQLSource): ...
+    class Read(ExtraReadDTO, SQLSourceEntity): ...
 
-    class Write(ExtraWriteDTO, SQLSource): ...
+    class Write(ExtraWriteDTO, SQLSourceEntity): ...
 
     assert Read(id=1, details="details").details == "details"
     assert Write(override=2).override == 2
-    assert Read.details.orm is SQLSource.details.orm
+    assert Read.details.orm is SQLSourceEntity.details.orm
     with pytest.raises(AttributeError, match="not accessible"):
         Read(id=1, details="details", override=2)
 

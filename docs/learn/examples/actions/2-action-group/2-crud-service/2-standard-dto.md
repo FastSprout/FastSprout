@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/02_crud_service/02_standard_dto.py -->
 
-DataS — custom DTO.
+Read a hero through a custom HeroRead DTO with its own label method.
 
 ## Source
 

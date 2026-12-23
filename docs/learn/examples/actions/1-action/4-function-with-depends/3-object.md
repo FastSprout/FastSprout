@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/01_action/04_function_with_depends/03_object.py -->
 
-Action — function with Depends - Custom typed object.
+Inject HeroPower into a function action that uses custom classes.
 
 ## Source
 

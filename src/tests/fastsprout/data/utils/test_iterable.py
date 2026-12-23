@@ -1,7 +1,6 @@
-from typing import Any
-
 import pytest
 
+from fastsprout.core import FastSproutError
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.utils.iterable import achain, chunked, resolve_any_iterable
 from fastsprout.testing.core import given, then, when
@@ -12,7 +11,7 @@ from tests.fastsprout.data.conftest import ANY_ITERABLES
     "iterable",
     ANY_ITERABLES,
 )
-async def test_resolve_any_iterable(iterable: AnyIterable[Any]):
+async def test_resolve_any_iterable(iterable: AnyIterable[object]):
     # given
     # when
     aiterable = resolve_any_iterable(iterable)
@@ -56,5 +55,6 @@ class TestChunked:
     ) -> None:
         if isinstance(expected, type):
             assert isinstance(chunks, expected)
+            assert isinstance(chunks, FastSproutError)
         else:
             assert chunks == expected

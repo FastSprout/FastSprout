@@ -1,0 +1,61 @@
+from typing import assert_type
+
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.rest import rest
+from fastsprout.modular import Facade
+
+
+class CountSchema(BaseSchema):
+    count: int
+
+
+@rest.query
+def double(request: CountSchema) -> CountSchema:
+    return CountSchema(count=request.count * 2)
+
+
+@rest
+class Values:
+    @rest.query
+    def square(self, request: CountSchema) -> CountSchema:
+        return CountSchema(count=request.count * request.count)
+
+
+@rest
+class Numbers:
+    @rest.query
+    @classmethod
+    def decrement(cls, request: CountSchema) -> CountSchema:
+        return CountSchema(count=request.count - 1)
+
+    @classmethod
+    @rest.query
+    def triple(cls, request: CountSchema) -> CountSchema:
+        return CountSchema(count=request.count * 3)
+
+
+    @rest.query
+    def increment(self, request: CountSchema) -> CountSchema:
+        return CountSchema(count=request.count + 1)
+
+
+class Public(Facade):
+    double = double
+    values: Values
+    numbers: Numbers
+
+
+def use(public: Public) -> None:
+    assert_type(double(CountSchema(count=2)), CountSchema)
+    assert_type(public.double(CountSchema(count=2)), CountSchema)
+    assert_type(public.numbers.increment(CountSchema(count=2)), CountSchema)
+    assert_type(public.values.square(CountSchema(count=2)), CountSchema)
+    assert_type(Numbers.decrement(CountSchema(count=2)), CountSchema)
+    assert_type(public.numbers.decrement(CountSchema(count=2)), CountSchema)
+    assert_type(Numbers.triple(CountSchema(count=2)), CountSchema)
+    assert_type(public.numbers.triple(CountSchema(count=2)), CountSchema)
+    public.double("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.numbers.increment("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.values.square("wrong")  # error: reportArgumentType; mypy: arg-type
+    public.numbers.decrement("wrong")  # error: reportArgumentType; mypy: arg-type
+    Numbers.triple("wrong")  # error: reportArgumentType; mypy: arg-type

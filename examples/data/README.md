@@ -13,7 +13,7 @@ uv run --extra data-sql --extra events python examples/data/01_datar/01_smart_ro
 
 | File | Shows |
 | --- | --- |
-| [01_datar/01_smart_router.py](01_datar/01_smart_router.py) | DataR - Smart data router for CRUD operations and a little more. |
+| [01_datar/01_smart_router.py](01_datar/01_smart_router.py) | Create a hero, finalize the write, and query it in the same DataR context. |
 | [01_datar/02_events_subscriber.py](01_datar/02_events_subscriber.py) | Publish a typed CreateEvent when DataR persists an entity. |
 | [01_datar/03_dependencies.py](01_datar/03_dependencies.py) | Guard direct backend operations with dependencies configured on DataR. |
 

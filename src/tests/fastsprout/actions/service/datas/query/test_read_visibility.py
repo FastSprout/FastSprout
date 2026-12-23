@@ -5,15 +5,16 @@ from fastsprout.actions.service.datas.implementation.queries import (
     public_condition,
 )
 from fastsprout.core import ReadDTO
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR, sql
 from fastsprout.data.capabilities.query import Eq
 from fastsprout.data.capabilities.query.predicate import evaluate
 from fastsprout.testing.core import given, then, when
 
-from ..common import MemoryRecord, Record, Status
+from ..common import MemoryRecordEntity, Record, Status
 
 
-class ForeignRead(ReadDTO, MemoryRecord): ...
+class ForeignRead(ReadDTO, MemoryRecordEntity): ...
 
 
 class TestReadVisibility:
@@ -33,6 +34,7 @@ class TestReadVisibility:
         self, foreign_projection: TypeError | None
     ) -> None:
         assert isinstance(foreign_projection, TypeError)
+        assert isinstance(foreign_projection, FastSproutError)
         assert str(foreign_projection) == (
             "Read DTO must derive from the query entity"
         )
@@ -57,6 +59,7 @@ class TestReadVisibility:
         self, rejected_comparison: TypeError | None
     ) -> None:
         assert isinstance(rejected_comparison, TypeError)
+        assert isinstance(rejected_comparison, FastSproutError)
         assert "field comparisons or predicates" in str(rejected_comparison)
 
     @given("a query ordered by a hidden entity field")
@@ -83,4 +86,5 @@ class TestReadVisibility:
     @then("sorting cannot expose internal or write-only fields")
     def test_hidden_order(self, rejected_order: AttributeError | None) -> None:
         assert isinstance(rejected_order, AttributeError)
+        assert isinstance(rejected_order, FastSproutError)
         assert "Sort field is not a public field" in str(rejected_order)

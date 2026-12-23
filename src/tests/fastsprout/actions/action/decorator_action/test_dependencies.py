@@ -87,11 +87,12 @@ async def test_class_action_uses_the_same_dependency_execution() -> None:
 
     execute = Execute(dependencies=[Depends(check)])
 
-    class Checks(Service):
+    class ChecksService(Service):
+        @action
         async def verify(self, payload: Input) -> None:
             values.append(-payload.value)
 
-    checks = Checks()
+    checks = ChecksService()
 
     @action(dependencies=[Depends(execute), Depends(checks.verify)])
     async def submit(payload: Input) -> int:
@@ -123,20 +124,23 @@ async def test_service_and_function_dependencies_share_cache() -> None:
     async def execute(payload: Input) -> int:
         return payload.value
 
-    class Documents(Service):
+    assert isinstance(execute, FunctionAction)
+
+    class DocumentsService(Service):
         run = execute
 
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value
 
-    documents = Documents(dependencies=[Depends(shared)])
+    documents = DocumentsService(dependencies=[Depends(shared)])
 
     submit = FunctionAction(
         execute.__wrapped__, dependencies=[documents.run.dependency]
     )
 
     # then
-    assert_type(Documents.run.dependency, DependsClass)
+    assert_type(DocumentsService.run.dependency, DependsClass)
     assert_type(documents.run.dependency, DependsClass)
     assert await documents.run(Input(42)) == 42
     assert calls == ["shared", "local"]
@@ -154,15 +158,17 @@ async def test_dependencies_apply_to_overridden_service_methods() -> None:
     def check(operation: str) -> None:
         operations.append(operation)
 
-    class BaseDocuments(Service):
+    class BaseDocumentsService(Service):
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value
 
-    class Documents(BaseDocuments):
+    class DocumentsService(BaseDocumentsService):
+        @action
         async def render(self, payload: Input) -> int:
             return payload.value * 2
 
-    documents = Documents(dependencies=[Depends(check)])
+    documents = DocumentsService(dependencies=[Depends(check)])
     assert await documents.render(Input(21)) == 42
     assert operations == ["render"]
 

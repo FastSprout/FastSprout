@@ -8,7 +8,7 @@ from fastsprout.data.backend.sql.streams import SQLEntityStream, SQLValueStream
 from fastsprout.data.streams.protocols import AsyncValueStreamable
 from fastsprout.testing.core import given, then, when
 
-from .conftest import Hero, NamedColumnEntity
+from .conftest import HeroEntity, NamedColumnEntity
 
 
 class TestMappedFieldGetters:
@@ -55,15 +55,17 @@ class TestSQLEntityStream:
         "native field predicates and Python field getters transform the stream"
     )
     async def transformed(
-        self, entity_stream: SQLEntityStream[Hero]
-    ) -> tuple[list[int], list[int], Hero | None]:
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> tuple[list[int], list[int], HeroEntity | None]:
         selected = (
-            await entity_stream.filter(Hero.age.gte(8))
+            await entity_stream.filter(HeroEntity.age.gte(8))
             .distinct()
             .to_values(lambda hero: hero.age)
             .to_list()
         )
-        reference: FieldRef[Hero, int, None] = FieldRef("age", Hero, None)
+        reference: FieldRef[HeroEntity, int, None] = FieldRef(
+            "age", HeroEntity, None
+        )
         fallback = (
             await entity_stream.sort(reference, reverse=True)
             .to_values(reference)
@@ -76,7 +78,7 @@ class TestSQLEntityStream:
         "pushdown and Python getters preserve values and empty-stream semantics"
     )
     def test_transformations(
-        self, transformed: tuple[list[int], list[int], Hero | None]
+        self, transformed: tuple[list[int], list[int], HeroEntity | None]
     ) -> None:
         selected, fallback, empty = transformed
         assert selected == [8, 9]
@@ -84,14 +86,16 @@ class TestSQLEntityStream:
         assert empty is None
 
     @given("a query requiring Python filtering")
-    def fallback(self, sql_signpost: SQLSignpost) -> SQLEntityStream[Hero]:
+    def fallback(
+        self, sql_signpost: SQLSignpost
+    ) -> SQLEntityStream[HeroEntity]:
         return SQLEntityStream(
-            SQLQuery(Hero).where(lambda hero: hero.age >= 0), sql_signpost
+            SQLQuery(HeroEntity).where(lambda hero: hero.age >= 0), sql_signpost
         )
 
     @when("fallback queries are sliced, deduplicated, sorted and projected")
     async def fallback_values(
-        self, fallback: SQLEntityStream[Hero]
+        self, fallback: SQLEntityStream[HeroEntity]
     ) -> tuple[list[int], list[int], int]:
         first = (
             await fallback.take(3).to_values(lambda hero: hero.age).to_list()
@@ -99,7 +103,7 @@ class TestSQLEntityStream:
         last = (
             await fallback.drop(8)
             .sort(lambda hero: -hero.age)
-            .to_values(Hero.age)
+            .to_values(HeroEntity.age)
             .to_list()
         )
         count = await fallback.distinct().count()
@@ -115,18 +119,22 @@ class TestSQLEntityStream:
         assert count == 10
 
     @when("the entity stream takes three rows")
-    async def taken(self, entity_stream: SQLEntityStream[Hero]) -> list[Hero]:
+    async def taken(
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> list[HeroEntity]:
         return await entity_stream.take(3).to_list()
 
     @then("take limits the result to three rows")
-    def test_take(self, taken: list[Hero]) -> None:
+    def test_take(self, taken: list[HeroEntity]) -> None:
         assert len(taken) == 3
 
     @when("the entity stream sorts names in reverse order")
     async def sorted_names(
-        self, entity_stream: SQLEntityStream[Hero]
+        self, entity_stream: SQLEntityStream[HeroEntity]
     ) -> list[str]:
-        found = await entity_stream.sort(Hero.name, reverse=True).to_list()
+        found = await entity_stream.sort(
+            HeroEntity.name, reverse=True
+        ).to_list()
         return [hero.name for hero in found]
 
     @then("field sorting preserves descending name order")
@@ -134,7 +142,7 @@ class TestSQLEntityStream:
         assert sorted_names == [f"h{i}" for i in reversed(range(10))]
 
     @when("the entity stream counts rows")
-    async def count(self, entity_stream: SQLEntityStream[Hero]) -> int:
+    async def count(self, entity_stream: SQLEntityStream[HeroEntity]) -> int:
         return await entity_stream.count()
 
     @then("the stream contains ten entities")
@@ -142,44 +150,48 @@ class TestSQLEntityStream:
         assert count == 10
 
     @when("the youngest entity is requested")
-    async def first(self, entity_stream: SQLEntityStream[Hero]) -> Hero | None:
-        return await entity_stream.sort(Hero.age).first()
+    async def first(
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> HeroEntity | None:
+        return await entity_stream.sort(HeroEntity.age).first()
 
     @then("first returns the youngest entity")
-    def test_first(self, first: Hero | None) -> None:
+    def test_first(self, first: HeroEntity | None) -> None:
         assert first is not None
         assert first.age == 0
 
     @when("the first eight sorted entities are dropped")
-    async def dropped(self, entity_stream: SQLEntityStream[Hero]) -> list[Hero]:
-        return await entity_stream.sort(Hero.age).drop(8).to_list()
+    async def dropped(
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> list[HeroEntity]:
+        return await entity_stream.sort(HeroEntity.age).drop(8).to_list()
 
     @then("drop leaves the last two entities")
-    def test_drop(self, dropped: list[Hero]) -> None:
+    def test_drop(self, dropped: list[HeroEntity]) -> None:
         assert [hero.age for hero in dropped] == [8, 9]
 
     @when("a Python predicate selects even ages")
     async def filtered(
-        self, entity_stream: SQLEntityStream[Hero]
-    ) -> list[Hero]:
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> list[HeroEntity]:
         return await (
-            entity_stream.sort(Hero.age)
+            entity_stream.sort(HeroEntity.age)
             .filter(lambda hero: hero.age % 2 == 0)
             .to_list()
         )
 
     @then("the fallback predicate retains matching entities in order")
-    def test_python_predicate(self, filtered: list[Hero]) -> None:
+    def test_python_predicate(self, filtered: list[HeroEntity]) -> None:
         assert [hero.age for hero in filtered] == [0, 2, 4, 6, 8]
 
     @when("the entity stream is consumed in chunks of four")
     async def chunks(
-        self, entity_stream: SQLEntityStream[Hero]
-    ) -> list[list[Hero]]:
+        self, entity_stream: SQLEntityStream[HeroEntity]
+    ) -> list[list[HeroEntity]]:
         return [chunk async for chunk in entity_stream.chunked(4)]
 
     @then("chunking yields every entity exactly once")
-    def test_chunked(self, chunks: list[list[Hero]]) -> None:
+    def test_chunked(self, chunks: list[list[HeroEntity]]) -> None:
         assert [len(chunk) for chunk in chunks] == [4, 4, 2]
         assert sorted(hero.id for chunk in chunks for hero in chunk) == list(
             range(10)
@@ -189,7 +201,7 @@ class TestSQLEntityStream:
 class TestSQLValueStream:
     @given("a SQL stream projecting hero ages")
     def native(self, sql_signpost: SQLSignpost) -> SQLValueStream[int]:
-        return SQLValueStream(select(Hero.age.orm), sql_signpost)
+        return SQLValueStream(select(HeroEntity.age.orm), sql_signpost)
 
     @when("native and keyed terminals read the age stream")
     async def terminals(
@@ -222,9 +234,9 @@ class TestSQLValueStream:
 
     @given("the ages projected from the entity stream")
     def values(
-        self, entity_stream: SQLEntityStream[Hero]
+        self, entity_stream: SQLEntityStream[HeroEntity]
     ) -> AsyncValueStreamable[int]:
-        return entity_stream.to_values(Hero.age)
+        return entity_stream.to_values(HeroEntity.age)
 
     @when("the value stream is summed")
     async def total(self, values: AsyncValueStreamable[int]) -> int | None:

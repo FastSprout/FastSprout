@@ -7,22 +7,25 @@ of these plans does not execute a query; async iteration starts the reads.
 
 import asyncio
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Field as SQLField
-
 from fastsprout.core import Field, ReadField
 from fastsprout.data import DataR
-from fastsprout.data.backend.sql import SQLEntity, SQLQuery
+from fastsprout.data.backend.sql import (
+    SQLEntity,
+    SQLField,
+    SQLQuery,
+    async_sessionmaker,
+    create_async_engine,
+)
 from fastsprout.data.backend.sql.entity import SQLSignpost
 
 
-class Employee(SQLEntity[int]):
+class EmployeeEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
     team_id: Field[int]
 
 
-class Team(SQLEntity[int]):
+class TeamEntity(SQLEntity[int]):
     id: ReadField[int] = SQLField(primary_key=True)
     name: Field[str]
 
@@ -31,25 +34,26 @@ async def main() -> None:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
         async with engine.begin() as connection:
-            await connection.run_sync(Employee.__table__.create)
-            await connection.run_sync(Team.__table__.create)
+            await connection.run_sync(EmployeeEntity.__table__.create)
+            await connection.run_sync(TeamEntity.__table__.create)
         factory = async_sessionmaker(engine, expire_on_commit=False)
-        Employee.__signpost__ = SQLSignpost(factory)
-        Team.__signpost__ = Employee.__signpost__
+        EmployeeEntity.__signpost__ = SQLSignpost(factory)
+        TeamEntity.__signpost__ = EmployeeEntity.__signpost__
         async with factory() as session:
             session.add_all(
                 [
-                    Employee(id=1, name="Ada", team_id=10),
-                    Employee(id=2, name="Lin", team_id=10),
-                    Team(id=10, name="Platform"),
+                    EmployeeEntity(id=1, name="Ada", team_id=10),
+                    EmployeeEntity(id=2, name="Lin", team_id=10),
+                    TeamEntity(id=10, name="Platform"),
                 ]
             )
             await session.commit()
 
         async with DataR() as data:
-            employees = data.stream(SQLQuery(Employee))
+            employees = data.stream(SQLQuery(EmployeeEntity))
             members = employees.join(
-                data.stream(SQLQuery(Team)), on=(Employee.team_id, Team.id)
+                data.stream(SQLQuery(TeamEntity)),
+                on=(EmployeeEntity.team_id, TeamEntity.id),
             )
             # Adding one employee produces a flat three-item tuple.
             chained = members.join(

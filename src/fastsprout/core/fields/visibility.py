@@ -1,4 +1,5 @@
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
+import typing
+from typing import TYPE_CHECKING, ClassVar, Literal, Protocol
 
 from .field import Field
 
@@ -37,7 +38,7 @@ class EntityVisibility:
     """
 
     @property
-    def fastsprout_visibility(self) -> Any:
+    def fastsprout_visibility(self) -> typing.Any:  # pylint: disable=explicit-any
         return "entity"
 
 

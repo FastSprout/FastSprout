@@ -1,11 +1,11 @@
 from collections.abc import Sequence
-from typing import Any
 
 from sqlalchemy.exc import MultipleResultsFound, NoResultFound
 from sqlalchemy.sql import Select
 
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.streams import SQLEntityStream
 from fastsprout.data.capabilities.protocols import Findable
 from fastsprout.data.capabilities.query import BaseQuery
@@ -14,7 +14,15 @@ from fastsprout.data.streams.implementation import SimpleAsyncEntityStream
 __all__ = ["SQLFindable"]
 
 
-class SQLFindable[E: SQLEntity[Any]](
+class SQLNoResultError(FastSproutError, NoResultFound):
+    """The query returned no records."""
+
+
+class SQLMultipleResultsError(FastSproutError, MultipleResultsFound):
+    """The query returned multiple records."""
+
+
+class SQLFindable[E: SQLRecord](
     Findable[E, BaseQuery[E, Select[tuple[E]]]], SQLDataBackend
 ):
     async def find_first(
@@ -33,9 +41,9 @@ class SQLFindable[E: SQLEntity[Any]](
             .to_list()
         )
         if not rows:
-            raise NoResultFound("Query must match exactly one record")
+            raise SQLNoResultError("Query must match exactly one record")
         if len(rows) != 1:
-            raise MultipleResultsFound("Query must match exactly one record")
+            raise SQLMultipleResultsError("Query must match exactly one record")
         return rows[0]
 
     async def find_all(

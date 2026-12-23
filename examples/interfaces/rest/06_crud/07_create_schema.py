@@ -1,0 +1,56 @@
+"""Validate CRUD creation with a dedicated schema."""
+
+import asyncio
+
+from fastsprout.actions import DataS
+from fastsprout.boot import Boot
+from fastsprout.core import (
+    UUID,
+    BaseSchema,
+    Field,
+    PositiveInt,
+    ReadField,
+)
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.data.backend.sql.helpers import PrimaryKey
+from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.modular import Module
+from fastsprout.testing.data import TestSQLite
+from fastsprout.testing.interfaces import TestRest
+
+
+class BookEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    title: Field[str]
+    price: Field[int]
+
+
+class BookCreateSchema(BaseSchema):
+    title: str
+    price: PositiveInt
+
+
+@rest
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(create_schema=BookCreateSchema)
+
+
+async def main() -> None:
+    api = Rest()
+    api.include(Module.from_namespace(__name__))
+    async with TestSQLite(BookEntity), TestRest(api.asgi(Boot(api))) as client:
+        books = "/api/07-create-schema/v0/books"
+        created = await client.post(books, json={"title": "Dune", "price": 12})
+        created.raise_for_status()
+        invalid = await client.post(books, json={"title": "Dune", "price": 0})
+        bulk = await client.post(
+            f"{books}/bulk", json=[{"title": "Foundation", "price": 15}]
+        )
+        bulk.raise_for_status()
+        print(created.json()["title"], created.json()["price"])
+        print("Invalid price:", invalid.status_code)
+        print([book["title"] for book in bulk.json()])
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

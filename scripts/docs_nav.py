@@ -1,11 +1,20 @@
-"""Add generated example pages to the Learn navigation."""
+"""Add generated example pages to the Examples navigation."""
 
 import os
 import re
 import subprocess
 import sys
+import tomllib
+from collections.abc import Iterable
+from html import escape
+from io import BytesIO
 from itertools import groupby, takewhile
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlencode
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from mkdocs.structure.files import File
 
 TITLE_WORDS = {
     "api": "API",
@@ -14,6 +23,7 @@ TITLE_WORDS = {
     "dto": "DTO",
     "orm": "ORM",
     "pyd": "Pydantic",
+    "rest": "REST",
     "sql": "SQL",
     "sqlite": "SQLite",
     "postgresql": "PostgreSQL",
@@ -106,6 +116,23 @@ def example_pages(docs_dir: Path, layer: str) -> Navigation:
     return example_nav(pages, layer_dir, layer)
 
 
+def example_sections(
+    docs_dir: Path, layers: Iterable[str]
+) -> dict[str, Navigation]:
+    sections: dict[str, Navigation] = {}
+    for layer in layers:
+        pages = example_pages(docs_dir, layer)
+        if not pages:
+            continue
+        group, _, name = layer.partition("/")
+        section = sections.setdefault(title_words([group]), [])
+        if name:
+            section.append({title_words([name]): pages})
+        else:
+            section.extend(pages)
+    return sections
+
+
 def example_nav(
     pages: list[Path], layer_dir: Path, layer: str, depth: int = 0
 ) -> Navigation:
@@ -135,15 +162,56 @@ def example_nav(
 def on_config(config):
     examples: Navigation = [{"Overview": "learn/examples/index.md"}]
     docs_dir = Path(config["docs_dir"])
-    for layer in ("core", "actions", "data", "events", "testing"):
-        pages = example_pages(docs_dir, layer)
-        if pages:
-            examples.append({layer.title(): pages})
+    layers = ("core", "actions", "data", "events", "interfaces/rest", "testing")
+    examples.extend(
+        {label: pages}
+        for label, pages in example_sections(docs_dir, layers).items()
+    )
+    examples.append({"Modular and Boot": "learn/examples/modular/index.md"})
     for item in config["nav"]:
-        if "Learn" in item:
-            item["Learn"] = [{"Examples": examples}]
+        if "Examples" in item:
+            item["Examples"] = examples
             break
     return config
+
+
+def on_files(files, config):
+    root = Path(config["config_file_path"]).parent
+    example = root / "examples"
+    bundle = BytesIO()
+    with TemporaryDirectory(prefix="fastsprout-example-") as directory:
+        for project in (
+            root,
+            example / "modular/module_service_a",
+            example / "modular/module_service_b",
+        ):
+            subprocess.run(
+                [
+                    "uv",
+                    "build",
+                    "--no-sources",
+                    "--wheel",
+                    "--out-dir",
+                    directory,
+                    str(project),
+                ],
+                check=True,
+            )
+        wheels = sorted(Path(directory).glob("*.whl"))
+        if len(wheels) != 3:
+            raise RuntimeError(
+                "Expected wheels for FastSprout and both example modules"
+            )
+        with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
+            archive.write(example / "boot/local.py", "local.py")
+            for wheel in wheels:
+                archive.write(wheel, f"wheelhouse/{wheel.name}")
+    files.append(
+        File.generated(
+            config, "assets/modular-example.zip", content=bundle.getvalue()
+        )
+    )
+    return files
 
 
 def example_source(markdown: str, root: Path) -> Path:
@@ -176,6 +244,7 @@ def example_command(source: Path, root: Path) -> list[str]:
             "not integration",
             "-qq",
             "--no-header",
+            "--disable-warnings",
             "-o",
             "addopts=",
             "-o",
@@ -238,15 +307,20 @@ def replace_result_block(markdown: str, output: str) -> str:
     )
 
 
+def source_fence(source: Path) -> str:
+    runs = re.findall(r"`+", source.read_text(encoding="utf-8"))
+    return "`" * max(3, max(map(len, runs), default=0) + 1)
+
+
 def replace_source_block(markdown: str, source: Path, root: Path) -> str:
     block = re.search(
-        r"(?ms)^```(?:python|\{\.python\})\n.*?^```[ \t]*$", markdown
+        r"(?ms)^(?P<fence>`{3,})(?:python|\{\.python\})\n.*?^(?P=fence)[ \t]*$",
+        markdown,
     )
     if block is None:
         raise ValueError(f"Missing Python code block for {source}")
-    replacement = (
-        f'```{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n```'
-    )
+    fence = source_fence(source)
+    replacement = f'{fence}{{.python}}\n--8<-- "{source.relative_to(root).as_posix()}"\n{fence}'
     return markdown[: block.start()] + replacement + markdown[block.end() :]
 
 
@@ -262,6 +336,38 @@ def render_example_output(markdown: str, root: Path) -> str:
     return replace_result_block(updated, output)
 
 
+def static_project_badges(content: str, project: dict) -> str:
+    fields = {
+        "version": "version",
+        "python": "requires-python",
+        "license": "license",
+    }
+
+    def replace(match: re.Match[str]) -> str:
+        label = match[2]
+        query = urlencode(
+            {
+                "label": label,
+                "message": project[fields[label]],
+                "color": "blue",
+            }
+        )
+        return "https://img.shields.io/static/v1?" + (
+            escape(query) if match[1] == "&amp;" else query
+        )
+
+    return re.sub(
+        r'https://img\.shields\.io/badge/dynamic/toml\?[^"\s]+?(&amp;|&)label=(version|python|license)(?=["\s)]|$)',
+        replace,
+        content,
+    )
+
+
 def on_page_markdown(markdown, page, config, files):
     root = Path(config["config_file_path"]).parent
+    if page.is_homepage:
+        project = tomllib.loads((root / "pyproject.toml").read_text())[
+            "project"
+        ]
+        markdown = static_project_badges(markdown, project)
     return render_example_output(markdown, root)

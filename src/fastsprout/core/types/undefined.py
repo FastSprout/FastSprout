@@ -1,4 +1,4 @@
-from typing import Any, Final
+from typing import Final
 
 __all__ = ["Undefined", "UndefinedType"]
 
@@ -19,7 +19,7 @@ class UndefinedType:
     def __copy__(self) -> "UndefinedType":
         return self
 
-    def __deepcopy__(self, memo: dict[int, Any]) -> "UndefinedType":
+    def __deepcopy__(self, memo: dict[int, object]) -> "UndefinedType":
         return self
 
     def __reduce__(self) -> str:

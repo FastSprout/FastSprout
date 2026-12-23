@@ -17,20 +17,20 @@ from fastsprout.testing.core import given, then, when
 
 from .base_test_sql_entity import BaseTestSQLEntity, SQLTestField
 from .conftest import (
-    CustomSQLBase,
-    CustomSQLMiddle,
-    CustomSQLRecord,
+    CustomSQLBaseEntity,
+    CustomSQLMiddleEntity,
+    CustomSQLRecordEntity,
     SearchField,
     SortField,
-    VisibilitySQLUser,
+    VisibilitySQLUserEntity,
 )
 
 
-class VisibilitySQLUserCreate(WriteDTO, VisibilitySQLUser): ...
+class VisibilitySQLUserCreate(WriteDTO, VisibilitySQLUserEntity): ...
 
 
-class TestCustomSQLFields(BaseTestSQLEntity[CustomSQLRecord]):
-    entity_type = CustomSQLRecord
+class TestCustomSQLFields(BaseTestSQLEntity[CustomSQLRecordEntity]):
+    entity_type = CustomSQLRecordEntity
     data: ClassVar[dict[str, str | datetime]] = {
         "code": "a",
         "sort_key": "01",
@@ -49,7 +49,7 @@ class TestCustomSQLFields(BaseTestSQLEntity[CustomSQLRecord]):
     @when("an unmapped base descriptor is inspected")
     def descriptor_matches(
         self,
-        entity_type: type[CustomSQLBase],
+        entity_type: type[CustomSQLBaseEntity],
         name: str,
         field_type: type[SearchField[str] | SortField[str]],
     ) -> bool:
@@ -58,8 +58,8 @@ class TestCustomSQLFields(BaseTestSQLEntity[CustomSQLRecord]):
     @pytest.mark.parametrize(
         "entity_type, name, field_type",
         [
-            (CustomSQLBase, "code", SearchField),
-            (CustomSQLMiddle, "sort_key", SortField),
+            (CustomSQLBaseEntity, "code", SearchField),
+            (CustomSQLMiddleEntity, "sort_key", SortField),
         ],
     )
     @then("unmapped inheritance preserves custom descriptor classes")
@@ -69,8 +69,8 @@ class TestCustomSQLFields(BaseTestSQLEntity[CustomSQLRecord]):
         assert descriptor_matches
 
 
-class TestSQLVisibilityFields(BaseTestSQLEntity[VisibilitySQLUser]):
-    entity_type = VisibilitySQLUser
+class TestSQLVisibilityFields(BaseTestSQLEntity[VisibilitySQLUserEntity]):
+    entity_type = VisibilitySQLUserEntity
     data: ClassVar[dict[str, str | datetime]] = {
         "email": "a@b.c",
         "password": "secret",
@@ -89,7 +89,7 @@ class TestSQLVisibilityFields(BaseTestSQLEntity[VisibilitySQLUser]):
 
     @then("the inherited internal default remains None")
     def test_inherited_internal_default(
-        self, entity: VisibilitySQLUser
+        self, entity: VisibilitySQLUserEntity
     ) -> None:
         assert entity.last_login is None
 

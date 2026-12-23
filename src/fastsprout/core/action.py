@@ -1,20 +1,120 @@
-from collections.abc import AsyncIterator, Iterable, Sequence
-from typing import ClassVar, Protocol, runtime_checkable
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Coroutine, Iterable, Sequence
+from types import CodeType
+from typing import (
+    ClassVar,
+    Concatenate,
+    Never,
+    Protocol,
+    overload,
+    runtime_checkable,
+)
 
 from fastsprout.core.types.schema import Schema
 
 __all__ = [
     "ActionGroupable",
+    "ActionReturn",
+    "ActionTarget",
     "Actionable",
+    "CallableActionable",
+    "DeclaredActionable",
+    "FunctionActionable",
     "IterableActionable",
     "IterableTriggerActionable",
     "IteratorActionable",
     "IteratorTriggerActionable",
+    "MethodActionable",
     "NullableActionable",
     "SequenceActionable",
     "SequenceTriggerActionable",
+    "StaticActionOwnable",
     "TriggerActionable",
 ]
+
+
+class CallableActionable[**P, R](Protocol):
+    """An action with its native Python signature and return type."""
+
+    def __call__(self, /, *args: P.args, **kwargs: P.kwargs) -> R: ...
+
+
+class FunctionActionable[**P, R](CallableActionable[P, R], Protocol):
+    @property
+    def __code__(self) -> CodeType: ...
+
+
+class MethodActionable[Owner, **P, R](Protocol):
+    @property
+    def __code__(self) -> CodeType: ...
+
+    @classmethod
+    def __call__(cls, self: Owner, *args: P.args, **kwargs: P.kwargs) -> R: ...
+
+
+class StaticActionOwnable(Protocol):
+    __fastsprout_static_actions__: ClassVar[bool]
+
+
+class DeclaredActionable[**P, R](CallableActionable[P, R], Protocol):
+    """Keep the signature of a decorated function in a facade or service."""
+
+    @overload
+    def __get__(
+        self,
+        instance: StaticActionOwnable | None,
+        owner: type[StaticActionOwnable],
+        /,
+    ) -> CallableActionable[P, R]: ...
+
+    @overload
+    def __get__[Owner, **Q, V](
+        self: DeclaredActionable[Concatenate[type[Owner], Q], V],
+        instance: Owner | type[Owner] | None,
+        owner: type[Owner],
+        /,
+    ) -> CallableActionable[Q, V]: ...
+
+    @overload
+    def __get__[Owner, **Q, V](
+        self: DeclaredActionable[Concatenate[Owner, Q], V],
+        instance: Owner,
+        owner: type[Owner],
+        /,
+    ) -> CallableActionable[Q, V]: ...
+
+    @overload
+    def __get__(
+        self, instance: object, owner: type[object], /
+    ) -> CallableActionable[P, R]: ...
+
+
+type ActionReturn = (
+    Coroutine[object, object, Schema | Iterable[Schema] | None]
+    | AsyncIterator[Schema]
+    | Iterable[Schema]
+    | Schema
+    | None
+)
+type ActionTarget[I: Schema] = (
+    Actionable[I, Schema]
+    | NullableActionable[I, Schema | None]
+    | IterableActionable[I, Schema]
+    | IteratorActionable[I, Schema]
+    | TriggerActionable[Schema]
+    | IterableTriggerActionable[Schema]
+    | IteratorTriggerActionable[Schema]
+    | CallableActionable[
+        [], Coroutine[object, object, Schema | Iterable[Schema] | None]
+    ]
+    | MethodActionable[Never, [I], ActionReturn]
+    | MethodActionable[Never, [], ActionReturn]
+    | classmethod[Never, [I], ActionReturn]
+    | classmethod[Never, [], ActionReturn]
+    | staticmethod[[I], ActionReturn]
+    | staticmethod[[], ActionReturn]
+)
 
 
 @runtime_checkable
@@ -107,6 +207,6 @@ class SequenceTriggerActionable[O: Schema](Protocol):
 
 @runtime_checkable
 class ActionGroupable(Protocol):
-    """Group of actions — class with multiple decorated methods."""
+    """Contract for a class that groups multiple decorated actions."""
 
     __action_group__: ClassVar[bool]

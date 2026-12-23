@@ -1,8 +1,7 @@
 # Actions API
 
-See the [Actions guide](../guide/actions.md) for runnable examples of
-function actions, services, CRUD operations, and workflows. The
-[data guide](../guide/data.md) explains how `DataS` uses `DataR` for persistence.
+For usage, see [actions and workflows](../guide/actions.md) or
+[entity services with DataS and DataR](../guide/data.md).
 
 ::: fastsprout.actions
     options:
@@ -15,6 +14,7 @@ function actions, services, CRUD operations, and workflows. The
         - Service
         - DataS
         - DataSable
+        - Join
         - Page
         - WriteOperation
         - Workflow

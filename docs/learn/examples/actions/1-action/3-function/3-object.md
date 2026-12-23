@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/01_action/03_function/03_object.py -->
 
-Action — function with typed custom object.
+Create a hero with a function action that accepts and returns custom classes.
 
 ## Source
 

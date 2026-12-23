@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/04_workflow/09_iterable/02_class.py -->
 
-Compose a IterableActionable class without collecting its generator.
+Use an IterableActionable class without collecting its generator.
 The workflow reads and renders documents one at a time using async for.
 
 ## Source

@@ -64,7 +64,7 @@ class TestEventsMiddleware:
                 self.bus = bus
 
             async def __call__(self, state: EventState[Message]) -> None:
-                result = await state.wait()
+                result = await state.wait(Message)
                 done, _ = result
                 seen.append(
                     Observation(

@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -19,11 +20,11 @@ from packaging.version import Version
 
 if __package__:
     from .docs_landing import write_landing
-    from .docs_nav import render_example_output
+    from .docs_nav import render_example_output, static_project_badges
     from .llms_full import SITE_URL, page_url, write_full
 else:
     from docs_landing import write_landing
-    from docs_nav import render_example_output
+    from docs_nav import render_example_output, static_project_badges
     from llms_full import SITE_URL, page_url, write_full
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +67,9 @@ def snapshot(ref: str, destination: Path) -> None:
         tar.extractall(destination, filter="data")
 
 
-def build(source: Path, destination: Path, slug: str) -> None:
+def build(
+    source: Path, destination: Path, slug: str, *, mirror_badges: bool = True
+) -> None:
     previous_dir = Path.cwd()
     try:
         os.chdir(source)
@@ -80,35 +83,81 @@ def build(source: Path, destination: Path, slug: str) -> None:
             config.plugins["material/privacy"] = publishing.plugins[
                 "material/privacy"
             ]
+        privacy = config.plugins["material/privacy"]
+        if not mirror_badges:
+            privacy.config["assets"] = False
         project = tomllib.loads((source / "pyproject.toml").read_text())[
             "project"
         ]
         config["extra"]["package_version"] = project["version"]
         config.plugins.on_startup(command="build", dirty=False)
         try:
-            mkdocs_build(config)
-        finally:
-            config.plugins.on_shutdown()
-        write_markdown_and_llms(source, destination, slug, config)
+            try:
+                mkdocs_build(config)
+            finally:
+                config.plugins.on_shutdown()
+        except FileNotFoundError as error:
+            cache = Path(privacy.config["cache_dir"]).resolve()
+            if (
+                not mirror_badges
+                or not error.filename
+                or not Path(error.filename).is_relative_to(cache)
+            ):
+                raise
+            logging.warning(
+                "%s: badge mirror unavailable, using direct badge URLs", slug
+            )
+            build(source, destination, slug, mirror_badges=False)
+            return
+        homepage = destination / "index.html"
+        rendered = homepage.read_text(encoding="utf-8")
+        homepage.write_text(
+            static_project_badges(rendered, project), encoding="utf-8"
+        )
+        write_markdown_and_llms(source, destination, slug, config, project)
     finally:
         os.chdir(previous_dir)
 
 
-def copy_markdown(source: Path, destination: Path) -> list[tuple[Path, str]]:
+def read_snippet(source: Path, reference: str) -> str:
+    path, separator, section = reference.partition(":")
+    snippet = (source / path).resolve()
+    if not snippet.is_relative_to(source.resolve()):
+        raise ValueError(f"Snippet escapes source tree: {snippet}")
+    content = snippet.read_text(encoding="utf-8")
+    if separator:
+        marker = re.escape(section)
+        match = re.search(
+            rf"^[^\n]*--8<-- \[start:{marker}\][^\n]*\n(.*?)"
+            rf"^[^\n]*--8<-- \[end:{marker}\][^\n]*$",
+            content,
+            re.MULTILINE | re.DOTALL,
+        )
+        if match is None:
+            raise ValueError(
+                f"Snippet section {section!r} missing in {snippet}"
+            )
+        return match.group(1).rstrip()
+    return content.rstrip()
+
+
+def copy_markdown(
+    source: Path, destination: Path, project: dict
+) -> list[tuple[Path, str]]:
     pages = []
     for markdown in sorted((source / "docs").rglob("*.md")):
         if markdown.name == "AGENTS.md":
             continue
         relative = markdown.relative_to(source / "docs")
         content = render_example_output(
-            markdown.read_text(encoding="utf-8"), source
+            static_project_badges(
+                markdown.read_text(encoding="utf-8"), project
+            ),
+            source,
         )
 
         def include_source(match: re.Match[str]) -> str:
-            snippet = (source / match.group(1)).resolve()
-            if not snippet.is_relative_to(source.resolve()):
-                raise ValueError(f"Snippet escapes source tree: {snippet}")
-            return snippet.read_text(encoding="utf-8").rstrip()
+            return read_snippet(source, match.group(1))
 
         content = re.sub(
             r'^--8<-- "([^"]+)"$', include_source, content, flags=re.M
@@ -170,9 +219,9 @@ def write_llms(
 
 
 def write_markdown_and_llms(
-    source: Path, destination: Path, slug: str, config
+    source: Path, destination: Path, slug: str, config, project: dict
 ) -> None:
-    pages = copy_markdown(source, destination)
+    pages = copy_markdown(source, destination, project)
     (destination / "navigation.json").write_text(
         json.dumps(config["nav"], indent=2) + "\n", encoding="utf-8"
     )
@@ -280,7 +329,7 @@ def main() -> None:
 
     releases = release_refs()
     with tempfile.TemporaryDirectory(prefix="fastsprout-docs-") as temp:
-        temp_dir = Path(temp)
+        temp_dir = Path(temp).resolve()
         for _, version, tag in releases:
             source = temp_dir / f"release-{version}"
             source.mkdir()

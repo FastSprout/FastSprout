@@ -6,9 +6,32 @@ import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 
-__all__ = ["NamesChecker", "register"]
+from fastsprout.boot.lint.interface_decorators import inferred_bases
+
+__all__ = ["NamesChecker", "inferred_bases", "register"]
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CLASS_SUFFIXES = {
+    "typing.Protocol": ("able", "protocol-name"),
+    "typing_extensions.Protocol": ("able", "protocol-name"),
+    "fastsprout.core.schema.BaseSchema": ("Schema", "schema-class-name"),
+}
+ENTITY_BASE = "fastsprout.data.entity.Entitieable"
+DTO_BASE = "fastsprout.core.dto.base.DTO"
+
+
+def is_entity(bases: set[nodes.ClassDef]) -> bool:
+    seen: set[nodes.ClassDef] = set()
+    entity = False
+    while bases:
+        base = bases.pop()
+        name = base.qname()
+        if name == DTO_BASE:
+            return False
+        entity |= name == ENTITY_BASE
+        seen.add(base)
+        bases.update(inferred_bases(base) - seen)
+    return entity
 
 
 class NamesChecker(BaseChecker):
@@ -17,6 +40,21 @@ class NamesChecker(BaseChecker):
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
         self.msgs = {
+            "C9525": (
+                "Entity class %r must have a name ending in Entity",
+                "entity-class-name",
+                "Use the Entity suffix on FastSprout entity subclasses.",
+            ),
+            "C9524": (
+                "Schema class %r must have a name ending in Schema",
+                "schema-class-name",
+                "Use the Schema suffix on classes declared with BaseSchema.",
+            ),
+            "C9523": (
+                "Protocol %r must end in able",
+                "protocol-name",
+                "Name protocol classes with the able suffix.",
+            ),
             "C9504": (
                 "%s name %r must not start with an underscore",
                 "private-name",
@@ -76,6 +114,18 @@ class NamesChecker(BaseChecker):
 
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         self.check_name(node, node.name, "Class")
+        bases = inferred_bases(node)
+        entity = is_entity(bases.copy())
+        for base in bases:
+            if rule := CLASS_SUFFIXES.get(base.qname()):
+                suffix, message = rule
+                if not (
+                    node.name.endswith(suffix)
+                    or (entity and suffix == "Schema")
+                ):
+                    self.add_message(message, node=node, args=(node.name,))
+        if entity and not node.name.endswith("Entity"):
+            self.add_message("entity-class-name", node=node, args=(node.name,))
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         self.check_name(node, node.name, "Function")

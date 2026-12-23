@@ -1,18 +1,18 @@
 """Map read results and join queries using public fields."""
 
 from collections.abc import AsyncGenerator, Hashable
-from contextlib import aclosing
 
 from fastsprout.core import Depends, Schema
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.conversion import field_names, project_read
+from fastsprout.core.exceptions import FastSproutAttributeError
 from fastsprout.core.fields.field_ref import FieldRef
+from fastsprout.core.types.iterable import stream_source
 from fastsprout.data.capabilities.query import BaseQuery
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.router import DataR
 from fastsprout.data.types import MapperCallable, Valuable
 from fastsprout.data.utils.callable import resolve_any_callable
-from fastsprout.data.utils.iterable import resolve_any_iterable
 
 from ..protocols.owners import QueryOwnable
 from ..schemas import read_source
@@ -35,9 +35,7 @@ async def map[
     datar: DataR = Depends(),
 ) -> AsyncGenerator[O, None]:
     resolved_mapper = resolve_any_callable(mapper)
-    async with aclosing(
-        resolve_any_iterable(selected(self, datar, query))
-    ) as rows:
+    async with stream_source(selected(self, datar, query)) as rows:
         async for entity in rows:
             yield await resolved_mapper(project_read(entity, self.read_schema))
 
@@ -66,7 +64,7 @@ async def join[
     if left_field.name not in field_names(
         read_source(self.read_schema, self.entity), "read"
     ):
-        raise AttributeError("Join field is not a public field")
+        raise FastSproutAttributeError("Join field is not a public field")
     if any(
         name not in field_names(read, "read")
         for name in (
@@ -74,7 +72,7 @@ async def join[
             *(name for name, _ in other.orderings),
         )
     ):
-        raise AttributeError("Join field is not a public field")
+        raise FastSproutAttributeError("Join field is not a public field")
     other = other.copy()
     other.conditions = tuple(
         public_condition(other.entity, read, condition)
@@ -83,7 +81,7 @@ async def join[
     rows = datar.stream(validated(self, datar, query)).join(
         datar.stream(other), on=on
     )
-    async with aclosing(resolve_any_iterable(rows)) as joined:
+    async with stream_source(rows) as joined:
         async for left, right in joined:
             yield (
                 project_read(left, self.read_schema),

@@ -10,7 +10,7 @@ from fastsprout.testing.core import given, then, when
 from fastsprout.testing.data import TestOracle, TestSQLDatabase
 
 from .base_test_database import BaseTestSQLDatabase
-from .conftest import ContextRecord
+from .conftest import ContextRecordEntity
 
 
 @pytest.mark.integration
@@ -19,7 +19,7 @@ class TestOracleContext(BaseTestSQLDatabase):
     def make_database(
         self,
     ) -> AbstractAsyncContextManager[TestSQLDatabase[SQLSignpost]]:
-        return TestOracle(ContextRecord)
+        return TestOracle(ContextRecordEntity)
 
     @given("an Oracle Free container with a dedicated application user")
     def server(self) -> OracleDbContainer:
@@ -35,7 +35,9 @@ class TestOracleContext(BaseTestSQLDatabase):
     ) -> tuple[str, bool, ValueError | None]:
         user, asynchronous, failure = "", False, None
         try:
-            async with TestOracle(ContextRecord, container=server) as database:
+            async with TestOracle(
+                ContextRecordEntity, container=server
+            ) as database:
                 async with database.session() as session:
                     user = str(
                         await session.scalar(text("SELECT USER FROM dual"))
@@ -59,4 +61,4 @@ class TestOracleContext(BaseTestSQLDatabase):
         assert str(failure) == "body failed"
         with pytest.raises(NotFound):
             server.get_wrapped_container().reload()
-        assert "__signpost__" not in vars(ContextRecord)
+        assert "__signpost__" not in vars(ContextRecordEntity)

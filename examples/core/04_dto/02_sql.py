@@ -5,14 +5,19 @@ classes does not register additional SQLAlchemy mappings. DTO instances are
 data containers; use the source entity when persisting to the database.
 """
 
-from datetime import UTC, datetime
 from typing import assert_type
-from uuid import UUID, uuid4
 
-from sqlmodel import Field as SQLField
-
-from fastsprout.core import Field, InternalField, ReadDTO, ReadField
-from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.core import (
+    UTC,
+    UUID,
+    Field,
+    InternalField,
+    ReadDTO,
+    ReadField,
+    datetime,
+    uuid4,
+)
+from fastsprout.data.backend.sql import SQLEntity, SQLField
 
 
 class DefaultSQLEntity(SQLEntity[UUID], table=False):
@@ -22,7 +27,7 @@ class DefaultSQLEntity(SQLEntity[UUID], table=False):
     )
 
 
-class User(DefaultSQLEntity):
+class UserEntity(DefaultSQLEntity):
     email: Field[str]
     password_hash: InternalField[str]
     created_at: ReadField[datetime] = ReadField(
@@ -30,7 +35,7 @@ class User(DefaultSQLEntity):
     )
 
 
-class UserRead(ReadDTO, User): ...
+class UserRead(ReadDTO, UserEntity): ...
 
 
 class UserSummary(UserRead):

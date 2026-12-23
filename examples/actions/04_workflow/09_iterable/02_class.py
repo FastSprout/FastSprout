@@ -1,47 +1,53 @@
-"""Compose a IterableActionable class without collecting its generator.
+"""Use an IterableActionable class without collecting its generator.
 The workflow reads and renders documents one at a time using async for.
 """
 
 import asyncio
-from collections.abc import Iterable, Iterator
+from typing import Iterable, Iterator
 
 from fastsprout.actions import Workflow
 from fastsprout.core import BaseSchema
 from fastsprout.core.action import IterableActionable
 
 
-class DocumentRequest(BaseSchema):
+class DocumentRequestSchema(BaseSchema):
     contents: tuple[str, ...]
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class RenderedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
     content: bytes
 
 
-class LoadDocuments(IterableActionable[DocumentRequest, Document]):
-    def documents(self, payload: DocumentRequest) -> Iterator[Document]:
+class LoadDocuments(IterableActionable[DocumentRequestSchema, DocumentSchema]):
+    def documents(
+        self, payload: DocumentRequestSchema
+    ) -> Iterator[DocumentSchema]:
         for text in payload.contents:
             print("Reading:", text)
-            yield Document(content=text)
+            yield DocumentSchema(content=text)
 
-    async def __call__(self, payload: DocumentRequest) -> Iterable[Document]:
+    async def __call__(
+        self, payload: DocumentRequestSchema
+    ) -> Iterable[DocumentSchema]:
         return self.documents(payload)
 
 
 class Render:
-    async def __call__(self, document: Document) -> RenderedDocument:
-        return RenderedDocument(content=document.content.encode())
+    async def __call__(
+        self, document: DocumentSchema
+    ) -> RenderedDocumentSchema:
+        return RenderedDocumentSchema(content=document.content.encode())
 
 
 workflow = Workflow(LoadDocuments()).then(Render())
 
 
 async def main() -> None:
-    request = DocumentRequest(contents=("Guide", "Reference"))
+    request = DocumentRequestSchema(contents=("Guide", "Reference"))
     documents = workflow(request)
     print("Stream ready; documents have not been read yet")
     async for document in documents:

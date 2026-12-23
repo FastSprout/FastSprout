@@ -2,8 +2,6 @@
 
 import asyncio
 
-from bubus import EventBus as NativeBubusBus
-
 from fastsprout.core import inject_depends
 from fastsprout.events import Event, EventBus, pub, sub
 from fastsprout.events.backend.implementation import InMemoryBroker
@@ -13,8 +11,7 @@ class Greeting(Event):
     name: str
 
 
-native_bus = NativeBubusBus()
-bus = EventBus(InMemoryBroker(native_bus))
+bus = EventBus(InMemoryBroker())
 inject_depends.dependency_overrides[EventBus] = lambda: bus
 
 

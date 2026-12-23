@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from faststream.nats import NatsBroker as NativeNatsBroker
 
+from fastsprout.events.consts import DEFAULT_EVENT_HISTORY, EventHistory
 from fastsprout.events.event import Event, Eventable
 
 from .transport_broker import EventMessage, TransportBroker, event_route
@@ -15,13 +16,14 @@ class NATSBroker(TransportBroker):
         native: NativeNatsBroker,
         *,
         route: Callable[[type[Eventable]], str] = event_route,
+        history: EventHistory = DEFAULT_EVENT_HISTORY,
         subscription: Callable[
             [type[Event], Callable[[EventMessage], Awaitable[None]]],
             Callable[[], Awaitable[None]],
         ]
         | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(history=history)
         self.native = native
         self.route = route
         self.subscription = subscription

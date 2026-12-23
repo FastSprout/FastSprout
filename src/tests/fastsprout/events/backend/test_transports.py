@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import ClassVar
 from uuid import uuid4
 
 import pytest
@@ -9,12 +10,15 @@ from faststream.nats import NatsBroker as NATSClient
 from faststream.nats import TestNatsBroker as NATSHarness
 from faststream.rabbit import RabbitBroker as RabbitClient
 from faststream.rabbit import TestRabbitBroker as RabbitHarness
+from pydantic import ConfigDict
 
 from fastsprout.core import BaseSchema
 from fastsprout.events import Event, EventResult, EventState
 from fastsprout.events.backend.implementation.transport_broker import (
     EventMessage,
     TransportBroker,
+    event_route,
+    event_types,
 )
 from fastsprout.events.backend.kafka import KafkaBroker
 from fastsprout.events.backend.nats import NATSBroker
@@ -29,7 +33,16 @@ class Notification(Event):
 class Message(Notification): ...
 
 
-class Reply(BaseSchema):
+class StrictNotification(Event):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    text: str
+
+
+class StrictMessage(StrictNotification):
+    detail: str
+
+
+class ReplySchema(BaseSchema):
     text: str
 
 
@@ -49,12 +62,12 @@ class BaseTestTransport:
     @when("a transported message reaches a successful or failing subscriber")
     async def delivered(
         self, broker: TransportBroker, received: list[Message], fail: bool
-    ) -> tuple[EventResult[Message, Reply], ValueError | None]:
-        async def handler(event: Message) -> Reply:
+    ) -> tuple[EventResult[Message, ReplySchema], ValueError | None]:
+        async def handler(event: Message) -> ReplySchema:
             received.append(event)
             if fail:
                 raise ValueError("Rejected")
-            return Reply(text=event.text.upper())
+            return ReplySchema(text=event.text.upper())
 
         async def ignore(event: Event) -> None:
             pass
@@ -70,7 +83,7 @@ class BaseTestTransport:
             await broker.dispatch(state)
         except ValueError as rejected:
             error = rejected
-        return await state.wait(), error
+        return await state.wait(ReplySchema), error
 
     @pytest.mark.parametrize("fail", [False, True])
     @then(
@@ -78,7 +91,7 @@ class BaseTestTransport:
     )
     def test_delivery(
         self,
-        delivered: tuple[EventResult[Message, Reply], ValueError | None],
+        delivered: tuple[EventResult[Message, ReplySchema], ValueError | None],
         received: list[Message],
         fail: bool,
     ) -> None:
@@ -129,10 +142,10 @@ class BaseTestTransport:
     @when("the transport receives an event published outside this broker")
     async def external_delivery(
         self, broker: TransportBroker, received: list[Message]
-    ) -> tuple[EventResult[Message, Reply], bool]:
-        async def handler(event: Message) -> Reply:
+    ) -> tuple[EventResult[Message, ReplySchema], bool]:
+        async def handler(event: Message) -> ReplySchema:
             received.append(event)
-            return Reply(text=event.text.upper())
+            return ReplySchema(text=event.text.upper())
 
         broker.subscribe(Message, handler)
         await broker.start()
@@ -146,22 +159,62 @@ class BaseTestTransport:
         state = await broker.get(event)
         if state is None:
             raise LookupError("Transport did not register the received event")
-        return await state.wait(Reply), await broker.retract(state)
+        return await state.wait(ReplySchema), await broker.retract(state)
 
     @then("external events acquire local state and cannot be retracted")
     def test_external_delivery(
         self,
-        external_delivery: tuple[EventResult[Message, Reply], bool],
+        external_delivery: tuple[EventResult[Message, ReplySchema], bool],
         received: list[Message],
     ) -> None:
         result, retracted = external_delivery
         successful, pending = result
-        assert successful == [Reply(text="EXTERNAL")]
+        assert successful == [ReplySchema(text="EXTERNAL")]
         assert pending == []
         assert [event.__event_id__ for event in received] == [
             result.state.event.__event_id__
         ]
         assert not retracted
+
+    @when("a transported child reaches its parent and child routes")
+    async def inherited_delivery(
+        self, broker: TransportBroker, register_child: bool
+    ) -> list[str]:
+        received: list[str] = []
+
+        async def parent(event: StrictNotification) -> None:
+            received.append(event.text)
+
+        async def child(event: StrictMessage) -> None:
+            received.append(event.detail)
+
+        broker.subscribe(StrictNotification, parent)
+        if register_child:
+            broker.subscribe(StrictMessage, child)
+        await broker.start()
+        event = StrictMessage(text="parent", detail="child")
+        message = EventMessage(
+            event_id=event.__event_id__,
+            payload=event.model_dump_json(),
+            event_types=tuple(event_route(kind) for kind in event_types(event)),
+        )
+        routes = (
+            (StrictNotification, StrictMessage)
+            if register_child
+            else (StrictNotification,)
+        )
+        for kind in routes:
+            await broker.send(message, kind)
+        return received
+
+    @pytest.mark.parametrize("register_child", [False, True])
+    @then("each matching handler receives the event once")
+    def test_inherited_delivery(
+        self, inherited_delivery: list[str], register_child: bool
+    ) -> None:
+        assert inherited_delivery == (
+            ["parent", "child"] if register_child else ["parent"]
+        )
 
 
 class TestKafka(BaseTestTransport):

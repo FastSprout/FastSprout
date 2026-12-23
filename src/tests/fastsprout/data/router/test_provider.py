@@ -9,7 +9,7 @@ from fastsprout.data import DataR, provide_datar
 from fastsprout.data.backend.sql.query import SQLQuery
 from fastsprout.data.router.exceptions import DataRError
 
-from .conftest import JoinCustomer
+from .conftest import JoinCustomerEntity
 
 
 @pytest.mark.usefixtures("databases")
@@ -24,13 +24,15 @@ async def test_provider_shares_transaction_and_closes_after_action(
 
     async def create(data: Annotated[DataR, Depends()]) -> None:
         routers.append(data)
-        await data.ability(JoinCustomer).create(
-            JoinCustomer(id=12, name="Grace")
+        await data.ability(JoinCustomerEntity).create(
+            JoinCustomerEntity(id=12, name="Grace")
         )
 
     async def read(data: Annotated[DataR, Depends()]) -> None:
         assert data is routers[0]
-        assert await data.stream(SQLQuery(entity=JoinCustomer)).count() == 3
+        assert (
+            await data.stream(SQLQuery(entity=JoinCustomerEntity)).count() == 3
+        )
 
     async def execute() -> None:
         if reject:
@@ -45,7 +47,7 @@ async def test_provider_shares_transaction_and_closes_after_action(
         await guarded()
 
     async with DataR() as data:
-        count = await data.stream(SQLQuery(entity=JoinCustomer)).count()
+        count = await data.stream(SQLQuery(entity=JoinCustomerEntity)).count()
         assert count == (2 if reject else 3)
     with pytest.raises(DataRError, match="not initialized"):
-        routers[0].ability(JoinCustomer)
+        routers[0].ability(JoinCustomerEntity)

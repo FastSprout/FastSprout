@@ -4,24 +4,30 @@ across invocations. Each invocation uses its own DataR transaction.
 """
 
 import asyncio
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
-from fastsprout.actions import DataS, Service, action
-from fastsprout.core import Depends, Field, ReadField, inject_depends
+from fastsprout.actions import DataS, Service
+from fastsprout.core import (
+    UUID,
+    Depends,
+    Field,
+    ReadField,
+    inject_depends,
+    uuid4,
+)
 from fastsprout.data import DataR, sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Team(sql.SQLEntity[UUID]):
+class TeamEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
     name: Field[str]
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -29,10 +35,10 @@ class Hero(sql.SQLEntity[UUID]):
     team_id: Field[UUID]
 
 
-class HeroesService(DataS[Hero]): ...
+class HeroesService(DataS[HeroEntity]): ...
 
 
-class TeamsService(DataS[Team]): ...
+class TeamsService(DataS[TeamEntity]): ...
 
 
 class GameService(Service):
@@ -44,13 +50,15 @@ class GameService(Service):
         self.runs = 0
 
 
-@action
+@inject_depends
 async def manage_game(datar: DataR, game: GameService = Depends()) -> None:
     game.runs += 1
     print("Run:", game.runs)
-    team = await game.teams.create(Team(name="Justice League"), datar=datar)
+    team = await game.teams.create(
+        TeamEntity(name="Justice League"), datar=datar
+    )
     hero = await game.heroes.create(
-        Hero(name="Batman", team_id=team.id), datar=datar
+        HeroEntity(name="Batman", team_id=team.id), datar=datar
     )
     print("Team:", team.name)
     print("Hero:", hero.name)

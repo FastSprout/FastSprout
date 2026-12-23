@@ -1,11 +1,15 @@
 # API Reference
 
-The API reference is generated from the Python source in this repository.
-Start with the package you use:
+Find signatures and docstrings by package.
 
-- [Core](core.md) — schemas, fields, DTOs, and dependency injection.
-- [Actions](actions.md) — actions, services, CRUD operations, and workflows.
-- [Data](data.md) — DataR and streams.
-- [SQL](sql.md) — SQL entities, queries, and streams.
-- [Events](events.md) — events, buses, and handlers.
-- [Testing](testing.md) — typed pytest phases and database/broker contexts.
+- [Core schemas, DTOs, and dependency injection](core.md)
+- [Events, buses, and handlers](events.md)
+- [DataR and streams](data.md)
+    - [SQL entities and queries](sql.md)
+- [Actions, services, and workflows](actions.md)
+- Interfaces
+    - [Common adapter contracts](interfaces/common.md)
+    - [REST decorators and HTTP server](interfaces/rest.md)
+- [Modular packages and public facades](modular.md)
+- [Boot adapters, startup, and hosts](boot.md)
+- [Pytest phases and test contexts](testing.md)

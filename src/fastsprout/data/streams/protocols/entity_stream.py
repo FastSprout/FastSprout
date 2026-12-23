@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Hashable
-from typing import Any, Protocol, runtime_checkable
+from typing import Never, Protocol, runtime_checkable
 
 from fastsprout.core.fields.field_ref import FieldRef
 from fastsprout.core.types import AnyIterable
@@ -44,7 +44,7 @@ class AsyncEntityStreamable[E: Entitieable](AsyncCommonStreamable[E], Protocol):
         self, mapper: MapperCallable[E, R]
     ) -> "AsyncEntityStreamable[R]": ...
 
-    def sort[R: RichComparisonable[Any]](
+    def sort[R: RichComparisonable[Never]](
         self, key: GetterCallable[E, R], reverse: bool = False
     ) -> "AsyncEntityStreamable[E]": ...
     def filter(
@@ -54,10 +54,11 @@ class AsyncEntityStreamable[E: Entitieable](AsyncCommonStreamable[E], Protocol):
     def only_of[R: Entitieable](
         self, entity: type[R]
     ) -> "AsyncEntityStreamable[R]":
-        """Narrow to one entity type — pull subtypes out of a mixed
-        stream. One pass per consumption: to take several views without
-        re-reading the source, materialize first (`to_list`), then
-        split the list."""
+        """Keep items of one entity type in a mixed stream.
+
+        For several views without rereading the source, collect it with
+        to_list() and split the list.
+        """
 
     def distinct(self) -> "AsyncEntityStreamable[E]": ...
     def peek(

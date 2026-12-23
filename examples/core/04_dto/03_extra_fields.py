@@ -24,7 +24,7 @@ from fastsprout.core import (
 from fastsprout.core.dto import derive_dto
 
 
-class Product(BaseSchema):
+class ProductSchema(BaseSchema):
     name: Field[str]
     description: ExtraReadField[str]
     import_reference: ExtraWriteField[str | None] = ExtraWriteField(
@@ -33,22 +33,22 @@ class Product(BaseSchema):
     supplier_cost: InternalField[int | None] = InternalField(default=None)
 
 
-class ProductRead(ReadDTO, Product): ...
+class ProductRead(ReadDTO, ProductSchema): ...
 
 
-class ProductWrite(WriteDTO, Product): ...
+class ProductWrite(WriteDTO, ProductSchema): ...
 
 
-class ProductReadWrite(ReadWriteDTO, Product): ...
+class ProductReadWrite(ReadWriteDTO, ProductSchema): ...
 
 
-class ProductDetails(ExtraReadDTO, Product): ...
+class ProductDetails(ExtraReadDTO, ProductSchema): ...
 
 
-class ProductImport(ExtraWriteDTO, Product): ...
+class ProductImport(ExtraWriteDTO, ProductSchema): ...
 
 
-class ProductExtended(ExtraReadWriteDTO, Product): ...
+class ProductExtended(ExtraReadWriteDTO, ProductSchema): ...
 
 
 def main() -> None:
@@ -74,7 +74,7 @@ def main() -> None:
     except AttributeError as error:
         print(error)
 
-    model = derive_dto(Product, ExtraReadDTO)
+    model = derive_dto(ProductSchema, ExtraReadDTO)
     print(
         "Dynamic extra read:",
         model(name="Notebook", description="Created with derive_dto"),

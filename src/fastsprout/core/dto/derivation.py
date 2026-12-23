@@ -2,6 +2,7 @@
 
 from types import new_class
 
+from ..exceptions import FastSproutTypeError
 from .base import DTO, ReadDTO, ReadWriteDTO, WriteDTO
 
 __all__ = [
@@ -31,7 +32,7 @@ def derive_dto[E](entity: type[E], mode: type[DTO]) -> type[E]:
         )
         setattr(entity, cache_key, model)
     if not isinstance(model, type) or not issubclass(model, entity):
-        raise TypeError("DTO must derive from its source entity")
+        raise FastSproutTypeError("DTO must derive from its source entity")
     return model
 
 

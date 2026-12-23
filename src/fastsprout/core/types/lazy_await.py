@@ -1,15 +1,17 @@
 import inspect
+from asyncio import Lock
 from collections.abc import (
     AsyncGenerator,
     Awaitable,
     Callable,
 )
-from contextlib import aclosing, nullcontext
 from typing import overload
 
 from typing_extensions import TypeIs
 
-from .protocols.ables import ACloseable, AsyncIterableResolvable, AwaitGenerator
+from ..exceptions import FastSproutAttributeError
+from .iterable import stream_source
+from .protocols.ables import AsyncIterableResolvable, AwaitGenerator
 
 __all__ = ["LazyAwait"]
 
@@ -19,7 +21,7 @@ def is_awaitable[R](value: Awaitable[R] | R) -> TypeIs[Awaitable[R]]:
 
 
 class LazyAwait[R](Awaitable[R]):
-    __slots__ = ("factory", "result")
+    __slots__ = ("factory", "resolution_lock", "result")
 
     @overload
     def __init__(self, factory: Callable[[], Awaitable[R]]) -> None: ...
@@ -33,19 +35,23 @@ class LazyAwait[R](Awaitable[R]):
     def __init__(self, factory: Callable[[], Awaitable[R] | R]) -> None:
         self.factory: Callable[[], Awaitable[R] | R] = factory
         self.result: tuple[R] | None = None
+        self.resolution_lock: Lock = Lock()
 
     async def resolve(self) -> R:
-        if self.result is None:
-            pending = self.factory()
-            self.result = (await pending if is_awaitable(pending) else pending,)
-        return self.result[0]
+        async with self.resolution_lock:
+            if self.result is None:
+                pending = self.factory()
+                self.result = (
+                    await pending if is_awaitable(pending) else pending,
+                )
+            return self.result[0]
 
-    def __getattr__(self, name: str) -> Callable[..., "LazyAwait"]:
+    def __getattr__(self, name: str) -> Callable[..., "LazyAwait[object]"]:
         if name.startswith("__") and name.endswith("__"):
-            raise AttributeError(name)
+            raise FastSproutAttributeError(name)
 
-        def call(*args, **kwargs) -> LazyAwait:
-            async def step():
+        def call(*args: object, **kwargs: object) -> LazyAwait[object]:
+            async def step() -> object:
                 target = await self.resolve()
                 result = getattr(target, name)(*args, **kwargs)
                 if isinstance(result, LazyAwait) or inspect.isawaitable(result):
@@ -62,13 +68,7 @@ class LazyAwait[R](Awaitable[R]):
     async def __aiter__[T](
         self: AsyncIterableResolvable[T],
     ) -> AsyncGenerator[T, None]:
-        iterator = aiter(await self.resolve())
-        scope = (
-            aclosing(iterator)
-            if isinstance(iterator, ACloseable)
-            else nullcontext(iterator)
-        )
-        async with scope:
+        async with stream_source(await self.resolve()) as iterator:
             async for item in iterator:
                 yield item
 

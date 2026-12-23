@@ -4,17 +4,16 @@ Create, update, and patch may use different BaseSchema contracts.
 
 import asyncio
 from typing import assert_type
-from uuid import UUID, uuid4
 
 from common import backend, database
-from sqlmodel import Field as SQLField
 
 from fastsprout.actions import DataS, Page
-from fastsprout.core import BaseSchema, Field, ReadDTO, ReadField
+from fastsprout.core import UUID, BaseSchema, Field, ReadDTO, ReadField, uuid4
 from fastsprout.data import sql
+from fastsprout.data.backend.sql import SQLField
 
 
-class Hero(sql.SQLEntity[UUID]):
+class HeroEntity(sql.SQLEntity[UUID]):
     __signpost__ = backend
 
     id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
@@ -22,46 +21,46 @@ class Hero(sql.SQLEntity[UUID]):
     power: Field[int] = Field(default=10)
 
 
-class HeroRead(ReadDTO, Hero):
+class HeroRead(ReadDTO, HeroEntity):
     def label(self) -> str:
         return f"{self.name}: {self.power}"
 
 
-class HeroCreate(BaseSchema):
+class HeroCreateSchema(BaseSchema):
     name: Field[str]
     power: Field[int] = Field(default=20)
 
 
-class HeroUpdate(BaseSchema):
+class HeroUpdateSchema(BaseSchema):
     name: Field[str]
     power: Field[int]
 
 
-class HeroPatch(BaseSchema):
+class HeroPatchSchema(BaseSchema):
     power: Field[int]
 
 
 heroes = DataS(
-    Hero,
+    HeroEntity,
     read=HeroRead,
-    create=HeroCreate,
-    update=HeroUpdate,
-    patch=HeroPatch,
+    create=HeroCreateSchema,
+    update=HeroUpdateSchema,
+    patch=HeroPatchSchema,
 )
 
 
 async def main() -> None:
     async with database():
-        created = await heroes.create(HeroCreate(name="Batman"))
+        created = await heroes.create(HeroCreateSchema(name="Batman"))
         assert_type(created, HeroRead)
         print("Create:", created.label())
 
-        patched = await heroes.patch(created.id, HeroPatch(power=101))
+        patched = await heroes.patch(created.id, HeroPatchSchema(power=101))
         assert_type(patched, HeroRead)
         print("Patch:", patched.label())
 
         updated = await heroes.update(
-            created.id, HeroUpdate(name="Robin", power=50)
+            created.id, HeroUpdateSchema(name="Robin", power=50)
         )
         assert_type(updated, HeroRead)
         print("Update:", updated.label())

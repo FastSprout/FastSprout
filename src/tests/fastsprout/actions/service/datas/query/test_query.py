@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from fastsprout.actions import DataS, Page
+from fastsprout.core.exceptions import FastSproutError
 from fastsprout.data import DataR, sql
 from fastsprout.data.capabilities.query import Eq, Gte, Not, where
 from fastsprout.testing.core import given, then, when
@@ -123,7 +124,7 @@ def test_custom_schemas_preserve_read_type_for_every_result(
     assert isinstance(items[0], RecordRead)
 
 
-class SelectedRecords(DataS[Record]): ...
+class SelectedRecordsService(DataS[Record]): ...
 
 
 class TestQueryExistence:
@@ -182,15 +183,15 @@ class TestConfiguredPage:
 @when("matching and non-matching records are created")
 async def selected_records(
     records: DataS[Record], active_datar: DataR
-) -> SelectedRecords:
+) -> SelectedRecordsService:
     await records.create(Record(name="Batman", score=50), datar=active_datar)
     await records.create(Record(name="Robin", score=5), datar=active_datar)
-    return SelectedRecords()
+    return SelectedRecordsService()
 
 
 @then("query applies to list and count")
 async def test_query_applies_to_list_and_count(
-    selected_records: SelectedRecords,
+    selected_records: SelectedRecordsService,
     active_datar: DataR,
 ) -> None:
     query = sql.SQLQuery(Record).where(where(Record.score, Gte(20)))
@@ -214,10 +215,16 @@ def configured_page() -> LimitedPage[RecordCreate]:
 async def test_query_checks_entity_and_pagination(
     configured_page: LimitedPage[RecordCreate],
 ) -> None:
-    with pytest.raises(ValueError, match="limit must be non-negative"):
+    with pytest.raises(
+        ValueError, match="limit must be non-negative"
+    ) as limit_error:
         sql.SQLQuery(Record).limit(-1)
-    with pytest.raises(ValueError, match="offset must be non-negative"):
+    with pytest.raises(
+        ValueError, match="offset must be non-negative"
+    ) as offset_error:
         sql.SQLQuery(Record).offset(-1)
+    assert isinstance(limit_error.value, FastSproutError)
+    assert isinstance(offset_error.value, FastSproutError)
     with pytest.raises(ValidationError, match="greater than or equal to 0"):
         Page[RecordCreate](items=[], total=-1)
     page = configured_page

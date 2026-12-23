@@ -7,27 +7,27 @@ from fastsprout.actions import Workflow, action
 from fastsprout.core import BaseSchema
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: str
 
 
-class TextDocument(Document): ...
+class TextDocument(DocumentSchema): ...
 
 
-class EmptyDocument(Document): ...
+class EmptyDocument(DocumentSchema): ...
 
 
-class IndexedDocument(BaseSchema):
+class IndexedDocumentSchema(BaseSchema):
     content: str
 
 
-class RejectedDocument(BaseSchema):
+class RejectedDocumentSchema(BaseSchema):
     reason: str
 
 
 @action
 async def classify(
-    document: Document,
+    document: DocumentSchema,
 ) -> TextDocument | EmptyDocument:
     if document.content.strip():
         return TextDocument(content=document.content)
@@ -38,8 +38,8 @@ async def classify(
 @action
 async def index(
     document: TextDocument,
-) -> IndexedDocument:
-    return IndexedDocument(
+) -> IndexedDocumentSchema:
+    return IndexedDocumentSchema(
         content=document.content,
     )
 
@@ -47,8 +47,8 @@ async def index(
 @action
 async def reject(
     document: EmptyDocument,
-) -> RejectedDocument:
-    return RejectedDocument(
+) -> RejectedDocumentSchema:
+    return RejectedDocumentSchema(
         reason="Document is empty",
     )
 
@@ -59,9 +59,9 @@ workflow = (
 
 
 async def main() -> None:
-    async for indexed in workflow(Document(content="FastSprout")):
+    async for indexed in workflow(DocumentSchema(content="FastSprout")):
         print(indexed)
-    async for rejected in workflow(Document(content="")):
+    async for rejected in workflow(DocumentSchema(content="")):
         print(rejected)
 
 

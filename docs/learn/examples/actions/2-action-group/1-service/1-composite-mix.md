@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/actions/02_action_group/01_service/01_composite_mix.py -->
 
-Action service — composite mix of function and service.
+Assign a function action to a service and inject its document signer.
 
 ## Source
 

@@ -1,7 +1,7 @@
 """Run a cron-scheduled publisher while the bus scheduler is active."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from typing import AsyncIterator
 
 from fastsprout.events import EventBus, ScheduleEvent, pub, sub
 from fastsprout.events.event import EventState

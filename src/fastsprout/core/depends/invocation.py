@@ -1,140 +1,292 @@
 """Execute dependencies with the arguments of the current invocation."""
 
+from asyncio import CancelledError
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
+    AsyncIterator,
     Awaitable,
     Callable,
     Sequence,
 )
-from contextlib import aclosing
-from functools import wraps
-from inspect import (
-    BoundArguments,
-    Signature,
-    isasyncgenfunction,
-    isgeneratorfunction,
-    signature,
-)
-from typing import Protocol, runtime_checkable
-from uuid import UUID, uuid4
+from functools import partial, wraps
+from inspect import Signature, signature
+from typing import TypeGuard
 
 from fastsprout.core.types import Chunk
-from fastsprout.core.types.iterable import resolve_any_iterable
-from fastsprout.core.types.protocols.ables import Hashable
 
-from .bindings import dependency_bindings
+from .bindings import dependency_bindings, provider_key
+from .fields import (
+    NativeFieldValue,
+    action_field_resources,
+    copy_owner_fields,
+    field_retention,
+    field_scope,
+    field_value,
+    field_values,
+    prepare_thread_fields,
+    retain_field_resources,
+    set_field_value,
+    stream_result_scope,
+)
 from .injector import inject_depends
+from .invocation_bindings import (
+    InvocationBindings,
+    capture_bindings,
+    inherit_field_bindings,
+)
 from .marker import DependsClass
-from .scope import async_invocation_scope
+from .protocols import DependencyFieldsOwnable, DependencyOwnable
+from .providers import use_group_provider
+from .resource_tracking import (
+    stream_errors,
+    track_resource_use,
+    validate_stream_result,
+)
+from .scope import async_invocation_scope, stream_invocation_scope
+from .signature import LazySignature
+from .stream import STREAM_MARKER, is_dependency_stream, prepare_stream_source
+from .stream.worker import (
+    STREAM_SOURCE,
+    STREAM_WRAPPER,
+    StreamEnd,
+    close_stream_iterator,
+    isolate_stream,
+    stream_children,
+)
+from .sync_invocation import (
+    SyncFunctionAction,
+    observe_result,
+    sync_dependencies,
+    sync_generator_dependencies,
+)
 
-__all__ = ["DependencyOwnable", "stream_dependencies", "with_dependencies"]
+__all__ = [
+    "DependencyOwnable",
+    "SyncFunctionAction",
+    "is_dependency_stream",
+    "is_sync_action",
+    "stream_dependencies",
+    "sync_dependencies",
+    "sync_generator_dependencies",
+    "with_dependencies",
+]
+
+SYNC_ACTION_MARKER = "__fastsprout_sync_action__"
 
 
-@runtime_checkable
-class DependencyOwnable(Protocol):
-    @property
-    def dependencies(self) -> Sequence[DependsClass]: ...
+def is_sync_action(value: object) -> TypeGuard[Callable[..., object]]:
+    return callable(value) and bool(getattr(value, SYNC_ACTION_MARKER, False))
 
 
-class InvocationBindings:
-    def __init__(
-        self,
-        arguments: BoundArguments,
-        operation: str,
-    ) -> None:
-        self.token: UUID = uuid4()
-        self.providers: set[Hashable] = set()
-        self.cache_keys: set[Hashable] = set()
-        self.arguments: BoundArguments = arguments
-        self.arguments.apply_defaults()
-        self.arguments.arguments.setdefault("operation", operation)
+async def resolve_fields(
+    owner: object,
+    fields: Sequence[tuple[object, DependsClass, object]],
+) -> None:
+    for field, marker, annotation in fields:
+        values = field_values.get()
+        value = None if values is None else values.get((id(owner), id(field)))
+        if isinstance(value, NativeFieldValue) and value.depth > 1:
+            await value.get(use_cache=marker.use_cache)
+        if not field_value(owner, field)[0]:
+            value = await inject_depends.aresolve(marker, annotation)
+            set_field_value(owner, field, value)
 
-    def bind(self, arguments: BoundArguments) -> None:
-        inject_depends.bind(arguments, self.arguments)
 
-    def key[**P, R](
-        self, signature: Signature, provider: Callable[P, R]
-    ) -> UUID | None:
-        arguments = signature.bind_partial()
-        self.bind(arguments)
-        resource = isasyncgenfunction(provider) or isgeneratorfunction(provider)
-        return (
-            self.token
-            if arguments.arguments
-            or (provider in self.providers and not resource)
-            else None
-        )
-
-    def replace_chunk[T](
-        self, replacement: Chunk[T], bound: BoundArguments
-    ) -> None:
-        names = [
-            name
-            for name, value in bound.arguments.items()
-            if isinstance(value, Chunk)
-        ]
-        if len(names) != 1:
-            raise TypeError(
-                "A Chunk result requires exactly one Chunk argument"
-            )
-        name = names[0]
-        bound.arguments[name] = replacement
-        self.arguments.arguments[name] = replacement
-        self.token = uuid4()
+def stream_step[T](
+    iterator: AsyncIterator[T], sent: object
+) -> Callable[[], Awaitable[T]]:
+    if isinstance(iterator, AsyncGenerator):
+        return partial(iterator.asend, sent)
+    return iterator.__anext__
 
 
 def with_dependencies[**P, R](
     function: Callable[P, Awaitable[R]],
     dependencies: Sequence[DependsClass] = (),
+    *,
+    method: bool = False,
+    bound_owner: object | None = None,
+    skip_fields: bool = False,
+    managed_result: bool = False,
 ) -> Callable[P, Awaitable[R]]:
-    parameters = signature(function)
+    get_signature = LazySignature(function)
 
     @wraps(function)
     async def call(*args: P.args, **kwargs: P.kwargs) -> R:
-        bindings = InvocationBindings(
-            parameters.bind_partial(*args, **kwargs), function.__name__
+        sig = get_signature()
+        name = next(iter(sig.parameters), "self") if method else "self"
+        ctx = InvocationBindings(sig.bind_partial(*args, **kwargs), function)
+        owner = (
+            bound_owner
+            if bound_owner is not None
+            else ctx.arguments.arguments.get(name)
         )
-        owner = bindings.arguments.arguments.get("self")
-        inherited = (
-            owner.dependencies if isinstance(owner, DependencyOwnable) else ()
+        ctx.receiver = (
+            owner if method or bound_owner is not None else ctx.receiver
         )
-        checks = (*inherited, *dependencies)
-        bindings.providers = {
-            inject_depends.provider(dependency, None) for dependency in checks
-        }
-        async with async_invocation_scope():
-            with dependency_bindings(bindings):
-                bound = await inject_depends.ainject(function, args, kwargs)
-                bound.apply_defaults()
-                bindings.arguments.arguments.update(bound.arguments)
-                for dependency in checks:
-                    result = await inject_depends.aresolve(dependency, None)
-                    if isinstance(result, Chunk):
-                        bindings.replace_chunk(result, bound)
-                return await function(*bound.args, **bound.kwargs)
+        with (
+            stream_errors() as errors,
+            use_group_provider(owner),
+            field_retention(owner) as deferred,
+        ):
+            inherited = (
+                owner.dependencies
+                if isinstance(owner, DependencyOwnable)
+                else ()
+            )
+            checks = (*inherited, *dependencies)
+            fields = (
+                owner.__fastsprout_field_dependencies__
+                if not skip_fields
+                and isinstance(owner, DependencyFieldsOwnable)
+                else ()
+            )
+            inherit_field_bindings(ctx, fields)
+            ctx.field_providers = {
+                provider_key(inject_depends.provider(marker, annotation))
+                for _, marker, annotation in fields
+            }
+            ctx.providers = {
+                provider_key(inject_depends.provider(dependency, None))
+                for dependency in checks
+            } | ctx.field_providers
+            with field_scope(None if skip_fields else owner, retain=deferred):
+                async with (
+                    async_invocation_scope(),
+                    action_field_resources(
+                        bool(fields) and bound_owner is None
+                    ) as resources,
+                ):
+                    with dependency_bindings(ctx):
+                        with track_resource_use() as use:
+                            bound = await inject_depends.ainject(
+                                function, args, kwargs
+                            )
+                            bound.apply_defaults()
+                            ctx.arguments.arguments.update(bound.arguments)
+                            for dependency in checks:
+                                result = await inject_depends.aresolve(
+                                    dependency, None
+                                )
+                                if isinstance(result, Chunk):
+                                    ctx.replace_chunk(result, bound)
+                            await resolve_fields(owner, fields)
+                        if bound_owner is not None:
+                            prepare_thread_fields(
+                                owner, (field for field, _, _ in fields)
+                            )
+                        with stream_result_scope(function) as managed:
+                            result = await function(*bound.args, **bound.kwargs)
+                        validate_stream_result(
+                            result,
+                            errors,
+                            used=use.used,
+                            managed=deferred
+                            or skip_fields
+                            or managed
+                            or managed_result,
+                        )
+                        observe_result(
+                            result,
+                            fields if bound_owner is None else (),
+                            checks,
+                        )
+                        retain_field_resources(
+                            resources, result, deferred=deferred
+                        )
+                        return result
 
     return call
 
 
+async def iterate_stream[**P, T](
+    parameters: Signature,
+    source: Callable[P, Awaitable[AsyncIterable[T]]],
+    bound_owner: object | None,
+    receiver_name: str,
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> AsyncGenerator[T | StreamEnd, None]:
+    owner = (
+        bound_owner
+        if bound_owner is not None
+        else parameters.bind_partial(*args, **kwargs).arguments.get(
+            receiver_name
+        )
+    )
+    fields = (
+        owner.__fastsprout_field_dependencies__
+        if isinstance(owner, DependencyFieldsOwnable)
+        else ()
+    )
+    ctx = InvocationBindings(parameters.bind_partial(*args, **kwargs), source)
+    ctx.receiver = owner
+    with use_group_provider(owner), field_retention(owner) as deferred:
+        inherit_field_bindings(ctx, fields)
+        parent = field_values.get() if deferred else None
+        with field_scope(owner) as values, dependency_bindings(ctx):
+            ctx.field_providers = {
+                provider_key(inject_depends.provider(marker, annotation))
+                for _, marker, annotation in fields
+            }
+            async with stream_invocation_scope(), stream_children():
+                await resolve_fields(owner, fields)
+                copy_owner_fields(owner, values, parent)
+                async with close_stream_iterator(
+                    await source(*args, **kwargs)
+                ) as iterator:
+                    step: Callable[[], Awaitable[T]] = iterator.__anext__
+                    while True:
+                        try:
+                            item = await step()
+                        except StopAsyncIteration:
+                            break
+                        try:
+                            sent = yield item
+                            step = stream_step(iterator, sent)
+                        except (
+                            Exception,
+                            BaseExceptionGroup,
+                            CancelledError,
+                        ) as error:
+                            if not isinstance(iterator, AsyncGenerator):
+                                raise
+                            step = partial(iterator.athrow, error)
+                    observe_result(None, fields)
+                    yield StreamEnd()
+
+
 def stream_dependencies[**P, T](
     function: Callable[P, AsyncIterable[T]],
+    *,
+    owner: object | None = None,
+    receiver: bool | None = None,
 ) -> Callable[P, AsyncGenerator[T, None]]:
+    parameters = signature(function)
+
     @wraps(function)
     async def source(*args: P.args, **kwargs: P.kwargs) -> AsyncIterable[T]:
         return function(*args, **kwargs)
 
-    run = with_dependencies(source)
-
-    @wraps(function)
-    async def iterate(
-        *args: P.args, **kwargs: P.kwargs
-    ) -> AsyncGenerator[T, None]:
-        async with async_invocation_scope():
-            async with aclosing(
-                resolve_any_iterable(await run(*args, **kwargs))
-            ) as iterator:
-                async for item in iterator:
-                    yield item
-
-    return iterate
+    already_injected = is_dependency_stream(function) and prepare_stream_source(
+        function, source, getattr(function, STREAM_WRAPPER, None)
+    )
+    wrapped = isolate_stream(
+        wraps(function)(
+            partial(
+                iterate_stream,
+                parameters,
+                source
+                if already_injected
+                else with_dependencies(source, skip_fields=True),
+                owner,
+                next(iter(parameters.parameters), "") if receiver else "self",
+            )
+        ),
+        capture=capture_bindings,
+    )
+    vars(wrapped)[STREAM_MARKER] = True
+    vars(wrapped)[STREAM_SOURCE] = function
+    vars(wrapped)[STREAM_WRAPPER] = wrapped
+    return wrapped

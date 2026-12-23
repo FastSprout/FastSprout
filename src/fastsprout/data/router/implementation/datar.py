@@ -1,10 +1,9 @@
-from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from collections.abc import AsyncIterator, Sequence
+from contextlib import AbstractAsyncContextManager
 from types import TracebackType
-from typing import Any, Self, overload
+from typing import Self, cast, overload
 
 from fastsprout.core.depends import DependsClass
-from fastsprout.data.backend.implementation.bound_signpost import BoundSignpost
 from fastsprout.data.backend.protocols import (
     Backendable,
     DataAbilitable,
@@ -15,7 +14,6 @@ from fastsprout.data.capabilities.query import JoinedQueryable
 from fastsprout.data.entity import Entitieable, Signpostable
 from fastsprout.data.router.exceptions import DataRError, NoBackendError
 from fastsprout.data.router.protocols import Routerable
-from fastsprout.data.streams.context import StreamContext
 from fastsprout.data.streams.implementation import JoinedStream
 from fastsprout.data.streams.protocols import (
     AsyncEntityStreamable,
@@ -23,15 +21,22 @@ from fastsprout.data.streams.protocols import (
 )
 from fastsprout.events import EventBus
 
+from .bindinger import Bindinger, ResourceManager
 from .dependencies import AbilityDependencies, guard_ability
 from .routed_join import RoutedJoin
 
+error: ModuleNotFoundError
 try:
+    # The router supports non-SQL backends without SQL dependencies.
+    # pylint: disable-next=local-import
     from fastsprout.data.backend.sql import SQLEntity
+
+    # pylint: disable-next=local-import
     from fastsprout.data.backend.sql.capabilities import SQLAbilitable
+
+    # pylint: disable-next=local-import
     from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 except ModuleNotFoundError as error:
-    error: ModuleNotFoundError
     if error.name not in {"sqlalchemy", "sqlmodel"}:
         raise
     SQL_SUPPORT = None
@@ -43,7 +48,7 @@ __all__ = ["DataR"]
 
 def backend_of[E: Entitieable](
     entity: type[E],
-) -> type[Backendable[Any, Finalizable]]:
+) -> type[Backendable[ResourceManager, Finalizable]]:
     match entity:
         case entity if SQL_SUPPORT is not None and issubclass(
             entity, SQL_SUPPORT[0]
@@ -55,92 +60,32 @@ def backend_of[E: Entitieable](
 
 def ability_of[E: Entitieable](
     entity: type[E],
-) -> type[DataAbilitable[E, Any, BaseQuery[E, Any], Finalizable]]:
+) -> type[
+    DataAbilitable[E, ResourceManager, BaseQuery[E, object], Finalizable]
+]:
     match entity:
         case entity if SQL_SUPPORT is not None and issubclass(
             entity, SQL_SUPPORT[0]
         ):
-            return SQL_SUPPORT[2]
+            return cast(
+                type[
+                    DataAbilitable[
+                        E, ResourceManager, BaseQuery[E, object], Finalizable
+                    ]
+                ],
+                SQL_SUPPORT[2],
+            )
         case _:
             raise NoBackendError(f"Not found backend for entity: {entity}")
 
 
-class Bindinger(Finalizable):
-    """Per-context signpost registry.
-
-    Every signpost touched in a DataR context is registered once, its
-    private factory wrapped so that all binds in the context share ONE opened
-    product (e.g. one AsyncSession per signpost). Finalize/abort walk
-    registered signposts in priority order and settle the shared
-    products through their backends.
-    """
-
-    def __init__(self) -> None:
-        self.signposts: dict[int, Signpostable[Any]] = {}
-        self.backend_flows: dict[
-            int, Callable[[], AbstractAsyncContextManager[Finalizable]]
-        ] = {}
-        self.opened: dict[int, tuple[Any, Any]] = {}
-        self.context: StreamContext = StreamContext()
-
-    def add[E: Entitieable](self, entity: type[E]) -> Signpostable[Any]:
-        signpost = entity.signpost()
-        signpost_id = id(signpost)
-        if signpost_id not in self.signposts:
-            bound = BoundSignpost(
-                self.shared_factory(signpost_id, signpost.factory),
-                self.context,
-                priority=signpost.priority,
-            )
-            self.signposts[signpost_id] = bound
-            self.backend_flows[id(bound)] = lambda: backend_of(entity)(
-                bound
-            ).bind()
-        return self.signposts[signpost_id]
-
-    def shared_factory(
-        self, signpost_id: int, original: Callable[[], Any]
-    ) -> Callable[[], AbstractAsyncContextManager[Any]]:
-        @asynccontextmanager
-        async def shared() -> AsyncIterator[Any]:
-            self.context.check()
-            if signpost_id not in self.opened:
-                manager = original()
-                product = await manager.__aenter__()
-                self.opened[signpost_id] = (manager, product)
-            yield self.opened[signpost_id][1]
-
-        return shared
-
-    async def close(self) -> None:
-        """Invalidate streams and release this context's opened products."""
-        self.context.close()
-        for manager, _ in self.opened.values():
-            await manager.__aexit__(None, None, None)
-        self.opened.clear()
-
-    def ordered(self) -> list[Signpostable[Any]]:
-        return sorted(
-            self.signposts.values(),
-            key=lambda signpost: signpost.priority,
-            reverse=True,
-        )
-
-    async def finalize(self) -> None:
-        """Settle bound backends — highest `priority` first."""
-        for signpost in self.ordered():
-            async with self.backend_flows[id(signpost)]() as flow:
-                await flow.finalize()
-
-    async def abort(self) -> None:
-        """Abort bound backends — lowest `priority` first."""
-        for signpost in reversed(self.ordered()):
-            async with self.backend_flows[id(signpost)]() as flow:
-                await flow.abort()
-
-
 class DataR(Routerable):
     dependencies: Sequence[DependsClass] = ()
+
+    @classmethod
+    async def __fastsprout_default_provider__(cls) -> AsyncIterator[Self]:
+        async with cls() as datar:
+            yield datar
 
     def __init__(
         self,
@@ -149,12 +94,17 @@ class DataR(Routerable):
         dependencies: Sequence[DependsClass] | None = None,
     ) -> None:
         self.bindings: Bindinger | None = None
+        self.closing: bool = False
         self.bus: EventBus | None = bus
         if dependencies is not None:
             self.dependencies = dependencies
 
     async def __aenter__(self) -> Self:
-        self.bindings = Bindinger()
+        if self.bindings is not None or self.closing:
+            raise DataRError("This DataR context is already active or closing")
+        self.bindings = Bindinger(
+            lambda entity, signpost: backend_of(entity)(signpost).bind()
+        )
         return self
 
     async def __aexit__(
@@ -166,13 +116,19 @@ class DataR(Routerable):
         bindings, self.bindings = self.bindings, None
         if bindings is None:
             return
+        self.closing = True
         try:
             if exc_type is None:
                 await bindings.finalize()
             else:
                 await bindings.abort()
+        except BaseException as error:
+            await bindings.close(type(error), error, error.__traceback__)
+            raise
+        else:
+            await bindings.close(exc_type, exc_value, traceback)
         finally:
-            await bindings.close()
+            self.closing = False
 
     @property
     def __init_bindings__(self) -> Bindinger:
@@ -182,7 +138,7 @@ class DataR(Routerable):
 
     def ability[E: Entitieable](
         self, entity: type[E]
-    ) -> DataAbilitable[E, Any, BaseQuery[E, Any], Finalizable]:
+    ) -> DataAbilitable[E, ResourceManager, BaseQuery[E, object], Finalizable]:
         signpost = self.__init_bindings__.add(entity)
         ability = ability_of(entity)(signpost, bus=self.bus)
         ability.entity = entity
@@ -204,7 +160,10 @@ class DataR(Routerable):
         self, q: BaseQuery[E, StatementT] | JoinedQueryable[E, ContextT, *Ts]
     ) -> AsyncEntityStreamable[E] | AsyncJoinedStreamable[*Ts]:
         if isinstance(q, JoinedQueryable):
-            signpost = self.__init_bindings__.add(q.entity)
+            signpost = cast(
+                Signpostable[AbstractAsyncContextManager[ContextT]],
+                self.__init_bindings__.add(q.entity),
+            )
             if self.dependencies:
 
                 async def read(
@@ -229,10 +188,22 @@ class DataR(Routerable):
         return RoutedJoin(self, JoinedStream(self.stream(q)))
 
     async def finalize(self) -> None:
-        """Flush staged intents, then finalize bound backends —
-        highest `priority` first."""
+        """Flush staged intents, then finalize backends in descending priority."""
         await self.__init_bindings__.finalize()
 
     async def abort(self) -> None:
         """Drop staged intents and abort bound backends."""
-        await self.__init_bindings__.abort()
+        bindings = self.__init_bindings__
+        try:
+            await bindings.abort()
+        except BaseException as error:
+            if self.bindings is bindings:
+                self.bindings = None
+                self.closing = True
+                try:
+                    await bindings.close(
+                        type(error), error, error.__traceback__
+                    )
+                finally:
+                    self.closing = False
+            raise

@@ -1,13 +1,14 @@
 """SQLite setup shared by the runnable DataS examples."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
-from fastsprout.core import inject_depends
+from fastsprout.core import asynccontextmanager, inject_depends
 from fastsprout.data import DataR, provide_datar
-from fastsprout.data.backend.sql import SQLSignpost
+from fastsprout.data.backend.sql import (
+    SQLSignpost,
+    async_sessionmaker,
+    create_async_engine,
+)
 from fastsprout.data.backend.sql.entity import SQL_ENTITY_REGISTRY
 
 __all__ = ["backend", "database"]

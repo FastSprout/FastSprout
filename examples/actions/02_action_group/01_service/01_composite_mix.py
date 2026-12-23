@@ -1,32 +1,38 @@
-"""Action service — composite mix of function and service."""
+"""Assign a function action to a service and inject its document signer."""
 
 import asyncio
 from typing import assert_type
 
-from pydantic import SecretStr
-
 from fastsprout.actions import Service, action
-from fastsprout.core import BaseSchema, Depends, Field
+from fastsprout.core import BaseSchema, Depends, Field, SecretStr
 
 
-class Document(BaseSchema):
+class DocumentSchema(BaseSchema):
     content: Field[str]
 
 
-class SignedDocument(BaseSchema):
+class RenderedDocumentSchema(BaseSchema):
+    content: Field[bytes]
+
+
+class SignedDocumentSchema(BaseSchema):
     content: Field[bytes]
     signature: Field[SecretStr]
 
 
 @action
-async def render_document(document: Document) -> bytes:
-    return document.content.encode()
+async def render_document(document: DocumentSchema) -> RenderedDocumentSchema:
+    return RenderedDocumentSchema(content=document.content.encode())
 
 
 @action
-class DocumentSigner:
-    async def sign(self, content: bytes) -> SignedDocument:
-        return SignedDocument(
+class DocumentSignerService:
+    @action
+    async def sign(
+        self, document: RenderedDocumentSchema
+    ) -> SignedDocumentSchema:
+        content = document.content
+        return SignedDocumentSchema(
             content=content,
             signature=SecretStr(f"signed:{len(content)}"),
         )
@@ -34,18 +40,18 @@ class DocumentSigner:
 
 class DocumentService(Service):
     render = render_document
-    signer: DocumentSigner = Depends()
+    signer: DocumentSignerService = Depends()
 
 
 async def main() -> None:
     documents = DocumentService()
-    document = Document(content="FastSprout")
+    document = DocumentSchema(content="FastSprout")
 
-    content = await documents.render(document)
-    assert_type(content, bytes)
+    rendered = await documents.render(document)
+    assert_type(rendered, RenderedDocumentSchema)
 
-    signed = await documents.signer.sign(content)
-    assert_type(signed, SignedDocument)
+    signed = await documents.signer.sign(rendered)
+    assert_type(signed, SignedDocumentSchema)
     print(signed.content, signed.signature.get_secret_value())
 
 

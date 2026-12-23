@@ -1,11 +1,11 @@
-from typing import Any, cast
+from typing import cast
 
 from sqlalchemy import CursorResult, delete
 from sqlalchemy.sql import Select
 
 from fastsprout.core.types import AnyIterable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
-from fastsprout.data.backend.sql.entity import SQLEntity
+from fastsprout.data.backend.sql.entity import SQLRecord
 from fastsprout.data.backend.sql.predicates import native_conditions
 from fastsprout.data.backend.sql.streams import SQLEntityStream
 from fastsprout.data.capabilities.protocols import Deletable
@@ -16,7 +16,7 @@ from fastsprout.data.streams.implementation import SimpleAsyncEntityStream
 __all__ = ["SQLDeletable"]
 
 
-class SQLDeletable[E: SQLEntity[Any]](
+class SQLDeletable[E: SQLRecord](
     Deletable[E, BaseQuery[E, Select[tuple[E]]]], SQLDataBackend
 ):
     async def delete(self, entity: E, /) -> int:
@@ -32,7 +32,9 @@ class SQLDeletable[E: SQLEntity[Any]](
                     table.c.id.in_([item.id for item in chunk])
                 )
                 result = await session.execute(stmt)
-                deleted += cast(CursorResult[Any], result).rowcount
+                deleted += cast(
+                    CursorResult[tuple[object, ...]], result
+                ).rowcount
                 if self.with_events:
                     await self.publish_to_bus(
                         *(
@@ -62,4 +64,4 @@ class SQLDeletable[E: SQLEntity[Any]](
                     entity.__table__.c.id.in_(built_q_id)
                 )
             )
-            return cast(CursorResult[Any], raw_result).rowcount
+            return cast(CursorResult[tuple[object, ...]], raw_result).rowcount

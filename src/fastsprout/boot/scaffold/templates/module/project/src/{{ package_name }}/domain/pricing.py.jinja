@@ -1,0 +1,16 @@
+"""Calculate totals for quantities the module accepts."""
+
+from fastsprout.core import Decimal, FastSproutError
+
+__all__ = ["InvalidQuantity", "calculate_total"]
+
+
+class InvalidQuantity(FastSproutError):
+    """The requested quantity is outside the configured range."""
+
+
+def calculate_total(quantity: int, unit_price: Decimal, maximum: int) -> Decimal:
+    """Multiply the unit price by a quantity between one and the maximum."""
+    if not 1 <= quantity <= maximum:
+        raise InvalidQuantity(f"Quantity must be between 1 and {maximum}")
+    return unit_price * quantity
