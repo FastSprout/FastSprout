@@ -13,43 +13,6 @@ from fastsprout.boot.lint.modular_actions import is_facade_class
 from tests.tools.test_pylint import lint
 
 
-@pytest.mark.parametrize("declared", [True, False])
-def test_inline_modules_reject_foreign_groups(
-    package: Path, declared: bool
-) -> None:
-    source = package / "inline.py"
-    source.write_text(
-        "from fastsprout.actions import action\n"
-        "from fastsprout.modular import Facade, Module\n"
-        "@action\n"
-        "class PricingService:\n"
-        "    async def price(self) -> int: return 1\n"
-        "class Catalog(Facade):\n"
-        "    def __init__(self): self._pricing = PricingService()\n"
-        "class Consumer(Facade):\n"
-        "    pricing: PricingService\n"
-        "    def __init__(self, catalog: Catalog):\n"
-        "        self._catalog = catalog\n"
-        "        self.pricing = catalog._pricing\n"
-        "    @property\n"
-        "    def group(self) -> PricingService:\n"
-        "        return self._catalog._pricing\n"
-        "catalog = Module(Catalog)\n"
-        + ("consumer = Module(Consumer)\n" if declared else "")
-        + "raise AssertionError('The linter must not run application code')\n"
-    )
-    assert lint(
-        source, "--disable=all", "--enable=foreign-module-action-group"
-    ) == (
-        [
-            ("foreign-module-action-group", 12),
-            ("foreign-module-action-group", 15),
-        ]
-        if declared
-        else []
-    )
-
-
 @pytest.mark.parametrize("decorator", ["action", "native", "alias", "chain"])
 def test_facade_action_method_is_reported(
     package: Path, decorator: str

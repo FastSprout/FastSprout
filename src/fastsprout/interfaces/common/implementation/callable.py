@@ -16,7 +16,8 @@ def callable_target(action: object) -> object:
     wrapped = inspect.getattr_static(action, "__wrapped__", None)
     target = (
         wrapped
-        if type(wrapped) is FunctionType or type(wrapped) is MethodType
+        if type(wrapped) in (FunctionType, MethodType)
+        or issubclass(type(wrapped), FunctionAction)
         else inspect.getattr_static(type(action), "__call__", None)
     )
     return (
@@ -34,16 +35,18 @@ def unwrap_partial(action: object) -> object:
 
 def unwrap_function(action: object) -> FunctionType | None:
     seen: set[int] = set()
-    while type(action) in (FunctionType, MethodType, FunctionAction):
+    while type(action) in (FunctionType, MethodType) or issubclass(
+        type(action), FunctionAction
+    ):
         if type(action) is MethodType:
             action = action.__func__
         if id(action) in seen:
             break
         seen.add(id(action))
-        attributes = vars(action)
-        if not dict.__contains__(attributes, "__wrapped__"):
+        wrapped = inspect.getattr_static(action, "__wrapped__", None)
+        if wrapped is None:
             return action if type(action) is FunctionType else None
-        action = unwrap_partial(dict.__getitem__(attributes, "__wrapped__"))
+        action = unwrap_partial(wrapped)
     return None
 
 

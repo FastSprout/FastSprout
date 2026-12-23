@@ -58,6 +58,25 @@ async def test_typed_property_keeps_module_settings_without_eager_read(
         await group.price()
 
 
+async def test_private_group_added_later_uses_module_settings() -> None:
+    # given
+    class LateGroup(Facade):
+        @property
+        def pricing(self) -> PricingService:
+            return private_pricing(self)
+
+    # when
+    async with Module(LateGroup, Settings(label="late")) as facade:
+        setattr(facade, PRIVATE_PRICING, PricingService())
+        group = facade.pricing
+        result = await group.price()
+
+    # then
+    assert result == "late"
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await group.price()
+
+
 async def test_typed_property_rejects_reexport_when_first_accessed() -> None:
     async with Module(Catalog, Settings(label="catalog")) as catalog:
         owned = catalog.pricing
@@ -158,6 +177,77 @@ async def test_private_reference_keeps_foreign_group_owner() -> None:
 
     # then
     assert result == "catalog"
+
+
+async def test_private_group_is_owned_before_its_first_read() -> None:
+    # given
+    group = PricingService()
+
+    class Owner(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, group)
+            self.reads = 0
+
+        @property
+        def pricing(self) -> PricingService:
+            self.reads += 1
+            return private_pricing(self)
+
+    class Consumer(Facade):
+        pricing: PricingService = group
+
+    # when
+    async with Module(Owner, Settings(label="owner")) as owner:
+        assert owner.reads == 0
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Consumer, Settings(label="consumer")):
+                pytest.fail("A private group was re-exported")
+        result = await owner.pricing.price()
+
+    # then
+    assert result == "owner"
+
+
+async def test_unread_private_group_cannot_run_after_shutdown() -> None:
+    # given
+    group = PricingService()
+
+    class Owner(Facade):
+        def __init__(self) -> None:
+            setattr(self, PRIVATE_PRICING, group)
+
+    # when
+    async with Module(Owner, Settings(label="owner")):
+        pass
+
+    # then
+    with pytest.raises(FastSproutError, match="activation is closed"):
+        await group.price()
+
+
+async def test_failed_facade_activation_releases_private_group() -> None:
+    # given
+    group = PricingService()
+    async with Module(Catalog, Settings(label="owner")) as owner:
+
+        class Broken(Facade):
+            stolen: PricingService
+
+            def __init__(self) -> None:
+                setattr(self, PRIVATE_PRICING, group)
+                self.stolen = owner.cached_pricing
+
+        # when
+        with pytest.raises(FastSproutError, match="already owned"):
+            async with Module(Broken):
+                pytest.fail("A group was re-exported")
+
+    class Independent(Facade):
+        pricing: PricingService = group
+
+    # then
+    async with Module(Independent, Settings(label="independent")) as facade:
+        assert await facade.pricing.price() == "independent"
 
 
 async def test_private_group_can_be_read_before_activation() -> None:

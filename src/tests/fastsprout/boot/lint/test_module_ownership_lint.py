@@ -7,6 +7,9 @@ import pytest
 
 from tests.tools.test_pylint import lint
 
+ACTION = "foreign-module-action"
+ACTION_GROUP = "foreign-module-action-group"
+
 
 @pytest.mark.parametrize(
     ("action_import", "decorator"),
@@ -25,11 +28,7 @@ from tests.tools.test_pylint import lint
 @pytest.mark.parametrize(
     ("field", "assignment", "expected"),
     [
-        (
-            "self.pricing",
-            "catalog._internal",
-            [("foreign-module-action-group", 8)],
-        ),
+        ("self.pricing", "catalog._internal", [(ACTION_GROUP, 8)]),
         (
             "self.pricing",
             "getattr(catalog, 'pricing')",
@@ -49,11 +48,7 @@ from tests.tools.test_pylint import lint
             [("foreign-module-action-group", 8)],
         ),
         ("self.pricing", "catalog.count_property", []),
-        (
-            "self.pricing",
-            "catalog.quote",
-            [("foreign-module-action", 8)],
-        ),
+        ("self.pricing", "catalog.quote", [(ACTION, 8)]),
         (
             "self.pricing",
             "bind(catalog.quote, 1)",
@@ -66,26 +61,14 @@ from tests.tools.test_pylint import lint
         ),
         ("self.pricing", "bind(catalog.plain)", []),
         ("self.pricing", "bind(catalog.quote())", []),
-        (
-            "self.pricing",
-            "catalog.read",
-            [("foreign-module-action", 8)],
-        ),
-        (
-            "self.pricing",
-            "catalog.purchase",
-            [("foreign-module-action", 8)],
-        ),
+        ("self.pricing", "catalog.read", [(ACTION, 8)]),
+        ("self.pricing", "catalog.purchase", [(ACTION, 8)]),
         (
             "self.pricing",
             "self._catalog.pricing",
             [("foreign-module-action-group", 8)],
         ),
-        (
-            "self.pricing",
-            "self._catalog.quote",
-            [("foreign-module-action", 8)],
-        ),
+        ("self.pricing", "self._catalog.quote", [(ACTION, 8)]),
         (
             "self.pricing",
             "catalog.pricing.price",
@@ -153,25 +136,22 @@ from tests.tools.test_pylint import lint
         ("self.pricing", "catalog.plain", []),
         ("self._pricing", "catalog.pricing", []),
         ("self._pricing", "catalog.quote", []),
-        (
-            "property",
-            "self._catalog._internal",
-            [("foreign-module-action-group", 9)],
-        ),
+        ("property", "self._catalog._internal", [(ACTION_GROUP, 9)]),
         ("property", "self._catalog.quote", [("foreign-module-action", 9)]),
-        (
-            "property",
-            "self._catalog.pricing.price",
-            [("foreign-module-action", 9)],
-        ),
-        (
-            "property",
-            "getattr(self._catalog, 'pricing')",
-            [("foreign-module-action-group", 9)],
-        ),
+        ("property", "self._catalog.pricing.price", [(ACTION, 9)]),
+        ("property", "getattr(self._catalog, 'pricing')", [(ACTION_GROUP, 9)]),
         ("property", "self._catalog.count", []),
         ("property", "self._catalog.pricing.price()", []),
         ("property", "Pricing()", []),
+        ("cached_property", "self._catalog.pricing", [(ACTION_GROUP, 9)]),
+        ("cached_property", "self._catalog.quote", [(ACTION, 9)]),
+        ("cached_property", "self._catalog.cached", [(ACTION_GROUP, 9)]),
+        ("cached_property", "self._catalog.count", []),
+        ("cached_property", "self._catalog.pricing.price()", []),
+        ("inferred_property", "self._catalog.pricing", [(ACTION_GROUP, 9)]),
+        ("inferred_cached", "self._catalog.quote", [(ACTION, 9)]),
+        ("inferred_property", "self._catalog.count", []),
+        ("inherited_property", "self._catalog.pricing", [(ACTION_GROUP, 10)]),
         ("ambiguous_binding", "self._catalog.pricing", []),
         ("computed_binding", "self._catalog.pricing", []),
         ("private_property", "self._catalog.pricing", []),
@@ -208,6 +188,7 @@ def test_module_capability_reexport(
     )
     (tmp_path / provider / "facade.py").write_text(
         "from fastsprout.actions import Action, DataS, Service\n"
+        "from functools import cached_property\n"
         f"{action_import}\n"
         "from fastsprout.core import Schema\n"
         "__all__ = ['Public', 'Pricing']\n"
@@ -244,6 +225,8 @@ def test_module_capability_reexport(
         "        self.purchase = Purchase()\n"
         "    @property\n"
         "    def pricing_property(self) -> Pricing: return self.pricing\n"
+        "    @cached_property\n"
+        "    def cached(self) -> Pricing: return self.pricing\n"
         "    @property\n"
         "    def count_property(self) -> int: return self.count\n"
         f"    @{decorator}()\n"
@@ -255,21 +238,38 @@ def test_module_capability_reexport(
         "ambiguous_binding": "        self._catalog = catalog\n" * 2,
         "computed_binding": "        self._catalog = Catalog()\n",
     }.get(field, "        self._catalog = catalog\n")
+    inherited = field == "inherited_property"
+    parent = "class Contract: pricing: Pricing\n" if inherited else ""
     declaration = (
         f"from {provider}.facade import Public as Catalog, Pricing\n"
-        "from functools import partial as bind\n"
-        "class Public:\n"
+        "from functools import cached_property, partial as bind\n"
+        f"{parent}class Public{'(Contract)' if inherited else ''}:\n"
         "    pricing: Pricing\n"
         "    _pricing: Pricing\n"
         "    def __init__(self, *, catalog: Catalog):\n"
         f"{dependency_binding}"
     )
-    if field in {"property", "private_property"}:
-        name = "pricing" if field == "property" else "_pricing"
+    if field in {
+        "property",
+        "cached_property",
+        "private_property",
+        "inferred_property",
+        "inferred_cached",
+        "inherited_property",
+    }:
+        name = "_pricing" if field == "private_property" else "pricing"
+        decorator_name = (
+            "cached_property"
+            if field in {"cached_property", "inferred_cached"}
+            else "property"
+        )
+        result = (
+            "" if field.startswith("inferred_") or inherited else " -> Pricing"
+        )
         declaration = declaration.replace("    pricing: Pricing\n", "")
         declaration += (
-            "    @property\n"
-            f"    def {name}(self) -> Pricing:\n"
+            f"    @{decorator_name}\n"
+            f"    def {name}(self){result}:\n"
             f"        return {assignment}\n"
         )
     elif field == "shadowed":

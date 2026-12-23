@@ -74,6 +74,7 @@ rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-mul
 boot = [
     "fastsprout[modular]",
     "copier>=9.11,<10",
+    "grimp>=3.17,<4",
     "packaging>=26.3,<27",
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",
@@ -83,7 +84,7 @@ boot = [
 docs = [
     "mkdocs-material>=9.7,<10",
     "mkdocstrings[python]>=1.0.6,<2",
-    "pydantic-settings-export[email,regions]>=1.1.3,<2",
+    "pydantic-settings-export[email,regions]>=1.2,<2",
 ]
 
 [dependency-groups]
@@ -155,6 +156,14 @@ extend-immutable-calls = ["fastsprout.core.Context", "fastsprout.core.Depends"]
 
 [tool.ruff.lint.flake8-annotations]
 mypy-init-return = true
+
+[[tool.mypy.overrides]]
+module = ["pydantic_settings_export", "pydantic_settings_export.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["astroid", "astroid.*"]
+follow_untyped_imports = true
 
 [tool.pyright]
 include = ["src", "docs_src", "examples"]

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from importlib.metadata._meta import SimplePath
 
 __all__ = [
+    "DistributionMetadataError",
     "EntryPointError",
     "distribution_name",
     "has_contract_metadata",
@@ -42,6 +43,7 @@ type EntryPointError = tuple[
     Literal["contract", "implementation", "entry-point"],
     OSError | TypeError | ValueError,
 ]
+type DistributionMetadataError = OSError | UnicodeDecodeError
 
 
 class FilteredEntryPoints(metadata.Distribution):
@@ -141,10 +143,10 @@ def module_entry_points(
             for entry in contracts
             if entry.name.isprintable() and entry.value.isprintable()
         ), ("entry-point", error)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as error:
         text = distribution.read_text(ENTRY_POINTS_FILE)
         if text is None:
-            raise
+            return metadata.EntryPoints(), ("entry-point", error)
     return read_module_groups(distribution, text)
 
 
@@ -174,10 +176,10 @@ def check_recorded_entry_points(
 
 def distribution_name(
     distribution: metadata.Distribution,
-) -> tuple[str | None, UnicodeDecodeError | None]:
+) -> tuple[str | None, DistributionMetadataError | None]:
     try:
         return distribution.metadata.get("Name"), None
-    except UnicodeDecodeError as error:
+    except (OSError, UnicodeDecodeError) as error:
         return None, error
 
 
@@ -242,22 +244,33 @@ def known_module(name: str, discovered: bool) -> bool:
         raise FastSproutError(
             f"Missing required distribution {name}"
         ) from error
-    check_distribution_name(distribution, name)
-    if not discovered:
-        check_unmatched_entry_points(distribution, name)
+    try:
+        check_distribution_name(distribution, name)
+        if not discovered:
+            check_unmatched_entry_points(distribution, name)
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Invalid module entry-point metadata in {name}"
+        ) from error
     return discovered
 
 
 def requirements(
-    distribution: metadata.Distribution, extra: str
+    distribution: metadata.Distribution, extra: str, name: str
 ) -> list[Requirement]:
     result: list[Requirement] = []
-    for text in distribution.requires or ():
+    try:
+        declared = distribution.requires or ()
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Cannot read dependency metadata for {name}"
+        ) from error
+    for text in declared:
         try:
             requirement = Requirement(text)
         except InvalidRequirement as error:
             raise FastSproutError(
-                f"Invalid dependency in {distribution.metadata['Name']}: {text}"
+                f"Invalid dependency in {name}: {text}"
             ) from error
         if requirement.marker is None or requirement.marker.evaluate(
             {"extra": extra}
@@ -267,9 +280,14 @@ def requirements(
 
 
 def provided_extras(
-    distribution: metadata.Distribution, requested: set[str]
+    distribution: metadata.Distribution, requested: set[str], name: str
 ) -> list[str]:
     field = "Provides-Extra"
-    values = distribution.metadata.get_all(field) if requested else None
+    try:
+        values = distribution.metadata.get_all(field) if requested else None
+    except (OSError, UnicodeDecodeError) as error:
+        raise FastSproutError(
+            f"Cannot read extras metadata for {name}"
+        ) from error
     declared = {canonicalize_name(extra) for extra in values or ()}
     return sorted(declared.intersection(map(canonicalize_name, requested)))

@@ -119,6 +119,28 @@ def build(
         os.chdir(previous_dir)
 
 
+def read_snippet(source: Path, reference: str) -> str:
+    path, separator, section = reference.partition(":")
+    snippet = (source / path).resolve()
+    if not snippet.is_relative_to(source.resolve()):
+        raise ValueError(f"Snippet escapes source tree: {snippet}")
+    content = snippet.read_text(encoding="utf-8")
+    if separator:
+        marker = re.escape(section)
+        match = re.search(
+            rf"^[^\n]*--8<-- \[start:{marker}\][^\n]*\n(.*?)"
+            rf"^[^\n]*--8<-- \[end:{marker}\][^\n]*$",
+            content,
+            re.MULTILINE | re.DOTALL,
+        )
+        if match is None:
+            raise ValueError(
+                f"Snippet section {section!r} missing in {snippet}"
+            )
+        return match.group(1).rstrip()
+    return content.rstrip()
+
+
 def copy_markdown(
     source: Path, destination: Path, project: dict
 ) -> list[tuple[Path, str]]:
@@ -135,10 +157,7 @@ def copy_markdown(
         )
 
         def include_source(match: re.Match[str]) -> str:
-            snippet = (source / match.group(1)).resolve()
-            if not snippet.is_relative_to(source.resolve()):
-                raise ValueError(f"Snippet escapes source tree: {snippet}")
-            return snippet.read_text(encoding="utf-8").rstrip()
+            return read_snippet(source, match.group(1))
 
         content = re.sub(
             r'^--8<-- "([^"]+)"$', include_source, content, flags=re.M

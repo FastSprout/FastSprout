@@ -9,17 +9,16 @@ from urllib.request import url2pathname
 
 import astroid.nodes as nodes
 from astroid import MANAGER
-from astroid.exceptions import (
-    AstroidError,
-    AstroidImportError,
-)
+from astroid.exceptions import AstroidError, AstroidImportError
 from pylint.checkers import BaseChecker
+from pylint.checkers.utils import decorated_with_property
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
 from fastsprout.boot.constants import MODULE_ENTRY_POINT
 from fastsprout.boot.implementation.entry_points import module_entry_points
 
+from .facade_fields import returned_values
 from .modular_actions import (
     ReexportSource,
     action_decorated,
@@ -242,31 +241,21 @@ class ModuleBoundaryChecker(BaseChecker):
             and (source := reexport_source(node.parent.value)) is not None
         ):
             return
-        self.check_reexport(
-            node,
-            owner,
-            method,
-            source,
-            node.as_string(),
-        )
+        self.check_reexport(node, owner, method, source, node.as_string())
 
     def visit_return(self, node: nodes.Return) -> None:
         method = node.scope()
         if (
             isinstance(method, nodes.FunctionDef)
             and not method.name.startswith("_")
-            and method.returns is not None
-            and "builtins.property" in method.decoratornames()
+            and decorated_with_property(method)
             and isinstance(owner := method.parent, nodes.ClassDef)
-            and (source := reexport_source(node.value)) is not None
         ):
-            self.check_reexport(
-                node,
-                owner,
-                method,
-                source,
-                f"self.{method.name}",
-            )
+            for value in returned_values(node.value, method):
+                if (source := reexport_source(value)) and self.check_reexport(
+                    node, owner, method, source, f"self.{method.name}"
+                ):
+                    break
 
     def check_reexport(
         self,
@@ -275,7 +264,7 @@ class ModuleBoundaryChecker(BaseChecker):
         method: nodes.FunctionDef,
         source: ReexportSource,
         target: str,
-    ) -> None:
+    ) -> bool:
         dependency = receiver_facade(owner, method, source.receiver)
         name, member = source.member, None
         if dependency is None and isinstance(
@@ -284,7 +273,7 @@ class ModuleBoundaryChecker(BaseChecker):
             dependency = receiver_facade(owner, method, group.expr)
             name, member = group.attrname, source.member
         if dependency is None or dependency.qname() == owner.qname():
-            return
+            return False
         if self.facades is None:
             self.facades = facade_names(self.entries)
         facades = self.facades | {
@@ -298,3 +287,5 @@ class ModuleBoundaryChecker(BaseChecker):
                 node=node,
                 args=(target, source.expression.as_string()),
             )
+            return True
+        return False

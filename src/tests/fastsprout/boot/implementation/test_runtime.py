@@ -9,6 +9,7 @@ from packaging.requirements import InvalidRequirement
 from pydantic_settings import BaseSettings
 
 from fastsprout.boot.implementation import Boot
+from fastsprout.boot.implementation.discovery import ModuleGraph
 from fastsprout.boot.protocols import Hostable
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common import ModuleSelection
@@ -37,6 +38,22 @@ class Adapter:
         public = host.get(facade)
         self.values.append(public.result)
         self.settings.append(public.settings)
+
+
+def test_discovery_orders_installed_dependencies_without_activation(
+    installed_modules: Path,
+) -> None:
+    # given
+    provider = load_installed_module("example_a")
+    consumer = load_installed_module("example_b")
+
+    # when
+    modules = ModuleGraph((consumer.module,)).order()
+
+    # then
+    assert modules == (provider.module, consumer.module)
+    assert provider.events == []
+    assert consumer.events == []
 
 
 @pytest.mark.asyncio

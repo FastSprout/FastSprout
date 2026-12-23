@@ -17,6 +17,7 @@ from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import validate_configuration
 
 from .entry_points import (
+    DistributionMetadataError,
     EntryPointError,
     distribution_name,
     has_contract_metadata,
@@ -24,7 +25,14 @@ from .entry_points import (
     provided_extras,
     requirements,
 )
-from .selected_header import safe_entry_points, validate_selected_header
+from .loading import (
+    discovered_facade,
+    is_facade,
+    load_entry,
+    load_facade,
+    safe_entry_points,
+    validate_selected_header,
+)
 
 __all__ = ["ModuleGraph"]
 
@@ -36,7 +44,7 @@ class Package(NamedTuple):
     contract: metadata.EntryPoint
     implementations: tuple[metadata.EntryPoint, ...]
     entry_point_error: EntryPointError | None
-    metadata_error: UnicodeDecodeError | None
+    metadata_error: DistributionMetadataError | None
 
 
 def module_packages(
@@ -52,7 +60,7 @@ def module_packages(
     )
     for distribution in metadata.distributions():
         entries, entry_point_error = safe_entry_points(distribution)
-        validate_selected_header(distribution, facades)
+        validate_selected_header(distribution, facades, entry_point_error)
         name, metadata_error = (
             distribution_name(distribution)
             if has_contract_metadata(entries, entry_point_error)
@@ -83,28 +91,6 @@ def module_packages(
     return packages, unnamed, unreadable
 
 
-def is_facade(value: object) -> TypeGuard[type[Facadeable]]:
-    return isinstance(value, type) and callable(
-        getattr(value, "__help__", None)
-    )
-
-
-def load_entry(entry: metadata.EntryPoint) -> object:
-    try:
-        return entry.load()
-    except Exception as error:
-        raise FastSproutError(
-            f"Cannot load entry point {entry.name}: {entry.value}"
-        ) from error
-
-
-def load_facade(entry: metadata.EntryPoint) -> type[Facadeable]:
-    candidate = load_entry(entry)
-    if not is_facade(candidate):
-        raise FastSproutError(f"Invalid facade entry point: {entry.name}")
-    return candidate
-
-
 def check_implementation(
     value: object, facade: type[Facadeable]
 ) -> TypeGuard[Module]:
@@ -122,6 +108,19 @@ def check_implementation(
     return True
 
 
+def inspect_implementation(
+    value: object, facade: type[Facadeable], name: str
+) -> TypeGuard[Module]:
+    try:
+        return check_implementation(value, facade)
+    except FastSproutError:
+        raise
+    except (Exception, SystemExit) as error:
+        raise FastSproutError(
+            f"Cannot inspect module implementation in {name}"
+        ) from error
+
+
 def load_implementation(
     package: Package, name: str, facade: type[Facadeable]
 ) -> Module:
@@ -132,7 +131,7 @@ def load_implementation(
             raise FastSproutError(f"No local implementation for module {name}")
         case _:
             raise FastSproutError(f"Multiple module implementations in {name}")
-    if not check_implementation(candidate, facade):
+    if not inspect_implementation(candidate, facade, name):
         raise FastSproutError("Module implementation does not match its facade")
     return candidate
 
@@ -159,25 +158,23 @@ class ModuleGraph:
         self.edges: dict[type[Facadeable], set[type[Facadeable]]] = {}
         self.visited: set[tuple[type[Facadeable], str]] = set()
         self.unnamed_facades: dict[
-            type[Facadeable], UnicodeDecodeError | None
+            type[Facadeable], DistributionMetadataError | None
         ] = {}
         self.find_unnamed_facades()
         self.find_owners()
 
     def find_unnamed_facades(self) -> None:
         for package in self.unnamed:
-            try:
-                facade = load_facade(package.contract)
-            except FastSproutError:
+            facade = discovered_facade(package.contract, self.modules)
+            if facade is None:
                 continue
             self.unnamed_facades[facade] = package.metadata_error
 
     def find_owners(self) -> None:
         for name, packages in self.packages.items():
             for package in packages:
-                try:
-                    facade = load_facade(package.contract)
-                except FastSproutError:
+                facade = discovered_facade(package.contract, self.modules)
+                if facade is None:
                     continue
                 self.owners.setdefault(facade, set()).add(name)
 
@@ -219,7 +216,7 @@ class ModuleGraph:
         if dependency is not facade or not extras:
             self.edges[facade].add(dependency)
         self.visit(dependency)
-        for extra in provided_extras(package.distribution, extras):
+        for extra in provided_extras(package.distribution, extras, name):
             self.visit(dependency, extra)
 
     def owner(self, facade: type[Facadeable]) -> str | None:
@@ -256,7 +253,9 @@ class ModuleGraph:
         distribution = self.distribution(facade)
         if distribution is None:
             return
-        for requirement in requirements(distribution, extra):
+        for requirement in requirements(
+            distribution, extra, self.owner(facade) or facade.__qualname__
+        ):
             name = canonicalize_name(requirement.name)
             discovered = name in self.packages or name in self.unreadable
             if known_module(name, discovered):
@@ -272,13 +271,15 @@ class ModuleGraph:
             - {facade}
         )
 
-    def order(self) -> tuple[Module, ...]:
+    def collect(self) -> tuple[Module, ...]:
         for facade in self.roots:
             self.visit(facade)
-        for facade in self.modules.keys() - self.edges.keys():
-            raise FastSproutError(
-                f"Unused internal module {facade.__qualname__}"
-            )
+        for item in self.modules.keys() - self.edges.keys():
+            raise FastSproutError(f"Unused internal module {item.__qualname__}")
+        return tuple(self.modules.values())
+
+    def order(self) -> tuple[Module, ...]:
+        self.collect()
         try:
             return tuple(
                 self.modules[facade]

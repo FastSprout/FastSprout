@@ -12,6 +12,13 @@ from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
 
+from .implementation.documentation_files import (
+    check_directories,
+    check_files,
+    write_documentation,
+)
+from .implementation.project_inspection import inspect_project
+from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
 from .startup import StartupSettings, current_startup, select_mode
 
@@ -34,6 +41,98 @@ class CommandArgumentError(typer.BadParameter, FastSproutError):
     """Show a framework validation error as a Typer usage error."""
 
 
+@boot_commands.command("settings")
+def export_settings(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+) -> None:
+    """Generate configuration references for the selected modules."""
+    settings = export_startup(application, mode)
+    try:
+        write_settings(settings, Path.cwd())
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+def export_startup(
+    application: str | None, mode: str | None
+) -> StartupSettings:
+    options: dict[str, str] = {}
+    if application is not None:
+        options["application"] = application
+    if mode is not None:
+        options["mode"] = mode
+    try:
+        return StartupSettings(**options)
+    except ValidationError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+@boot_commands.command("docs")
+def export_docs(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+    services: Annotated[
+        bool,
+        typer.Option(
+            "--services/--no-services", help="Include service references"
+        ),
+    ] = True,
+    graph: Annotated[
+        bool, typer.Option("--graph", help="Include a dependency diagram")
+    ] = False,
+) -> None:
+    """Generate public module API references."""
+    settings = export_startup(application, mode)
+    try:
+        project = Path.cwd()
+        result = inspect_project(settings, project, "docs", services, graph)
+        write_documentation(project, result)
+        write_skill(project)
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+@boot_commands.command("graph")
+def export_graph(
+    application: Annotated[
+        str | None, typer.Option(help="Python declaration as module:attribute")
+    ] = None,
+    mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
+) -> None:
+    """Print declared dependencies and observed imports as Graphviz DOT."""
+    settings = export_startup(application, mode)
+    try:
+        result = inspect_project(settings, Path.cwd(), "graph", True)
+        if not isinstance(result, str):
+            raise FastSproutError("Invalid module graph output")
+        typer.echo(result, nl=False)
+    except FastSproutError as error:
+        raise CommandArgumentError(str(error)) from error
+
+
+def write_settings(settings: StartupSettings, project: Path) -> None:
+    """Write configuration references from the isolated exporter."""
+    values = inspect_project(settings, project, "settings", True)
+    if (
+        not isinstance(values, list)
+        or len(values) != 2
+        or not all(isinstance(value, str) for value in values)
+    ):
+        raise FastSproutError("Invalid settings export output")
+    dotenv, reference = values
+    generated = project / "docs" / "generated"
+    check_directories(generated.parent, generated)
+    check_files(project / ".env.example", generated / "configuration.md")
+    (project / ".env.example").write_text(dotenv, encoding="utf-8")
+    generated.mkdir(parents=True, exist_ok=True)
+    (generated / "configuration.md").write_text(reference, encoding="utf-8")
+
+
 @boot_commands.command()
 def run(
     application: Annotated[
@@ -42,16 +141,11 @@ def run(
     mode: Annotated[str | None, typer.Option(help="Execution mode")] = None,
 ) -> None:
     """Start a project's configured execution mode."""
-    options: dict[str, str] = {}
-    if application is not None:
-        options["application"] = application
-    if mode is not None:
-        options["mode"] = mode
     search_path = str(Path.cwd())
     sys.path.insert(0, search_path)
     try:
+        settings = export_startup(application, mode)
         try:
-            settings = StartupSettings(**options)
             selected = select_mode(settings)
         except (FastSproutError, ValidationError) as error:
             raise CommandArgumentError(str(error)) from error
@@ -61,7 +155,10 @@ def run(
         finally:
             current_startup.reset(token)
     finally:
-        sys.path.remove(search_path)
+        for index, path in enumerate(sys.path):
+            if path is search_path:
+                del sys.path[index]
+                break
 
 
 @boot_commands.command()

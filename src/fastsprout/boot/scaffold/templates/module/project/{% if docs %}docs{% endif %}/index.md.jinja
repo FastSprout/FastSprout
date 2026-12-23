@@ -21,6 +21,6 @@ monolith and keeps the same source when deployed separately.
 
 {% for module in modules %}- `{{ module.requirement }}` exposes `{{ module.target }}`.
 {% endfor %}{% endif %}
-See [configuration](configuration.md) for environment variables and validation,
-[the public API](api.md) for exported types, and [development](development.md)
-for checks and host composition.
+See [the public API](api.md) for exported types and [development](development.md)
+for checks and host composition. The module's documentation build also generates
+a configuration reference from its settings.

@@ -80,6 +80,45 @@ def test_cli_preserves_adapter_failures_and_closes_module(
         asyncio.run(action_handle())
 
 
+@pytest.mark.parametrize("existing_path", [False, True])
+@pytest.mark.parametrize("change", ["remove", "prepend"])
+def test_cli_preserves_search_path_changed_by_application(
+    monkeypatch: pytest.MonkeyPatch, existing_path: bool, change: str
+) -> None:
+    # given
+    project = str(Path.cwd())
+    original = [entry for entry in sys.path if entry != project]
+    if existing_path:
+        original.insert(0, project)
+    monkeypatch.setattr(sys, "path", original.copy())
+
+    class ChangeProjectPath(Capture):
+        async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
+            if change == "remove":
+                sys.path.remove(project)
+            else:
+                sys.path.insert(0, project)
+
+    adapter = ChangeProjectPath()
+    adapter.include(Module(Catalog, Settings(label="shared")))
+    monkeypatch.setattr(
+        sys.modules[__name__], "application", Boot(adapter), raising=False
+    )
+
+    # when
+    result = CliRunner().invoke(
+        boot, ["boot", "run", "--application", f"{__name__}:application"]
+    )
+
+    # then
+    assert result.exit_code == 0, result.output
+    assert sys.path == (
+        [project, *original] if change == "prepend" else original
+    )
+    if change == "prepend":
+        assert sys.path[0] is project
+
+
 def test_cli_starts_selected_module_dependencies(
     installed_modules: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

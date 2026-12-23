@@ -48,6 +48,7 @@ __all__ = [
     "UploadFile",
     "ValidedUploadFile",
     "WebSocket",
+    "WebSocketException",
     "rest",
 ]
 
@@ -88,7 +89,7 @@ if TYPE_CHECKING:
     )
     from fastapi.sse import EventSourceResponse
 
-    from .exceptions import HTTPException
+    from .exceptions import HTTPException, WebSocketException
     from .implementation import Rest
     from .schemas import (
         PlainTextResponseSchema,
@@ -102,6 +103,7 @@ else:
     exports = {
         "Rest": ".implementation",
         "HTTPException": ".exceptions",
+        "WebSocketException": ".exceptions",
         **dict.fromkeys(
             (
                 "APIKeyCookie",

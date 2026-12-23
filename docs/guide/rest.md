@@ -467,6 +467,8 @@ Use `@rest.websocket("/chat")` for an action that handles a native FastAPI
 dependencies stay active until the connection ends. WebSockets are not listed
 in OpenAPI. Set `name` and `dependencies` on `@rest.websocket(...)` as with a
 FastAPI WebSocket route. Dependencies can also be inherited from the service.
+Raise `WebSocketException` from `fastsprout.interfaces.rest` to close the
+connection with a code and an optional reason. It is also a `FastSproutError`.
 See the [WebSocket example](../learn/examples/interfaces/rest/8-websocket/1-websocket.md).
 
 ## CRUD examples

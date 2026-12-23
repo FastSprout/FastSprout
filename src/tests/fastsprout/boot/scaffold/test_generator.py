@@ -1,11 +1,56 @@
 """Preserve destination and report errors before or during generation."""
 
+import ast
 from pathlib import Path
 
 import pytest
 
-from fastsprout.boot.scaffold import generate_module
+from fastsprout.boot.scaffold import Layer, generate_module
 from fastsprout.core import FastSproutError
+
+
+@pytest.mark.parametrize(
+    "layers",
+    [(), (Layer.ACTIONS,), (Layer.DATA,), (Layer.DATA_SQL, Layer.EVENTS)],
+)
+def test_generated_code_uses_public_imports(
+    tmp_path: Path, layers: tuple[Layer, ...]
+) -> None:
+    # given
+    destination = tmp_path / "project"
+
+    # when
+    generate_module(
+        "example", destination, layers=layers, docs=True, lock=False, git=False
+    )
+
+    # then
+    for path in (destination / "src").rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        imports = {
+            node.module.partition(".")[0]
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            and node.module
+            and not node.level
+        }
+        imports.update(
+            alias.name.partition(".")[0]
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Import)
+            for alias in node.names
+        )
+        allowed = {"asyncio", "example", "fastsprout", "typing"}
+        if path.is_relative_to(destination / "src/tests"):
+            allowed.add("pytest")
+        assert imports <= allowed, path
+    assert (
+        "from decimal import"
+        not in (destination / "docs/development.md").read_text()
+    )
+    if Layer.DATA in layers or Layer.DATA_SQL in layers:
+        entity = destination / "src/example/data/entities.py"
+        assert "class PriceRecordEntity(" in entity.read_text()
 
 
 @pytest.mark.parametrize(

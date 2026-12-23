@@ -2,17 +2,20 @@
 
 import pydoc
 import sys
-from collections.abc import Callable
-from inspect import (
-    getattr_static,
-    getclosurevars,
-    isfunction,
-    unwrap,
-)
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import ExitStack
+from functools import cached_property
+from inspect import getattr_static, getclosurevars, isfunction, unwrap
 from typing import TYPE_CHECKING, ClassVar, get_origin, get_type_hints
 from weakref import ref
 
 from fastsprout.actions.action import FunctionAction
+from fastsprout.actions.action.decorator_action import group_action
+from fastsprout.actions.action.group_ownership import (
+    bind_public_member,
+    closed_function_provider,
+    group_property_scope,
+)
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
@@ -20,6 +23,8 @@ from fastsprout.core.depends.invocation import (
     is_sync_action,
 )
 from fastsprout.core.depends.providers import (
+    ModuleProvider,
+    bind_group_provider,
     bind_unowned_group,
     group_provider,
     has_group_provider,
@@ -33,7 +38,6 @@ from fastsprout.interfaces.common.declaration import (
 )
 
 from .ownership import (
-    bind_public_member,
     facade_annotations,
     is_native_group,
     is_public_capability,
@@ -41,10 +45,28 @@ from .ownership import (
 
 __all__ = [
     "Facade",
+    "bind_function_field",
+    "declared_members",
     "prepare_facade_members",
     "resolve_facade_fields",
     "validate_facade_actions",
 ]
+
+
+def declared_members(
+    base: type,
+    read_annotations: Callable[
+        [type | Callable[..., object]], Mapping[str, object]
+    ],
+) -> Iterator[object]:
+    for value in (*vars(base).values(), *read_annotations(base).values()):
+        if isinstance(value, property) and value.fget is not None:
+            yield from read_annotations(value.fget).values()
+        yield (
+            value.__func__
+            if isinstance(value, staticmethod | classmethod)
+            else value
+        )
 
 
 def is_facade_method(member: object, owner: type[object]) -> bool:
@@ -128,7 +150,9 @@ async def resolve_facade_fields(
             base, name, annotation, implicit=current is missing
         )
         if hint is not None and get_origin(hint) is not ClassVar:
-            marker = DependsClass() if current is missing else current
+            marker = (
+                current if isinstance(current, DependsClass) else DependsClass()
+            )
             setattr(facade, name, await injector.aresolve(marker, hint))
 
 
@@ -156,11 +180,14 @@ def prepare_facade_member(member: object, owner: type[object]) -> object:
 def prepare_facade_members(facade: type[object]) -> None:
     for base in facade.__mro__:
         for name, member in vars(base).items():
-            if (
-                not name.startswith("_")
-                and (prepared := prepare_facade_member(member, base))
-                is not member
-            ):
+            if name.startswith("_"):
+                continue
+            prepared = (
+                group_action(member)
+                if type(member) is FunctionAction
+                else prepare_facade_member(member, base)
+            )
+            if prepared is not member:
                 setattr(base, name, prepared)
 
 
@@ -180,6 +207,25 @@ def bind_private_group(facade: object, name: str, member: object) -> None:
         )
 
 
+def facade_descriptor(owner: type[object], name: str) -> object:
+    if type(owner) is not type:
+        return getattr_static(owner, name, None)
+    for base in owner.__mro__:
+        namespace = vars(base)
+        if name in namespace:
+            return namespace[name]
+    return None
+
+
+def read_facade_member(facade: "Facade", name: str) -> object:
+    if isinstance(
+        facade_descriptor(type(facade), name), property | cached_property
+    ):
+        with group_property_scope(facade):
+            return super(Facade, facade).__getattribute__(name)
+    return super(Facade, facade).__getattribute__(name)
+
+
 class Facade:
     """Expose a module's public namespace through standard Python help."""
 
@@ -191,7 +237,7 @@ class Facade:
         prepare_facade_members(cls)
 
     def __getattribute__(self, name: str) -> object:
-        member = super().__getattribute__(name)
+        member = read_facade_member(self, name)
         if name.startswith("_") or not is_public_capability(member):
             bind_private_group(self, name, member)
             return member
@@ -214,3 +260,34 @@ class Facade:
         ):
             return pydoc.plain(pydoc.render_doc(namespace))
         return pydoc.plain(pydoc.render_doc(cls))
+
+
+class FunctionOwner:
+    pass
+
+
+def bind_function_field(
+    facade: object,
+    field: str,
+    member: object,
+    provider: ModuleProvider,
+    rollback: ExitStack,
+) -> None:
+    if (
+        isinstance(facade, Facade)
+        or type(member) is not FunctionAction
+        or member.binding_owner is not None
+    ):
+        return
+    name = f"{type(facade).__qualname__}.{field}"
+    owner = FunctionOwner()
+    bound = member.bind_owner(owner)
+    bind_group_provider(owner, provider, name)
+    rollback.callback(
+        bind_group_provider, owner, closed_function_provider, name
+    )
+    try:
+        setattr(facade, field, bound)
+    except (AttributeError, TypeError) as error:
+        raise FastSproutError(f"Cannot bind {name} to its module") from error
+    rollback.callback(setattr, facade, field, member)

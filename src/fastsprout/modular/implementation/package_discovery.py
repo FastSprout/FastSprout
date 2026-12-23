@@ -18,10 +18,11 @@ from urllib.request import url2pathname
 
 from pydantic_settings import BaseSettings
 
+from fastsprout.actions.action.group_ownership import action_sources
 from fastsprout.core import FastSproutError
 
 from ..protocols import Facadeable, Moduleable
-from .ownership import action_sources, namespace_conflict
+from .ownership import namespace_conflict
 
 __all__ = [
     "declared_action_sources",

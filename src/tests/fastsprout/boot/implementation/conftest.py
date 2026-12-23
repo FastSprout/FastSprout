@@ -17,6 +17,7 @@ def load_installed_module(name: str) -> ModuleType:
 def installed_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delitem(sys.modules, "example_a", raising=False)
     monkeypatch.delitem(sys.modules, "example_b", raising=False)
+    monkeypatch.delitem(sys.modules, "public_alias", raising=False)
     (tmp_path / "example_a.py").write_text(
         "from fastsprout.modular import Facade, Module\n"
         "from fastsprout.core import Depends\n"
@@ -66,5 +67,6 @@ def installed_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             f"[fastsprout.modules]\n{name} = example_{name}:Public\n"
             f"[fastsprout.implementations]\n{name} = example_{name}:module\n"
         )
+        (info / "RECORD").write_text(f"example_{name}.py,,\n")
     monkeypatch.syspath_prepend(str(tmp_path))
     return tmp_path

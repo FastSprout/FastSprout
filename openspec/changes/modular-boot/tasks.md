@@ -32,7 +32,10 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.4c1 Verify explicitly supplied settings reach both constructors and actions in Service and DataS, including concurrent activations with distinct settings.
 - [x] 3.4d Preserve module providers during resource cleanup while forwarding exceptions; verified by the module-cleanup-providers change.
 - [ ] 3.4e Reject a group owned by module A when module B attempts to expose the same group as its own; allow B to call A's group through A's public facade.
-  Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property timing and non-weak-referenceable groups remain open.
+  Annotated fields and bound methods reject re-exports; same-class instances and calls through A's facade retain their own settings. Property results without discoverable stored groups and non-weak-referenceable groups remain open.
+  - [x] Bind a facade's stored, weak-referenceable private groups during activation without evaluating properties; reject re-export before first access and roll back ownership if activation fails.
+  - [x] Preserve lazy properties on `Facade` subclasses that override inherited field annotations, including cached properties, while retaining ownership of previously cached groups.
+  - [x] Avoid expensive static inspection on ordinary facade classes while preserving inherited, replaced, and shadowed properties and safe custom-metaclass lookup.
   - [x] Report directly constructed services in properties of statically identifiable structural facades passed to `Module`; retain stored properties and properties on `Facade` subclasses.
   - [x] Report class actions constructed by those properties or their statically identifiable factories, without rejecting stored actions or constructors with unknown identity.
   - [x] Follow unambiguous local aliases of constructed services in those properties; leave existing, reassigned, and cyclic values unresolved.
@@ -41,11 +44,19 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Detect the same case through standard static and class methods called on their class; leave instance receivers and other decorators unresolved.
   - [x] Report a service constructed by `functools.cached_property` on a structural facade as well as an ordinary property; keep the facade and service identities unchanged.
   - [x] Report a statically identifiable action or service shared through a structural facade's class attribute and exposed by a property. Leave instance overrides and dynamic attribute behavior unresolved.
+  - [x] Report structural facade properties returning a statically identifiable module-level function action, including unambiguous aliases; allow managed facades and leave unknown decorators unresolved.
   - [x] Leave structural facade properties unresolved when module configuration may replace the facade instance, avoiding a false positive for custom providers.
   - [x] Retain the same property diagnostics when statically identifiable module configuration only registers providers for other dependencies.
   - [x] Leave configured facade diagnostics unresolved when an unknown facade metaclass can make another provider key match the facade.
   - [x] Leave facade property diagnostics unresolved when an unknown metaclass may construct a different facade instance, even without module configuration.
+  - [x] Diagnose re-exports through `cached_property` with the same rules as ordinary properties, while allowing calls and non-action values.
+  - [x] Diagnose statically identifiable property re-exports even without a return annotation, including properties overriding an inherited field annotation.
+  - [x] Follow unambiguous local aliases in facade properties when diagnosing foreign actions or groups, without guessing reassigned values.
+  - [x] Check reachable conditional and assignment-expression property results without repeated diagnostics.
 - [x] 3.4e1 Reject re-exported weak-referenceable groups while allowing calls through the owning facade; verify separate group instances retain their own settings.
+- [x] Bind stored public nested action groups to their owning module for direct calls as well as adapter exposure; verify settings, ownership, shutdown, cyclic references and failed-start rollback.
+- [x] Bind stored public class actions inside action groups with the same ownership, settings and lifecycle as their containing module.
+- [x] Bind action groups and class actions supplied by service `Depends()` fields to the module, including nested groups, shutdown and foreign-owner checks; publish a runnable example in the documentation.
 - [x] Bind a group when it is accessed through an unannotated public facade field, before another module can re-export it through a property; keep properties lazy.
 - [x] Bind a weak-referenceable group when it is read through a private facade field, and reject re-export through another facade while preserving calls through its owner.
 - [x] Verify the linter detects re-exporting another facade's private group through a field or property without importing provider code. Runtime ownership of that private group remains open.
@@ -58,7 +69,17 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 3.5d Handle malformed installed entry-point metadata without blocking unrelated modules or silently omitting required modules.
   Verified that unrelated damage does not block inline modules, and that required distributions with invalid metadata fail before activation. A directly selected facade with no readable ownership link remains unresolved. When a required distribution's entire entry-point file is unreadable, discovery cannot yet distinguish a module from an ordinary Python dependency.
   - [x] Isolate entry-point read errors for unrelated inline modules and report them for required module distributions before activation.
+  - [x] Isolate an encoding failure during recovery from malformed entry points, while reporting it for a required distribution.
+  - [x] Isolate a missing entry-point file during malformed metadata recovery, while reporting it for a required distribution.
+  - [x] Isolate `SystemExit` from unrelated entry-point imports and report it as the cause of a FastSprout error for required entries, while preserving interrupts and cancellation.
+  - [x] Report a failed contract load for a selected facade when the already-loaded entry point identifies that exact class; ignore unrelated failures and preserve the original cause.
+  - [x] Isolate contract validation failures in unrelated packages, and report them with their cause when the package is required.
+  - [x] Report errors reading a required implementation's contract with the package name and original cause, while preserving interrupts and existing FastSprout errors.
+  - [x] Isolate distribution metadata I/O errors for unrelated modules and report them for selected or required modules before activation.
+  - [x] Report later I/O and decoding failures while reading required dependencies and extras as FastSprout errors naming the distribution, before startup and with the original error preserved.
+  - [x] Report I/O failures on later reads of a required ordinary distribution's entry points before startup, preserving the original error.
   - [x] Preserve already-read contracts when a later header read fails, so a selected module cannot be treated as inline and activated; keep unrelated encoding errors isolated.
+  - [x] Reject a selected facade when a readable contract identifies it after an entry-point read failure. Do not infer a contract solely from the facade's installed source file.
 - [x] Reject a directly selected facade when a damaged contract header still contains its exact module and qualified name, without importing unrelated malformed entries.
 - [x] Detect a selected facade re-exported by an already-loaded module in a damaged contract without importing targets or invoking dynamic attribute hooks.
 - [x] 3.5e Reject an unclosed required FastSprout entry-point header with trailing text when no contract is readable, without blocking unrelated modules or confusing similarly named entry-point groups.
@@ -66,7 +87,15 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.5g Reject module entry-point headers with trailing text in required packages, including when another contract entry is readable, without blocking unrelated modules.
 - [ ] 3.6 Protect saved group methods and functions, aliases, individual use cases, and old facade handles after shutdown/restart; verify rejection occurs before new dependencies are resolved and instances of the same group class retain their own settings.
   Installed A/B wheels verify that restarting Boot reloads A's settings and leaves both previous facades unusable for their actions. Structural property actions and non-weak-referenceable groups remain open.
+  Nested groups returned by action-group properties bind on access without evaluating their getters during startup.
+  A facade property returning a coroutine from an unbound action loses its module context when awaited, including after shutdown. The behavior must be resolved without silently changing coroutine identity.
+  - [x] Bind a shared function action declared as a structural facade's class field to that facade's module, preserving independent settings and rejecting re-export or calls after shutdown.
+  - [x] Preserve interface declarations when a separately declared function action is assigned to a facade or action group; verify REST routes and streaming dependencies.
+  - [x] Bind an annotated structural facade instance field containing a standalone function action to its module; restore the field after failed startup and retain module providers during resource cleanup.
+  - [x] Reject a saved private group after shutdown even if the owning facade never read it.
+  - [x] Prevent dependency resolution during a closed facade property read from using the caller's module, while keeping plain metadata readable and restoring the caller's context.
   - [x] Bind a class action stored privately on a structural facade instance and exposed through a property without evaluating the property or changing the action's identity. Preserve foreign private references and roll back ownership after failed activation.
+  - [x] Bind groups and class actions returned by service properties on access, preserving identity, module settings, cached properties and foreign ownership checks. Keep property getters lazy and resolve their dependencies in the owning module.
 - [x] 3.6a Report a statically identifiable direct service action call after its `async with Module(...)` context has closed; leave unknown or reassigned facades to runtime checks.
 - [x] 3.6a1 Recognize saved service groups and bound actions after the same context closes, without guessing reassigned aliases.
 - [x] Reject access to a public unannotated group through a closed facade, whether or not the group was accessed before shutdown.
@@ -99,9 +128,9 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 3.7t Report repeated test database context entry as a FastSprout error while retaining RuntimeError compatibility.
 - [x] 3.7u Run async callables on an inactive loop without using an exception for control flow.
 - [x] 3.7u1 Run async callables from a worker thread without an event loop.
-- [x] 3.7v Fix synchronous invocation of async callables with an active event loop: execute the coroutine, propagate its result and errors, and avoid unawaited coroutine warnings. Run on a separate thread when the caller's loop is already running; use an explicitly supplied loop if it runs in another thread.
+- [x] 3.7v Adapt async callables for synchronous callers without a running event loop, propagating results and errors. An explicitly supplied loop running in another thread remains supported.
 - [x] 3.7v1 Recognize callable instances with an async `__call__` when adapting async callables to a synchronous interface.
-- [ ] 3.7v2 Handle async resources bound to the caller's running event loop when invoked through the synchronous adapter; prevent deadlocks and report unsupported cases clearly.
+- [x] 3.7v2 Reject synchronous invocation of async callables from a running event loop with a FastSprout error directing the caller to await the function; do not invoke the coroutine or block the loop.
 - [x] 3.7w Preserve ValueError compatibility for invalid step declarations and cases while reporting FastSprout errors before the pytest boundary.
 - [x] 3.7x Preserve the first validation error when a later part of a step format is malformed.
 
@@ -238,6 +267,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
   GitLab documentation checks and Pages install the REST extra for the API reference and REST examples.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
+  - [x] Verify discovery orders installed module dependencies without configuring modules or opening their resources. Remote provider selection remains deferred.
+    Fresh FastSprout and A/B wheels passed the discovery check outside the checkout on Python 3.12, 3.13 and 3.14; settings construction and configuration were set to fail if called.
 - [x] 6.3a Reconcile runtime-extra activation with standard installed metadata, which does not record which root extras were selected. Keep the requirement that a consumer declares its provider's base package, and resolve or revise the existing expected-failure case without assuming an extra was installed.
   A provider declared as a base dependency is activated and configured; an extra-only dependency is rejected. Extras explicitly requested by another package remain discoverable, but a root package's selected extras cannot be inferred from installed metadata.
 - [x] 6.4 Migrate module_service_a/module_service_b to the accepted API. On Python 3.12–3.14, fresh environments installed FastSprout and B from local wheels, resolved A as B's dependency, and passed all 26 example tests per version with no source checkout on the import path. The tests cover the B -> A quote, concurrent invocation cleanup, and closed facade rejection.
@@ -502,6 +533,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Export native body, cookie, file, and path markers through REST; verify their identity, validation, and a runnable cookies example on Python 3.12-3.14 with FastAPI 0.141.0 and 0.168.3.
   - [ ] Make an injected `ResponseSchema` match its annotation at runtime while preserving the shared native response identity, headers, cookies, status, and dependency behavior.
   - [ ] Provide WebSocket exception and disconnect handling through FastSprout while preserving native FastAPI behavior and the framework's exception contract.
+    - [x] Export `WebSocketException` as a `FastSproutError` compatible with native FastAPI WebSocket handlers. Verify close codes, reasons and custom handlers before and after acceptance.
   - [x] Compare HTTP Digest and OpenID Connect with native FastAPI for missing, empty, mismatched and valid authorization, with and without `auto_error`; verify response headers and OpenAPI on FastAPI 0.141.1 and 0.168.3.
   - [x] Resolve a native FastAPI security dependency nested inside `fastsprout.core.Depends` without losing module-owned dependencies, request scope, overrides, or OpenAPI security metadata.
     - [x] Resolve security present at registration, including module settings, native request inputs, OAuth scopes, WebSockets, and streaming resource cleanup.
@@ -697,6 +729,9 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 ## 8. Boot configuration and operations — deferred
 
 - [ ] 8.1 Add module-owned environment configuration and named connection/session factories using existing primitives; document and test the single-connection default, explicit multi-connection lookup, invalid names, and startup validation without a Boot settings registry.
+  - [x] Supply managed DataR dependencies automatically to actions, services, and DataS while preserving explicit provider overrides, rollback, and stream lifetimes.
+  - [x] Verify and document module settings that opt in to a dotenv file, with environment and explicitly supplied settings taking precedence.
+  - [x] Resolve SQL query and join sources through the same entity signpost contract as DataR, including concurrent contexts and source validation.
 - [x] 8.2 Verify local readiness through `Hostable.active` and graceful shutdown through `Boot.run()`. Incomplete or failed startup never reaches adapters. On shutdown readiness ends before resource cleanup, and Boot waits for cleanup after adapter termination.
 - [ ] 8.3 Add requested run/shell/task/migration CLI capabilities to their owning layer groups incrementally; verify each documented command against its actual capability rather than counting generator availability as completion.
 
@@ -709,19 +744,41 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 9.2a Honor patch-level Python constraints in generated local and CI interpreter requests.
 - [x] 9.2b Preserve exact prerelease, development, postrelease, and local Python version requests.
 - [x] 9.3 Generate useful settings, facade exports, business capabilities, tests, import configuration, lockfile, and optional docs/assets; verify the output contains real implementations and the documented commands work.
+- [x] 9.3a Use FastSprout's public imports in generated application code, tests, and docs; name generated entities with the `Entity` suffix.
 - [x] 9.4 Initialize Git and install standard prek hooks by default, reusing an existing repository root with per-project configuration; verify a real invalid commit is rejected without manual prek install, with no nested .git or custom dispatcher, and explicit opt-out works.
 - [x] 9.5 Generate from an installed wheel for multiple valid project names and selected layers; verify clean dependency resolution, lock, installation, execution, package builds, and project checks without parent environments or inaccessible paths.
+- [ ] After a release containing Modular is published, generate a project with default package-index settings and verify installation and execution from that index. The published 0.2.0 package does not provide the `modular` extra.
 
 ## 10. Generated GitLab CI and GitHub Actions — deferred
 
 - [x] 10.1 Update both generated workflows using metadata-compatible Python matrices and relevant lint/format/typing/import/test/package checks with reports and artifacts; validate their syntax and equivalent local commands.
 - [x] 10.2 Avoid duplicate review pipelines and repeated full tests for verified development-to-main merges and tags, while keeping docs opt-in; verify the relevant event/ref combinations.
 - [ ] 10.3 Verify actual generated projects in both remote CI providers when execution is authorized; record successful runs and rejection of a representative invalid change separately from local checks.
+  - [x] Validate a generated GitLab workflow with GitLab's CI lint API. A valid configuration does not establish that its jobs ran successfully.
 
 ## 11. Optional inspection tooling — deferred
 
-- [ ] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
-- [ ] 11.2 Choose a standard graph format/renderer and provide deterministic output independent of docs; verify repeatable generation without module activation, adapter execution, or secret reads, with optional CI/docs embedding.
+- [x] 11.1 Generate dependency graphs using shared import-linter/Grimp data and module declarations; verify consumer/provider direction, real internal structure, declared-versus-used edges, cycles, unresolved dependencies, export violations, and source locations.
+  Installed A/B module wheels passed graph CLI checks on Python 3.12, 3.13 and 3.14 without documentation tools or module activation. The graph shows dependency direction and actual imports, detects cycles and identifiable facade violations with source lines, flags imports without a declared dependency, and fails clearly for a missing distribution. Unknown exports, dynamic access and ambiguous ownership remain unclassified.
+  - [x] Flag direct named imports absent from another selected facade's plain `__all__` when source ownership is unambiguous; retain multiline import locations and leave unknown exports unclassified.
+  - [x] Leave distribution import attribution unknown when its file records are unavailable; retain source-level imports and declared requirements.
+  - [x] Report a missing required distribution through the graph CLI before module startup instead of generating an incomplete graph.
+  - [x] Show cyclic declared module dependencies in the DOT graph without starting modules; retain Boot's startup rejection, including explicit self-dependencies.
+  - [x] Include other Python source roots recorded in selected distributions when analyzing imports and facade boundaries; retain conservative treatment of shared or unavailable roots.
+  - [x] Add static Grimp import edges between selected top-level source packages to the DOT graph, with line numbers and distinct styles for declared dependencies and observed imports. Mark bytecode-only packages as unavailable; missing dependencies and public-boundary violations remain open.
+  - [x] Report whether the observed source imports contain a cycle without importing or activating the modules. The graph retains the import edges and their line numbers.
+  - [x] Include one deterministic cycle path in import direction, including across independently launched CLI workers.
+  - [x] Report every cyclic region and its participating modules, including overlapping cycles and independent regions, with one example path per region. Do not enumerate every possible path.
+  - [x] Exclude self-references inferred from package member imports, so they do not appear as source cycles.
+  - [x] Show non-standard external import roots and mark those unavailable in the inspection environment without importing them.
+  - [x] Analyze absolute imports in selected standalone Python files without executing them, respecting Python source encodings and detecting cycles shared with packages. Leave bytecode-only and ZIP sources unresolved.
+  - [x] Compare declared dependency edges with direct imports between distinct, available selected source roots. Leave shared or unavailable roots unlabelled, and do not claim that a dependency is unused when no static import is observed.
+  - [x] Flag observed imports between selected distributions with no active direct module dependency, leaving shared or unavailable selected roots unclassified. Preserve source-level import locations and explain optional and typing-only imports.
+  - [x] Flag possible imports across facade boundaries using selected distributions' file records and facade entry points. Leave shared, missing, or collapsed package ownership unchecked and document the static analysis limits.
+- [x] 11.2 Choose a standard graph format/renderer and provide deterministic output independent of docs; verify repeatable generation without module activation, adapter execution, or secret reads, with optional CI/docs embedding.
+  DOT output is independent of documentation dependencies and can be saved as a CI artifact. The optional Mermaid view is included in generated documentation. Runtime environment values and the project `.env` are not passed to inspection. Actual source-import analysis remains in 11.1.
+  - [x] Render selected modules and their declared distribution dependencies as deterministic Graphviz DOT, with consumer-to-provider arrows, through `fastsprout boot graph`. Verify installed wheels work without documentation tools or module activation; this does not yet analyze source imports or calls.
+  - [x] Preserve separate graph nodes for distinct inline facades that share the same qualified name.
 - [x] 11.3 Migrate optional docs to the accepted public API with guides, assets, and full API coverage; verify hand-written guides survive regeneration and installation/runtime/default CI remain independent of docs tooling.
 - [x] 11.4 Generate configuration.md and environment examples exclusively from settings definitions/defaults through pydantic-settings-export; verify a build with environment secrets does not reveal those values or activate modules.
 
@@ -743,6 +800,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.0 Discover interface-declared actions independently of a module's optional facade. Keep facade access restricted to explicitly exposed capabilities; preserve module settings, ownership, activation, dependency graphs, and interface selection without manually registering every action. Cover modules with and without a facade in runnable examples and tests.
   - [x] Verify a selected REST module can use an installed dependency without exposing that dependency's routes or registering the selected action in its facade.
   - [x] Diagnose statically ambiguous interface declarations in Pylint when multiple modules share their Python file, while respecting explicit facade exports.
+  - [x] Type-check the Boot lint rules with mypy and Pyright while analyzing Astroid's installed source.
   - [x] Leave ambiguous interface declarations unregistered at runtime instead of raising an ownership error; report statically detectable cases through the linter.
   - [x] Diagnose ambiguous interface declarations shared by facade-free modules in the same Python file.
   - [x] Recognize the current namespace by its explicit Python import name as well as `__name__`.
@@ -779,15 +837,58 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 13.1b Use module-owned settings declarations in the A/B example and verify both environment configuration and explicit test settings.
 - [x] 13.1c Document activation-time settings and include the generated module directly in Boot examples.
 - [x] 13.1d Verify both type checkers accept module settings classes through the Boot adapter protocol.
+- [x] Type-check generic module activation for both settings classes and instances with mypy and Pyright.
+- [x] Keep module settings tests compatible with the action type contract in mypy and Pyright while checking injected settings identity.
+  The full non-integration suite passed with 100% coverage before this test-only adjustment; the updated settings tests and both type checkers pass separately.
+- [x] Keep settings validation errors free of input-derived mapping keys and unexpected dotenv keys while retaining declared fields, aliases, and validation codes.
+  Fresh installed wheels verified the redacted error and traceback on Python 3.12–3.14.
+- [x] Report settings-source decoding failures as FastSprout errors while retaining `SettingsError` compatibility and omitting source error details.
+  Installed wheels passed the malformed environment JSON check on Python 3.12–3.14.
 - [x] 13.2 Add a Typer Boot command that selects the execution mode for modules declared in Python code, without listing modules on the command line. Define startup parameters with pydantic-settings. Verify dependency ordering, selecting B without exposing its dependency A, shared activation for multiple interfaces, diagnostics and coordinated shutdown.
+  - [x] Preserve application changes to the import search path when the Boot CLI removes its temporary project path.
+    Verified `fastsprout boot run` from an installed wheel on Python 3.12–3.14 when the application removes the temporary entry.
 - [x] 13.3 Connect REST to Boot startup with a usable server configuration and no handwritten application entrypoint. Verify native FastAPI routes and lifespan remain available, server settings stay separate from module settings, and each worker opens and closes its own activation. Define a separate point for once-before-all-workers work.
   A fresh wheel passed the REST startup tests outside the checkout on Python 3.12, 3.13 and 3.14. Each run started two Gunicorn workers and checked module and FastAPI startup and cleanup, the once-only preparation callback, native and versioned routes, and module-owned settings.
 - [x] 13.3a Start a directly declared Boot without a mode mapping, including REST worker startup; retain named mode mappings and report incompatible configuration. Update the runnable REST example and guide.
-- [ ] 13.4 Implement optional combined project `.env.example` and settings-reference generation using pydantic-settings-export, covering selected modules and their activated dependencies. Verify isolated defaults, required fields, package ownership, collision diagnostics and absence of runtime environment values or secrets.
-- [ ] 13.5 Generate optional project documentation from installed module public facades, services, actions, contracts, settings, dependencies and selected interface documentation. Generate service references by default with an opt-out, preserving typed signatures without inventing undocumented business rules.
-- [ ] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
-- [ ] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
-- [ ] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
+- [x] 13.4 Implement optional combined project `.env.example` and settings-reference generation using pydantic-settings-export, covering selected modules and their activated dependencies. Verify isolated defaults, required fields, package ownership, collision diagnostics and absence of runtime environment values or secrets.
+  - [x] Check both settings output paths for incompatible files and symbolic links before replacing either output.
+  - [x] Validate exporter metadata through precise structural contracts without casts, including when the installed exporter does not declare typing support.
+- [x] 13.5 Generate optional project documentation from installed module public facades, services, actions, contracts, settings, dependencies and selected interface documentation. Generate service references by default with an opt-out, preserving typed signatures without inventing undocumented business rules.
+  Installed A/B module and framework wheels passed CLI generation and strict MkDocs builds on Python 3.12, 3.13 and 3.14. The generated site includes facade and action signatures, public contracts, settings, dependency direction and the selected REST interface. Both service modes work without activating modules or exposing environment and dotenv values.
+  - [x] Generate MkDocs references for public facade exports and namespace actions in selected modules and their dependencies, with service references enabled by default and an opt-out. Preserve typed signatures without requiring docstrings or module activation.
+  - [x] Include importable service types declared on public facade fields or properties even when the facade's module does not separately export them; omit private fields and honor the service opt-out.
+    Verified an installed module wheel with a decorated REST service: the strict static build renders its method and schema-typed signature without activating the module.
+  - [x] Follow public nested service fields and typed properties from facade and namespace services, including inheritance and cycles. Document their schemas even with service references disabled; omit private fields and do not instantiate services.
+  - [x] Document concrete schema arguments of generic services, including an inherited `DataS[Entity]`, without constructing the service and while respecting the service-reference opt-out.
+  - [x] Include schemas configured by `DataS.options()` in generated module documentation without starting the service.
+  - [x] Include schemas used by public facade and service fields and typed properties, including inherited fields, without evaluating properties or exposing private fields.
+  - [x] Resolve public service annotations independently when an unrelated annotation is unavailable, including optional and generic types.
+  - [x] Inspect quoted and ordinary Python 3.14 deferred facade/service annotations without evaluating their expressions; retain resolvable type references and tolerate unknown or recursive aliases.
+  - [x] Document importable schemas used by facade service methods and their nested public schema fields without requiring separate exports; keep private schema fields out of discovery.
+  - [x] Include schemas referenced by separately defined public facade actions, including nested schemas and with service references disabled; exclude private facade fields.
+  - [x] Render typed signatures for importable public facade actions, including streams, without executing them or documenting private facade fields.
+  - [x] Render source signatures for public facade actions defined inside functions, without evaluating runtime defaults; report unavailable source.
+  - [x] Inspect wrapped facade actions without invoking custom `__wrapped__` attribute hooks when generating documentation.
+  - [x] Document schemas used by standalone namespace actions and services without running them, including when service references are disabled.
+  - [x] Keep explicit facade aliases for schemas used by namespace actions without repeating their internal definition paths; retain unexported referenced schemas.
+  - [x] Preserve schemas of separately exported namespace services while omitting duplicate schema paths, including with service references disabled.
+  - [x] Document unambiguously owned interface actions declared alongside a facade without requiring facade exports or executing the actions.
+  - [x] Include enum types referenced by public service and namespace action contracts, including enums used by schema fields.
+  - [x] Generate and link module settings documentation from settings definitions without reading the runtime environment or changing `.env.example`.
+  - [x] List declared module dependencies in generated project documentation without requiring an optional graph; identify namespace import analysis as unavailable.
+  - [x] List each selected interface and its explicitly included modules in generated project documentation without activating modules or implying that internal dependencies are exposed.
+  - [x] Include API references for importable selected interface types without activating modules or adapters; list local non-importable types without broken references.
+- [x] 13.6 Include project and module-authored Markdown alongside generated references, keep generated files in `docs/generated/`, and preserve authored files on regeneration. Verify documentation can be included from installed wheels and published as a self-contained static site without cloning or fetching source repositories.
+  - [x] Reject a file or symbolic link at the project documentation root before modifying generated content.
+  - [x] Reject incompatible destination and stale-path conflicts, including symbolic links, before deleting existing documentation; allow a removed generated file to become a directory.
+  - [x] Package the optional documentation directory and its assets inside a generated module wheel.
+  - [x] Copy installed module guides and assets into generated project documentation, link available indexes, remove previously copied files when modules disappear, and reject collisions with other files. A generated module wheel builds into a strict static site outside its source checkout.
+  - [x] Locate documentation owned by the same distribution when its public facade is re-exported from another module.
+- [x] 13.7 Integrate optional dependency graphs with project documentation while retaining independent graph generation and preserving the 0.4.0 LLM graph investigation in section 12.
+  - [x] Explain which example diagrams are hand-written and distinguish generated source-import graphs from runtime call traces.
+- [x] 13.8 Provide a skill that directs LLMs to current generated project references, authored module documentation, facade contracts, service and action types, settings and dependencies. Verify it works after a module is added or removed without a hand-maintained inventory; MCP is not required.
+  - [x] Generate a discoverable project skill alongside the API reference, preserve an existing skill, and verify its instructions remain current after removing a selected module.
+  - [x] Distinguish documentation refresh from `.env.example` regeneration in the generated skill, and verify documentation refresh preserves an existing example.
 - [ ] 13.9 Design and verify a separately deployed module provider behind the same public facade contract. Keep the local monolith as the first milestone and do not claim remote transport works until a cross-process example passes.
 
 ## 14. Development rules — proposed for 0.4.0

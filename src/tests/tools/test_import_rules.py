@@ -93,6 +93,28 @@ def test_settings_import_is_forbidden_in_rest_implementation_and_examples(
     assert allowed_import(module, "pydantic_settings") is allowed
 
 
+def test_settings_export_dependencies_are_local_to_the_exporter() -> None:
+    for dependency in ("pydantic", "pydantic_settings_export"):
+        assert allowed_import(
+            "fastsprout.boot.implementation.settings_export", dependency
+        )
+        assert not allowed_import(
+            "fastsprout.boot.implementation.runtime", dependency
+        )
+        assert not allowed_import("examples.modular.main", dependency)
+
+
+def test_source_graph_dependency_is_local_to_the_analyzer() -> None:
+    assert allowed_import(
+        "fastsprout.boot.implementation.source_graph", "grimp"
+    )
+    assert allowed_import(
+        "fastsprout.boot.implementation.single_module_graph", "grimp"
+    )
+    assert not allowed_import("fastsprout.boot.implementation.runtime", "grimp")
+    assert not allowed_import("examples.modular.main", "grimp")
+
+
 @pytest.mark.parametrize(
     ("source", "expected"),
     [

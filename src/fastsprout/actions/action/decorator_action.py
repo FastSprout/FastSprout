@@ -13,7 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from functools import partial
-from types import MethodType, new_class
+from types import MethodType
 from typing import get_type_hints, overload
 
 from fastsprout.core.action import FunctionActionable, MethodActionable
@@ -30,6 +30,11 @@ from fastsprout.core.types.schema import Schema
 from .class_action import Action, reject_dataclass_action
 from .function_action import FunctionAction, GroupFunctionAction, MethodAction
 from .group_dependency import ActionGroupDependency, group_dependency_fields
+from .group_ownership import (
+    ActionTypeError,
+    prepare_group_properties,
+    weak_group,
+)
 
 read_hints: Callable[[type], Mapping[str, object]] = inspect.get_annotations
 if sys.version_info >= (3, 14):  # pragma: no cover
@@ -40,36 +45,7 @@ if sys.version_info >= (3, 14):  # pragma: no cover
     read_hints = partial(get_annotations, format=Format.FORWARDREF)
 
 __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
-
-
-class ActionTypeError(FastSproutError, TypeError):
-    """An action declaration has an unsupported type."""
-
-
-class ActionGroupBase:
-    __slots__ = ()
-
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        if cls.__bases__[0] is not ActionGroupBase:
-            super().__init_subclass__(**kwargs)
-
-
-def weak_group[T](group: type[T]) -> type[T]:
-    if group.__weakrefoffset__:
-        return group
-    if group.__itemsize__:
-        raise ActionTypeError(f"Cannot add weakrefs to {group.__qualname__}")
-    return new_class(
-        group.__name__,
-        (ActionGroupBase, group),
-        exec_body=lambda namespace: namespace.update(
-            __slots__=("__weakref__",),
-            __module__=group.__module__,
-            __qualname__=group.__qualname__,
-            __doc__=group.__doc__,
-            __action_group__=True,
-        ),
-    )
+__all__.append("group_action")
 
 
 def group_action[I: Schema, O: Schema, **P, R](
@@ -81,9 +57,7 @@ def group_action[I: Schema, O: Schema, **P, R](
         return GroupFunctionAction(
             member.target,
             dependencies=member.dependencies,
-            source=member
-            if member.binding_owner is not None
-            else member.__wrapped__,
+            source=member,
         )
     function = inspect.unwrap(member.__call__, stop=inspect.isfunction)
     return GroupFunctionAction(
@@ -206,7 +180,9 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
             setattr(
                 action_group,
                 name,
-                ActionGroupDependency(member, annotations.get(name, object)),
+                ActionGroupDependency(
+                    member, annotations.get(name, object), name
+                ),
             )
             continue
         if name.startswith("_") or not inspect.iscoroutinefunction(member):
@@ -215,7 +191,7 @@ def decorate_action_group[T](action_group: type[T]) -> type[T]:
         setattr(action_group, name, MethodAction(member))
     fields = group_dependency_fields(action_group)
     type.__setattr__(action_group, "__fastsprout_field_dependencies__", fields)
-    return weak_group(action_group)
+    return weak_group(prepare_group_properties(action_group))
 
 
 class ActionDecorator:

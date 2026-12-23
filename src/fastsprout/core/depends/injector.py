@@ -16,6 +16,7 @@ from .marker import (
     dependency_marker,
     method_dependency,
 )
+from .protocols import DefaultProviderable
 from .providers import (
     ProviderMap,
     Resolution,
@@ -66,6 +67,12 @@ class DependencyInjector:
             provider_injectors(self, ambient=self is inject_depends),
             aliases,
         )
+        if (
+            provider is dependency
+            and isinstance(dependency, type)
+            and isinstance(dependency, DefaultProviderable)
+        ):
+            provider = dependency.__fastsprout_default_provider__
         return method_dependency(provider, receiver)
 
     def dependency_key[**P, R](

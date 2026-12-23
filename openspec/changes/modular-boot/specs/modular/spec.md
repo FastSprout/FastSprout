@@ -20,12 +20,16 @@ A shared module declaration SHALL own its optional settings and MAY expose a fac
 - **AND** callers need no separate settings argument or aggregate configuration collection on Boot or the adapters
 
 ### Requirement: Optional module-owned configuration
-Module SHALL accept Module(Facade, settings) with settings: S | None = None and retain the exact supplied instance or None. The caller SHALL supply required values when constructing settings. Moduleable.settings SHALL expose S | None, without settings_factory or create_settings.
+Module SHALL accept Module(Facade, settings) with a settings instance, settings class, or None. It SHALL retain the exact supplied instance or class; a class SHALL be instantiated at activation. Moduleable.settings SHALL expose S | type[S] | None, without settings_factory or create_settings.
 
 #### Scenario: A module receives explicit settings
 - **WHEN** a caller passes a validated settings instance constructed with required values
 - **THEN** the module retains that exact instance and its concrete type
 - **AND** another declaration can receive a different instance without global environment mutation
+
+#### Scenario: Generic module activation remains typed
+- **WHEN** typed code activates a module whose settings may be a class or an instance
+- **THEN** mypy and Pyright accept the activation and preserve the facade type
 
 #### Scenario: An example runs one module directly
 - **WHEN** the standalone example opens its module with explicit settings
@@ -74,6 +78,21 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **THEN** the group uses its module's settings and cannot be re-exported by another module
 - **AND** the same rules apply when the property is inherited
 
+#### Scenario: An inherited field annotation names a property
+- **WHEN** a `Facade` subclass overrides an inherited field annotation with a property or an uncached cached property
+- **THEN** activation does not evaluate that property
+- **AND** an already cached group keeps its identity, module settings, and lifecycle
+- **AND** the property's dependency lookups use the owning module and restore the caller's context
+- **AND** inherited, replaced, and shadowed properties follow the current class definition without invoking metaclass attribute hooks
+
+#### Scenario: An unread private group belongs to its active module
+- **WHEN** a facade stores a weak-referenceable native action group privately during construction
+- **THEN** its module owns the group before a property or another caller reads it
+- **AND** another module cannot re-export that group as its own
+- **AND** activation does not evaluate the property's getter
+- **AND** a saved group rejects calls after the owning module closes
+- **AND** failed activation releases newly acquired group ownership
+
 #### Scenario: A structural facade property exposes a stored class action
 - **WHEN** a structural facade returns a class action stored privately on its instance through a property
 - **THEN** the action retains its identity and uses its module's settings
@@ -86,6 +105,11 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** saved groups cannot be called after that module closes
 - **AND** accessing the property preserves the returned group's identity
 - **AND** activation does not evaluate unrelated properties
+
+#### Scenario: A closed facade property resolves a dependency during its read
+- **WHEN** reading a property on a closed facade resolves an ambient dependency while another module is active
+- **THEN** it raises a FastSprout error instead of using the other module's settings
+- **AND** the caller's context is restored and properties that need no dependencies remain readable
 
 #### Scenario: A structural facade property constructs an action or service
 - **WHEN** a structurally typed facade passed to `Module` constructs a class action or action group directly in a property
@@ -106,6 +130,26 @@ A facade SHALL expose selected native action groups, data services, and individu
 - **AND** it checks a statically identifiable configuration that only registers unrelated providers
 - **AND** an instance override, configuration that may replace the facade, unknown facade metaclass, or dynamically resolved attribute is left unresolved
 
+#### Scenario: A structural facade property returns a shared function action
+- **WHEN** a property on a structural facade returns a statically identifiable module-level function action
+- **THEN** the linter reports that the action lacks per-facade ownership
+- **AND** it follows unambiguous aliases and leaves unknown decorators, configurations that may replace the facade, and unknown facade metaclasses unresolved
+- **AND** a property on a `Facade` subclass remains valid
+
+#### Scenario: Structural facades expose the same function action as a class field
+- **WHEN** independent structural facades expose the same function action as a class field
+- **THEN** each action call uses its owning module's settings
+- **AND** a saved action rejects calls after its module closes
+- **AND** another module cannot re-export the bound action as its own
+
+#### Scenario: A structural facade stores a function action on its instance
+- **WHEN** an annotated structural facade field stores a standalone function action
+- **THEN** calls use that facade's module settings and reject calls after shutdown
+- **AND** failed activation keeps its providers through resource cleanup and restores the original field
+- **AND** an action saved during failed activation rejects later calls
+- **AND** the facade does not need to support weak references
+- **AND** a field that cannot be assigned reports a FastSprout error
+
 #### Scenario: An optional constructor parameter uses a type-only contract
 - **WHEN** a facade constructor has an unused optional parameter whose type is imported only for type checking
 - **THEN** module activation uses its default without requiring that type at runtime
@@ -117,6 +161,32 @@ A facade SHALL expose selected native action groups, data services, and individu
 
 ### Requirement: Action groups belong to one module
 A module SHALL NOT expose another module's action group as its own capability. The module boundary linter SHALL report detectable violations, and runtime activation SHALL reject attempts to expose a group already owned by another active module as its own with a FastSprout error. Calling a dependency's group through the dependency's own public facade SHALL remain supported.
+
+#### Scenario: A group contains another public action group
+- **WHEN** a module binds an action group containing a stored public nested group
+- **THEN** direct Python calls to the nested group use the owning module's settings, including without an interface adapter
+- **AND** the nested group retains its identity and rejects calls after the module closes
+- **AND** another module cannot expose it as its own, and failed activation releases newly acquired groups
+
+#### Scenario: A group contains a class action
+- **WHEN** a module binds an action group containing a stored public class-action instance
+- **THEN** the action retains its identity, uses the owning module's settings, and rejects calls after the module closes
+- **AND** another module cannot expose that action as its own
+
+#### Scenario: A service property returns a nested capability
+- **WHEN** a module-owned service returns an action group or class action from a property or cached property
+- **THEN** the getter resolves dependencies using the service's module
+- **AND** the returned object keeps its identity and uses that module's settings
+- **AND** an object already owned by another module is rejected on access
+- **AND** saved actions reject calls after shutdown without resolving new dependencies
+- **AND** module activation does not evaluate the property
+
+#### Scenario: A group receives a nested capability as a dependency
+- **WHEN** an action group uses `Depends()` to receive another group or class action
+- **THEN** calls use the owning module's settings and saved capabilities reject calls after shutdown
+- **AND** a dependency that would expose another module's owned capability raises a FastSprout error
+- **AND** a private dependency may call another module's capability without taking ownership of it
+- **AND** ordinary non-action dependencies keep their existing behavior
 
 #### Scenario: A consumer exposes its dependency's group
 - **WHEN** module B exposes a group owned by module A as a group of B
@@ -131,6 +201,10 @@ A module SHALL NOT expose another module's action group as its own capability. T
 #### Scenario: A typed property returns a dependency's action or group
 - **WHEN** a public property directly returns an action or group from a dependency stored by the facade's constructor
 - **THEN** the linter reports the return when the typed dependency and foreign capability are identifiable from source
+- **AND** the same check applies to `functools.cached_property`
+- **AND** the return can be inferred without an explicit return annotation
+- **AND** the linter follows unambiguous local aliases returned by the property
+- **AND** it checks reachable conditional values without duplicating a diagnostic
 - **AND** a call through the dependency's facade remains valid
 
 #### Scenario: A typed property partially applies a dependency's action
@@ -328,6 +402,16 @@ A module SHALL own its settings independently of deployment mode, Boot CLI, and 
 - **THEN** activation fails with a useful validation error instead of silently constructing invalid settings
 - **AND** the error identifies invalid fields and their validation codes without including input values
 - **AND** importing or inspecting its declaration does not require the values
+
+#### Scenario: Settings contain invalid mapping entries
+- **WHEN** a settings value or an unknown dotenv key fails validation
+- **THEN** the error reports the validation code and a declared top-level field or alias when available
+- **AND** it does not include mapping keys, unexpected dotenv keys, or input values
+
+#### Scenario: A settings source cannot be read
+- **WHEN** a module's environment or another settings source fails to decode its configuration
+- **THEN** activation reports a FastSprout error compatible with the original settings-source error type
+- **AND** the error identifies the settings class without exposing source values or source error details
 
 #### Scenario: The deployment topology changes
 - **WHEN** the same module is selected in a modular monolith or deployed separately

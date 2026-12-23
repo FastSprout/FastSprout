@@ -11,6 +11,7 @@ from sys import modules
 from types import ModuleType
 
 from fastsprout.actions.action import FunctionAction
+from fastsprout.actions.action.group_ownership import bind_public_member
 from fastsprout.core import DependencyInjector, FastSproutError
 from fastsprout.core.action import CallableActionable
 from fastsprout.core.depends import DependsClass
@@ -38,7 +39,8 @@ from fastsprout.interfaces.common.protocols.moduleable import (
 
 from ..protocols import Facadeable
 from .exposure import action_bindings, actions, is_declared_action, module_major
-from .ownership import bind_public_member, facade_annotations
+from .facade import declared_members
+from .ownership import facade_annotations
 from .package_discovery import (
     declared_action_sources,
     loaded_children,
@@ -49,7 +51,13 @@ from .package_discovery import (
     package_namespaces,
 )
 
-__all__ = ["facade_namespace_actions", "namespace_actions"]
+__all__ = [
+    "facade_members",
+    "facade_namespace_actions",
+    "has_declaration",
+    "namespace_actions",
+    "namespace_member",
+]
 
 
 def namespace_function(
@@ -58,15 +66,12 @@ def namespace_function(
     if not has_declaration(member) or not is_declared_action(member):
         return None
     source = original_function(getattr(member, STREAM_SOURCE, member))
-    if (
-        source is None
-        or id(source) in omit
-        or source.__module__ != owner.__name__
-    ):
+    name = owner.__name__
+    if source is None or id(source) in omit or source.__module__ != name:
         return None
-    metadata = tuple(action_bindings(member))
+    action = bind_namespace_function(member, owner)
     return BoundAction(
-        bind_namespace_function(member, owner), source.__name__, (), metadata
+        action, source.__name__, (), tuple(action_bindings(member))
     )
 
 
@@ -89,7 +94,7 @@ async def namespace_group(
     injector: DependencyInjector,
     provider: ModuleProvider,
 ) -> Iterator[BoundAction]:
-    group = await injector.aresolve(DependsClass(member), member)
+    group: object = await injector.aresolve(DependsClass(member), member)
     if not isinstance(group, member):
         raise FastSproutError(
             f"Module provider for {member.__qualname__} returned "
@@ -160,8 +165,7 @@ async def namespace_actions(
     selected_module: NamespaceModuleable | None = None,
     facade_namespaces: frozenset[str] = frozenset(),
 ) -> tuple[BoundAction, ...]:
-    # pylint: disable-next=lazy-import
-    namespace = import_module(name)
+    namespace = import_module(name)  # pylint: disable=lazy-import
     found: list[BoundAction] = []
     sources = (
         (namespace, *loaded_children(namespace))
@@ -205,18 +209,13 @@ def resolved_annotations(
         return facade_annotations(value)
 
 
-def declared_members(base: type) -> Iterator[object]:
-    for value in (*vars(base).values(), *resolved_annotations(base).values()):
-        if isinstance(value, property) and value.fget is not None:
-            yield from resolved_annotations(value.fget).values()
-        yield (
-            value.__func__
-            if isinstance(value, staticmethod | classmethod)
-            else value
-        )
-
-
-def facade_members(facades: set[type[Facadeable]]) -> set[int]:
+def facade_members(
+    facades: set[type[Facadeable]],
+    *,
+    read_annotations: Callable[
+        [type | Callable[..., object]], Mapping[str, object]
+    ] = resolved_annotations,
+) -> set[int]:
     omit: set[int] = set()
     pending = list(facades)
     seen: set[type] = set()
@@ -227,7 +226,8 @@ def facade_members(facades: set[type[Facadeable]]) -> set[int]:
         seen.add(candidate)
         omit.add(id(candidate))
         for value in chain.from_iterable(
-            map(declared_members, candidate.__mro__)
+            declared_members(base, read_annotations)
+            for base in candidate.__mro__
         ):
             if isinstance(value, type) and getattr(
                 value, "__action_group__", False

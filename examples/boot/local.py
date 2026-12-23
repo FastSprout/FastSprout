@@ -35,10 +35,13 @@ class QuoteAdapter:
         await show_quote(host.get(ServiceBFacade))
 
 
+adapter = QuoteAdapter()
+adapter.include(module)
+boot = Boot(adapter)
+
+
 async def main() -> None:
-    adapter = QuoteAdapter()
-    adapter.include(module)
-    await Boot(adapter).run()
+    await boot.run()
 
 
 if __name__ == "__main__":

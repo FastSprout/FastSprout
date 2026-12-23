@@ -484,7 +484,7 @@ requires-dist = [
     { name = "python-multipart", marker = "extra == 'rest'", specifier = ">=0.0.18,<1" },
     { name = "ruff", marker = "extra == 'boot'", specifier = ">=0.12.1,<1" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'data-sql'" },
-    { name = "sqlmodel", marker = "extra == 'data-sql'", specifier = "==0.0.42" },
+    { name = "sqlmodel", marker = "extra == 'data-sql'", specifier = "==0.0.44" },
     { name = "testcontainers", extras = ["kafka", "nats", "rabbitmq"], marker = "extra == 'testing-events'", specifier = ">=4.15,<5" },
     { name = "testcontainers", extras = ["mysql", "oracle", "postgres"], marker = "extra == 'testing-data'", specifier = ">=4.15,<5" },
     { name = "typeguard", marker = "extra == 'testing'", specifier = ">=4.4,<5" },

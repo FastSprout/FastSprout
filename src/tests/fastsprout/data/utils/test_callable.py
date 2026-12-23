@@ -6,6 +6,7 @@ from threading import Event, Thread
 
 import pytest
 
+from fastsprout.core import FastSproutError
 from fastsprout.core.types import AnyCallable
 from fastsprout.data.utils.callable import (
     resolve_any_callable,
@@ -44,7 +45,7 @@ async def test_resolve_any_callable_empty(
     "callable",
     ANY_CALLABLES,
 )
-async def test_resolve_callable_to_sync(callable: AnyCallable[..., object]):
+def test_resolve_callable_to_sync(callable: AnyCallable[..., object]):
     # given
     # when
     resolved_callable = resolve_callable_to_sync(callable)
@@ -56,7 +57,7 @@ async def test_resolve_callable_to_sync(callable: AnyCallable[..., object]):
     "callable",
     ANY_EMPTY_CALLABLES,
 )
-async def test_resolve_callable_to_sync_empty(
+def test_resolve_callable_to_sync_empty(
     callable: AnyCallable[..., object],
 ):
     # given
@@ -68,7 +69,7 @@ async def test_resolve_callable_to_sync_empty(
     resolved_callable()
 
 
-async def test_resolve_callable_to_sync_runtime_error():
+def test_resolve_callable_to_sync_runtime_error():
     # given
     async def callable():
         raise RuntimeError
@@ -111,7 +112,7 @@ def test_resolve_callable_to_sync_without_event_loop() -> None:
     assert result == 42
 
 
-async def test_sync_callable_executes_on_an_active_loop() -> None:
+def test_sync_callable_preserves_context() -> None:
     value = ContextVar("value", default=0)
     value.set(21)
 
@@ -119,13 +120,9 @@ async def test_sync_callable_executes_on_an_active_loop() -> None:
         return value.get() * 2
 
     assert resolve_callable_to_sync(double)() == 42
-    assert (
-        resolve_callable_to_sync(double, loop=asyncio.get_running_loop())()
-        == 42
-    )
 
 
-async def test_sync_callable_propagates_errors_on_an_active_loop() -> None:
+def test_sync_callable_propagates_errors() -> None:
     async def fail() -> int:
         raise ValueError("failure")
 
@@ -133,12 +130,35 @@ async def test_sync_callable_propagates_errors_on_an_active_loop() -> None:
         resolve_callable_to_sync(fail)()
 
 
-async def test_sync_callable_accepts_an_async_callable_instance() -> None:
+def test_sync_callable_accepts_an_async_callable_instance() -> None:
     class Double:
         async def __call__(self, value: int) -> int:
             return value * 2
 
     assert resolve_callable_to_sync(Double())(21) == 42
+
+
+@pytest.mark.parametrize("explicit_loop", [False, True])
+async def test_sync_callable_requires_await_on_an_active_loop(
+    explicit_loop: bool,
+) -> None:
+    # given
+    called = False
+
+    async def work() -> int:
+        nonlocal called
+        called = True
+        return 42
+
+    loop = asyncio.get_running_loop() if explicit_loop else None
+    sync_work = resolve_callable_to_sync(work, loop=loop)
+
+    # when
+    with pytest.raises(FastSproutError, match="await"):
+        sync_work()
+
+    # then
+    assert not called
 
 
 def test_sync_callable_uses_running_loop_in_another_thread() -> None:
@@ -159,6 +179,12 @@ def test_sync_callable_uses_running_loop_in_another_thread() -> None:
             return asyncio.get_running_loop()
 
         assert resolve_callable_to_sync(running_loop, loop=loop)() is loop
+
+        async def caller() -> None:
+            with pytest.raises(FastSproutError, match="await"):
+                resolve_callable_to_sync(running_loop, loop=loop)()
+
+        asyncio.run(caller())
     finally:
         loop.call_soon_threadsafe(loop.stop)
         thread.join()

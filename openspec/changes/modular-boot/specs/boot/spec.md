@@ -191,6 +191,38 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** a dependency on that named distribution fails before activation with a FastSprout error preserving the decoding failure
 - **AND** when a readable contract identifies the directly selected facade, that selection also fails before activation with the decoding error as its cause
 - **AND** entries under a damaged section header are not treated as contracts from the preceding section
+- **AND** the same isolation applies if decoding fails while recovering from malformed entry points
+- **AND** recovery also reports a required distribution if its entry-point file disappears after the initial parsing error
+
+#### Scenario: An entry-point import exits the process
+- **WHEN** an installed contract or implementation raises `SystemExit` during import
+- **THEN** an unrelated inline module can still start
+- **AND** a required entry fails before activation with a FastSprout error preserving the exit as its cause
+- **AND** user interrupts and task cancellation still propagate
+
+#### Scenario: A required implementation fails validation
+- **WHEN** reading a required implementation's facade, settings, configuration, or help raises an error
+- **THEN** Boot reports a FastSprout error naming the distribution and preserving the original cause before activation
+- **AND** existing FastSprout errors, user interrupts, and task cancellation still propagate
+
+#### Scenario: A selected facade's readable contract fails to load
+- **WHEN** an entry point's already-loaded target is the selected facade but loading that entry fails
+- **THEN** Boot reports a FastSprout error with the original failure before activation
+- **AND** an unrelated inline module can still start
+
+#### Scenario: An installed contract fails validation
+- **WHEN** checking an entry point's facade contract raises an error
+- **THEN** an unrelated inline module can still start
+- **AND** a dependency on that package fails before activation with a FastSprout error preserving the original cause
+- **AND** selecting that invalid facade also reports a FastSprout error with the original cause
+- **AND** user interrupts and task cancellation still propagate
+
+#### Scenario: An unreadable entry-point file belongs to a selected facade's distribution
+- **WHEN** a selected facade's source appears in an installed distribution's file records
+- **AND** that distribution's entry-point metadata cannot be read or decoded
+- **THEN** the source file alone does not establish that the facade is an entry-point contract
+- **AND** a local facade can start when no readable contract or required dependency connects it to the error
+- **AND** when a readable contract identifies the facade, Boot reports the original read error before activation
 
 #### Scenario: A required package has an unclosed FastSprout entry-point header
 - **WHEN** a required distribution has an unclosed FastSprout entry-point section header and the standard parser finds no module entries
@@ -204,6 +236,10 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 
 ### Requirement: Discovery does not activate implementations
 Discovery SHALL use installed package metadata and standard entry points. Discovering a contract and selecting a provider SHALL NOT activate it. Selecting a remote provider SHALL avoid importing its local implementation and runtime dependencies.
+
+#### Scenario: Discovery orders installed modules without activation
+- **WHEN** Boot discovers a selected module and its installed module dependency
+- **THEN** it orders the dependency before the consumer without configuring either module or opening its resources
 
 #### Scenario: An unrelated entry-point group contains invalid UTF-8
 - **WHEN** an installed distribution has invalid UTF-8 only inside an identifiable non-FastSprout entry-point group
@@ -231,6 +267,18 @@ Discovery SHALL use installed package metadata and standard entry points. Discov
 
 ### Requirement: Environment and connection configuration
 Module activation SHALL support module-owned environment configuration and named connection/session factories. A single configured connection SHALL have an unambiguous default; multiple connections SHALL be selectable by name without leaking configuration into business logic or requiring a Boot settings registry.
+
+#### Scenario: An operation needs a data router
+- **WHEN** a module service or DataS operation declares a `DataR` dependency without a configured provider
+- **THEN** it receives a managed router without manual registration
+- **AND** its transaction commits on success and rolls back on failure
+- **AND** a configured provider still takes precedence
+
+#### Scenario: SQL sources resolve in the current context
+- **WHEN** bound SQL entities resolve their signposts from the current execution context
+- **THEN** DataR, SQL queries, and joins use the same resolved signposts
+- **AND** queries validate the resolved source type and joins reject different sources
+- **AND** concurrent contexts can query the same entity classes against separate sources
 
 #### Scenario: An installed module reads its default settings from the environment
 - **WHEN** a module configures its default settings from its own environment variables
@@ -287,6 +335,10 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **THEN** the CLI starts it using its import path without requiring a mode name or a mapping
 - **AND** REST workers load the same declaration without a mode name
 - **AND** supplying a mode for the direct declaration reports an error
+
+#### Scenario: An application changes the import search path
+- **WHEN** an application removes the temporary project path or adds a distinct entry equal to it while it runs
+- **THEN** CLI cleanup removes only its own entry if it still exists and preserves the application's changes
 
 #### Scenario: Select a configured execution mode
 - **WHEN** the application exports a mapping of execution mode names to configured `Boot` instances

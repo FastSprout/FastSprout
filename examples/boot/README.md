@@ -89,6 +89,12 @@ Run one module directly from the repository root, without an adapter:
 uv run --extra modular python examples/boot/single_module.py
 ```
 
+For a service containing another action group, run:
+
+```bash
+uv run --extra modular python examples/boot/nested_groups.py
+```
+
 The adapter selects the modules it exposes. Boot starts their dependencies
 from installed package metadata before running the adapter.
 
@@ -122,6 +128,18 @@ fastsprout boot run --application examples.boot.modes:modes --mode console
 
 The options can also be supplied through `FASTSPROUT_BOOT_APPLICATION` and
 `FASTSPROUT_BOOT_MODE`. Module settings stay with each module declaration.
+
+For the installed A/B example, generate a combined configuration reference:
+
+```bash
+uv run --extra boot --extra docs fastsprout boot settings \
+  --application examples.boot.local:boot
+```
+
+The command replaces `.env.example` and `docs/generated/configuration.md` in the
+current directory. It includes the settings for B and its dependency A without
+starting either module. Runtime values are not copied; default factories are
+shown as computed values rather than executed.
 
 ## Serve a module over HTTP
 

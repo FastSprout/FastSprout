@@ -6,9 +6,7 @@ from fastsprout.core import (
     Field,
     ReadField,
     asynccontextmanager,
-    inject_depends,
 )
-from fastsprout.data import DataR, provide_datar
 from fastsprout.data.backend.sql import (
     SQLEntity,
     SQLField,
@@ -32,7 +30,6 @@ class TaskEntity(SQLEntity[int]):
 
 @asynccontextmanager
 async def database() -> typing.AsyncIterator[None]:
-    inject_depends.dependency_providers[DataR] = provide_datar
     try:
         async with engine.begin() as connection:
             await connection.run_sync(SQL_ENTITY_REGISTRY.metadata.create_all)

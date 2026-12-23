@@ -30,6 +30,11 @@ Interface declarations SHALL support function actions, classes decorated with `@
 - **THEN** the method retains unrelated group configuration, while its explicit route replaces the generated REST route
 - **AND** native action wrapping and method binding preserve those declarations and the method's types
 
+#### Scenario: An existing action is assigned to a group or facade
+- **WHEN** a separately declared action is exposed as a group or facade field
+- **THEN** its interface declarations remain attached to the bound action
+- **AND** the interface can expose the assigned action without redeclaring it
+
 #### Scenario: An action is bound before another interface declaration is added
 - **WHEN** an interface reads both the source action and an earlier bound callable
 - **THEN** each explicit declaration is reported once, including a declaration added after binding
@@ -536,6 +541,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **THEN** FastAPI passes the connection to the action under its module's versioned prefix
 - **AND** action dependencies remain active until the connection ends or disconnects
 - **AND** native WebSocket subprotocol negotiation, binary messages, and close codes work unchanged
+- **AND** `WebSocketException` is a `FastSproutError` that native WebSocket handlers can handle with its original code and reason
 - **AND** exception handler registration follows the parent FastAPI middleware's build timing for HTTP and WebSocket requests
 - **AND** REST rejects duplicate WebSocket paths and incompatible HTTP bindings
 - **AND** invalid WebSocket route configuration raises `FastSproutError` with the FastAPI error as its cause
@@ -918,6 +924,16 @@ Module middleware SHALL run in a deterministic order around invocation results, 
 - **AND** async functions, bound async methods, and async callable instances are recognized when their definitions can be inferred
 - **AND** synchronous providers and class constructors are not treated as async callable instances
 - **AND** an independently invoked synchronous endpoint remains allowed
+
+#### Scenario: An async callable is adapted for a synchronous caller
+- **WHEN** a caller invokes the synchronous adapter from a running event loop
+- **THEN** it raises a FastSprout error directing the caller to await the async function
+- **AND** the async function is not invoked and the caller's loop is not blocked
+
+#### Scenario: A synchronous caller invokes an async callable
+- **WHEN** the caller has no running loop
+- **THEN** the adapter returns the async function's result or propagates its error
+- **AND** a supplied loop running in another thread can execute the function
 
 ### Requirement: Lazy consumption owns its required resources
 Streams and lazy results SHALL remain lazy and retain required invocation resources until consumption completes, fails, or is closed early. The boundary SHALL preserve supported iterable forms and SHALL NOT make transaction boundaries depend on chunk boundaries.

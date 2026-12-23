@@ -1,9 +1,7 @@
 """Read the module's pricing settings from its environment."""
 
-from decimal import Decimal
-
 import pytest
-from pydantic import ValidationError
+from fastsprout.core import Decimal, ValidationError
 
 from {{ package_name }}.facade import {{ class_name }}Settings
 

@@ -1,20 +1,14 @@
 """A stored price quote for the module's persistence layer."""
 
-from decimal import Decimal
-{% if has_sql %}from uuid import UUID, uuid4
-
-from fastsprout.core import Field, ReadField
-from fastsprout.data.backend.sql import SQLEntity
-from sqlmodel import Field as SQLField
-{% else %}from uuid import UUID
-
-from fastsprout.core import Field
+{% if has_sql %}from fastsprout.core import UUID, Decimal, Field, ReadField, uuid4
+from fastsprout.data.backend.sql import SQLEntity, SQLField
+{% else %}from fastsprout.core import UUID, Decimal, Field
 from fastsprout.data.entity import BaseEntity
 {% endif %}
-__all__ = ["PriceRecord"]
+__all__ = ["PriceRecordEntity"]
 
 
-class PriceRecord({% if has_sql %}SQLEntity{% else %}BaseEntity{% endif %}[UUID]):
+class PriceRecordEntity({% if has_sql %}SQLEntity{% else %}BaseEntity{% endif %}[UUID]):
     """The quantity and total captured when a price was quoted."""
 
 {% if has_sql %}    id: ReadField[UUID] = SQLField(default_factory=uuid4, primary_key=True)
