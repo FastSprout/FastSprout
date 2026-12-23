@@ -12,7 +12,11 @@ from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
 
-from .implementation.documentation_files import write_documentation
+from .implementation.documentation_files import (
+    check_directories,
+    check_files,
+    write_documentation,
+)
 from .implementation.project_inspection import inspect_project
 from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
@@ -121,8 +125,10 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
     ):
         raise FastSproutError("Invalid settings export output")
     dotenv, reference = values
-    (project / ".env.example").write_text(dotenv, encoding="utf-8")
     generated = project / "docs" / "generated"
+    check_directories(generated.parent, generated)
+    check_files(project / ".env.example", generated / "configuration.md")
+    (project / ".env.example").write_text(dotenv, encoding="utf-8")
     generated.mkdir(parents=True, exist_ok=True)
     (generated / "configuration.md").write_text(reference, encoding="utf-8")
 

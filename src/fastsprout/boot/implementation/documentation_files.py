@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from fastsprout.core import FastSproutError
 
-__all__ = ["write_documentation"]
+__all__ = ["check_directories", "check_files", "write_documentation"]
 
 
 def document_path(root: Path, name: str) -> Path:
@@ -120,19 +120,29 @@ def check_conflicts(
             )
 
 
-def check_output_paths(generated: Path, root: Path) -> None:
-    for directory in (generated.parent, generated, root):
+def check_directories(*directories: Path) -> None:
+    for directory in directories:
         if directory.is_symlink() or (
             directory.exists() and not directory.is_dir()
         ):
-            raise FastSproutError(f"Documentation would overwrite {directory}")
-    for target in (
+            raise FastSproutError(
+                f"Generated output would overwrite {directory}"
+            )
+
+
+def check_files(*targets: Path) -> None:
+    for target in targets:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise FastSproutError(f"Generated output would overwrite {target}")
+
+
+def check_output_paths(generated: Path, root: Path) -> None:
+    check_directories(generated.parent, generated, root)
+    check_files(
         generated / "api.md",
         generated / "configuration.md",
         root / ".fastsprout-manifest.json",
-    ):
-        if target.is_symlink() or (target.exists() and not target.is_file()):
-            raise FastSproutError(f"Documentation would overwrite {target}")
+    )
 
 
 def write_documentation(project: Path, value: object) -> None:

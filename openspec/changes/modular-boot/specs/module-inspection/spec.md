@@ -118,6 +118,10 @@ Optional tooling SHALL use pydantic-settings-export to produce a combined enviro
 - **WHEN** selected modules or their dependencies have overlapping environment variable names
 - **THEN** generation identifies the conflicting owners and leaves the generated files unchanged
 
+#### Scenario: Settings output conflicts with an existing path
+- **WHEN** an output path is a symbolic link or has an incompatible file type
+- **THEN** generation reports the conflict before changing either settings output
+
 ### Requirement: Project documentation combines generated and authored content
 Project documentation generation SHALL remain optional. When selected, it SHALL generate public service and action documentation by default with an opt-out, including public signatures and types obtainable from facade declarations. It SHALL allow project and module Markdown to supply additional context without requiring comments or docstrings for every API.
 

@@ -11,6 +11,62 @@ from fastsprout.boot.cli import boot
 
 
 class TestSettingsExportCLI:
+    @pytest.mark.parametrize(
+        "conflict", ["env", "docs", "generated", "configuration", "directory"]
+    )
+    def test_conflicting_output_paths_preserve_existing_files(
+        self,
+        conflict: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # given
+        def exported(
+            command: list[str], **_kwargs: object
+        ) -> subprocess.CompletedProcess[str]:
+            Path(command[5]).write_text('["new environment", "new reference"]')
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        monkeypatch.setattr(subprocess, "run", exported)
+        monkeypatch.chdir(tmp_path)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        authored = outside / "authored.md"
+        authored.write_text("keep authored")
+        dotenv = tmp_path / ".env.example"
+        if conflict == "env":
+            dotenv.symlink_to(authored)
+        else:
+            dotenv.write_text("keep environment")
+            paths = {
+                "docs": tmp_path / "docs",
+                "generated": tmp_path / "docs/generated",
+                "configuration": tmp_path / "docs/generated/configuration.md",
+                "directory": tmp_path / "docs/generated/configuration.md",
+            }
+            target = paths[conflict]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if conflict == "directory":
+                target.mkdir()
+            else:
+                target.symlink_to(
+                    outside if conflict in {"docs", "generated"} else authored,
+                    target_is_directory=conflict in {"docs", "generated"},
+                )
+
+        # when
+        result = CliRunner().invoke(
+            boot, ["boot", "settings", "--application", "unused:app"]
+        )
+
+        # then
+        assert result.exit_code != 0
+        assert "overwrite" in result.output
+        assert authored.read_text() == "keep authored"
+        assert dotenv.read_text() == (
+            "keep authored" if conflict == "env" else "keep environment"
+        )
+
     def test_selected_module_and_dependencies_are_isolated(
         self, installed_modules: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
