@@ -1,5 +1,5 @@
 # .gitlab-ci.yml — fastsprout-data (public library)
-# Public pull: pypi-proxy (public PyPI) + pypi-hosted-public (our pkgs), anon on nexus.3dcra.eu.
+# Release build dependencies are pulled from the public PyPI proxy.
 # Release on tag, ordered by stage: Nexus -> TestPyPI -> PyPI.
 stages: [static-analysis, test, release-nexus, release-testpypi, release-pypi, docs]
 
@@ -44,7 +44,6 @@ include:
       stage: release-nexus
       internal_ca: false
       index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
       repository_url: https://nexus.3dcra.net/repository/pypi-hosted-public/
 
   # -> TestPyPI
@@ -54,7 +53,6 @@ include:
       stage: release-testpypi
       internal_ca: false
       index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
       repository_url: https://test.pypi.org/legacy/
       username: __token__
       password: $TEST_PYPI_TOKEN
@@ -67,7 +65,6 @@ include:
       stage: release-pypi
       internal_ca: false
       index_url: https://nexus.3dcra.eu/repository/pypi-proxy/simple
-      extra_index_url: https://nexus.3dcra.eu/repository/pypi-hosted-public/simple
       repository_url: https://upload.pypi.org/legacy/
       username: __token__
       password: $OFFICIAL_PYPI_PUSH
