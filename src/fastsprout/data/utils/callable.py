@@ -1,11 +1,10 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from concurrent.futures import ThreadPoolExecutor
-from contextvars import copy_context
 from functools import partial, wraps
 from inspect import isawaitable, iscoroutinefunction
 from typing import cast, overload
 
+from fastsprout.core import FastSproutError
 from fastsprout.core.types.callable import AnyCallable
 from fastsprout.data.types import ReducerCallable
 
@@ -50,16 +49,13 @@ def run_synchronously[R](
     async def invoke() -> R:
         return await callable()
 
-    running = running_loop()
-    if loop is not None and loop.is_running() and loop is not running:
+    if running_loop() is not None:
+        raise FastSproutError(
+            "Cannot call an async function synchronously on a running "
+            "event loop; use await instead"
+        )
+    if loop is not None and loop.is_running():
         return asyncio.run_coroutine_threadsafe(invoke(), loop).result()
-    if running is not None:
-
-        def run() -> R:
-            return asyncio.run(invoke())
-
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            return executor.submit(copy_context().run, run).result()
     return asyncio.run(invoke())
 
 
@@ -67,6 +63,7 @@ def resolve_callable_to_sync[**S, R](
     callable: Callable[S, Awaitable[R]],
     loop: asyncio.AbstractEventLoop | None = None,
 ) -> Callable[S, R]:
+    """Adapt an async callable for sync code; use await on a running loop."""
     if not (
         iscoroutinefunction(callable) or iscoroutinefunction(callable.__call__)
     ):
