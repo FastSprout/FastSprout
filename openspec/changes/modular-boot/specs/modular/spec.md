@@ -395,6 +395,11 @@ A module SHALL own its settings independently of deployment mode, Boot CLI, and 
 - **AND** the error identifies invalid fields and their validation codes without including input values
 - **AND** importing or inspecting its declaration does not require the values
 
+#### Scenario: Settings contain invalid mapping entries
+- **WHEN** a settings value or an unknown dotenv key fails validation
+- **THEN** the error reports the validation code and a declared top-level field or alias when available
+- **AND** it does not include mapping keys, unexpected dotenv keys, or input values
+
 #### Scenario: The deployment topology changes
 - **WHEN** the same module is selected in a modular monolith or deployed separately
 - **THEN** its business code and facade contract do not need deployment-mode branches

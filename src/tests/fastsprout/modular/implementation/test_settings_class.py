@@ -5,7 +5,7 @@ from traceback import format_exception
 from typing import ClassVar
 
 import pytest
-from pydantic import model_validator
+from pydantic import AliasChoices, AliasPath, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fastsprout.actions import action
@@ -91,6 +91,77 @@ async def test_invalid_settings_message_does_not_expose_input(
     # then
     assert "secret-not-a-number" not in str(failure.value)
     assert "secret-not-a-number" not in "".join(format_exception(failure.value))
+
+
+async def test_invalid_mapping_key_is_not_exposed_in_settings_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    class MappingSettings(BaseSettings):
+        limits: dict[str, int]
+
+    monkeypatch.setenv("LIMITS", '{"secret-key": "secret-value"}')
+
+    # when
+    with pytest.raises(
+        FastSproutError, match=r"limits.*int_parsing"
+    ) as failure:
+        async with Module(Catalog, MappingSettings):
+            pytest.fail("Invalid settings were accepted")
+
+    # then
+    assert "secret-key" not in "".join(format_exception(failure.value))
+    assert "secret-value" not in "".join(format_exception(failure.value))
+
+
+@pytest.mark.parametrize(
+    ("alias", "expected"),
+    [
+        ("PORT_ALIAS", "PORT_ALIAS"),
+        (AliasPath("CONFIG", "port"), "CONFIG"),
+        (AliasChoices("PORT_ALIAS", "SECONDARY"), "PORT_ALIAS"),
+        (AliasChoices(AliasPath("CONFIG", "port"), "SECONDARY"), "CONFIG"),
+    ],
+)
+async def test_settings_error_identifies_declared_validation_alias(
+    monkeypatch: pytest.MonkeyPatch,
+    alias: str | AliasPath | AliasChoices,
+    expected: str,
+) -> None:
+    # given
+    class AliasSettings(BaseSettings):
+        port: int = Field(validation_alias=alias)
+
+    monkeypatch.setenv("PORT_ALIAS", "invalid")
+    monkeypatch.setenv("CONFIG", '{"port": "invalid"}')
+    # when
+    with pytest.raises(FastSproutError) as failure:
+        async with Module(Catalog, AliasSettings):
+            pytest.fail("Invalid settings were accepted")
+
+    # then
+    assert f"{expected}: int_parsing" in str(failure.value)
+
+
+async def test_settings_error_does_not_expose_extra_dotenv_keys(
+    tmp_path: Path,
+) -> None:
+    # given
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("SECRET_TOKEN=secret-value\n")
+
+    class StrictSettings(BaseSettings):
+        model_config = SettingsConfigDict(env_file=dotenv, extra="forbid")
+
+    # when
+    with pytest.raises(FastSproutError, match="extra_forbidden") as failure:
+        async with Module(Catalog, StrictSettings):
+            pytest.fail("Extra settings were accepted")
+
+    # then
+    output = "".join(format_exception(failure.value)).lower()
+    assert "secret_token" not in output
+    assert "secret-value" not in output
 
 
 async def test_settings_model_validation_error_identifies_model() -> None:

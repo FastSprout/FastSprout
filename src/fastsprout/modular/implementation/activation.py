@@ -12,7 +12,7 @@ from inspect import getattr_static, isawaitable, iscoroutine
 from types import TracebackType
 from weakref import ref
 
-from pydantic import ValidationError
+from pydantic import AliasChoices, ValidationError
 from pydantic_settings import BaseSettings
 
 from fastsprout.actions.action import Action
@@ -118,8 +118,21 @@ def load_settings[S: BaseSettings](settings: S | type[S] | None) -> S | None:
     try:
         return settings()
     except ValidationError as error:
+        names = set(settings.model_fields)
+        for name, field in settings.model_fields.items():
+            names.add(field.alias or name)
+            alias = field.validation_alias
+            if alias is not None:
+                choices = (
+                    alias
+                    if isinstance(alias, AliasChoices)
+                    else AliasChoices(alias)
+                )
+                names.update(
+                    str(path[0]) for path in choices.convert_to_aliases()
+                )
         fields = ", ".join(
-            f"{'.'.join(map(str, issue['loc'])) or '<model>'}: {issue['type']}"
+            f"{issue['loc'][0] if issue['loc'] and issue['loc'][0] in names else '<model>'}: {issue['type']}"
             for issue in error.errors(include_input=False, include_url=False)
         )
         raise FastSproutError(
