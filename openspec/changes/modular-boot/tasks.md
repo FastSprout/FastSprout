@@ -65,6 +65,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Isolate `SystemExit` from unrelated entry-point imports and report it as the cause of a FastSprout error for required entries, while preserving interrupts and cancellation.
   - [x] Report a failed contract load for a selected facade when the already-loaded entry point identifies that exact class; ignore unrelated failures and preserve the original cause.
   - [x] Isolate contract validation failures in unrelated packages, and report them with their cause when the package is required.
+  - [x] Report errors reading a required implementation's contract with the package name and original cause, while preserving interrupts and existing FastSprout errors.
   - [x] Isolate distribution metadata I/O errors for unrelated modules and report them for selected or required modules before activation.
   - [x] Report later I/O and decoding failures while reading required dependencies and extras as FastSprout errors naming the distribution, before startup and with the original error preserved.
   - [x] Report I/O failures on later reads of a required ordinary distribution's entry points before startup, preserving the original error.

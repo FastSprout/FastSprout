@@ -114,6 +114,60 @@ async def test_contract_validation_interrupts_propagate(
     assert isinstance(failure.value, exception)
 
 
+@pytest.mark.parametrize(
+    ("exception", "expression"),
+    [
+        (OSError, "OSError"),
+        (SystemExit, "SystemExit"),
+        (FastSproutError, "FastSproutError"),
+        (KeyboardInterrupt, "KeyboardInterrupt"),
+        (asyncio.CancelledError, "asyncio.CancelledError"),
+    ],
+)
+@pytest.mark.parametrize(
+    "field", ["facade", "settings", "configure", "__help__"]
+)
+async def test_required_implementation_validation_failure(
+    installed_modules: Path,
+    exception: type[BaseException],
+    expression: str,
+    field: str,
+) -> None:
+    # given
+    source = installed_modules / "example_a.py"
+    source.write_text(
+        source.read_text()
+        + "\nimport asyncio\nfrom fastsprout.core import FastSproutError\nclass Broken:\n"
+        "    facade = Public\n"
+        "    settings = None\n"
+        "    configure = None\n"
+        "    def __help__(self): return ''\n"
+        "    def __getattribute__(self, name):\n"
+        f"        if name == '{field}': raise {expression}('broken field')\n"
+        "        return super().__getattribute__(name)\n"
+        "module = Broken()\n"
+    )
+    first = load_installed_module("example_a")
+    second = load_installed_module("example_b")
+    wrapped = exception in (OSError, SystemExit)
+    expected = FastSproutError if wrapped else exception
+
+    # when
+    with pytest.raises(expected) as failure:
+        await Boot(AdapterWithoutFacadeLookup(second.module)).run()
+
+    # then
+    if wrapped:
+        assert (
+            str(failure.value)
+            == "Cannot inspect module implementation in example-a"
+        )
+    error = failure.value.__cause__ if wrapped else failure.value
+    assert isinstance(error, exception)
+    assert str(error) == "broken field"
+    assert first.events == second.events == []
+
+
 def test_unrelated_contract_failure_does_not_read_selected_class_metadata(
     installed_modules: Path,
 ) -> None:

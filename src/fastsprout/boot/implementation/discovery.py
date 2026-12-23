@@ -108,6 +108,19 @@ def check_implementation(
     return True
 
 
+def inspect_implementation(
+    value: object, facade: type[Facadeable], name: str
+) -> TypeGuard[Module]:
+    try:
+        return check_implementation(value, facade)
+    except FastSproutError:
+        raise
+    except (Exception, SystemExit) as error:
+        raise FastSproutError(
+            f"Cannot inspect module implementation in {name}"
+        ) from error
+
+
 def load_implementation(
     package: Package, name: str, facade: type[Facadeable]
 ) -> Module:
@@ -118,7 +131,7 @@ def load_implementation(
             raise FastSproutError(f"No local implementation for module {name}")
         case _:
             raise FastSproutError(f"Multiple module implementations in {name}")
-    if not check_implementation(candidate, facade):
+    if not inspect_implementation(candidate, facade, name):
         raise FastSproutError("Module implementation does not match its facade")
     return candidate
 

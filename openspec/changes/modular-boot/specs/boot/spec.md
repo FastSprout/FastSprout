@@ -198,6 +198,11 @@ Boot SHALL detect missing module dependencies and cycles before opening resource
 - **AND** a required entry fails before activation with a FastSprout error preserving the exit as its cause
 - **AND** user interrupts and task cancellation still propagate
 
+#### Scenario: A required implementation fails validation
+- **WHEN** reading a required implementation's facade, settings, configuration, or help raises an error
+- **THEN** Boot reports a FastSprout error naming the distribution and preserving the original cause before activation
+- **AND** existing FastSprout errors, user interrupts, and task cancellation still propagate
+
 #### Scenario: A selected facade's readable contract fails to load
 - **WHEN** an entry point's already-loaded target is the selected facade but loading that entry fails
 - **THEN** Boot reports a FastSprout error with the original failure before activation
