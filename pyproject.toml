@@ -242,6 +242,7 @@ enable = [
     "stdlib-dataclass",
     "conflicting-test-phases",
     "untyped-test-phase",
+    "missing-datas-test-config",
     "redundant-test-phase-comment",
     "combined-test-phase-comment",
     "invalid-all-format",

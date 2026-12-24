@@ -16,6 +16,12 @@ Run the REST example without a server or a container:
 uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
 ```
 
+Run the shared service contract examples:
+
+```bash
+uv run --extra testing-data pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/05_contracts/*.py
+```
+
 ## 1. Core
 
 | File | Shows |
@@ -48,3 +54,14 @@ uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o 
 | File | Shows |
 | --- | --- |
 | [04_interfaces/01_rest.py](04_interfaces/01_rest.py) | Check HTTP request validation with pytest, without starting Gunicorn. |
+
+## 5. Contracts
+
+| File | Shows |
+| --- | --- |
+| [05_contracts/01_datas.py](05_contracts/01_datas.py) | Inherit shared data service tests with an isolated database. |
+| [05_contracts/04_datas_bulk.py](05_contracts/04_datas_bulk.py) | Override batch data in a data service contract. |
+| [05_contracts/05_datas_overrides.py](05_contracts/05_datas_overrides.py) | Supply explicit samples for domain rules. |
+| [05_contracts/06_service.py](05_contracts/06_service.py) | Check service actions using generated inputs. |
+| [05_contracts/07_service_groups.py](05_contracts/07_service_groups.py) | Check actions in nested service groups. |
+| [05_contracts/08_service_inputs.py](05_contracts/08_service_inputs.py) | Override generated inputs for an action. |

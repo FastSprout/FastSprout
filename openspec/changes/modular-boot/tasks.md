@@ -897,4 +897,21 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Package the existing naming rules in the `fastsprout.dev.rules` Pylint plugin and verify them from an installed wheel without adding Pylint to runtime dependencies.
   - [x] Expose the existing module, service and REST checks through the development plugin.
   - [x] Move the remaining repository Pylint checks into the development plugin and allow project packages and installed FastSprout module dependencies in its import rule.
+  - [x] Check the Schema suffix through inherited schema bases while preserving Entity, DTO, Event and Page naming.
 - [x] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+
+## 15. Reusable testing suites — proposed for 0.4.0
+
+- [ ] 15.1 Provide reusable, typed DataS contract tests for project-defined services and valid domain data, covering enabled operations without duplicating test cases.
+  - [x] Exercise create, get, exists, count, list, update, patch, upsert, and delete against an isolated service; verify a broken count fails the shared test.
+  - [x] Enter a project-selected backend for each test using the service and synthetic entity samples without project-defined setup fixtures.
+  - [x] Infer the entity from the test class type parameter and generate synthetic samples, with optional sample or fixture overrides.
+  - [x] Check service, backend, and sample types with Pyright and mypy, and report missing test configuration with the development linter.
+  - [x] Exercise bulk create, update, patch, upsert, and delete in the same default suite with distinct entity fixtures.
+  - [ ] Cover query operations, schema projections, and services with selected operations.
+- [x] 15.1a Provide reusable tests for a general Service and its actions, independent of REST, route paths, and other interface adapters.
+  - [x] Document minimal runnable examples and distinguish contract checks from business assertions.
+- [ ] 15.2 Provide reusable REST contract tests for exposed services, using the existing HTTP test client and project-supplied valid inputs.
+  - [ ] Exercise standard create, get, list, update, and delete routes; provide PATCH checks when a patch schema is configured and verify an unchanged update fails.
+  - [ ] Cover bulk routes, custom request/read schemas, and services with selected operations.
+- [ ] 15.3 Demonstrate the REST suite in runnable examples, document extension and fixture isolation, and verify inherited tests execute and catch broken behavior.

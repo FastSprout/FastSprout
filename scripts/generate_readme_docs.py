@@ -123,6 +123,12 @@ Run the REST example without a server or a container:
 ```bash
 uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
 ```
+
+Run the shared service contract examples:
+
+```bash
+uv run --extra testing-data pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/05_contracts/*.py
+```
 """,
 }
 

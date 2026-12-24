@@ -12,27 +12,24 @@ from .interface_decorators import inferred_bases
 __all__ = ["NamesChecker"]
 
 PROJECT_ROOT = Path.cwd().resolve()
-CLASS_SUFFIXES = {
-    "typing.Protocol": ("able", "protocol-name"),
-    "typing_extensions.Protocol": ("able", "protocol-name"),
-    "fastsprout.core.schema.BaseSchema": ("Schema", "schema-class-name"),
-}
+PROTOCOL_BASES = {"typing.Protocol", "typing_extensions.Protocol"}
+SCHEMA_BASE = "fastsprout.core.schema.BaseSchema"
 ENTITY_BASE = "fastsprout.data.entity.Entitieable"
 DTO_BASE = "fastsprout.core.dto.base.DTO"
+NON_SCHEMA_BASES = {
+    DTO_BASE,
+    "fastsprout.events.event.Event",
+    "fastsprout.actions.service.datas.types.Page",
+}
 
 
-def is_entity(bases: set[nodes.ClassDef]) -> bool:
+def inherited_base_names(bases: set[nodes.ClassDef]) -> set[str]:
     seen: set[nodes.ClassDef] = set()
-    entity = False
     while bases:
         base = bases.pop()
-        name = base.qname()
-        if name == DTO_BASE:
-            return False
-        entity |= name == ENTITY_BASE
         seen.add(base)
         bases.update(inferred_bases(base) - seen)
-    return entity
+    return {base.qname() for base in seen}
 
 
 class NamesChecker(BaseChecker):
@@ -116,15 +113,18 @@ class NamesChecker(BaseChecker):
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         self.check_name(node, node.name, "Class")
         bases = inferred_bases(node)
-        entity = is_entity(bases.copy())
-        for base in bases:
-            if rule := CLASS_SUFFIXES.get(base.qname()):
-                suffix, message = rule
-                if not (
-                    node.name.endswith(suffix)
-                    or (entity and suffix == "Schema")
-                ):
-                    self.add_message(message, node=node, args=(node.name,))
+        ancestors = inherited_base_names(bases.copy())
+        entity = ENTITY_BASE in ancestors and DTO_BASE not in ancestors
+        if not node.name.endswith("able") and any(
+            base.qname() in PROTOCOL_BASES for base in bases
+        ):
+            self.add_message("protocol-name", node=node, args=(node.name,))
+        if (
+            SCHEMA_BASE in ancestors
+            and not (entity or node.name.endswith("Schema"))
+            and ancestors.isdisjoint(NON_SCHEMA_BASES)
+        ):
+            self.add_message("schema-class-name", node=node, args=(node.name,))
         if entity and not node.name.endswith("Entity"):
             self.add_message("entity-class-name", node=node, args=(node.name,))
 

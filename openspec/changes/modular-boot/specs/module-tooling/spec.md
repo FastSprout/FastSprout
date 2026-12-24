@@ -91,6 +91,7 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 #### Scenario: Check naming rules from an installed package
 - **WHEN** a project installs `fastsprout[dev]` and loads the `fastsprout.dev.rules` Pylint plugin
 - **THEN** the existing Schema, Entity, and Protocol naming diagnostics are available outside the FastSprout repository
+- **AND** schema subclasses retain the naming requirement through intermediate base classes without applying it to entities, DTOs, events, or pages
 - **AND** a runtime-only installation does not require Pylint
 
 #### Scenario: Check service declarations with the development plugin
@@ -106,6 +107,34 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **WHEN** a generated workflow runs its test matrix
 - **THEN** each job checks installed dependency compatibility and public type completeness
 - **AND** each job writes JUnit and coverage reports for its Python version
+
+#### Scenario: Reuse testing contracts across services
+- **WHEN** a project derives tests for its service or data service from a FastSprout testing suite
+- **THEN** pytest collects and runs the shared contract tests against the project's service
+- **AND** the suite uses synthetic or project-provided domain data and isolates state between tests
+- **AND** failures report broken behavior rather than claiming coverage of untested domain logic
+
+#### Scenario: Test a data service with a chosen backend
+- **WHEN** a project declares its entity type, data service, and backend factory
+- **THEN** the testing suite enters and cleans up the selected backend for each test
+- **AND** the inherited contract tests exercise the supplied service
+- **AND** the same suite checks single and bulk CRUD operations by default
+- **AND** synthetic original and updated samples identify the same entity
+- **AND** the project can override the generated samples for domain constraints
+
+#### Scenario: Test a service independently of its interfaces
+- **WHEN** a project tests a service and its actions
+- **THEN** the reusable testing API operates on the service and its declared actions
+- **AND** it does not require an HTTP application, routes, or an interface adapter
+- **AND** it generates typed inputs and checks the declared return type for each action, including actions in nested groups
+- **AND** the project can override generated inputs and isolate dependencies
+- **AND** business expectations remain separate assertions
+
+#### Scenario: Check data service tests before execution
+- **WHEN** a project declares a DataS test without its service or backend
+- **THEN** the development linter reports the missing declaration
+- **AND** Pyright and mypy check the backend, service, and sample types
+- **AND** normal entity constructors expose field names and types to the type checker
 
 #### Scenario: A change is reviewed and released
 - **WHEN** a module change enters review and its verified commit is later merged or tagged

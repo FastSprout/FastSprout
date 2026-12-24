@@ -1,5 +1,55 @@
 # Database and broker test contexts
 
+## Reusable service tests
+
+`BaseTestService[Service]` discovers the service's actions and actions in
+nested groups. It generates an input for each typed parameter, resolves
+`Depends` normally, and checks the declared return type. Each action is a
+separate pytest case. For iterators, it checks the first item and closes the
+iterator when it supports closing. See the [service example](../learn/examples/testing/5-contracts/6-service.md)
+and [nested groups example](../learn/examples/testing/5-contracts/7-service-groups.md).
+
+Override the `service` fixture to provide dependencies or an isolated service;
+use the `action_inputs` fixture to supply specific inputs, as shown in the
+[inputs example](../learn/examples/testing/5-contracts/8-service-inputs.md).
+The override is checked at runtime. Synthetic inputs cannot infer every domain
+invariant. Actions run for real, so isolate databases and external dependencies.
+The contract checks types and execution, not expected business results; write
+separate assertions for business rules.
+
+`BaseTestDataS` checks creation, retrieval, counting, listing, updates, patches,
+upserts, and deletion through a data service. Specify the entity in
+`BaseTestDataS[Entity]` and set `service` and `backend`. The suite generates
+synthetic entities from their types and enters a fresh backend context for each test. The backend is an
+async context factory that receives the entity class. See the
+[DataS example](../learn/examples/testing/5-contracts/1-datas.md).
+Pyright and mypy check the service, backend, and entity types. Enable
+`missing-datas-test-config` in the FastSprout Pylint plugin to report missing
+configuration before pytest runs. Existing fixtures can override the defaults.
+The service must be constructible without arguments unless `data_service` is
+overridden. Backend isolation and database compatibility depend on the chosen
+backend; SQLite does not replace tests against the production database. The
+backend must also be supported by the service's DataR configuration. SQLite's
+test context temporarily binds entities process-wide, so avoid concurrent
+tests of the same entity within one process.
+`BaseTestDataS` also checks batch operations using two generated entities
+with distinct identifiers and their changed versions.
+
+To supply domain-specific data, set `sample` and `updated_sample` or override
+the `entity` and `updated_entity` fixtures. The updated entity must have the
+same identifier and different values. Batch data can be overridden with the
+`bulk_entities` and `bulk_updated_entities` fixtures. See the [override
+example](../learn/examples/testing/5-contracts/5-datas-overrides.md). Generation cannot infer
+every business rule or database constraint, so provide suitable data when
+those constraints require it.
+
+The suites check shared behavior. Add tests for business rules, custom
+schemas, and disabled operations as needed. Passing the suite does not establish
+full application coverage.
+
+The [batch example](../learn/examples/testing/5-contracts/4-datas-bulk.md)
+checks DataS batch operations.
+
 Install the database and broker test helpers:
 
 ```bash

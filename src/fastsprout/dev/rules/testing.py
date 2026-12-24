@@ -10,12 +10,83 @@ from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
+from .interface_decorators import decorator_path, inferred_bases
+
 __all__ = ["TestingPhasesChecker"]
 
 PHASES = {
     f"fastsprout.testing.core.steps.{phase}"
     for phase in ("given", "when", "then")
 }
+DATAS_TEST_BASE = "fastsprout.testing.actions.datas.BaseTestDataS"
+DATAS_TEST_FIELDS = {
+    "service": "data_service",
+    "backend": "data_service",
+}
+FIXTURES = {
+    "_pytest.fixtures.fixture",
+    "pytest_asyncio.plugin.fixture",
+    "fastsprout.testing.core.steps.given",
+}
+FIXTURE_PATHS = {
+    ("pytest", "fixture"),
+    ("pytest_asyncio", "fixture"),
+    ("fastsprout", "testing", "core", "pytest", "fixture"),
+    ("fastsprout", "testing", "core", "given"),
+}
+
+
+def fixture(binding: nodes.NodeNG) -> bool:
+    if not isinstance(binding, nodes.FunctionDef) or not binding.decorators:
+        return False
+    for decorator in binding.decorators.nodes:
+        if decorator_path(decorator)[0] in FIXTURE_PATHS:
+            return True
+        target = (
+            decorator.func if isinstance(decorator, nodes.Call) else decorator
+        )
+        function = safe_infer(target)
+        if (
+            isinstance(function, nodes.FunctionDef)
+            and function.qname() in FIXTURES
+        ):
+            return True
+    return False
+
+
+def configured(node: nodes.ClassDef, name: str) -> bool:
+    return any(
+        (
+            isinstance(binding, nodes.AssignName)
+            and isinstance(binding.parent, nodes.Assign | nodes.AnnAssign)
+            and binding.parent.value is not None
+        )
+        or (isinstance(binding, nodes.NodeNG) and fixture(binding))
+        for binding in node.locals.get(name, ())
+    )
+
+
+def datas_test_owners(node: nodes.ClassDef) -> set[nodes.ClassDef]:
+    pending = inferred_bases(node)
+    owners = {node}
+    found = False
+    while pending:
+        base = pending.pop()
+        if base.qname() == DATAS_TEST_BASE:
+            found = True
+        elif base not in owners:
+            owners.add(base)
+            pending.update(inferred_bases(base) - owners)
+    return owners if found else set()
+
+
+def collected_test(node: nodes.ClassDef) -> bool:
+    return node.name.startswith("Test") and not any(
+        isinstance(value := safe_infer(binding), nodes.Const)
+        and value.value is False
+        for binding in node.locals.get("__test__", ())
+        if isinstance(binding, nodes.NodeNG)
+    )
 
 
 class TestingPhasesChecker(BaseChecker):
@@ -44,8 +115,28 @@ class TestingPhasesChecker(BaseChecker):
                 "combined-test-phase-comment",
                 "Keep test execution and verification in distinct phases.",
             ),
+            "E9544": (
+                "DataS test requires %s",
+                "missing-datas-test-config",
+                "Define the service and backend or override the data service fixture.",
+            ),
         }
         self.phase_comments: set[int] = set()
+
+    def visit_classdef(self, node: nodes.ClassDef) -> None:
+        if not collected_test(node):
+            return
+        owners = datas_test_owners(node)
+        if not owners:
+            return
+        for field, fixture in DATAS_TEST_FIELDS.items():
+            if not any(
+                configured(owner, field) or configured(owner, fixture)
+                for owner in owners
+            ):
+                self.add_message(
+                    "missing-datas-test-config", node=node, args=(field,)
+                )
 
     def visit_module(self, node: nodes.Module) -> None:
         source = node.stream()

@@ -60,7 +60,7 @@ containers =
     tests.fastsprout.testing
 layers =
     interfaces
-    data | events
+    actions | data | events
     container
     core
 

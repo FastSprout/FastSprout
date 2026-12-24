@@ -244,6 +244,13 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [5. Kafka](testing/3-events/5-kafka.md)
 - **4. Interfaces**
   - [1. REST](testing/4-interfaces/1-rest.md)
+- Contracts
+  - [1. DataS](testing/5-contracts/1-datas.md)
+  - [4. DataS bulk](testing/5-contracts/4-datas-bulk.md)
+  - [5. DataS sample overrides](testing/5-contracts/5-datas-overrides.md)
+  - [6. Service contract](testing/5-contracts/6-service.md)
+  - [7. Nested service groups](testing/5-contracts/7-service-groups.md)
+  - [8. Service input overrides](testing/5-contracts/8-service-inputs.md)
 
 ## Modular and Boot
 
