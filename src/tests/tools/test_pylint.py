@@ -4,10 +4,34 @@ import pytest
 from pylint.lint import Run
 from pylint.reporters import CollectingReporter
 
-import tools.pylint.exceptions as exceptions
-import tools.pylint.names as names
+import fastsprout.dev.rules.exceptions as exceptions
+import fastsprout.dev.rules.names as names
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_dataclass_rule_keeps_its_implementation_exception(
+    package: Path,
+) -> None:
+    # given
+    path = package / "models.py"
+    path.write_text("import dataclasses\nfrom dataclasses import dataclass\n")
+    implementation = (
+        PROJECT_ROOT / "src/fastsprout/core/decorators/dataclasses/dataclass.py"
+    )
+
+    # when
+    messages = lint(path, "--disable=all", "--enable=stdlib-dataclass")
+    internal = lint(
+        implementation, "--disable=all", "--enable=stdlib-dataclass"
+    )
+
+    # then
+    assert messages == [
+        ("stdlib-dataclass", 1),
+        ("stdlib-dataclass", 2),
+    ]
+    assert internal == []
 
 
 def lint(path: Path, *options: str) -> list[tuple[str, int]]:

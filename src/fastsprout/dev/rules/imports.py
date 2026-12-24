@@ -11,10 +11,13 @@ from pylint.checkers.utils import in_type_checking_block
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
+from .modular import module_contract_entries
+
+__all__ = ["ImportsChecker", "allowed_import"]
+
 ALLOWED_MODULES = frozenset({"asyncio", "fastsprout", "typing"})
 TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 IMPLEMENTATION_IMPORTS = {
-    "tools.pylint": frozenset({"astroid", "pylint"}),
     "fastsprout": frozenset({"typing_extensions"}),
     "fastsprout.actions": frozenset({"annotated_types", "pydantic"}),
     "fastsprout.boot": frozenset({"packaging", "pydantic_settings", "typer"}),
@@ -23,7 +26,6 @@ IMPLEMENTATION_IMPORTS = {
     ),
     "fastsprout.boot.implementation.source_graph": frozenset({"grimp"}),
     "fastsprout.boot.implementation.single_module_graph": frozenset({"grimp"}),
-    "fastsprout.boot.lint": frozenset({"astroid", "pylint"}),
     "fastsprout.boot.scaffold": frozenset({"copier", "pydantic"}),
     "fastsprout.core": frozenset(
         {"annotated_types", "pydantic", "pydantic_core"}
@@ -35,6 +37,7 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.data.backend.sql": frozenset(
         {"pydantic_core", "sqlalchemy", "sqlmodel"}
     ),
+    "fastsprout.dev.rules": frozenset({"astroid", "pylint"}),
     "fastsprout.events": frozenset({"croniter", "pydantic"}),
     "fastsprout.events.backend.implementation": frozenset(
         {"bubus", "faststream"}
@@ -71,6 +74,7 @@ IMPLEMENTATION_IMPORTS = {
     ),
     "tests.fastsprout.core": frozenset({"pydantic", "sqlalchemy", "sqlmodel"}),
     "tests.fastsprout.data": frozenset({"sqlalchemy", "sqlmodel"}),
+    "tests.fastsprout.dev": frozenset({"astroid", "pylint"}),
     "tests.fastsprout.events.backend": frozenset(
         {"aiokafka", "bubus", "faststream", "pydantic"}
     ),
@@ -127,6 +131,27 @@ def allowed_import(module: str, dependency: str) -> bool:
     )
 
 
+def is_project_module(directory: Path, name: str) -> bool:
+    project = next(
+        (
+            parent
+            for parent in (directory, *directory.parents)
+            if (parent / "pyproject.toml").is_file()
+        ),
+        None,
+    )
+    if project is None:
+        return False
+    for root in (project, project / "src"):
+        candidate = root.joinpath(*name.split("."))
+        if (
+            candidate.with_suffix(".py").is_file()
+            or (candidate / "__init__.py").is_file()
+        ):
+            return True
+    return False
+
+
 def is_local_module(node: nodes.Import | nodes.ImportFrom, name: str) -> bool:
     filename = node.root().file
     if filename is None:
@@ -142,6 +167,7 @@ def is_local_module(node: nodes.Import | nodes.ImportFrom, name: str) -> bool:
     return (
         sibling.with_suffix(".py").is_file()
         or (sibling / "__init__.py").is_file()
+        or is_project_module(directory, name)
     )
 
 
@@ -150,6 +176,7 @@ class ImportsChecker(BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
+        self.module_roots: set[str] | None = None
         self.msgs: dict[str, MessageDefinitionTuple] = {
             "E9520": (
                 "Import %r is disallowed in this module",
@@ -173,6 +200,17 @@ class ImportsChecker(BaseChecker):
             ),
         }
 
+    def open(self) -> None:
+        self.module_roots = None
+
+    def is_module_dependency(self, name: str) -> bool:
+        if self.module_roots is None:
+            self.module_roots = {
+                entry.value.partition(":")[0].partition(".")[0]
+                for entry in module_contract_entries()
+            }
+        return name.partition(".")[0] in self.module_roots
+
     def visit_import(self, node: nodes.Import | nodes.ImportFrom) -> None:
         parent = node.parent
         if not isinstance(parent, nodes.Module) and not (
@@ -183,11 +221,14 @@ class ImportsChecker(BaseChecker):
         ):
             self.add_message("local-import", node=node)
 
+        if not self.linter.is_message_enabled("disallowed-import"):
+            return
         for module in imported_modules(node):
             root = node.root()
             if not (
                 allowed_import(root.name, module.partition(".")[0])
                 or is_local_module(node, module)
+                or self.is_module_dependency(module)
             ):
                 self.add_message("disallowed-import", node=node, args=(module,))
 
@@ -219,7 +260,3 @@ class ImportsChecker(BaseChecker):
             "importlib.util.LazyLoader",
         }:
             self.add_message("lazy-import", node=node)
-
-
-def register(linter: PyLinter) -> None:
-    linter.register_checker(ImportsChecker(linter))

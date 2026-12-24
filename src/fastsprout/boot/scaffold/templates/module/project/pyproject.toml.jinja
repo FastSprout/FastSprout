@@ -24,7 +24,7 @@ dev = [
     "basedpyright>=1.39.3,<2",
     "import-linter>=2.3,<3",
     "prek>=0.5.3,<1",
-    "pylint>=4.0.5,<5",
+    "fastsprout[dev]{{ fastsprout_bound }}",
     "ruff>=0.12.1,<1",
 ]
 tests = ["fastsprout[testing]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
@@ -56,11 +56,21 @@ include = ["src"]
 typeCheckingMode = "standard"
 
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
+load-plugins = ["fastsprout.dev.rules"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
 enable = [
+    "non-ascii-source",
+    "disallowed-import",
+    "local-import",
+    "lazy-import",
+    "explicit-any",
+    "stdlib-dataclass",
+    "conflicting-test-phases",
+    "untyped-test-phase",
+    "redundant-test-phase-comment",
+    "combined-test-phase-comment",
     "missing-module-all",
     "import-outside-all",
     "module-boundary",
@@ -84,6 +94,9 @@ enable = [
     "missing-action-decorator",
     "missing-action-result",
     "service-class-name",
+    "schema-class-name",
+    "entity-class-name",
+    "protocol-name",
     "incompatible-rest-decorators",
     "interface-decorator-order",
     "dataclass-action",

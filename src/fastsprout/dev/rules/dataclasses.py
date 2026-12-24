@@ -5,12 +5,13 @@ from pathlib import Path
 import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
-__all__ = ["DataclassChecker", "register"]
+__all__ = ["DataclassChecker"]
 
 IMPLEMENTATION = (
     Path(__file__).resolve().parents[2]
-    / "src/fastsprout/core/decorators/dataclasses/dataclass.py"
+    / "core/decorators/dataclasses/dataclass.py"
 )
 
 
@@ -19,7 +20,7 @@ class DataclassChecker(BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self.msgs = {
+        self.msgs: dict[str, MessageDefinitionTuple] = {
             "C9502": (
                 "Use fastsprout.core.dataclass instead of the stdlib decorator",
                 "stdlib-dataclass",
@@ -44,7 +45,3 @@ class DataclassChecker(BaseChecker):
             and any(name in {"dataclass", "*"} for name, _ in node.names)
         ):
             self.check(node)
-
-
-def register(linter: PyLinter) -> None:
-    linter.register_checker(DataclassChecker(linter))

@@ -6,7 +6,7 @@ import astroid
 import pytest
 from astroid.exceptions import AstroidError
 
-from fastsprout.boot.lint.shared_facade import class_capability
+from fastsprout.dev.rules.shared_facade import class_capability
 from tests.tools.test_pylint import lint
 
 

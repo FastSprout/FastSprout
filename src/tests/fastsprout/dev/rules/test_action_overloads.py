@@ -2,7 +2,7 @@
 
 import astroid
 
-from fastsprout.boot.lint.modular_actions import group_has_action
+from fastsprout.dev.rules.modular_actions import group_has_action
 
 
 def test_overloads_do_not_hide_action_implementations() -> None:

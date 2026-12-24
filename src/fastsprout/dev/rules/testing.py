@@ -8,8 +8,9 @@ import astroid.nodes as nodes
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
-__all__ = ["TestingPhasesChecker", "register"]
+__all__ = ["TestingPhasesChecker"]
 
 PHASES = {
     f"fastsprout.testing.core.steps.{phase}"
@@ -22,7 +23,7 @@ class TestingPhasesChecker(BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self.msgs = {
+        self.msgs: dict[str, MessageDefinitionTuple] = {
             "C9507": (
                 "Use one BDD phase decorator per function",
                 "conflicting-test-phases",
@@ -122,7 +123,3 @@ class TestingPhasesChecker(BaseChecker):
         for name, annotation in annotations:
             if name and name not in {"self", "cls"} and annotation is None:
                 self.add_message("untyped-test-phase", node=node, args=(name,))
-
-
-def register(linter: PyLinter) -> None:
-    linter.register_checker(TestingPhasesChecker(linter))

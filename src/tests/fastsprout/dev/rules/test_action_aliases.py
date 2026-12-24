@@ -4,7 +4,7 @@ import astroid
 import astroid.nodes as nodes
 import pytest
 
-import fastsprout.boot.lint.modular_actions as modular_actions
+import fastsprout.dev.rules.modular_actions as modular_actions
 
 
 @pytest.mark.parametrize(

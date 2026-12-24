@@ -7,10 +7,11 @@ from astroid.bases import Instance
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
-__all__ = ["ExceptionsChecker", "register"]
+__all__ = ["ExceptionsChecker"]
 
-SOURCE = Path(__file__).resolve().parents[2] / "src" / "fastsprout"
+SOURCE = Path(__file__).resolve().parents[2]
 BASE = "fastsprout.core.exceptions.FastSproutError"
 
 
@@ -19,7 +20,7 @@ class ExceptionsChecker(BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self.msgs = {
+        self.msgs: dict[str, MessageDefinitionTuple] = {
             "E9507": (
                 "Raised exception must inherit from FastSproutError",
                 "non-fastsprout-exception",
@@ -42,7 +43,3 @@ class ExceptionsChecker(BaseChecker):
             cls.qname() == BASE for cls in (inferred, *inferred.ancestors())
         ):
             self.add_message("non-fastsprout-exception", node=node)
-
-
-def register(linter: PyLinter) -> None:
-    linter.register_checker(ExceptionsChecker(linter))

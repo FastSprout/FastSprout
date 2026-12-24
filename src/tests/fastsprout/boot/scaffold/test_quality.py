@@ -22,7 +22,9 @@ def lint(project: Path, target: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_facade_check(project: Path, module_case: ModuleCase) -> None:
+def test_facade_and_naming_checks(
+    project: Path, module_case: ModuleCase
+) -> None:
     # given
     metadata = project / f"{module_case.package}-0.1.0.dist-info"
     metadata.mkdir()
@@ -36,15 +38,23 @@ def test_facade_check(project: Path, module_case: ModuleCase) -> None:
         "if TYPE_CHECKING:\n"
         f"    from {module_case.package}.facade import PriceRequest\n"
         f"    from {module_case.package}.facade import Depends\n"
+        "from typing import Protocol\n"
+        "from fastsprout.core import BaseSchema\n"
+        "class Pricing(Protocol): pass\n"
+        "class Price(BaseSchema): pass\n"
+        "from typing import Any\n"
     )
 
     # when
     checked = lint(project, target)
 
     # then
-    assert checked.returncode == 16, checked.stdout + checked.stderr
+    assert checked.returncode == 18, checked.stdout + checked.stderr
     assert ":4:4: C9503: Depends is not exported" in checked.stdout
     assert "PriceRequest is not exported" not in checked.stdout
+    assert ":7:0: C9523:" in checked.stdout
+    assert ":8:0: C9524:" in checked.stdout
+    assert ":9:0: E9526:" in checked.stdout
 
 
 def test_datas_declaration_check(

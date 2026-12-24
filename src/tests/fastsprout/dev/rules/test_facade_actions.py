@@ -8,8 +8,8 @@ import pytest
 from astroid.exceptions import AstroidError
 from astroid.nodes import ClassDef
 
-import fastsprout.boot.lint.modular as modular_lint
-from fastsprout.boot.lint.modular_actions import is_facade_class
+import fastsprout.dev.rules.modular as modular_lint
+from fastsprout.dev.rules.modular_actions import is_facade_class
 from tests.tools.test_pylint import lint
 
 

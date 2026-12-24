@@ -7,9 +7,9 @@ from astroid import extract_node
 from astroid.nodes import Module as AstroidModule
 from astroid.nodes import NodeNG
 
-import fastsprout.boot.lint.namespace as namespace
-import fastsprout.boot.lint.namespace_exposure as namespace_exposure
-import fastsprout.boot.lint.namespace_imports as namespace_imports
+import fastsprout.dev.rules.namespace as namespace
+import fastsprout.dev.rules.namespace_exposure as namespace_exposure
+import fastsprout.dev.rules.namespace_imports as namespace_imports
 from tests.tools.test_pylint import lint
 
 

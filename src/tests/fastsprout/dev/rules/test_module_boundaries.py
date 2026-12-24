@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import fastsprout.boot.lint.modular as modular
+import fastsprout.dev.rules.modular as modular
 from tests.tools.test_pylint import lint
 
 
@@ -78,7 +78,7 @@ def test_standard_library_qualified_access_remains_allowed(
 ) -> None:
     # given
     monkeypatch.setattr(
-        "fastsprout.boot.lint.exports.module_contract_entries", lambda: iter(())
+        "fastsprout.dev.rules.exports.module_contract_entries", lambda: iter(())
     )
     target = package / "stdlib_case.py"
     target.write_text(

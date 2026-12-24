@@ -8,7 +8,7 @@ import astroid.nodes as nodes
 import pytest
 from astroid.exceptions import AstroidError
 
-import fastsprout.boot.lint.datas as datas_lint
+import fastsprout.dev.rules.datas as datas_lint
 from tests.tools.test_pylint import lint
 
 
@@ -60,6 +60,7 @@ def test_unresolvable_base_does_not_break_lint(
 ) -> None:
     # given
     target = astroid.extract_node("class Broken: pass")
+    assert isinstance(target, nodes.ClassDef)
 
     def broken_ancestors(owner: nodes.ClassDef) -> Iterator[nodes.ClassDef]:
         raise AstroidError("cannot inspect base")

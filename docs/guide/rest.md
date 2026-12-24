@@ -588,13 +588,17 @@ during configuration. REST checks join names, source fields, and target models
 when it registers routes.
 The `rest-datas-declaration` lint rule checks that the entity and these
 settings live on a single decorator. Generated modules enable the interface rules.
-For an existing project, install Pylint as a development dependency and add
-the plugin to its configuration:
+For an existing project, install `fastsprout[dev]` and configure Pylint:
 
 ```toml
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
+load-plugins = ["fastsprout.dev.rules"]
 ```
+
+`fastsprout.dev.rules` includes the naming, module, and interface rules. In
+FastSprout 0.4.0, it replaces `fastsprout.boot.lint` and its `interfaces` and
+`rest_routes` plugins. Install the same development extra in CI and in the
+environment used by your editor's Pylint integration.
 
 The `local-facade-service` rule reports an unassigned facade field whose
 postponed annotation refers to a function-local service. Define the service at

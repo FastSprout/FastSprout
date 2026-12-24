@@ -893,5 +893,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 14. Development rules — proposed for 0.4.0
 
-- [ ] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
-- [ ] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
+  - [x] Package the existing naming rules in the `fastsprout.dev.rules` Pylint plugin and verify them from an installed wheel without adding Pylint to runtime dependencies.
+  - [x] Expose the existing module, service and REST checks through the development plugin.
+  - [x] Move the remaining repository Pylint checks into the development plugin and allow project packages and installed FastSprout module dependencies in its import rule.
+- [x] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.

@@ -85,7 +85,22 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 #### Scenario: Check facade boundaries outside the framework repository
 - **WHEN** a generated project runs its hooks or CI checks with its development dependencies installed
 - **THEN** it checks facade exports and action re-exports using the FastSprout wheel alongside its import-linter contracts
+- **AND** it enables the development rules for names, imports, and test phases
 - **AND** Pylint is not required in the module's runtime installation
+
+#### Scenario: Check naming rules from an installed package
+- **WHEN** a project installs `fastsprout[dev]` and loads the `fastsprout.dev.rules` Pylint plugin
+- **THEN** the existing Schema, Entity, and Protocol naming diagnostics are available outside the FastSprout repository
+- **AND** a runtime-only installation does not require Pylint
+
+#### Scenario: Check service declarations with the development plugin
+- **WHEN** a project loads `fastsprout.dev.rules` in Pylint
+- **THEN** it reports the existing module, service, and REST diagnostics
+- **AND** projects upgrading from 0.3 replace the removed `fastsprout.boot.lint` plugin paths with `fastsprout.dev.rules`
+
+#### Scenario: Check imports in a standalone module
+- **WHEN** the import rule checks a project using its own Python package and an installed FastSprout module dependency
+- **THEN** it permits those imports and continues to report disallowed third-party imports
 
 #### Scenario: Check an installed test environment on each supported Python
 - **WHEN** a generated workflow runs its test matrix

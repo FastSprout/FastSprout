@@ -5,12 +5,13 @@ from pathlib import Path
 import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.typing import MessageDefinitionTuple
 
-from fastsprout.boot.lint.interface_decorators import inferred_bases
+from .interface_decorators import inferred_bases
 
-__all__ = ["NamesChecker", "inferred_bases", "register"]
+__all__ = ["NamesChecker"]
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path.cwd().resolve()
 CLASS_SUFFIXES = {
     "typing.Protocol": ("able", "protocol-name"),
     "typing_extensions.Protocol": ("able", "protocol-name"),
@@ -39,7 +40,7 @@ class NamesChecker(BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self.msgs = {
+        self.msgs: dict[str, MessageDefinitionTuple] = {
             "C9525": (
                 "Entity class %r must have a name ending in Entity",
                 "entity-class-name",
@@ -145,7 +146,3 @@ class NamesChecker(BaseChecker):
     def visit_importfrom(self, node: nodes.ImportFrom) -> None:
         for name, alias in node.names:
             self.check_name(node, alias or name, "Import")
-
-
-def register(linter: PyLinter) -> None:
-    linter.register_checker(NamesChecker(linter))
