@@ -6,7 +6,7 @@ from functools import partial, update_wrapper, wraps
 from inspect import Parameter, isawaitable, signature
 from typing import get_type_hints
 
-from fastapi.params import Depends, Security
+from fastapi.params import Depends, Query, Security
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
@@ -115,6 +115,13 @@ def crud_endpoint(
                 ]
             ) from error
 
+    native = signature(call)
+    if "filters" in native.parameters:
+        parameters = dict(native.parameters)
+        parameters["filters"] = parameters["filters"].replace(default=Query())
+        publish_signature(
+            dispatch, native.replace(parameters=list(parameters.values()))
+        )
     return dispatch
 
 

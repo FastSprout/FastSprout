@@ -4,7 +4,6 @@ from collections.abc import Awaitable, Callable, Iterator
 from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
 
-from fastapi import Query
 from pydantic import BaseModel, ValidationError, create_model
 
 from fastsprout.actions.action import FunctionAction
@@ -110,7 +109,6 @@ def route_signature(
                 "filters",
                 Parameter.KEYWORD_ONLY,
                 annotation=filters,
-                default=Query(),
             )
         )
     if operation.item:
