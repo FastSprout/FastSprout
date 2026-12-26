@@ -1,24 +1,13 @@
-"""Quote requests and results exposed through the public facade."""
+"""Events exposed through the public facade."""
 
 from typing import Self
 
-from fastsprout.core import Decimal, Schema, dataclass
+from fastsprout.core import Decimal
 from fastsprout.events import Event
-from service_a.facade import InvocationID, Price
 
-__all__ = ["Quote", "QuotePrepared", "QuoteRequest"]
+from .quote_schemas import Quote
 
-
-@dataclass(frozen=True, kw_only=True)
-class QuoteRequest(Schema):
-    quantity: int
-    budget: Decimal
-
-
-@dataclass(frozen=True, kw_only=True)
-class Quote(Schema):
-    price: Price
-    invocation_id: InvocationID
+__all__ = ["QuotePrepared"]
 
 
 class QuotePrepared(Event):

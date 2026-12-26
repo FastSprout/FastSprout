@@ -1,12 +1,10 @@
 """Calculate totals only for quantities accepted by the pricing policy."""
 
-from typing import Final
-
 from fastsprout.core import Decimal
 
-__all__ = ["MIN_QUANTITY", "InvalidQuantity", "calculate_total"]
+from .consts import MIN_QUANTITY
 
-MIN_QUANTITY: Final = 1
+__all__ = ["MIN_QUANTITY", "InvalidQuantity", "calculate_total"]
 
 
 class InvalidQuantity(ValueError):

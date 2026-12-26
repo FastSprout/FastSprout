@@ -5,7 +5,8 @@ from typing import Protocol
 from fastsprout.modular import Facade
 from service_a.facade import InvalidQuantity, InvocationID
 
-from ..contracts.quote import Quote, QuotePrepared, QuoteRequest
+from ..contracts.events import QuotePrepared
+from ..contracts.quote_schemas import Quote, QuoteRequest
 from ..domain.quote import QuoteRejected, QuoteRejectionReason
 from ..settings import ServiceBSettings
 

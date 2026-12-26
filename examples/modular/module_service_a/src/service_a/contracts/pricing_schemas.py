@@ -2,7 +2,7 @@
 
 from fastsprout.core import Decimal, Schema, dataclass
 
-from .invocation import InvocationID
+from .invocation_schemas import InvocationID
 
 __all__ = ["Price", "PriceRequest"]
 

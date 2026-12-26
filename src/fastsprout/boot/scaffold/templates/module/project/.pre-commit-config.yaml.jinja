@@ -25,6 +25,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: type-coverage
+        name: Public API type completeness
+        entry: uv run --extra runtime --group tests basedpyright --verifytypes {{ package_name }} --ignoreexternal
+        language: system
+        types: [python]
+        pass_filenames: false
       - id: pylint-facade
         name: Facade boundaries
         entry: uv run --extra runtime --group tests pylint src

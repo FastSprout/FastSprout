@@ -37,7 +37,7 @@ The action calls `calculate_total`, which raises the public `InvalidQuantity`
 error when the quantity is outside the configured range:
 
 ```{.python}
---8<-- "examples/modular/module_service_a/src/service_a/actions/pricing.py"
+--8<-- "examples/modular/module_service_a/src/service_a/actions/pricing_service.py"
 ```
 
 The module declares its settings class and loads it from the environment at

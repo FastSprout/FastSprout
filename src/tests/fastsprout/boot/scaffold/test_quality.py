@@ -61,7 +61,7 @@ def test_datas_declaration_check(
     project: Path, module_case: ModuleCase
 ) -> None:
     # given
-    target = project / f"src/{module_case.package}/domain/__init__.py"
+    target = project / f"src/{module_case.package}/domain/services.py"
     target.write_text(
         "from fastsprout.interfaces.rest import rest\n"
         "@rest.datas(BookEntity)\n"

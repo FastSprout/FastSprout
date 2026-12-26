@@ -35,6 +35,7 @@ quality:
     - uv run --no-sync ruff check src
     - uv run --no-sync ruff format --check src
     - uv run --no-sync lint-imports
+    - uv run --no-sync pylint src
 
 tests:
   stage: verify

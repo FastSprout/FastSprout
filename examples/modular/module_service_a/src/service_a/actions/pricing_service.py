@@ -3,8 +3,8 @@
 from fastsprout.actions import action
 from fastsprout.core import Context, Depends
 
-from ..contracts.invocation import InvocationID
-from ..contracts.pricing import Price, PriceRequest
+from ..contracts.invocation_schemas import InvocationID
+from ..contracts.pricing_schemas import Price, PriceRequest
 from ..domain.pricing import calculate_total
 from ..settings import ServiceASettings
 

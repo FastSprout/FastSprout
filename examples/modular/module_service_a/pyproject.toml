@@ -20,6 +20,7 @@ runtime = []
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.3,<2",
+    "fastsprout[dev]>=0.2.0,<1",
     "import-linter>=2.3,<3",
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",
@@ -47,14 +48,24 @@ fastsprout = { path = "../../..", editable = true }
 include = ["src"]
 typeCheckingMode = "standard"
 
+[tool.pylint.main]
+load-plugins = ["fastsprout.dev.rules"]
+
+[tool.pylint.messages_control]
+disable = ["all"]
+enable = ["constant-file", "type-file", "schema-file", "entity-file", "service-file", "related-file-prefix"]
+
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
-addopts = "--strict-config --strict-markers"
+addopts = "--strict-config --strict-markers --cov=service_a --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["service_a"]
+
+[tool.coverage.report]
+fail_under = 100
 
 [tool.ruff]
 line-length = 80

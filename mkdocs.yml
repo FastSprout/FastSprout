@@ -135,6 +135,7 @@ nav:
       - Testing: api/testing.md
   - Project:
       - About: about.md
+      - Development rules: guide/development.md
       - Security: security.md
       - Release Notes: release-notes.md
       - Documentation publishing: guide/documentation.md

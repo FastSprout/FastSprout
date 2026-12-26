@@ -118,6 +118,16 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **AND** enum members remain in their enum class
 - **AND** type variables and other type declarations are not mistaken for constants
 
+#### Scenario: Apply organisation checks to projects
+- **WHEN** FastSprout checks its own source, tests, and standalone examples
+- **THEN** project file-organisation checks are not imposed on them
+- **AND** the independently packaged examples under `examples/modular` and generated projects enable those checks
+
+#### Scenario: Enforce type and test coverage
+- **WHEN** a generated project or independently packaged modular example runs its checks
+- **THEN** public API type completeness is checked with BasedPyright
+- **AND** its tests measure package coverage and fail below 100 percent
+
 #### Scenario: Reuse testing contracts across services
 - **WHEN** a project derives tests for its service or data service from a FastSprout testing suite
 - **THEN** pytest collects and runs the shared contract tests against the project's service

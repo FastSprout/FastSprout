@@ -899,6 +899,16 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Move the remaining repository Pylint checks into the development plugin and allow project packages and installed FastSprout module dependencies in its import rule.
   - [x] Check the Schema suffix through inherited schema bases while preserving Entity, DTO, Event and Page naming.
 - [x] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.3 Enforce 100% test coverage and public API type completeness for generated projects and modular examples using the existing coverage and type-checking tools.
+- [x] 14.4 Detect constants and type definitions outside their dedicated files, distinguishing type variables from constants. Apply the rules to generated projects and the modular example.
+  - [x] Check constants, `Final`, type variables, explicit aliases, and capitalized implicit aliases in generated projects; verify diagnostics from installed wheels on Python 3.12–3.14.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.5 Detect schemas, entities, and services outside their dedicated files. Apply the rules to generated projects and the modular example.
+  - [x] Check declaration locations in generated projects, including dataclass schemas, while preserving distinct DTO, Event, and Page types.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.6 Detect related files sharing a responsibility prefix and report a useful package grouping without conflating unrelated names.
+  - [x] Report three or more files sharing a prefix, including test modules, in generated projects.
+  - [x] Enable the check and review related modules in the modular example.
 
 ## 15. Reusable testing suites — proposed for 0.4.0
 
