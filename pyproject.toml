@@ -237,6 +237,7 @@ enable = [
     "protocol-name",
     "schema-class-name",
     "entity-class-name",
+    "event-class-name",
     "private-name",
     "private-module-name",
     "missing-package-init",

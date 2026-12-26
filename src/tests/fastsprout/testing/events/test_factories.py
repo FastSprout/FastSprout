@@ -13,12 +13,12 @@ from testcontainers.community.rabbitmq import RabbitMqContainer
 import fastsprout.testing.events.kafka as kafka_context
 import fastsprout.testing.events.nats as nats_context
 import fastsprout.testing.events.rabbitmq as rabbitmq_context
-from fastsprout.events.backend.implementation.transport_broker import (
+from fastsprout.interfaces.events.backend.implementation.transport_broker import (
     TransportBroker,
 )
-from fastsprout.events.backend.kafka import KafkaBroker
-from fastsprout.events.backend.nats import NATSBroker
-from fastsprout.events.backend.rabbitmq import RabbitMQBroker
+from fastsprout.interfaces.events.backend.kafka import KafkaBroker
+from fastsprout.interfaces.events.backend.nats import NATSBroker
+from fastsprout.interfaces.events.backend.rabbitmq import RabbitMQBroker
 from fastsprout.testing.core import given, then, when
 from fastsprout.testing.events import TestKafka, TestNATS, TestRabbitMQ
 

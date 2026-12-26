@@ -71,12 +71,12 @@ Run from the repository root:
 uv run --extra data-sql --extra events python {example}
 ```
 """,
-    "events": """The events layer publishes events through EventBus, delivers them
+    "interfaces/events": """The Events interface publishes events through EventBus, delivers them
 to subscribers, tracks results, and runs scheduled publishers and middleware.
-Run from the repository root with the events extra:
+The action publisher example also uses the modular extra. Run from the repository root:
 
 ```bash
-uv run --extra events python {example}
+uv run --extra events --extra modular python {example}
 ```
 """,
     "interfaces/rest": """Run the examples from the repository root. The HTTP examples use

@@ -9,7 +9,7 @@ from {{ package_name }}.facade import {{ class_name }}Facade
 {% if not has_actions %}from {{ package_name }}.domain.pricing import InvalidQuantity, calculate_total
 from {{ package_name }}.module import module
 {% endif %}{% if has_data %}from {{ package_name }}.data.entities import PriceRecordEntity
-{% endif %}{% if has_events %}from {{ package_name }}.events.quoted import PriceQuoted
+{% endif %}{% if has_events %}from {{ package_name }}.events.quoted import PriceQuotedEvent
 {% endif %}
 
 
@@ -54,7 +54,7 @@ def test_price_quoted_event() -> None:
     price = Decimal("5.75")
 
     # when
-    event = PriceQuoted(quantity=1, total=price)
+    event = PriceQuotedEvent(quantity=1, total=price)
 
     # then
     assert event.quantity == 1

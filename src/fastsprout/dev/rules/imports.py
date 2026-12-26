@@ -38,8 +38,8 @@ IMPLEMENTATION_IMPORTS = {
         {"pydantic_core", "sqlalchemy", "sqlmodel"}
     ),
     "fastsprout.dev.rules": frozenset({"astroid", "pylint"}),
-    "fastsprout.events": frozenset({"croniter", "pydantic"}),
-    "fastsprout.events.backend.implementation": frozenset(
+    "fastsprout.interfaces.events": frozenset({"croniter", "pydantic"}),
+    "fastsprout.interfaces.events.backend.implementation": frozenset(
         {"bubus", "faststream"}
     ),
     "fastsprout.interfaces.common": frozenset(
@@ -105,7 +105,7 @@ IMPLEMENTATION_IMPORTS = {
     "tests.fastsprout.core": frozenset({"pydantic", "sqlalchemy", "sqlmodel"}),
     "tests.fastsprout.data": frozenset({"sqlalchemy", "sqlmodel"}),
     "tests.fastsprout.dev": frozenset({"astroid", "pylint"}),
-    "tests.fastsprout.events.backend": frozenset(
+    "tests.fastsprout.interfaces.events.backend": frozenset(
         {"aiokafka", "bubus", "faststream", "pydantic"}
     ),
     "tests.fastsprout.interfaces.rest": frozenset(

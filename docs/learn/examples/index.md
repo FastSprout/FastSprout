@@ -128,28 +128,27 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [6. Sqlalchemy Query](data/2-stream/6-sqlalchemy-query.md)
   - [7. Mixed Join Stages](data/2-stream/7-mixed-join-stages.md)
 
-## Events
-
-- **1. Decorators**
-  - [1. Pub Pusher](events/1-decorators/1-pub-pusher.md)
-  - [2. Sub Handler](events/1-decorators/2-sub-handler.md)
-  - [3. Pub Sub Handler](events/1-decorators/3-pub-sub-handler.md)
-- **2. Advance Decorators**
-  - **1. Events Group**
-    - [1. As Completed](events/2-advance-decorators/1-events-group/1-as-completed.md)
-    - [2. Simple List](events/2-advance-decorators/1-events-group/2-simple-list.md)
-    - [3. Event Group In Bus](events/2-advance-decorators/1-events-group/3-event-group-in-bus.md)
-  - [1. Schedule Event](events/2-advance-decorators/1-schedule-event.md)
-- **3. Bus**
-  - [1. Middleware](events/3-bus/1-middleware.md)
-  - [2. Custom Event Bus](events/3-bus/2-custom-event-bus.md)
-  - [3. Result Schema](events/3-bus/3-result-schema.md)
-- **4. Brokers**
-  - [1. In Memory](events/4-brokers/1-in-memory.md)
-  - [2. Async Queue](events/4-brokers/2-async-queue.md)
-
 ## Interfaces
 
+- **Events**
+  - **1. Decorators**
+    - [1. Pub Pusher](interfaces/events/1-decorators/1-pub-pusher.md)
+    - [2. Sub Handler](interfaces/events/1-decorators/2-sub-handler.md)
+    - [3. Pub Sub Handler](interfaces/events/1-decorators/3-pub-sub-handler.md)
+  - **2. Advance Decorators**
+    - **1. Events Group**
+      - [1. As Completed](interfaces/events/2-advance-decorators/1-events-group/1-as-completed.md)
+      - [2. Simple List](interfaces/events/2-advance-decorators/1-events-group/2-simple-list.md)
+      - [3. Event Group In Bus](interfaces/events/2-advance-decorators/1-events-group/3-event-group-in-bus.md)
+    - [1. Schedule Event](interfaces/events/2-advance-decorators/1-schedule-event.md)
+  - **3. Bus**
+    - [1. Middleware](interfaces/events/3-bus/1-middleware.md)
+    - [2. Custom Event Bus](interfaces/events/3-bus/2-custom-event-bus.md)
+    - [3. Result Schema](interfaces/events/3-bus/3-result-schema.md)
+    - [4. Action Publisher](interfaces/events/3-bus/4-action-publisher.md)
+  - **4. Brokers**
+    - [1. In Memory](interfaces/events/4-brokers/1-in-memory.md)
+    - [2. Async Queue](interfaces/events/4-brokers/2-async-queue.md)
 - **REST**
   - **1. Decorators**
     - [1. Action](interfaces/rest/1-decorators/1-action.md)

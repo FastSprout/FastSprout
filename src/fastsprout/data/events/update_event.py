@@ -1,5 +1,5 @@
+from fastsprout.core.event import Event
 from fastsprout.data.entity import Entitieable
-from fastsprout.events import Event
 
 __all__ = ["UpdateEvent"]
 

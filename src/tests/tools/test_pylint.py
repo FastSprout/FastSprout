@@ -105,7 +105,7 @@ def test_base_schema_requires_schema_suffix(package: Path) -> None:
         "from fastsprout.core.dto import ReadDTO\n"
         "class BookEntity(SQLEntity[int]): pass\n"
         "class BookRead(ReadDTO, BookEntity): pass\n"
-        "from fastsprout.events.event import Event\n"
+        "from fastsprout.interfaces.events import Event\n"
         "from fastsprout.actions.service.datas import Page\n"
         "class Notice(Event): pass\n"
         "class SpecificNotice(Notice): pass\n"

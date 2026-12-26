@@ -16,13 +16,13 @@ from typing import Protocol
 
 from fastsprout.core import FastSproutError
 from fastsprout.core.depends import DependsClass, inject_depends
+from fastsprout.core.event import EventPublishable
 from fastsprout.data.backend.implementation.bound_signpost import BoundSignpost
 from fastsprout.data.backend.protocols import DataAbilitable, Finalizable
 from fastsprout.data.capabilities import BaseQuery
 from fastsprout.data.entity import Entitieable, Signpostable
 from fastsprout.data.router.protocols import Routerable
 from fastsprout.data.streams.protocols import AsyncEntityStreamable
-from fastsprout.events import EventBus
 
 __all__ = ["AbilityDependencies", "AsyncOperationable", "guard_ability"]
 
@@ -136,7 +136,7 @@ def guard_ability[
     signpost: Signpostable[AbstractAsyncContextManager[ProductT]],
     datar: Routerable,
     dependencies: Sequence[DependsClass],
-    bus: EventBus | None,
+    bus: EventPublishable | None,
 ) -> None:
     guard = AbilityDependencies(datar, dependencies)
 

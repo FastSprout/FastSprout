@@ -3,7 +3,7 @@
 Find signatures and docstrings by package.
 
 - [Core schemas, DTOs, and dependency injection](core.md)
-- [Events, buses, and handlers](events.md)
+- [Events, buses, and handlers](interfaces/events.md)
 - [DataR and streams](data.md)
     - [SQL entities and queries](sql.md)
 - [Actions, services, and workflows](actions.md)

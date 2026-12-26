@@ -151,7 +151,14 @@ def example_nav(
 def on_config(config):
     examples: Navigation = [{"Overview": "learn/examples/index.md"}]
     docs_dir = Path(config["docs_dir"])
-    layers = ("core", "actions", "data", "events", "interfaces/rest", "testing")
+    layers = (
+        "core",
+        "actions",
+        "data",
+        "interfaces/events",
+        "interfaces/rest",
+        "testing",
+    )
     examples.extend(
         {label: pages}
         for label, pages in example_sections(docs_dir, layers).items()

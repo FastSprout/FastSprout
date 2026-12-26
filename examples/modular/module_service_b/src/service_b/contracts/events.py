@@ -3,14 +3,14 @@
 from typing import Self
 
 from fastsprout.core import Decimal
-from fastsprout.events import Event
+from fastsprout.interfaces.events import Event
 
 from .quote_schemas import Quote
 
-__all__ = ["QuotePrepared"]
+__all__ = ["QuotePreparedEvent"]
 
 
-class QuotePrepared(Event):
+class QuotePreparedEvent(Event):
     """An accepted quote available for downstream processing."""
 
     quantity: int

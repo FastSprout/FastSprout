@@ -123,7 +123,6 @@ nav:
   - API Reference:
       - Overview: api/index.md
       - Core: api/core.md
-      - Events: api/events.md
       - Data:
           - Data API: api/data.md
           - SQL: api/sql.md
@@ -131,6 +130,7 @@ nav:
       - Interfaces:
           - Common: api/interfaces/common.md
           - REST: api/interfaces/rest.md
+          - Events: api/interfaces/events.md
       - Modular: api/modular.md
       - Boot: api/boot.md
       - Testing: api/testing.md

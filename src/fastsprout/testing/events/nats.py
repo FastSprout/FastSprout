@@ -4,7 +4,7 @@ from contextlib import AbstractAsyncContextManager
 from faststream.nats import NatsBroker as NativeNatsBroker
 from testcontainers.community.nats import NatsContainer
 
-from fastsprout.events.backend.nats import NATSBroker
+from fastsprout.interfaces.events.backend.nats import NATSBroker
 
 from .context import broker_context
 

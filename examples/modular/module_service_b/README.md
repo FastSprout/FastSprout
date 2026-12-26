@@ -25,7 +25,7 @@ package metadata. See the [quote tests](src/tests/service_b/actions/test_prepare
 for the working flow and its settings and context checks.
 
 Use `QuoteRejected.reason` in a caller that handles quote rejections by reason.
-A caller can construct `QuotePrepared.from_quote(quote)` from an accepted quote and
+A caller can construct `QuotePreparedEvent.from_quote(quote)` from an accepted quote and
 publish it through its configured event bus.
 
 Base installation exposes the facade and contracts. Install `[runtime]` for

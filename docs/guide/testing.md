@@ -142,7 +142,7 @@ TEST_SERVICE_URL=postgresql+asyncpg://tester:testing@localhost:5432/heroes \
 ```
 
 Broker service tests use `TEST_SERVICE_URL` and the corresponding class in
-`src/tests/fastsprout/events/backend/test_services.py`: `TestKafkaService`,
+`src/tests/fastsprout/interfaces/events/backend/test_services.py`: `TestKafkaService`,
 `TestNATSService`, or `TestRabbitMQService`. Each test uses its own route to
 isolate messages on a shared service. Container factory configuration, startup
 failure, cancellation, and cleanup contracts remain covered by unit tests;

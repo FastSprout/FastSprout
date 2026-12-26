@@ -135,7 +135,7 @@ def test_local_declarations_and_unresolved_annotations(package: Path) -> None:
     [
         "src/fastsprout/core/dto/base.py",
         "src/fastsprout/actions/service/datas/types.py",
-        "src/fastsprout/events/event.py",
+        "src/fastsprout/core/event.py",
     ],
 )
 def test_non_schema_framework_types_keep_their_own_names(filename: str) -> None:

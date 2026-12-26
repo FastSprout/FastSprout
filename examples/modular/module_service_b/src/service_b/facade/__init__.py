@@ -5,7 +5,7 @@ from typing import Protocol
 from fastsprout.modular import Facade
 from service_a.facade import InvalidQuantity, InvocationID
 
-from ..contracts.events import QuotePrepared
+from ..contracts.events import QuotePreparedEvent
 from ..contracts.quote_schemas import Quote, QuoteRequest
 from ..domain.quote import QuoteRejected, QuoteRejectionReason
 from ..settings import ServiceBSettings
@@ -15,7 +15,7 @@ __all__ = [
     "InvocationID",
     "PrepareQuoteable",
     "Quote",
-    "QuotePrepared",
+    "QuotePreparedEvent",
     "QuoteRejected",
     "QuoteRejectionReason",
     "QuoteRequest",
