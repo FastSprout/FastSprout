@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+import astroid
+
+import fastsprout.dev.rules.testing as testing
 from tests.tools.test_pylint import lint
 
 
@@ -85,7 +88,9 @@ def test_disabled_field_constraint_checks(package: Path) -> None:
         "    test_field_lengths = None\n"
         "class TestDisabled(Disabled): pass\n"
         "class TestRestored(Disabled):\n"
-        "    def test_field_lengths(self): assert True\n"
+        "    def test_field_lengths(self):\n"
+        "        lengths = [1, 2]\n"
+        "        assert min(lengths) == 1\n"
         "class TestLocal(Base[object]):\n"
         "    test_field_lengths = None\n"
         "class TestEmpty(Base[object]):\n"
@@ -134,3 +139,14 @@ def test_disabled_field_constraint_checks(package: Path) -> None:
             lines.index("class TestSkipped(Base[object]):") + 1,
         ),
     ]
+
+
+def test_missing_or_unresolvable_field_checks_are_not_disabled() -> None:
+    module = astroid.parse(
+        "class Base: pass\nclass Duplicate(Base, Base): pass\n"
+    )
+    for owner in module.body:
+        assert isinstance(owner, astroid.nodes.ClassDef)
+        assert not testing.disabled_field_constraint_test(
+            owner, "test_field_lengths"
+        )
