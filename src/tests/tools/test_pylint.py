@@ -154,7 +154,7 @@ def test_public_names_discard_and_magic_methods_are_allowed(
         "    async def __aenter__(self): return self\n"
         "_, value = (1, 2)\n"
     )
-    assert lint(path) == []
+    assert lint(path, "--disable=all", "--enable=private-name") == []
 
 
 @pytest.mark.parametrize(

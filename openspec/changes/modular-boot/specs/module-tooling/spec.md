@@ -108,6 +108,16 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **THEN** each job checks installed dependency compatibility and public type completeness
 - **AND** each job writes JUnit and coverage reports for its Python version
 
+#### Scenario: Check code organisation
+- **WHEN** development rules inspect project code
+- **THEN** constants are declared in `consts.py` or `*_consts.py` and type definitions in `types.py` or `*_type.py`
+- **AND** schemas and entities are declared in `schemas.py` or `*_schemas.py` and `entities.py` or `*_entities.py`, respectively
+- **AND** service declarations have a dedicated service file
+- **AND** related files with a repeated responsibility prefix are identified for grouping into a package
+- **AND** test-file prefixes such as `test_` and `base_test_` are not treated as responsibilities
+- **AND** enum members remain in their enum class
+- **AND** type variables and other type declarations are not mistaken for constants
+
 #### Scenario: Reuse testing contracts across services
 - **WHEN** a project derives tests for its service or data service from a FastSprout testing suite
 - **THEN** pytest collects and runs the shared contract tests against the project's service
