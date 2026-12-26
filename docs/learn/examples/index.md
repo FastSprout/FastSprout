@@ -130,6 +130,10 @@ Find an example by layer. Each page shows the code and its recorded output.
 
 ## Interfaces
 
+- **CLI**
+  - **1. Commands**
+    - [1. Quote](interfaces/cli/1-commands/1-quote.md)
+    - [2. Service](interfaces/cli/1-commands/2-service.md)
 - **Events**
   - **1. Decorators**
     - [1. Pub Pusher](interfaces/events/1-decorators/1-pub-pusher.md)

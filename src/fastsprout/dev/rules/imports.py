@@ -38,6 +38,9 @@ IMPLEMENTATION_IMPORTS = {
         {"pydantic_core", "sqlalchemy", "sqlmodel"}
     ),
     "fastsprout.dev.rules": frozenset({"astroid", "pylint"}),
+    "fastsprout.interfaces.cli": frozenset(
+        {"pydantic", "pydantic_core", "rich", "typer"}
+    ),
     "fastsprout.interfaces.events": frozenset({"croniter", "pydantic"}),
     "fastsprout.interfaces.events.backend.implementation": frozenset(
         {"bubus", "faststream"}

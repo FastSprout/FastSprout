@@ -8,11 +8,12 @@ from pydantic_settings import BaseSettings
 from fastsprout.core import DependencyInjector
 
 from .facadeable import Facadeable
+from .helpable import Helpable
 
 __all__ = ["Moduleable", "NamespaceModuleable", "SelectedModule"]
 
 
-class Moduleable[F: Facadeable, S: BaseSettings](Protocol):
+class Moduleable[F: Facadeable, S: BaseSettings](Helpable, Protocol):
     @property
     def facade(self) -> type[F]: ...
 
@@ -21,8 +22,6 @@ class Moduleable[F: Facadeable, S: BaseSettings](Protocol):
 
     @property
     def configure(self) -> Callable[[DependencyInjector], None] | None: ...
-
-    def __help__(self) -> str: ...
 
 
 @runtime_checkable

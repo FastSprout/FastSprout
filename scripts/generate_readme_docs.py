@@ -71,6 +71,10 @@ Run from the repository root:
 uv run --extra data-sql --extra events python {example}
 ```
 """,
+    "interfaces/cli": """Run a command with Pydantic validation and shell completion.
+```bash
+uv run --extra cli python {example} quote --item-count 2
+```""",
     "interfaces/events": """The Events interface publishes events through EventBus, delivers them
 to subscribers, tracks results, and runs scheduled publishers and middleware.
 The action publisher example also uses the modular extra. Run from the repository root:

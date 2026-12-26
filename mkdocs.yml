@@ -116,6 +116,7 @@ nav:
       - Data: guide/data.md
       - Events: guide/events.md
       - Modular: guide/modular.md
+      - CLI: guide/cli.md
       - REST: guide/rest.md
       - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
@@ -129,6 +130,7 @@ nav:
       - Actions: api/actions.md
       - Interfaces:
           - Common: api/interfaces/common.md
+          - CLI: api/interfaces/cli.md
           - REST: api/interfaces/rest.md
           - Events: api/interfaces/events.md
       - Modular: api/modular.md

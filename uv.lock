@@ -829,6 +829,17 @@ boot = [
     { name = "typer" },
     { name = "uv" },
 ]
+cli = [
+    { name = "copier" },
+    { name = "grimp" },
+    { name = "packaging" },
+    { name = "prek" },
+    { name = "pydantic-settings" },
+    { name = "rich" },
+    { name = "ruff" },
+    { name = "typer" },
+    { name = "uv" },
+]
 data-sql = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "sqlmodel" },
@@ -954,6 +965,7 @@ requires-dist = [
     { name = "copier", marker = "extra == 'boot'", specifier = ">=9.11,<10" },
     { name = "croniter", marker = "extra == 'events'", specifier = ">=6.2.4" },
     { name = "fastapi", marker = "extra == 'rest'", specifier = ">=0.141,<1" },
+    { name = "fastsprout", extras = ["boot"], marker = "extra == 'cli'" },
     { name = "fastsprout", extras = ["boot"], marker = "extra == 'rest'" },
     { name = "fastsprout", extras = ["data-sql", "events"], marker = "extra == 'standard'" },
     { name = "fastsprout", extras = ["data-sql", "testing"], marker = "extra == 'testing-data'" },
@@ -982,6 +994,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=9.0.3" },
     { name = "pytest-asyncio", marker = "extra == 'testing'", specifier = ">=1.4.0" },
     { name = "python-multipart", marker = "extra == 'rest'", specifier = ">=0.0.18,<1" },
+    { name = "rich", marker = "extra == 'cli'", specifier = ">=13.8" },
     { name = "ruff", marker = "extra == 'boot'", specifier = ">=0.12.1,<1" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'data-sql'" },
     { name = "sqlmodel", marker = "extra == 'data-sql'", specifier = "==0.0.44" },
@@ -992,7 +1005,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.14" },
     { name = "uv", marker = "extra == 'boot'", specifier = ">=0.7,<1" },
 ]
-provides-extras = ["data-sql", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "dev", "rest", "boot", "docs"]
+provides-extras = ["data-sql", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "dev", "cli", "rest", "boot", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
