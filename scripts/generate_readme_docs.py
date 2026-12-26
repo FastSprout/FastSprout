@@ -4,14 +4,12 @@ import re
 from itertools import groupby
 from pathlib import Path
 
-from docs_nav import (
+from docs_nav import render_example_output, run_python_example, source_fence
+from example_navigation import (
     Navigation,
     example_parts,
     example_sections,
-    render_example_output,
-    run_python_example,
     shared_name,
-    source_fence,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -58,6 +58,7 @@ plugins:
             show_source: false
 
 hooks:
+  - scripts/example_navigation.py
   - scripts/docs_nav.py
   - scripts/rest_example_names.py
 

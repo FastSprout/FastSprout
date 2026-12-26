@@ -67,8 +67,35 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.testing.interfaces": frozenset(
         {"fastapi", "httpx", "starlette"}
     ),
+    "scripts.docs_nav": frozenset(
+        {
+            "html",
+            "io",
+            "mkdocs",
+            "os",
+            "pathlib",
+            "re",
+            "subprocess",
+            "sys",
+            "tempfile",
+            "tomllib",
+            "urllib",
+            "zipfile",
+        }
+    ),
+    "scripts.example_navigation": frozenset(
+        {"collections", "itertools", "pathlib", "re"}
+    ),
     "scripts.generate_readme_docs": frozenset(
-        {"ast", "docs_nav", "itertools", "os", "pathlib", "re"}
+        {
+            "ast",
+            "docs_nav",
+            "example_navigation",
+            "itertools",
+            "os",
+            "pathlib",
+            "re",
+        }
     ),
     "tests": frozenset({"pytest", "tests", "typing_extensions"}),
     "tests.test_examples": frozenset({"markdown", "scripts"}),
