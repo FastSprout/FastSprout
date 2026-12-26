@@ -571,6 +571,9 @@ known invalid dependency collections and missing `Depends(...)` markers.
 `invalid-datas-page-schema` reports page models that are known not to inherit
 from `Page`. `invalid-datas-schema` reports schema values known not to be
 FastSprout schemas or entities.
+`invalid-datas-filter-schema` checks the `filter_schema` attribute on DataS
+services. Assign a `BaseSchema` subclass or `None`. Passing an instance such
+as `BookFilterSchema()` triggers the diagnostic.
 `invalid-datas-joins` reports invalid join collections and obvious non-join
 entries.
 

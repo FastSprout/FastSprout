@@ -2,9 +2,9 @@ from collections.abc import Sequence
 from typing import Annotated, Unpack, overload
 
 from annotated_types import Ge
-from typing_extensions import TypeVar
 
 from fastsprout.core import (
+    BaseSchema,
     Depends,
     Schema,
     Undefined,
@@ -22,7 +22,7 @@ from ...simple_service import Service
 from ..protocols import DataSable
 from ..protocols.joinable import Joinable
 from ..protocols.owners import ConfiguredCreateOwnable
-from ..protocols.typevars import C, E, P, R, U
+from ..protocols.typevars import C, E, P, R, ServiceCreateSetting, U
 from ..types import (
     ConfigEntity,
     ConfigRead,
@@ -55,6 +55,7 @@ from .commands import (
     update_by_query,
     upsert,
 )
+from .listing import apply_filters, list
 from .queries import (
     count,
     exists,
@@ -62,7 +63,6 @@ from .queries import (
     find_exactly_one,
     find_first,
     get,
-    list,
     stream,
 )
 from .selection import join, map
@@ -70,12 +70,8 @@ from .update_configuration import DataSUpdateConfiguration
 
 __all__ = ["DataS"]
 
-CreateSetting = TypeVar(
-    "CreateSetting", bound=UndefinedType | None, default=UndefinedType
-)
 
-
-class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
+class DataS(Service, DataSable[E, R, C, U, P, ServiceCreateSetting]):
     """CRUD actions using the entity or explicitly configured schemas."""
 
     operations: frozenset[DataSOperation] = configuration.DATAS_OPERATIONS
@@ -83,6 +79,8 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
     joins: tuple[Joinable[E], ...] = ()
     chunk_size: Annotated[int, Ge(1)] = DEFAULT_ITERATION_CHUNK_SIZE
     entity: type[E]
+    filter_schema: type[BaseSchema] | None = None
+    apply_filters = apply_filters
     page_schema: type[Page[R]] = Page
     entity_type: type[E]
     read_schema: type[R]
@@ -191,7 +189,7 @@ class DataS(Service, DataSable[E, R, C, U, P, CreateSetting]):
         entity: type[E] | None = None,
         *,
         read: SchemaSetting[R] = Undefined,
-        create: type[C] | CreateSetting,
+        create: type[C] | ServiceCreateSetting,
         update: SchemaSetting[U] = Undefined,
         patch: SchemaSetting[P] = Undefined,
         page: type[Page[R]] | None = None,

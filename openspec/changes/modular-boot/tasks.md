@@ -925,6 +925,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [ ] Cover the remaining query operations and schema projections with static typing.
   - [ ] Discover custom filters used by DataS services, generate typed inputs and matching/non-matching entities where possible, and verify query results directly through DataS; allow domain-specific sample overrides without mandatory registration or an interface adapter.
   - [ ] Discover the DataS filter schema and generate inputs from its declared types and constraints; use the same schema for REST query parameters.
+    - [x] Report statically invalid DataS operation names and collection types in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
   - [ ] Generate reproducible random values to check equality and inclusive bounds at, below, and above each boundary through DataS and REST.
   - [ ] Exercise declared min_length and max_length constraints with valid and invalid data, including aliases and supported collection types.
   - [x] Exercise gt, ge, lt, and le with valid samples, boundaries, and invalid generated values, including optional fields and aliases.

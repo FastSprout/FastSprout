@@ -250,6 +250,11 @@ def is_service(node: nodes.ClassDef) -> bool:
 def needs_action(method: nodes.FunctionDef) -> bool:
     return (
         not method.name.startswith("_")
+        and not (
+            method.name == "apply_filters"
+            and isinstance(method.parent, nodes.ClassDef)
+            and inherits_datas(method.parent)
+        )
         and not decorated_with_property(method)
         and not service_decorated(method)
     )

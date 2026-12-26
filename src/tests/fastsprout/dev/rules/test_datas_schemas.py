@@ -57,3 +57,37 @@ def configure(schema):
         lint(source, "--disable=all", "--enable=invalid-datas-schema")
         == expected
     )
+
+
+def test_filter_schema_requires_a_validated_schema_class(package: Path) -> None:
+    source = package / "filters.py"
+    code = """\
+from fastsprout.actions import DataS
+from fastsprout.core import BaseSchema, Schema, Undefined
+from fastsprout.data.entity import BaseEntity
+class BookEntity(BaseEntity): pass
+class FilterSchema(BaseSchema): pass
+class BookFilterSchema(FilterSchema): pass
+class PlainSchema(Schema): pass
+class BooksService(DataS[BookEntity]):
+    filter_schema = BookFilterSchema
+class BrokenService(BooksService):
+    filter_schema = BookFilterSchema()  # invalid
+    filter_schema: type = str  # invalid
+    filter_schema = PlainSchema  # invalid
+    filter_schema = Undefined  # invalid
+    filter_schema = {}  # invalid
+    filter_schema = 42  # invalid
+class DisabledService(BooksService):
+    filter_schema = None
+class Unrelated:
+    filter_schema = str
+"""
+    source.write_text(code)
+    assert lint(
+        source, "--disable=all", "--enable=invalid-datas-filter-schema"
+    ) == [
+        ("invalid-datas-filter-schema", number)
+        for number, line in enumerate(code.splitlines(), start=1)
+        if line.endswith("# invalid")
+    ]

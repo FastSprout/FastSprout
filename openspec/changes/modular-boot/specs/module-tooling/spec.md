@@ -147,7 +147,8 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 #### Scenario: Test custom DataS filters
 - **WHEN** a DataS service uses custom filters in its queries
 - **THEN** the suite discovers the filters it can identify from the service without requiring a separate registration
-- **AND** it discovers the filter schema from the DataS contract and generates values that satisfy its declared types and constraints
+- **AND** it discovers `filter_schema` from the DataS contract and generates values that satisfy its declared types and constraints
+- **AND** `list(filters=...)` and the REST list route use the same schema and `apply_filters` predicates, with equality for non-null fields by default
 - **AND** it generates typed filter inputs and synthetic matching and non-matching entities where possible
 - **AND** it checks query results against the filter conditions, including synchronous and asynchronous predicates
 - **AND** generated values exercise equality and inclusive lower and upper bounds, including values on and outside each boundary

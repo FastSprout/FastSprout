@@ -5,7 +5,9 @@ from astroid.bases import Instance
 from astroid.objects import FrozenSet
 from astroid.util import safe_infer
 
-__all__ = ["class_or_unknown", "invalid_schema"]
+from .consts import SCHEMA_BASE
+
+__all__ = ["class_or_unknown", "invalid_filter_schema", "invalid_schema"]
 
 SCHEMA_CLASSES = {
     "fastsprout.core.types.schema.Schema",
@@ -43,14 +45,22 @@ def class_or_unknown(target: nodes.ClassDef, allowed: set[str]) -> bool:
     return False
 
 
-def invalid_schema(value: nodes.NodeNG, *, allow_none: bool) -> bool:
+def invalid_filter_schema(value: nodes.NodeNG, *, allow_none: bool) -> bool:
+    return invalid_schema(value, allow_none=allow_none, filter_only=True)
+
+
+def invalid_schema(
+    value: nodes.NodeNG, *, allow_none: bool, filter_only: bool = False
+) -> bool:
     inferred = safe_infer(value)
     if isinstance(inferred, nodes.Const):
         return inferred.value is not None or not allow_none
     if isinstance(inferred, nodes.ClassDef):
-        return not class_or_unknown(inferred, SCHEMA_CLASSES)
+        return not class_or_unknown(
+            inferred, {SCHEMA_BASE} if filter_only else SCHEMA_CLASSES
+        )
     if isinstance(inferred, Instance):
-        return inferred.qname() != UNDEFINED_CLASS
+        return filter_only or inferred.qname() != UNDEFINED_CLASS
     return isinstance(
         inferred,
         nodes.FunctionDef

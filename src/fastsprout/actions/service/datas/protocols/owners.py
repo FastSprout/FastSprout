@@ -2,9 +2,10 @@ from typing import Annotated, Protocol
 
 from annotated_types import Ge
 
-from fastsprout.core import IdentificatorType, Schema
+from fastsprout.core import BaseSchema, IdentificatorType, Schema
 from fastsprout.core.depends.invocation import DependencyOwnable
 from fastsprout.core.fields.visibility import EntityVisibility
+from fastsprout.data.capabilities.query import FieldPredicate
 from fastsprout.data.entity import Entitieable
 
 from ..types import Page
@@ -29,6 +30,11 @@ class QueryOwnable[E, R](Protocol):
 
 class PageOwnable[E, R](QueryOwnable[E, R], Protocol):
     page_schema: type[Page[R]]
+    filter_schema: type[BaseSchema] | None
+
+    def apply_filters(
+        self: QueryOwnable[E, R], filters: BaseSchema
+    ) -> tuple[FieldPredicate[E], ...]: ...
 
 
 class EntityOwnable[E, R](QueryOwnable[E, R], DependencyOwnable, Protocol):

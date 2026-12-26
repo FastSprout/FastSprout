@@ -12,7 +12,11 @@ from pylint.typing import MessageDefinitionTuple
 from fastsprout.actions.service.datas.schemas import SCHEMA_OPERATIONS
 from fastsprout.actions.service.datas.types import DATAS_OPERATIONS
 
-from .datas_schemas import class_or_unknown, invalid_schema
+from .datas_schemas import (
+    class_or_unknown,
+    invalid_filter_schema,
+    invalid_schema,
+)
 from .interface_decorators import inherits_datas
 
 __all__ = ["DataSOptionsChecker"]
@@ -159,6 +163,7 @@ CLASS_OPTION_VALIDATORS = {
     "dependencies": invalid_dependencies,
     "joins": invalid_joins,
     "page_schema": invalid_page,
+    "filter_schema": invalid_filter_schema,
     **dict.fromkeys(CLASS_SCHEMAS, invalid_schema),
 }
 CALL_OPTION_VALIDATORS = {
@@ -201,6 +206,11 @@ class DataSOptionsChecker(BaseChecker):
                 "DataS joins must be a sequence of Joinable objects",
                 "invalid-datas-joins",
                 "Pass a sequence of join declarations.",
+            ),
+            "E9546": (
+                "DataS filter_schema must be a BaseSchema subclass or None",
+                "invalid-datas-filter-schema",
+                "Assign the filter schema class, not an instance.",
             ),
             "E9534": (
                 "DataS schema must be a FastSprout schema or entity type",
@@ -251,7 +261,8 @@ class DataSOptionsChecker(BaseChecker):
             isinstance(parent, nodes.ClassDef)
             and name in CLASS_OPTION_VALIDATORS
             and CLASS_OPTION_VALIDATORS[name](
-                value, allow_none=name in CLASS_SCHEMAS
+                value,
+                allow_none=name in CLASS_SCHEMAS or name == "filter_schema",
             )
             and (datas_call(parent) or inherits_datas(parent))
         ):

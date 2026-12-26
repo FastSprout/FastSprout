@@ -7,8 +7,6 @@ from typing import overload
 from fastsprout.core import (
     Depends,
     IdentificatorType,
-    Undefined,
-    UndefinedType,
 )
 from fastsprout.core.depends.invocation import stream_dependencies
 from fastsprout.core.dto.base import DTO
@@ -38,9 +36,8 @@ from fastsprout.data.streams.protocols import (
 from fastsprout.data.types import Valuable
 from fastsprout.data.utils.callable import resolve_any_callable
 
-from ..protocols.owners import PageOwnable, QueryOwnable
+from ..protocols.owners import QueryOwnable
 from ..schemas import read_source
-from ..types import Page
 from .payloads import find_entity
 
 __all__ = [
@@ -50,7 +47,6 @@ __all__ = [
     "find_exactly_one",
     "find_first",
     "get",
-    "list",
     "public_condition",
     "selected",
     "stream",
@@ -99,32 +95,6 @@ async def count[
     datar: DataR = Depends(),
 ) -> int:
     return await datar.stream(validated(self, datar, query).unpaged()).count()
-
-
-async def list[
-    E: Entitieable,
-    R: Valuable | Entitieable,
-    Statement,
-](
-    self: PageOwnable[E, R],
-    query: BaseQuery[E, Statement] | None = None,
-    *,
-    datar: DataR = Depends(),
-) -> Page[R]:
-    offset = query.offset_value if query is not None else 0
-    limit = query.limit_value if query is not None else Undefined
-    page = (
-        self.page_schema(items=[], total=0, offset=offset)
-        if isinstance(limit, UndefinedType)
-        else self.page_schema(items=[], total=0, offset=offset, limit=limit)
-    )
-    selection = validated(self, datar, query)
-    total = await datar.stream(selection.unpaged()).count()
-    rows = datar.stream(selection.offset(page.offset).limit(page.limit))
-    items = [project_read(item, self.read_schema) async for item in rows]
-    return self.page_schema(
-        items=items, total=total, offset=page.offset, limit=page.limit
-    )
 
 
 async def find_first[

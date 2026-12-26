@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
 
+from fastapi import Query
 from pydantic import BaseModel, ValidationError, create_model
 
 from fastsprout.actions.action import FunctionAction
@@ -100,8 +101,18 @@ def route_signature(
     result: object,
     *,
     joins: bool,
+    filters: type[BaseModel] | None = None,
 ) -> Signature:
     parameters = []
+    if filters is not None:
+        parameters.append(
+            Parameter(
+                "filters",
+                Parameter.KEYWORD_ONLY,
+                annotation=filters,
+                default=Query(),
+            )
+        )
     if operation.item:
         parameters.append(
             Parameter("id", Parameter.KEYWORD_ONLY, annotation=key)
@@ -185,7 +196,11 @@ def route_action[
         partial = operation.operation == "update"
         if isinstance(payload, BaseModel):
             args.append(convert_body(payload, configured, partial=partial))
-        result = await invoke_crud(call, args, partial=partial)
+        result = (
+            await call(**values)
+            if listing
+            else await invoke_crud(call, args, partial=partial)
+        )
         if result is None or (deletes and result == 0):
             raise FastSproutLookupError("Resource not found")
         return (
@@ -202,6 +217,7 @@ def route_action[
             key,
             body,
             None if deletes else result_model,
+            filters=service.filter_schema if listing else None,
             joins=bool(read.joins) and not deletes,
         ),
     )
