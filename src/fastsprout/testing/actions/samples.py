@@ -14,6 +14,7 @@ from fastsprout.core.types.identificable import IdentificatableType
 from fastsprout.data.entity import Entitieable
 from fastsprout.testing.core.properties import (
     HypothesisException,
+    Phase,
     find,
     settings,
     strategies,
@@ -32,6 +33,7 @@ __all__ = [
 ]
 
 GENERATION_SETTINGS = settings(database=None, derandomize=True, deadline=None)
+SAMPLE_SETTINGS = settings(parent=GENERATION_SETTINGS, phases=(Phase.generate,))
 
 
 def field_name(entity: type[object], name: str) -> str:
@@ -226,6 +228,15 @@ def inferred_defaults[I: IdentificatableType, R](
     return inferred
 
 
+def sample_settings(
+    inferred: dict[str, EllipsisType | strategies.SearchStrategy[Decimal]],
+) -> settings:
+    # Shrink decimal samples to avoid excess precision on database round trips.
+    if any(value is not ... for value in inferred.values()):
+        return GENERATION_SETTINGS
+    return SAMPLE_SETTINGS
+
+
 def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
     """Generate an entity or a changed version with the same identifier."""
     try:
@@ -251,7 +262,7 @@ def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
         return find(
             values,
             lambda value: original is None or value != original,
-            settings=GENERATION_SETTINGS,
+            settings=sample_settings(inferred),
         )
     except (
         HypothesisException,
@@ -268,13 +279,14 @@ def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
 def generate_many[E: Entitieable](entity: type[E]) -> list[E]:
     """Generate two entities with distinct identifiers."""
     try:
+        inferred = inferred_defaults(entity)
         values = strategies.lists(
-            strategies.builds(entity, **inferred_defaults(entity)),
+            strategies.builds(entity, **inferred),
             min_size=2,
             max_size=2,
             unique_by=lambda value: value.id,
         )
-        return find(values, lambda _: True, settings=GENERATION_SETTINGS)
+        return find(values, lambda _: True, settings=sample_settings(inferred))
     except (
         HypothesisException,
         TypeError,

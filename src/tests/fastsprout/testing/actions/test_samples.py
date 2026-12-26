@@ -174,7 +174,8 @@ async def test_numeric_boundaries_use_the_entity_field_not_the_alias() -> None:
         Decimal("1") <= entity.amount <= Decimal("3") for entity in entities
     )
     cases = list(bound_cases(entities))
-    assert len(cases) == 6
+    bounds = {Decimal("1"), Decimal("3"), *(item.amount for item in entities)}
+    assert len(cases) == 3 * len(bounds)
     for predicate, matching in cases:
         assert predicate.name == "amount"
         assert [

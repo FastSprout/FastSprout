@@ -4,6 +4,7 @@ from collections.abc import Sized
 from typing import get_args, get_origin
 
 import hypothesis.strategies as strategies
+from hypothesis import Phase as Phase
 from hypothesis import find as find
 from hypothesis import given as given
 from hypothesis import settings as settings
@@ -13,6 +14,7 @@ from hypothesis.errors import NoSuchExample as NoSuchExample
 __all__ = [
     "HypothesisException",
     "NoSuchExample",
+    "Phase",
     "find",
     "given",
     "settings",
