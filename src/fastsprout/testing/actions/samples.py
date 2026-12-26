@@ -1,10 +1,16 @@
 """Generate synthetic entity samples for reusable service tests."""
 
+from collections.abc import Iterator
 from inspect import Parameter, signature
+from operator import eq, ge, le
+from types import EllipsisType
 from typing import get_args, get_origin
 
-from fastsprout.core import FastSproutError
-from fastsprout.core.dto.conversion import writable_names
+from fastsprout.core import Decimal, FastSproutError
+from fastsprout.core.dto.conversion import field_names, writable_names
+from fastsprout.core.fields.conditions import Eq, Gte, Lte
+from fastsprout.core.fields.field_predicate import FieldPredicate
+from fastsprout.core.types.identificable import IdentificatableType
 from fastsprout.data.entity import Entitieable
 from fastsprout.testing.core.properties import (
     HypothesisException,
@@ -13,9 +19,96 @@ from fastsprout.testing.core.properties import (
     strategies,
 )
 
-__all__ = ["GENERATION_SETTINGS", "generate", "generate_many", "generic_model"]
+__all__ = [
+    "GENERATION_SETTINGS",
+    "bound_cases",
+    "check_bulk_samples",
+    "check_distinct",
+    "field_name",
+    "generate",
+    "generate_many",
+    "generic_model",
+]
 
 GENERATION_SETTINGS = settings(database=None, derandomize=True, deadline=None)
+
+
+def field_name(entity: type[object], name: str) -> str:
+    fields: object = getattr(entity, "__pydantic_fields__", {})
+    if isinstance(fields, dict):
+        return next(
+            (
+                field
+                for field, info in fields.items()
+                if isinstance(field, str)
+                and getattr(info, "alias", None) == name
+            ),
+            name,
+        )
+    return name
+
+
+def numeric_limits[I: IdentificatableType, R](
+    entity: type[Entitieable[I, R]],
+) -> dict[str, set[int | float | Decimal]]:
+    limits: dict[str, set[int | float | Decimal]] = {}
+    for name, parameter in signature(entity).parameters.items():
+        for constraint in get_args(parameter.annotation)[1:]:
+            bound: object = getattr(
+                constraint, "ge", getattr(constraint, "le", None)
+            )
+            if isinstance(bound, (int, float, Decimal)):
+                limits.setdefault(field_name(entity, name), set()).add(bound)
+    return limits
+
+
+def numeric_values[E: Entitieable](
+    entities: list[E], name: str
+) -> set[int | float | Decimal]:
+    return {
+        value
+        for item in entities
+        if isinstance(value := getattr(item, name, None), (int, float, Decimal))
+    }
+
+
+def bound_cases[E: Entitieable](
+    entities: list[E], read_schema: type[E] | None = None
+) -> Iterator[tuple[FieldPredicate[E], list[E]]]:
+    """Build comparisons from generated values and inclusive numeric limits."""
+    if not entities:
+        return
+    entity = type(entities[0])
+    readable = field_names(read_schema or entity, "read")
+    limits = numeric_limits(entity)
+    for name in sorted(limits.keys() & readable):
+        bounds = limits[name] | numeric_values(entities, name)
+        for bound in sorted(bounds):
+            for condition, compare in ((Eq, eq), (Gte, ge), (Lte, le)):
+                matching = [
+                    item
+                    for item in entities
+                    if isinstance(
+                        value := getattr(item, name, None),
+                        (int, float, Decimal),
+                    )
+                    and compare(value, bound)
+                ]
+                yield FieldPredicate(entity, name, condition(bound)), matching
+
+
+def check_distinct[E: Entitieable](entities: list[E]) -> None:
+    assert len({item.id for item in entities}) == len(entities) >= 2
+
+
+def check_bulk_samples[E: Entitieable](
+    entities: list[E], updates: list[E]
+) -> None:
+    check_distinct(entities)
+    assert [item.id for item in entities] == [item.id for item in updates]
+    assert all(
+        before != after for before, after in zip(entities, updates, strict=True)
+    )
 
 
 def generic_model(
@@ -36,17 +129,84 @@ def generic_model(
     return None
 
 
+def bounded_decimal(
+    annotation: object,
+) -> strategies.SearchStrategy[Decimal] | None:
+    parts = get_args(annotation)
+    if not parts or (
+        parts[0] is not Decimal
+        and tuple(part for part in get_args(parts[0]) if part is not type(None))
+        != (Decimal,)
+    ):
+        return None
+    if any(
+        getattr(part, name, None) is not None
+        for part in parts[1:]
+        for name in ("multiple_of", "max_digits", "decimal_places")
+    ):
+        return None
+    exclusive_lower = [
+        Decimal(str(value))
+        for part in parts[1:]
+        if isinstance(value := getattr(part, "gt", None), (int, float, Decimal))
+    ]
+    exclusive_upper = [
+        Decimal(str(value))
+        for part in parts[1:]
+        if isinstance(value := getattr(part, "lt", None), (int, float, Decimal))
+    ]
+    lower = [
+        Decimal(str(value))
+        for part in parts[1:]
+        if isinstance(value := getattr(part, "ge", None), (int, float, Decimal))
+    ]
+    upper = [
+        Decimal(str(value))
+        for part in parts[1:]
+        if isinstance(value := getattr(part, "le", None), (int, float, Decimal))
+    ]
+    lower.extend(exclusive_lower)
+    upper.extend(exclusive_upper)
+    if not lower and not upper:
+        return None
+    values = strategies.decimals(
+        min_value=max(lower) if lower else None,
+        max_value=min(upper) if upper else None,
+        allow_nan=False,
+        allow_infinity=False,
+    )
+    if exclusive_lower or exclusive_upper:
+        return values.filter(
+            lambda value: (
+                all(value > bound for bound in exclusive_lower)
+                and all(value < bound for bound in exclusive_upper)
+            )
+        )
+    return values
+
+
+def inferred_defaults[I: IdentificatableType, R](
+    entity: type[Entitieable[I, R]],
+) -> dict[str, EllipsisType | strategies.SearchStrategy[Decimal]]:
+    inferred: dict[str, EllipsisType | strategies.SearchStrategy[Decimal]] = {}
+    for param in signature(entity).parameters.values():
+        if param.name == "id" or param.kind not in (
+            Parameter.POSITIONAL_OR_KEYWORD,
+            Parameter.KEYWORD_ONLY,
+        ):
+            continue
+        decimal = bounded_decimal(param.annotation)
+        if decimal is not None:
+            inferred[param.name] = decimal
+        elif param.default is not Parameter.empty:
+            inferred[param.name] = ...
+    return inferred
+
+
 def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
     """Generate an entity or a changed version with the same identifier."""
     try:
-        inferred = {
-            param.name: ...
-            for param in signature(entity).parameters.values()
-            if param.name != "id"
-            and param.default is not Parameter.empty
-            and param.kind
-            in (Parameter.POSITIONAL_OR_KEYWORD, Parameter.KEYWORD_ONLY)
-        }
+        inferred = inferred_defaults(entity)
         if original is not None:
             writable = writable_names(entity)
             protected = {
@@ -59,7 +219,9 @@ def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
                 and hasattr(original, param.name)
             }
             values = strategies.builds(
-                entity, id=strategies.just(original.id), **(inferred | protected)
+                entity,
+                id=strategies.just(original.id),
+                **(inferred | protected),
             )
         else:
             values = strategies.builds(entity, **inferred)
@@ -68,7 +230,12 @@ def generate[E: Entitieable](entity: type[E], original: E | None = None) -> E:
             lambda value: original is None or value != original,
             settings=GENERATION_SETTINGS,
         )
-    except (HypothesisException, TypeError, ValueError) as error:
+    except (
+        HypothesisException,
+        TypeError,
+        ValueError,
+        ArithmeticError,
+    ) as error:
         raise FastSproutError(
             f"Cannot generate {'updated ' if original is not None else ''}"
             f"{entity.__qualname__}; provide a sample or override the fixture"
@@ -79,13 +246,18 @@ def generate_many[E: Entitieable](entity: type[E]) -> list[E]:
     """Generate two entities with distinct identifiers."""
     try:
         values = strategies.lists(
-            strategies.builds(entity),
+            strategies.builds(entity, **inferred_defaults(entity)),
             min_size=2,
             max_size=2,
             unique_by=lambda value: value.id,
         )
         return find(values, lambda _: True, settings=GENERATION_SETTINGS)
-    except (HypothesisException, TypeError, ValueError) as error:
+    except (
+        HypothesisException,
+        TypeError,
+        ValueError,
+        ArithmeticError,
+    ) as error:
         raise FastSproutError(
             f"Cannot generate distinct {entity.__qualname__} samples; "
             "override the bulk_entities fixture"

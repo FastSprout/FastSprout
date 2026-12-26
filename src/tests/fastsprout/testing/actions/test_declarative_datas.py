@@ -3,28 +3,54 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastsprout.actions import DataS
+from fastsprout.core import UUID, ReadField
 from fastsprout.core.types import AnyIterable
 from fastsprout.data import DataR
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.data.streams.protocols import AsyncEntityStreamable
 from fastsprout.testing.actions import BaseTestDataS
-from fastsprout.testing.core import then
+from fastsprout.testing.actions.samples import bound_cases
+from fastsprout.testing.core import pytest, then
 from fastsprout.testing.data import TestSQLite
 from tests.fastsprout.actions.service.datas.common import (
     MemoryAbility,
     MemoryQuery,
     MemoryRecordEntity,
 )
-from tests.fastsprout.testing.actions.entities import BookEntity
+from tests.fastsprout.testing.actions.entities import (
+    BookEntity,
+    ConstrainedEntity,
+)
 from tests.type_checking import TypeChecker
 
 
 class BooksService(DataS[BookEntity]): ...
 
 
+class LimitedBooksService(DataS[BookEntity]):
+    config = DataS.options(operations=frozenset({"get", "update", "find_all"}))
+
+
+class ConstrainedService(DataS[ConstrainedEntity]):
+    config = DataS.options(operations=frozenset({"find_all"}))
+
+
+class FixedEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+
+
+class FixedService(DataS[FixedEntity]):
+    config = DataS.options(operations=frozenset({"get"}))
+
+
 class ContractMemoryAbility(MemoryAbility):
+    async def find_all(self, query: MemoryQuery) -> list[MemoryRecordEntity]:
+        return await self.stream(query).to_list()
+
     async def upsert(self, entity: MemoryRecordEntity) -> MemoryRecordEntity:
         return await self.update(entity)
 
@@ -79,6 +105,69 @@ class TestBooks(BaseTestDataS[BookEntity]):
         self, entity: BookEntity, updated_entity: BookEntity
     ) -> None:
         assert entity.id == updated_entity.id
+
+    @pytest.mark.parametrize("broken_filter", [0, 1, 2])
+    async def test_query_contract_rejects_missing_results(
+        self,
+        data_service: DataS[BookEntity],
+        reference_service: DataS[BookEntity],
+        bulk_entities: list[BookEntity],
+        broken_filter: int,
+    ) -> None:
+        responses = [[bulk_entities[0]]] * broken_filter + [bulk_entities]
+        with (
+            patch.object(
+                data_service,
+                "find_all",
+                new_callable=AsyncMock,
+                side_effect=responses,
+            ),
+            pytest.raises(AssertionError),
+        ):
+            await self.test_find_all_selected_entity(
+                data_service, reference_service, bulk_entities
+            )
+
+
+class TestConstrained(BaseTestDataS[ConstrainedEntity]):
+    service = ConstrainedService
+    backend = TestSQLite
+
+    @pytest.mark.parametrize("broken_index", range(6))
+    async def test_query_contract_rejects_broken_boundaries(
+        self,
+        data_service: DataS[ConstrainedEntity],
+        reference_service: DataS[ConstrainedEntity],
+        bulk_entities: list[ConstrainedEntity],
+        broken_index: int,
+    ) -> None:
+        responses = [[bulk_entities[0]]] * 3 + [
+            matching for _, matching in bound_cases(bulk_entities)
+        ]
+        position = 3 + broken_index
+        responses[position] = [] if responses[position] else bulk_entities
+        with (
+            patch.object(
+                data_service,
+                "find_all",
+                new_callable=AsyncMock,
+                side_effect=responses,
+            ),
+            pytest.raises(AssertionError),
+        ):
+            await self.test_find_all_selected_entity(
+                data_service, reference_service, bulk_entities
+            )
+
+
+class TestLimitedBooks(BaseTestDataS[BookEntity]):
+    service = LimitedBooksService
+    backend = TestSQLite
+
+
+class TestFixedRecords(BaseTestDataS[FixedEntity]):
+    service = FixedService
+    backend = TestSQLite
 
 
 class TestCustomBooks(BaseTestDataS[BookEntity]):

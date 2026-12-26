@@ -74,3 +74,57 @@ def test_datas_test_configuration(package: Path) -> None:
         ]
         * 2
     )
+
+
+def test_disabled_field_constraint_checks(package: Path) -> None:
+    target = package / "test_lengths.py"
+    source = (
+        "from fastsprout.testing.actions import BaseTestDataS as Base\n"
+        "class TestInherited(Base[object]): pass\n"
+        "class Disabled(Base[object]):\n"
+        "    test_field_lengths = None\n"
+        "class TestDisabled(Disabled): pass\n"
+        "class TestRestored(Disabled):\n"
+        "    def test_field_lengths(self): assert True\n"
+        "class TestLocal(Base[object]):\n"
+        "    test_field_lengths = None\n"
+        "class TestEmpty(Base[object]):\n"
+        "    def test_field_lengths(self): pass\n"
+        "class TestDisabledNumbers(Base[object]):\n"
+        "    test_field_numbers = None\n"
+        "from fastsprout.testing.core import pytest\n"
+        "class TestSkipped(Base[object]):\n"
+        "    @pytest.mark.skip(reason='disabled')\n"
+        "    def test_field_lengths(self): assert True\n"
+        "class TestOther:\n"
+        "    test_field_lengths = None\n"
+    )
+    target.write_text(source)
+
+    diagnostics = lint(
+        target, "--disable=all", "--enable=disabled-field-constraint-test"
+    )
+
+    lines = source.splitlines()
+    assert diagnostics == [
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestDisabled(Disabled): pass") + 1,
+        ),
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestLocal(Base[object]):") + 1,
+        ),
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestEmpty(Base[object]):") + 1,
+        ),
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestDisabledNumbers(Base[object]):") + 1,
+        ),
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestSkipped(Base[object]):") + 1,
+        ),
+    ]

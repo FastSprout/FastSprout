@@ -119,8 +119,31 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **THEN** the testing suite enters and cleans up the selected backend for each test
 - **AND** the inherited contract tests exercise the supplied service
 - **AND** the same suite checks single and bulk CRUD operations by default
+- **AND** it checks enabled operations and skips disabled operations before generating their samples
+- **AND** it checks generated field, synchronous, and asynchronous predicates against matching and non-matching entities
 - **AND** synthetic original and updated samples identify the same entity
 - **AND** the project can override the generated samples for domain constraints
+
+#### Scenario: Test custom DataS filters
+- **WHEN** a DataS service uses custom filters in its queries
+- **THEN** the suite discovers the filters it can identify from the service without requiring a separate registration
+- **AND** it discovers the filter schema from the DataS contract and generates values that satisfy its declared types and constraints
+- **AND** it generates typed filter inputs and synthetic matching and non-matching entities where possible
+- **AND** it checks query results against the filter conditions, including synchronous and asynchronous predicates
+- **AND** generated values exercise equality and inclusive lower and upper bounds, including values on and outside each boundary
+- **AND** schema value validation remains separate from comparisons against entity fields
+- **AND** checks cover declared length constraints as well as numeric constraints
+- **AND** the development linter reports statically identifiable missing checks for declared Field constraints
+- **AND** these checks run directly against DataS without a REST or other interface adapter
+- **AND** projects can override generated samples for domain rules
+- **AND** the documentation explains that contract checks do not prove the intended business rules
+
+#### Scenario: Test custom filters through REST
+- **WHEN** REST exposes a DataS service with custom filters
+- **THEN** the REST contract generates typed request parameters and synthetic data where possible
+- **AND** the request parameters are derived from the same filter schema used by DataS
+- **AND** it checks that matching and non-matching data are reflected correctly in responses
+- **AND** projects can override generated inputs and samples for domain rules
 
 #### Scenario: Test a service independently of its interfaces
 - **WHEN** a project tests a service and its actions

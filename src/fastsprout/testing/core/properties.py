@@ -5,5 +5,13 @@ from hypothesis import find as find
 from hypothesis import given as given
 from hypothesis import settings as settings
 from hypothesis.errors import HypothesisException as HypothesisException
+from hypothesis.errors import NoSuchExample as NoSuchExample
 
-__all__ = ["HypothesisException", "find", "given", "settings", "strategies"]
+__all__ = [
+    "HypothesisException",
+    "NoSuchExample",
+    "find",
+    "given",
+    "settings",
+    "strategies",
+]

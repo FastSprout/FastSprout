@@ -9,6 +9,7 @@ from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
+from fastsprout.actions.service.datas.schemas import SCHEMA_OPERATIONS
 from fastsprout.actions.service.datas.types import DATAS_OPERATIONS
 
 from .datas_schemas import class_or_unknown, invalid_schema
@@ -21,8 +22,8 @@ DATAS_OPTIONS = f"{DATAS_CLASS}.options"
 REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
 REST_DECLARATION = "fastsprout.interfaces.rest.declaration.RestDeclaration"
 PAGE_CLASS = "fastsprout.actions.service.datas.types.Page"
-SCHEMA_OPTIONS = {"read", "create", "update", "patch"}
-CLASS_SCHEMAS = {f"{name}_schema" for name in SCHEMA_OPTIONS}
+CLASS_SCHEMAS = set(SCHEMA_OPERATIONS)
+SCHEMA_OPTIONS = {name.removesuffix("_schema") for name in CLASS_SCHEMAS}
 DEPENDENCY_MARKERS = {
     "fastsprout.core.depends.marker.DependsClass",
     "fastsprout.core.depends.marker.FastSproutDepends",

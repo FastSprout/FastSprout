@@ -5,6 +5,7 @@ import tokenize
 from itertools import chain
 
 import astroid.nodes as nodes
+from astroid.exceptions import MroError
 from astroid.util import safe_infer
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
@@ -89,6 +90,37 @@ def collected_test(node: nodes.ClassDef) -> bool:
     )
 
 
+def disabled_field_constraint_test(node: nodes.ClassDef, name: str) -> bool:
+    try:
+        owners = node.mro()
+    except MroError:
+        return False
+    for owner in owners:
+        bindings = owner.locals.get(name, ())
+        if bindings:
+            value = safe_infer(bindings[0])
+            if isinstance(value, nodes.FunctionDef):
+                return empty_field_constraint_test(value)
+            return isinstance(value, nodes.Const) and value.value is None
+    return False
+
+
+def empty_field_constraint_test(node: nodes.FunctionDef) -> bool:
+    if node.decorators and any(
+        decorator_path(decorator)[0][-2:] == ("mark", "skip")
+        for decorator in node.decorators.nodes
+    ):
+        return True
+    if len(node.body) != 1:
+        return False
+    statement = node.body[0]
+    return isinstance(statement, nodes.Pass) or (
+        isinstance(statement, nodes.Expr)
+        and isinstance(statement.value, nodes.Const)
+        and statement.value.value is Ellipsis
+    )
+
+
 class TestingPhasesChecker(BaseChecker):
     name = "fastsprout-testing"
 
@@ -120,6 +152,11 @@ class TestingPhasesChecker(BaseChecker):
                 "missing-datas-test-config",
                 "Define the service and backend or override the data service fixture.",
             ),
+            "E9545": (
+                "Field constraint test %s is disabled",
+                "disabled-field-constraint-test",
+                "Keep the inherited Field constraint test or implement its checks.",
+            ),
         }
         self.phase_comments: set[int] = set()
 
@@ -129,6 +166,19 @@ class TestingPhasesChecker(BaseChecker):
         owners = datas_test_owners(node)
         if not owners:
             return
+        self.check_field_tests(node)
+        self.check_datas_config(node, owners)
+
+    def check_field_tests(self, node: nodes.ClassDef) -> None:
+        for name in ("test_field_lengths", "test_field_numbers"):
+            if disabled_field_constraint_test(node, name):
+                self.add_message(
+                    "disabled-field-constraint-test", node=node, args=(name,)
+                )
+
+    def check_datas_config(
+        self, node: nodes.ClassDef, owners: set[nodes.ClassDef]
+    ) -> None:
         for field, fixture in DATAS_TEST_FIELDS.items():
             if not any(
                 configured(owner, field) or configured(owner, fixture)

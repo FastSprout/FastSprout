@@ -908,10 +908,30 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Infer the entity from the test class type parameter and generate synthetic samples, with optional sample or fixture overrides.
   - [x] Check service, backend, and sample types with Pyright and mypy, and report missing test configuration with the development linter.
   - [x] Exercise bulk create, update, patch, upsert, and delete in the same default suite with distinct entity fixtures.
-  - [ ] Cover query operations, schema projections, and services with selected operations.
+  - [x] Check filtered `find_all` queries and run only enabled operations, including services that cannot generate update samples.
+  - [x] Derive built-in DataS test selection from operation names without skipping user-defined tests.
+  - [x] Check generated field, synchronous, and asynchronous predicates against matching and non-matching entities on SQLite and an in-memory backend.
+  - [x] Check equality and inclusive comparisons against generated values and declared numeric field bounds.
+  - [ ] Cover the remaining query operations and schema projections with static typing.
+  - [ ] Discover custom filters used by DataS services, generate typed inputs and matching/non-matching entities where possible, and verify query results directly through DataS; allow domain-specific sample overrides without mandatory registration or an interface adapter.
+  - [ ] Discover the DataS filter schema and generate inputs from its declared types and constraints; use the same schema for REST query parameters.
+  - [ ] Generate reproducible random values to check equality and inclusive bounds at, below, and above each boundary through DataS and REST.
+  - [ ] Exercise declared min_length and max_length constraints with valid and invalid data, including aliases and supported collection types.
+  - [x] Exercise gt, ge, lt, and le with valid samples, boundaries, and invalid generated values, including optional fields and aliases.
+  - [x] Check that the automatic constraint cases cover every validation constraint declared by Field.
+  - [x] Check missing identifiers for DataS get, delete, update, and patch.
+  - [ ] Check missing required values, nullability, invalid types, and empty collections where the schema defines their behavior.
+  - [ ] Report statically identifiable missing Field constraint checks in the development linter, recognizing automatic and inherited tests.
+  - [x] Report explicitly disabled inherited DataS field constraint checks in the development linter.
+  - [x] Generate Decimal samples with inclusive ge/le bounds without failing on Hypothesis NaN comparisons.
+  - [x] Generate optional Decimal samples with exclusive gt/lt bounds.
+  - [ ] Support Decimal generation with additional constraints such as precision and multiples.
+  - [ ] Demonstrate custom field filters and synchronous and asynchronous predicates with runnable examples, including a broken filter result detected by the shared tests.
 - [x] 15.1a Provide reusable tests for a general Service and its actions, independent of REST, route paths, and other interface adapters.
   - [x] Document minimal runnable examples and distinguish contract checks from business assertions.
 - [ ] 15.2 Provide reusable REST contract tests for exposed services, using the existing HTTP test client and project-supplied valid inputs.
   - [ ] Exercise standard create, get, list, update, and delete routes; provide PATCH checks when a patch schema is configured and verify an unchanged update fails.
   - [ ] Cover bulk routes, custom request/read schemas, and services with selected operations.
+  - [ ] Check missing and malformed identifiers, default and generated filters, and valid, invalid, and boundary request values without requiring manual router setup.
+  - [ ] Check custom DataS filters exposed through REST using generated, typed request parameters and matching/non-matching data; permit overrides for domain rules.
 - [ ] 15.3 Demonstrate the REST suite in runnable examples, document extension and fixture isolation, and verify inherited tests execute and catch broken behavior.

@@ -34,6 +34,18 @@ test context temporarily binds entities process-wide, so avoid concurrent
 tests of the same entity within one process.
 `BaseTestDataS` also checks batch operations using two generated entities
 with distinct identifiers and their changed versions.
+It checks that getting a missing identifier returns `None`, deleting it returns
+zero, and updating or patching it raises `FastSproutLookupError`.
+Only enabled operations are checked; the other inherited tests are skipped.
+See the [selected operations example](../learn/examples/testing/5-contracts/9-datas-selected.md).
+For `find_all`, the suite also checks field conditions and synchronous and
+asynchronous predicates using generated entities. For readable numeric fields with
+`ge` or `le` constraints, it compares results at those limits and generated values.
+It also validates generated values at and beyond `min_length`, `max_length`,
+`gt`, `ge`, `lt`, and `le`.
+If the boundary values cannot be generated or other constraints prevent the
+check, that test is skipped. Enable the `disabled-field-constraint-test` Pylint
+rule to detect an inherited constraint test that is disabled or left empty.
 
 To supply domain-specific data, set `sample` and `updated_sample` or override
 the `entity` and `updated_entity` fixtures. The updated entity must have the

@@ -1,8 +1,10 @@
-# 8. Service input overrides
+# 8. Service Inputs
 
 <!-- example-source: examples/testing/05_contracts/08_service_inputs.py -->
 
-Provide specific inputs when domain rules require them.
+Provide domain-specific input to an automatically tested action.
+
+## Source
 
 ```{.python}
 --8<-- "examples/testing/05_contracts/08_service_inputs.py"
@@ -11,4 +13,6 @@ Provide specific inputs when domain rules require them.
 ## Result
 
 ```text
+
+examples/testing/05_contracts/08_service_inputs.py::TestPrices::test_action_contract[calculate] PASSED [100%]
 ```
