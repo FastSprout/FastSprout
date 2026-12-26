@@ -7,6 +7,7 @@ from functools import partial
 
 import fastsprout.testing.actions.samples as samples
 import fastsprout.testing.actions.validation as validation
+import fastsprout.testing.actions.validation_inputs as validation_inputs
 from fastsprout.actions import DataS, DataSable
 from fastsprout.core.exceptions import FastSproutError, FastSproutLookupError
 from fastsprout.data import DataR
@@ -16,6 +17,7 @@ from fastsprout.data.types import PredicateCallable
 from fastsprout.testing.core import given, pytest
 
 from .consts import ENTITY_ATTRIBUTE
+from .filters import check_listing
 from .operations import operation_for_test
 
 __all__ = ["BaseTestDataS"]
@@ -84,14 +86,16 @@ class BaseTestDataS[E: Entitieable]:
     async def test_field_numbers(self, entity: E) -> None:
         validation.check_numbers(entity)
 
+    async def test_field_inputs(self, entity: E) -> None:
+        validation_inputs.check_inputs(entity)
+
     async def test_create_entity(
         self,
         data_service: DataSable[E],
         reference_service: DataS[E],
         entity: E,
     ) -> None:
-        created = await data_service.create(entity)
-        assert created == entity
+        assert await data_service.create(entity) == entity
         assert await reference_service.get(entity.id) == entity
 
     async def test_get_created_entity(
@@ -102,8 +106,7 @@ class BaseTestDataS[E: Entitieable]:
     ) -> None:
         assert await data_service.get(entity.id) is None
         await reference_service.create(entity)
-        result = await data_service.get(entity.id)
-        assert result == entity
+        assert await data_service.get(entity.id) == entity
 
     async def test_created_entity_exists(
         self,
@@ -126,13 +129,11 @@ class BaseTestDataS[E: Entitieable]:
 
     async def test_created_entity_is_listed(
         self,
-        data_service: DataSable[E],
+        data_service: DataS[E],
         reference_service: DataS[E],
         entity: E,
     ) -> None:
-        await reference_service.create(entity)
-        page = await data_service.list()
-        assert entity in page.items
+        await check_listing(data_service, reference_service, entity)
 
     async def test_find_all_selected_entity(
         self,
@@ -151,9 +152,11 @@ class BaseTestDataS[E: Entitieable]:
                 lambda item: item.id == selected.id,
                 partial(evaluate, predicate),
             )
+            read_schema = data_service.read_schema
             for condition, matching in (
                 *((condition, [selected]) for condition in predicates),
-                *samples.bound_cases(bulk_entities, data_service.read_schema),
+                *samples.bound_cases(bulk_entities, read_schema),
+                *samples.equality_cases(bulk_entities, read_schema),
             ):
                 result = await data_service.find_all(
                     query.copy().where(condition), datar=datar
@@ -173,8 +176,7 @@ class BaseTestDataS[E: Entitieable]:
         await reference_service.create(entity)
         assert updated_entity.id == entity.id
         assert updated_entity != entity
-        updated = await data_service.update(updated_entity)
-        assert updated == updated_entity
+        assert await data_service.update(updated_entity) == updated_entity
         assert await reference_service.get(entity.id) == updated_entity
 
     async def test_patch_created_entity(
@@ -246,10 +248,8 @@ class BaseTestDataS[E: Entitieable]:
     ) -> None:
         samples.check_bulk_samples(bulk_entities, bulk_updated_entities)
         await reference_service.bulk_create(bulk_entities).to_list()
-        updated = await data_service.bulk_update(
-            bulk_updated_entities
-        ).to_list()
-        assert updated == bulk_updated_entities
+        updated = bulk_updated_entities
+        assert await data_service.bulk_update(updated).to_list() == updated
         for expected in bulk_updated_entities:
             assert await reference_service.get(expected.id) == expected
 
@@ -262,10 +262,11 @@ class BaseTestDataS[E: Entitieable]:
     ) -> None:
         samples.check_bulk_samples(bulk_entities, bulk_updated_entities)
         await reference_service.bulk_create(bulk_entities).to_list()
-        updated = await data_service.bulk_patch(
-            [(item.id, item) for item in bulk_updated_entities]
-        ).to_list()
-        assert updated == bulk_updated_entities
+        patches = [(item.id, item) for item in bulk_updated_entities]
+        assert (
+            await data_service.bulk_patch(patches).to_list()
+            == bulk_updated_entities
+        )
         for expected in bulk_updated_entities:
             assert await reference_service.get(expected.id) == expected
 
@@ -279,10 +280,8 @@ class BaseTestDataS[E: Entitieable]:
         samples.check_bulk_samples(bulk_entities, bulk_updated_entities)
         inserted = await data_service.bulk_upsert(bulk_entities).to_list()
         assert inserted == bulk_entities
-        updated = await data_service.bulk_upsert(
-            bulk_updated_entities
-        ).to_list()
-        assert updated == bulk_updated_entities
+        updated = bulk_updated_entities
+        assert await data_service.bulk_upsert(updated).to_list() == updated
         for expected in bulk_updated_entities:
             assert await reference_service.get(expected.id) == expected
 

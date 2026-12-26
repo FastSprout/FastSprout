@@ -1,6 +1,6 @@
 """Check declared field length constraints with generated values."""
 
-from collections.abc import Callable, Iterator, Sized
+from collections.abc import Callable, Iterator
 from inspect import Parameter, signature
 from math import inf, isfinite, nextafter
 from operator import ge, gt, le, lt
@@ -14,12 +14,21 @@ from fastsprout.testing.core.properties import (
     HypothesisException,
     NoSuchExample,
     find,
+    sized_sample,
     strategies,
 )
 
 from .samples import GENERATION_SETTINGS, field_name
 
-__all__ = ["check_lengths", "check_numbers", "length_cases", "number_cases"]
+__all__ = [
+    "check_lengths",
+    "check_numbers",
+    "input_name",
+    "length_cases",
+    "model_payload",
+    "model_validator",
+    "number_cases",
+]
 
 LENGTH_LIMITS = (("min_length", True), ("max_length", False))
 NUMBER_LIMITS = (
@@ -51,22 +60,20 @@ def cases_for_bound(
     lower: bool,
 ) -> Iterator[tuple[str, object, bool]]:
     try:
-        valid = find(
-            strategies.from_type(get_args(parameter.annotation)[0]),
-            lambda value: isinstance(value, Sized) and len(value) == bound,
-            settings=GENERATION_SETTINGS,
-        )
+        annotation = get_args(parameter.annotation)[0]
+        strategy = strategies.from_type(annotation)
+        valid = sized_sample(annotation, strategy, bound, GENERATION_SETTINGS)
         yield name, valid, True
         invalid_size = bound - 1 if lower else bound + 1
-        if invalid_size >= 0:
-            invalid = find(
-                strategies.from_type(get_args(parameter.annotation)[0]),
-                lambda value: (
-                    isinstance(value, Sized) and len(value) == invalid_size
-                ),
-                settings=GENERATION_SETTINGS,
-            )
-            yield name, invalid, False
+        sizes = (
+            (invalid_size, 0) if lower and invalid_size > 0 else (invalid_size,)
+        )
+        for size in sizes:
+            if size >= 0:
+                invalid = sized_sample(
+                    annotation, strategy, size, GENERATION_SETTINGS
+                )
+                yield name, invalid, False
     except NoSuchExample:
         pytest.skip(f"Cannot generate length boundary values for {name}")
     except (
@@ -142,12 +149,8 @@ def number_metadata_cases(
                 boundary if isinstance(boundary, Decimal) else bound
             )
             if boundary is not None:
-                yield (
-                    name,
-                    boundary,
-                    error_type,
-                    not invalid(boundary, effective_bound),
-                )
+                valid = not invalid(boundary, effective_bound)
+                yield name, boundary, error_type, valid
                 yield from adjacent_cases(
                     name, boundary, constraint, error_type
                 )
@@ -263,7 +266,14 @@ def check_error(error: ValidationError, name: str, valid: bool) -> None:
         issue["loc"]
         and issue["loc"][0] == name
         and issue["type"]
-        in {"string_too_short", "string_too_long", "too_short", "too_long"}
+        in {
+            "string_too_short",
+            "string_too_long",
+            "bytes_too_short",
+            "bytes_too_long",
+            "too_short",
+            "too_long",
+        }
         for issue in error.errors()
     ):
         pytest.skip(f"Other constraints reject a boundary for {name}")

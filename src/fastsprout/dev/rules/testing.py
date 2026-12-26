@@ -170,7 +170,11 @@ class TestingPhasesChecker(BaseChecker):
         self.check_datas_config(node, owners)
 
     def check_field_tests(self, node: nodes.ClassDef) -> None:
-        for name in ("test_field_lengths", "test_field_numbers"):
+        for name in (
+            "test_field_lengths",
+            "test_field_numbers",
+            "test_field_inputs",
+        ):
             if disabled_field_constraint_test(node, name):
                 self.add_message(
                     "disabled-field-constraint-test", node=node, args=(name,)

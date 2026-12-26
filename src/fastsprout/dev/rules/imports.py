@@ -67,6 +67,9 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.testing.interfaces": frozenset(
         {"fastapi", "httpx", "starlette"}
     ),
+    "scripts.generate_readme_docs": frozenset(
+        {"ast", "docs_nav", "itertools", "os", "pathlib", "re"}
+    ),
     "tests": frozenset({"pytest", "tests", "typing_extensions"}),
     "tests.test_examples": frozenset({"markdown", "scripts"}),
     "tests.fastsprout.actions.service": frozenset(

@@ -32,6 +32,13 @@ class EmptySchema(BaseSchema):
     text: Field[str] = Field(min_length=0, max_length=0)
 
 
+class LongSchema(BaseSchema):
+    text: Field[str] = Field(min_length=1, max_length=40)
+    data: Field[bytes] = Field(min_length=1, max_length=20)
+    values: Field[list[int]] = Field(min_length=1, max_length=25)
+    note: Field[str | None] = Field(default=None, max_length=40)
+
+
 class RestrictedSchema(BaseSchema):
     text: Field[Literal["only"]] = Field(min_length=2, max_length=8)
 
@@ -64,6 +71,7 @@ def test_checks_string_and_list_lengths_using_aliases() -> None:
     ] == [
         ("message", 2, True),
         ("message", 1, False),
+        ("message", 0, False),
         ("message", 4, True),
         ("message", 5, False),
         ("tags", 1, True),
@@ -92,6 +100,32 @@ def test_zero_length_has_no_impossible_negative_case() -> None:
         (0, True),
         (1, False),
     ]
+
+
+def test_generates_long_string_bytes_and_collection_boundaries() -> None:
+    # given
+    model = LongSchema(text="a", data=b"a", values=[1])
+
+    # when
+    cases = list(length_cases(LongSchema))
+    check_lengths(model)
+
+    # then
+    assert any(
+        name == "text" and len(value) == 40 and valid
+        for name, value, valid in cases
+        if isinstance(value, Sized)
+    )
+    assert any(
+        name == "data" and len(value) == 20 and valid
+        for name, value, valid in cases
+        if isinstance(value, Sized)
+    )
+    assert any(
+        name == "values" and len(value) == 25 and valid
+        for name, value, valid in cases
+        if isinstance(value, Sized)
+    )
 
 
 def test_validates_entity_constraints() -> None:
@@ -169,7 +203,8 @@ def test_reports_when_boundary_generation_fails() -> None:
     # when
     with (
         patch(
-            "fastsprout.testing.actions.validation.find", side_effect=ValueError
+            "fastsprout.testing.actions.validation.sized_sample",
+            side_effect=ValueError,
         ),
         pytest.raises(FastSproutError, match="Cannot generate length boundary"),
     ):

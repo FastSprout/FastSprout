@@ -6,6 +6,8 @@
 
 ::: fastsprout.testing.actions.datas.BaseTestDataS
 
+::: fastsprout.testing.interfaces.datas.BaseTestRestDataS
+
 ::: fastsprout.testing.core
     options:
       show_root_heading: false

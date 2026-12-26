@@ -131,7 +131,7 @@ def test_contract_fails_for_an_incorrect_count(
     result = pytester.runpytest_subprocess(
         "-o", "addopts=", "-q", "-k", "is_counted"
     )
-    result.assert_outcomes(failed=1, deselected=16)
+    result.assert_outcomes(failed=1, deselected=17)
 
 
 @pytest.mark.parametrize(
@@ -165,4 +165,4 @@ def test_contract_rejects_results_for_missing_entity(
     outcome = pytester.runpytest_subprocess(
         "-o", "addopts=", "-q", "-k", selection
     )
-    outcome.assert_outcomes(failed=1, deselected=16)
+    outcome.assert_outcomes(failed=1, deselected=17)

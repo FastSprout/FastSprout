@@ -13,7 +13,7 @@ from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.data.streams.protocols import AsyncEntityStreamable
 from fastsprout.testing.actions import BaseTestDataS
-from fastsprout.testing.actions.samples import bound_cases
+from fastsprout.testing.actions.samples import bound_cases, equality_cases
 from fastsprout.testing.core import pytest, then
 from fastsprout.testing.data import TestSQLite
 from tests.fastsprout.actions.service.datas.common import (
@@ -141,9 +141,11 @@ class TestConstrained(BaseTestDataS[ConstrainedEntity]):
         bulk_entities: list[ConstrainedEntity],
         broken_index: int,
     ) -> None:
-        responses = [[bulk_entities[0]]] * 3 + [
-            matching for _, matching in bound_cases(bulk_entities)
-        ]
+        responses = (
+            [[bulk_entities[0]]] * 3
+            + [matching for _, matching in bound_cases(bulk_entities)]
+            + [matching for _, matching in equality_cases(bulk_entities)]
+        )
         position = 3 + broken_index
         responses[position] = [] if responses[position] else bulk_entities
         with (

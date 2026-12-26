@@ -38,6 +38,16 @@ It checks that getting a missing identifier returns `None`, deleting it returns
 zero, and updating or patching it raises `FastSproutLookupError`.
 Only enabled operations are checked; the other inherited tests are skipped.
 See the [selected operations example](../learn/examples/testing/5-contracts/9-datas-selected.md).
+Set `filter_schema` on a DataS service to use the same validated filters in
+Python and REST. In the [books example](../learn/examples/testing/5-contracts/2-rest.md),
+`await service.list(filters=BookFilterSchema(quantity=2))` and
+`?quantity=2` select books with exactly two copies.
+The default implementation compares each non-null value for equality.
+Override `apply_filters` to return field predicates for ranges or search.
+The contract tests compare the IDs and total returned by each backend with
+the predicates evaluated on generated entities in memory. Add an explicit
+test for the business meaning of a custom predicate.
+
 For `find_all`, the suite also checks field conditions and synchronous and
 asynchronous predicates using generated entities. For readable numeric fields with
 `ge` or `le` constraints, it compares results at those limits and generated values.
@@ -55,10 +65,21 @@ example](../learn/examples/testing/5-contracts/5-datas-overrides.md). Generation
 every business rule or database constraint, so provide suitable data when
 those constraints require it.
 
-The suites check shared behavior. Add tests for business rules, custom
-schemas, and disabled operations as needed. Passing the suite does not establish
-full application coverage.
+`BaseTestRestDataS[Entity]` runs the DataS contract and exercises the service
+through REST. Declare the `service` and test `backend` as for `BaseTestDataS`.
+The suite generates inputs, starts the module, and discovers its REST path.
+It checks enabled CRUD and bulk operations, invalid request fields, and PATCH
+when a patch schema is configured. Override the sample fixtures when domain
+rules require specific data, or `rest_api` when the module needs custom setup.
 
+The suites check shared behavior. Add tests for business rules, authorization,
+and application-specific behavior; passing the suite does not establish full
+application coverage.
+
+See the [DataS contract example](../learn/examples/testing/5-contracts/1-datas.md)
+and the [REST contract example](../learn/examples/testing/5-contracts/2-rest.md).
+The [PATCH example](../learn/examples/testing/5-contracts/3-rest-patch.md)
+uses the same suite with a patch schema.
 The [batch example](../learn/examples/testing/5-contracts/4-datas-bulk.md)
 checks DataS batch operations.
 

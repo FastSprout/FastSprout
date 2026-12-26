@@ -20,6 +20,7 @@ from fastsprout.data.entity import Entitieable
 from fastsprout.testing.actions import BaseTestDataS
 from fastsprout.testing.actions.samples import (
     bound_cases,
+    equality_cases,
     generate,
     generate_many,
 )
@@ -35,6 +36,17 @@ class AliasedEntity(SQLEntity[UUID]):
     amount: Field[Decimal] = Field(
         default=Decimal("2"), alias="unit_price", ge=1, le=3
     )
+
+
+class LabeledEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    label: Field[str]
+    owner: Field[UUID]
+
+
+class NumberedEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    quantity: Field[int]
 
 
 class ExclusiveDecimalEntity(SQLEntity[UUID]):
@@ -125,6 +137,31 @@ async def test_numeric_boundaries_select_the_expected_entities() -> None:
 def test_entities_without_numeric_boundaries_have_no_cases() -> None:
     assert list(bound_cases([])) == []
     assert list(bound_cases([BookEntity(title="Dune")])) == []
+
+
+@pytest.mark.asyncio
+async def test_equality_cases_cover_text_and_uuid() -> None:
+    owners = [uuid4(), uuid4()]
+    entities = [
+        LabeledEntity(label=label, owner=owner)
+        for label, owner in zip(("Dune", "Foundation"), owners, strict=True)
+    ]
+    cases = list(equality_cases(entities))
+    assert len(cases) == 4
+    assert {predicate.name for predicate, _ in cases} == {"label", "owner"}
+    for predicate, matching in cases:
+        assert len(matching) == 1
+        assert [item for item in entities if await predicate(item)] == matching
+    assert list(equality_cases([])) == []
+
+
+@pytest.mark.asyncio
+async def test_numeric_cases_do_not_require_field_constraints() -> None:
+    entities = [NumberedEntity(quantity=1), NumberedEntity(quantity=3)]
+    cases = list(bound_cases(entities))
+    assert len(cases) == 6
+    for predicate, matching in cases:
+        assert [item for item in entities if await predicate(item)] == matching
 
 
 @pytest.mark.asyncio

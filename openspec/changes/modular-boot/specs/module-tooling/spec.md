@@ -129,8 +129,8 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **AND** its tests measure package coverage and fail below 100 percent
 
 #### Scenario: Reuse testing contracts across services
-- **WHEN** a project derives tests for its service or data service from a FastSprout testing suite
-- **THEN** pytest collects and runs the shared contract tests against the project's service
+- **WHEN** a project derives tests for its data service or REST endpoint from a FastSprout testing suite
+- **THEN** pytest collects and runs the shared contract tests against the project's service or endpoint
 - **AND** the suite uses synthetic or project-provided domain data and isolates state between tests
 - **AND** failures report broken behavior rather than claiming coverage of untested domain logic
 

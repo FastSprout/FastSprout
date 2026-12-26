@@ -92,6 +92,8 @@ def test_disabled_field_constraint_checks(package: Path) -> None:
         "    def test_field_lengths(self): pass\n"
         "class TestDisabledNumbers(Base[object]):\n"
         "    test_field_numbers = None\n"
+        "class TestDisabledInputs(Base[object]):\n"
+        "    test_field_inputs = None\n"
         "from fastsprout.testing.core import pytest\n"
         "class TestSkipped(Base[object]):\n"
         "    @pytest.mark.skip(reason='disabled')\n"
@@ -122,6 +124,10 @@ def test_disabled_field_constraint_checks(package: Path) -> None:
         (
             "disabled-field-constraint-test",
             lines.index("class TestDisabledNumbers(Base[object]):") + 1,
+        ),
+        (
+            "disabled-field-constraint-test",
+            lines.index("class TestDisabledInputs(Base[object]):") + 1,
         ),
         (
             "disabled-field-constraint-test",

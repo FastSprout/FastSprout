@@ -246,6 +246,8 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [1. REST](testing/4-interfaces/1-rest.md)
 - **5. Contracts**
   - [1. Datas](testing/5-contracts/1-datas.md)
+  - [2. REST](testing/5-contracts/2-rest.md)
+  - [3. REST Patch](testing/5-contracts/3-rest-patch.md)
   - [4. Datas Bulk](testing/5-contracts/4-datas-bulk.md)
   - [5. Datas Overrides](testing/5-contracts/5-datas-overrides.md)
   - [6. Service](testing/5-contracts/6-service.md)

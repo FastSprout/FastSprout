@@ -6,7 +6,7 @@ from operator import eq, ge, le
 from types import EllipsisType
 from typing import get_args, get_origin
 
-from fastsprout.core import Decimal, FastSproutError
+from fastsprout.core import UUID, Decimal, FastSproutError
 from fastsprout.core.dto.conversion import field_names, writable_names
 from fastsprout.core.fields.conditions import Eq, Gte, Lte
 from fastsprout.core.fields.field_predicate import FieldPredicate
@@ -24,6 +24,7 @@ __all__ = [
     "bound_cases",
     "check_bulk_samples",
     "check_distinct",
+    "equality_cases",
     "field_name",
     "generate",
     "generate_many",
@@ -81,8 +82,8 @@ def bound_cases[E: Entitieable](
     entity = type(entities[0])
     readable = field_names(read_schema or entity, "read")
     limits = numeric_limits(entity)
-    for name in sorted(limits.keys() & readable):
-        bounds = limits[name] | numeric_values(entities, name)
+    for name in sorted(readable):
+        bounds = limits.get(name, set()) | numeric_values(entities, name)
         for bound in sorted(bounds):
             for condition, compare in ((Eq, eq), (Gte, ge), (Lte, le)):
                 matching = [
@@ -95,6 +96,28 @@ def bound_cases[E: Entitieable](
                     and compare(value, bound)
                 ]
                 yield FieldPredicate(entity, name, condition(bound)), matching
+
+
+def equality_cases[E: Entitieable](
+    entities: list[E], read_schema: type[E] | None = None
+) -> Iterator[tuple[FieldPredicate[E], list[E]]]:
+    if not entities:
+        return
+    entity = type(entities[0])
+    fields = field_names(entity, "read") & field_names(
+        read_schema or entity, "read"
+    )
+    for name in sorted(fields - {"id"}):
+        values = {
+            value
+            for item in entities
+            if isinstance(value := getattr(item, name), (str, UUID))
+        }
+        for value in sorted(values, key=str):
+            matching = [
+                item for item in entities if getattr(item, name) == value
+            ]
+            yield FieldPredicate(entity, name, Eq(value)), matching
 
 
 def check_distinct[E: Entitieable](entities: list[E]) -> None:
