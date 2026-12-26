@@ -12,6 +12,7 @@ uv run --no-sync pylint src
 uv run --no-sync ruff check src
 uv run --no-sync ruff format --check src
 uv run --no-sync basedpyright src
+uv run --no-sync basedpyright --verifytypes {{ package_name }} --ignoreexternal
 uv run --no-sync pytest
 uv build
 ```
@@ -29,6 +30,13 @@ Base installation exposes the facade and contracts. Install `[runtime]` for
 implementation dependencies. Other modules consume only public facade exports,
 including typing imports. Import-linter checks package boundaries and Pylint
 checks facade exports and detectable action re-exports.
+It also checks declaration files: use `consts.py` or `*_consts.py` for
+constants, `types.py` or `*_type.py` for type definitions, `schemas.py` or
+`*_schemas.py` for schemas, and `entities.py` or `*_entities.py` for entities.
+Put services in `service.py`, `services.py`, or their prefixed equivalents.
+Group three or more files with a shared prefix in a package. The type rule
+detects type variables, explicit aliases, and capitalized implicit aliases.
+Tests require 100% code coverage; BasedPyright checks public API type completeness.
 
 The public namespace and facade class live together in `facade/__init__.py`.
 

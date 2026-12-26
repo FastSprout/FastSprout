@@ -4,26 +4,13 @@ import re
 from itertools import groupby
 from pathlib import Path
 
-if __package__:
-    from .docs_nav import (  # type: ignore[import-not-found]
-        Navigation,
-        example_parts,
-        example_sections,
-        render_example_output,
-        run_python_example,
-        shared_name,
-        source_fence,
-    )
-else:
-    from docs_nav import (
-        Navigation,
-        example_parts,
-        example_sections,
-        render_example_output,
-        run_python_example,
-        shared_name,
-        source_fence,
-    )
+from docs_nav import render_example_output, run_python_example, source_fence
+from example_navigation import (
+    Navigation,
+    example_parts,
+    example_sections,
+    shared_name,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = ROOT / "examples"
@@ -122,6 +109,12 @@ Run the REST example without a server or a container:
 
 ```bash
 uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
+```
+
+Run the shared service contract examples:
+
+```bash
+uv run --extra rest --extra testing-data pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/05_contracts/*.py
 ```
 """,
 }

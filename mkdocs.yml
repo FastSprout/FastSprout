@@ -58,6 +58,7 @@ plugins:
             show_source: false
 
 hooks:
+  - scripts/example_navigation.py
   - scripts/docs_nav.py
   - scripts/rest_example_names.py
 
@@ -135,6 +136,7 @@ nav:
       - Testing: api/testing.md
   - Project:
       - About: about.md
+      - Development rules: guide/development.md
       - Security: security.md
       - Release Notes: release-notes.md
       - Documentation publishing: guide/documentation.md

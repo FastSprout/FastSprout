@@ -6,7 +6,7 @@ from typing import Annotated, Protocol, overload
 
 from annotated_types import Ge
 
-from fastsprout.core import IdentificatorType, Schema
+from fastsprout.core import BaseSchema, IdentificatorType, Schema
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.fields.field_predicate import FieldPredicate
 from fastsprout.core.fields.field_ref import FieldRef
@@ -26,13 +26,18 @@ __all__ = ["DataSBaseable"]
 class DataSBaseable(Protocol[E, R, C, U, P, CreateSetting]):
     entity: type[E]
     read_schema: type[R]
+    page_schema: type[Page[R]]
+    filter_schema: type[BaseSchema] | None
     create_schema: type[C]
     update_schema: type[U]
     patch_schema: type[P]
-    page_schema: type[Page[R]]
     operations: frozenset[DataSOperation]
     dependencies: Sequence[DependsClass]
     chunk_size: Annotated[int, Ge(1)]
+
+    def apply_filters(
+        self: QueryOwnable[E, R], filters: BaseSchema
+    ) -> tuple[FieldPredicate[E], ...]: ...
 
     async def get[Statement](
         self: QueryOwnable[E, R],
@@ -57,6 +62,7 @@ class DataSBaseable(Protocol[E, R, C, U, P, CreateSetting]):
         self: PageOwnable[E, R],
         query: BaseQuery[E, Statement] | None = ...,
         *,
+        filters: BaseSchema | None = ...,
         datar: DataR = ...,
     ) -> Page[R]: ...
 

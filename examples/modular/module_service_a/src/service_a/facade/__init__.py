@@ -4,8 +4,8 @@ from typing import Protocol
 
 from fastsprout.modular import Facade
 
-from ..contracts.invocation import InvocationID
-from ..contracts.pricing import Price, PriceRequest
+from ..contracts.invocation_schemas import InvocationID
+from ..contracts.pricing_schemas import Price, PriceRequest
 from ..domain.pricing import MIN_QUANTITY, InvalidQuantity, calculate_total
 from ..settings import ServiceASettings
 

@@ -30,6 +30,8 @@ include:
         - uv run --frozen --all-extras --all-groups --all-packages ruff check
         - uv run --frozen --all-extras --all-groups --all-packages basedpyright --pythonversion $UV_PYTHON src docs_src examples
         - uv run --frozen --all-extras --all-groups --all-packages pylint ./src ./examples
+        - uv run --frozen --all-extras --all-groups --all-packages pylint --rcfile=examples/modular/module_service_a/pyproject.toml examples/modular/module_service_a/src
+        - uv run --frozen --all-extras --all-groups --all-packages pylint --rcfile=examples/modular/module_service_b/pyproject.toml examples/modular/module_service_b/src
 
   - component: $CI_SERVER_FQDN/opensource/templates/pytest@0.1.10
     inputs:
@@ -285,6 +287,7 @@ docs-check:
         - overrides/**/*
         - mkdocs.yml
         - scripts/build_docs.py
+        - scripts/example_navigation.py
         - scripts/docs_nav.py
         - scripts/rest_example_names.py
         - scripts/generate_readme_docs.py

@@ -4,7 +4,7 @@ from fastsprout.actions import action
 from fastsprout.core import Context, Depends
 from service_a.facade import InvocationID, PriceRequest, ServiceAFacade
 
-from ..contracts.quote import Quote, QuoteRequest
+from ..contracts.quote_schemas import Quote, QuoteRequest
 from ..domain.quote import validate_budget
 from ..settings import ServiceBSettings
 

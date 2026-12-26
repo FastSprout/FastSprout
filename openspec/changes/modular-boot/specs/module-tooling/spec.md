@@ -85,12 +85,100 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 #### Scenario: Check facade boundaries outside the framework repository
 - **WHEN** a generated project runs its hooks or CI checks with its development dependencies installed
 - **THEN** it checks facade exports and action re-exports using the FastSprout wheel alongside its import-linter contracts
+- **AND** it enables the development rules for names, imports, and test phases
 - **AND** Pylint is not required in the module's runtime installation
+
+#### Scenario: Check naming rules from an installed package
+- **WHEN** a project installs `fastsprout[dev]` and loads the `fastsprout.dev.rules` Pylint plugin
+- **THEN** the existing Schema, Entity, and Protocol naming diagnostics are available outside the FastSprout repository
+- **AND** schema subclasses retain the naming requirement through intermediate base classes without applying it to entities, DTOs, events, or pages
+- **AND** a runtime-only installation does not require Pylint
+
+#### Scenario: Check service declarations with the development plugin
+- **WHEN** a project loads `fastsprout.dev.rules` in Pylint
+- **THEN** it reports the existing module, service, and REST diagnostics
+- **AND** projects upgrading from 0.3 replace the removed `fastsprout.boot.lint` plugin paths with `fastsprout.dev.rules`
+
+#### Scenario: Check imports in a standalone module
+- **WHEN** the import rule checks a project using its own Python package and an installed FastSprout module dependency
+- **THEN** it permits those imports and continues to report disallowed third-party imports
 
 #### Scenario: Check an installed test environment on each supported Python
 - **WHEN** a generated workflow runs its test matrix
 - **THEN** each job checks installed dependency compatibility and public type completeness
 - **AND** each job writes JUnit and coverage reports for its Python version
+
+#### Scenario: Check code organisation
+- **WHEN** development rules inspect project code
+- **THEN** constants are declared in `consts.py` or `*_consts.py` and type definitions in `types.py` or `*_type.py`
+- **AND** schemas and entities are declared in `schemas.py` or `*_schemas.py` and `entities.py` or `*_entities.py`, respectively
+- **AND** service declarations have a dedicated service file
+- **AND** related files with a repeated responsibility prefix are identified for grouping into a package
+- **AND** test-file prefixes such as `test_` and `base_test_` are not treated as responsibilities
+- **AND** enum members remain in their enum class
+- **AND** type variables and other type declarations are not mistaken for constants
+
+#### Scenario: Apply organisation checks to projects
+- **WHEN** FastSprout checks its own source, tests, and standalone examples
+- **THEN** project file-organisation checks are not imposed on them
+- **AND** the independently packaged examples under `examples/modular` and generated projects enable those checks
+
+#### Scenario: Enforce type and test coverage
+- **WHEN** a generated project or independently packaged modular example runs its checks
+- **THEN** public API type completeness is checked with BasedPyright
+- **AND** its tests measure package coverage and fail below 100 percent
+
+#### Scenario: Reuse testing contracts across services
+- **WHEN** a project derives tests for its data service or REST endpoint from a FastSprout testing suite
+- **THEN** pytest collects and runs the shared contract tests against the project's service or endpoint
+- **AND** the suite uses synthetic or project-provided domain data and isolates state between tests
+- **AND** failures report broken behavior rather than claiming coverage of untested domain logic
+
+#### Scenario: Test a data service with a chosen backend
+- **WHEN** a project declares its entity type, data service, and backend factory
+- **THEN** the testing suite enters and cleans up the selected backend for each test
+- **AND** the inherited contract tests exercise the supplied service
+- **AND** the same suite checks single and bulk CRUD operations by default
+- **AND** it checks enabled operations and skips disabled operations before generating their samples
+- **AND** it checks generated field, synchronous, and asynchronous predicates against matching and non-matching entities
+- **AND** synthetic original and updated samples identify the same entity
+- **AND** the project can override the generated samples for domain constraints
+
+#### Scenario: Test custom DataS filters
+- **WHEN** a DataS service uses custom filters in its queries
+- **THEN** the suite discovers the filters it can identify from the service without requiring a separate registration
+- **AND** it discovers `filter_schema` from the DataS contract and generates values that satisfy its declared types and constraints
+- **AND** `list(filters=...)` and the REST list route use the same schema and `apply_filters` predicates, with equality for non-null fields by default
+- **AND** it generates typed filter inputs and synthetic matching and non-matching entities where possible
+- **AND** it checks query results against the filter conditions, including synchronous and asynchronous predicates
+- **AND** generated values exercise equality and inclusive lower and upper bounds, including values on and outside each boundary
+- **AND** schema value validation remains separate from comparisons against entity fields
+- **AND** checks cover declared length constraints as well as numeric constraints
+- **AND** the development linter reports statically identifiable missing checks for declared Field constraints
+- **AND** these checks run directly against DataS without a REST or other interface adapter
+- **AND** projects can override generated samples for domain rules
+- **AND** the documentation explains that contract checks do not prove the intended business rules
+
+#### Scenario: Test custom filters through REST
+- **WHEN** REST exposes a DataS service with custom filters
+- **THEN** the REST contract generates typed request parameters and synthetic data where possible
+- **AND** the request parameters are derived from the same filter schema used by DataS
+- **AND** it checks that matching and non-matching data are reflected correctly in responses
+- **AND** projects can override generated inputs and samples for domain rules
+
+#### Scenario: Test a service independently of its interfaces
+- **WHEN** a project tests a service and its actions
+- **THEN** the reusable testing API operates on the service and its declared actions
+- **AND** it does not require an HTTP application, routes, or an interface adapter
+- **AND** it generates typed inputs and checks the declared return type for each action, including actions in nested groups
+- **AND** the project can override generated inputs and isolate dependencies
+- **AND** business expectations remain separate assertions
+
+#### Scenario: Check data service tests before execution
+- **WHEN** a project declares a DataS test without its service or backend
+- **THEN** the development linter reports the missing declaration
+- **AND** Pyright and mypy check the backend, service, and sample types
+- **AND** normal entity constructors expose field names and types to the type checker
 
 #### Scenario: A change is reviewed and released
 - **WHEN** a module change enters review and its verified commit is later merged or tagged

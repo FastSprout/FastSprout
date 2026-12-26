@@ -14,6 +14,7 @@ containers =
     fastsprout
     tests.fastsprout
 layers =
+    dev
     testing
     boot
     modular
@@ -59,7 +60,7 @@ containers =
     tests.fastsprout.testing
 layers =
     interfaces
-    data | events
+    actions | data | events
     container
     core
 
@@ -197,6 +198,5 @@ containers =
     fastsprout.boot
     tests.fastsprout.boot
 layers =
-    lint
     implementation
     protocols

@@ -1,0 +1,36 @@
+from typing import assert_type
+
+from fastsprout.actions import Service, action
+from fastsprout.core import BaseSchema
+from fastsprout.testing.actions import BaseTestService
+
+
+class ValueSchema(BaseSchema):
+    value: int
+
+
+class PricesService(Service):
+    @action
+    async def price(self, value: ValueSchema) -> ValueSchema:
+        return value
+
+
+class OtherService(Service):
+    @action
+    async def other(self, value: ValueSchema) -> ValueSchema:
+        return value
+
+
+class Valid(BaseTestService[PricesService]): ...
+
+
+class Explicit(BaseTestService[PricesService]):
+    service_type = PricesService
+
+
+class Invalid(BaseTestService[PricesService]):
+    service_type = OtherService  # error: reportAssignmentType; mypy: assignment
+
+
+def check_service_type(suite: Valid) -> None:
+    assert_type(suite.service(), PricesService)

@@ -133,14 +133,14 @@ def test_derivation_caches_each_source_and_mode_separately(
 ) -> None:
     parent = derive(SourceSchema)
 
-    class ExtendedSource(SourceSchema):
+    class ExtendedSourceSchema(SourceSchema):
         label: Field[str] = Field(default="label")
 
-    child = derive(ExtendedSource)
+    child = derive(ExtendedSourceSchema)
     assert derive(SourceSchema) is parent
-    assert derive(ExtendedSource) is child
+    assert derive(ExtendedSourceSchema) is child
     assert issubclass(child, mode)
-    assert child.__fastsprout_source__ is ExtendedSource
+    assert child.__fastsprout_source__ is ExtendedSourceSchema
     assert "label" in child.__fastsprout_definition__.allowed
     assert child is not parent
     variants = {

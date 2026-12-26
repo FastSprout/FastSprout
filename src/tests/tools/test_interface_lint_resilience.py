@@ -7,8 +7,8 @@ import astroid
 import pytest
 from astroid.exceptions import AstroidError
 
-import fastsprout.boot.lint.interface_decorators as interface_decorators
-from fastsprout.boot.lint.interfaces import InterfaceOrderChecker
+import fastsprout.dev.rules.interface_decorators as interface_decorators
+from fastsprout.dev.rules.interfaces import InterfaceOrderChecker
 
 from .test_pylint import lint
 

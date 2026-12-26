@@ -18,7 +18,7 @@ uv build
 `ServiceASettings` reads `SERVICE_A_UNIT_PRICE` and
 `SERVICE_A_MAX_QUANTITY`. Import it and the pricing schemas from `facade`.
 
-`actions/pricing.py` groups pricing operations. `module.py` supplies that
+`actions/pricing_service.py` groups pricing operations. `module.py` supplies that
 group to the facade through DI.
 `Module(ServiceAFacade, settings, configure=configure)` accepts explicit
 settings for local use and testing.

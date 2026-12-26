@@ -15,6 +15,7 @@ __all__ = [
     "E",
     "P",
     "R",
+    "ServiceCreateSetting",
     "U",
 ]
 
@@ -31,4 +32,8 @@ CreateSetting = TypeVar(
     bound=UndefinedType | None,
     default=UndefinedType,
     covariant=True,
+)
+
+ServiceCreateSetting = TypeVar(
+    "ServiceCreateSetting", bound=UndefinedType | None, default=UndefinedType
 )

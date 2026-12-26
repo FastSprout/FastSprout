@@ -20,6 +20,10 @@
 
 ## Framework purpose and ergonomics
 
+- Derive repeated registries and classifications from their existing source of
+  truth when they encode the same information. Do not maintain parallel lists
+  that must be updated together; keep explicit mappings for independent meaning.
+  Test naming conventions for collisions and user-defined declarations.
 - A module needs a facade only when it exposes capabilities to other modules.
   Exposing an action through REST or another interface must not require adding
   it to a facade or make it public to other modules. Do not introduce facade

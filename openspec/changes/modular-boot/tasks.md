@@ -893,5 +893,61 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 14. Development rules — proposed for 0.4.0
 
-- [ ] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
-- [ ] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
+  - [x] Package the existing naming rules in the `fastsprout.dev.rules` Pylint plugin and verify them from an installed wheel without adding Pylint to runtime dependencies.
+  - [x] Expose the existing module, service and REST checks through the development plugin.
+  - [x] Move the remaining repository Pylint checks into the development plugin and allow project packages and installed FastSprout module dependencies in its import rule.
+  - [x] Check the Schema suffix through inherited schema bases while preserving Entity, DTO, Event and Page naming.
+- [x] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.3 Enforce 100% test coverage and public API type completeness for generated projects and modular examples using the existing coverage and type-checking tools.
+- [x] 14.4 Detect constants and type definitions outside their dedicated files, distinguishing type variables from constants. Apply the rules to generated projects and the modular example.
+  - [x] Check constants, `Final`, type variables, explicit aliases, and capitalized implicit aliases in generated projects; verify diagnostics from installed wheels on Python 3.12–3.14.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.5 Detect schemas, entities, and services outside their dedicated files. Apply the rules to generated projects and the modular example.
+  - [x] Check declaration locations in generated projects, including dataclass schemas, while preserving distinct DTO, Event, and Page types.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.6 Detect related files sharing a responsibility prefix and report a useful package grouping without conflating unrelated names.
+  - [x] Report three or more files sharing a prefix, including test modules, in generated projects.
+  - [x] Enable the check and review related modules in the modular example.
+
+## 15. Reusable testing suites — proposed for 0.4.0
+
+- [ ] 15.1 Provide reusable, typed DataS contract tests for project-defined services and valid domain data, covering enabled operations without duplicating test cases.
+  - [x] Exercise create, get, exists, count, list, update, patch, upsert, and delete against an isolated service; verify a broken count fails the shared test.
+  - [x] Enter a project-selected backend for each test using the service and synthetic entity samples without project-defined setup fixtures.
+  - [x] Infer the entity from the test class type parameter and generate synthetic samples, with optional sample or fixture overrides.
+  - [x] Check service, backend, and sample types with Pyright and mypy, and report missing test configuration with the development linter.
+  - [x] Exercise bulk create, update, patch, upsert, and delete in the same default suite with distinct entity fixtures.
+  - [x] Check filtered `find_all` queries and run only enabled operations, including services that cannot generate update samples.
+  - [x] Derive built-in DataS test selection from operation names without skipping user-defined tests.
+  - [x] Check generated field, synchronous, and asynchronous predicates against matching and non-matching entities on SQLite and an in-memory backend.
+  - [x] Check equality and inclusive comparisons against generated values and declared numeric field bounds.
+  - [x] Check equality filters for generated string and UUID entity fields, including matching and non-matching records when samples differ.
+  - [ ] Cover the remaining query operations and schema projections with static typing.
+  - [ ] Discover custom filters used by DataS services, generate typed inputs and matching/non-matching entities where possible, and verify query results directly through DataS; allow domain-specific sample overrides without mandatory registration or an interface adapter.
+  - [x] Discover the DataS filter schema and generate inputs from its declared types and constraints; use the same schema for REST query parameters.
+  - [x] Report statically invalid DataS `filter_schema` assignments with `invalid-datas-filter-schema`, including inherited services and annotated assignments.
+  - [ ] Generate reproducible random values to check equality and inclusive bounds at, below, and above each boundary through DataS and REST.
+  - [ ] Exercise declared min_length and max_length constraints with valid and invalid data, including aliases and supported collection types.
+  - [x] Exercise gt, ge, lt, and le with valid samples, boundaries, and invalid generated values, including optional fields and aliases.
+  - [x] Check that the automatic constraint cases cover every validation constraint declared by Field.
+  - [x] Check missing identifiers for DataS get, delete, update, and patch.
+  - [ ] Check missing required values, nullability, invalid types, and empty collections where the schema defines their behavior.
+    Pydantic-validated entities check missing fields, nullability, incompatible inputs, and declared empty-length boundaries. Dataclass entities without runtime validation skip those checks; review custom validators and remaining collection cases before completing this task.
+  - [ ] Support ordinary annotations such as `value: int = Field(ge=0)` in both Pyright and mypy while preserving existing `Field[int]` declarations and type safety. These declarations validate at runtime but the current Field descriptor is rejected as an `int`, `str`, or `UUID` assignment by Pyright.
+  - [ ] Report statically identifiable missing Field constraint checks in the development linter, recognizing automatic and inherited tests.
+  - [x] Report explicitly disabled inherited DataS field constraint checks in the development linter.
+  - [x] Generate Decimal samples with inclusive ge/le bounds without failing on Hypothesis NaN comparisons.
+  - [x] Generate optional Decimal samples with exclusive gt/lt bounds.
+  - [ ] Support Decimal generation with additional constraints such as precision and multiples.
+  - [ ] Demonstrate custom field filters and synchronous and asynchronous predicates with runnable examples, including a broken filter result detected by the shared tests.
+- [x] 15.1a Provide reusable tests for a general Service and its actions, independent of REST, route paths, and other interface adapters.
+  - [x] Document minimal runnable examples and distinguish contract checks from business assertions.
+- [ ] 15.2 Provide reusable REST contract tests for exposed services, using the existing HTTP test client and project-supplied valid inputs.
+  - [x] Exercise standard create, get, list, update, and delete routes; provide PATCH checks when a patch schema is configured and verify an unchanged update fails.
+  - [ ] Cover bulk routes, custom request/read schemas, and services with selected operations.
+    The shared REST suite discovers the service route, exercises enabled bulk routes and configured PATCH, and accepts generated entity samples. Entity, Pydantic request schema, and WriteDTO creation are covered; custom read projections and domain-specific request models still need broader coverage.
+  - [ ] Check missing and malformed identifiers, default and generated filters, and valid, invalid, and boundary request values without requiring manual router setup.
+    Create requests are checked against generated invalid inputs and valid boundaries, and GET checks missing and malformed identifiers. Boundary checks skip when the schema does not expose a model validator or other constraints prevent generating an isolated case. Generated filter requests cover defaults, entity values and valid numeric and length boundaries. Required custom fields without a matching entity field still need domain samples.
+  - [ ] Check custom DataS filters exposed through REST using generated, typed request parameters and matching/non-matching data; permit overrides for domain rules.
+- [x] 15.3 Demonstrate both suites in runnable examples, document extension and fixture isolation, and verify inherited tests execute and catch broken behavior.

@@ -13,4 +13,6 @@ def configure(injector: DependencyInjector) -> None:
     injector.dependency_providers[PrepareQuoteable] = lambda: prepare_quote
 
 
-module = Module(ServiceBFacade, ServiceBSettings, configure=configure)
+module: Module[ServiceBFacade, type[ServiceBSettings]] = Module(
+    ServiceBFacade, ServiceBSettings, configure=configure
+)

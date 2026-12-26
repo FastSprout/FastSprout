@@ -1,0 +1,47 @@
+from fastsprout.actions import DataS
+from fastsprout.core import UUID, Field, ReadField
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.data.backend.sql.helpers import PrimaryKey
+from fastsprout.testing.actions import BaseTestDataS
+from fastsprout.testing.data import TestPostgreSQL, TestSQLite
+
+
+class BookEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    title: Field[str]
+
+
+class OtherEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    name: Field[str]
+
+
+class BooksService(DataS[BookEntity]): ...
+class OtherService(DataS[OtherEntity]): ...
+
+
+class Generated(BaseTestDataS[BookEntity]):
+    service = BooksService
+    backend = TestSQLite
+
+
+class Shared(BaseTestDataS[BookEntity]):
+    service = BooksService
+    sample = BookEntity(title="Dune")
+    updated_sample = BookEntity(id=sample.id, title="Dune Messiah")
+
+
+class Valid(Shared):
+    backend = TestSQLite
+
+
+class ValidPostgres(Shared):
+    backend = TestPostgreSQL
+
+
+class Invalid(BaseTestDataS[BookEntity]):
+    service = OtherService  # error: reportAssignmentType; mypy: assignment
+    backend = "sqlite"  # error: reportAssignmentType; mypy: assignment
+    sample = OtherEntity(name="Dune")  # error: reportAssignmentType; mypy: assignment
+    updated_sample = BookEntity(title=12)  # error: reportArgumentType; mypy: arg-type
+    misspelled = BookEntity(title="Dune", titel="typo")  # error: reportCallIssue; mypy: call-arg

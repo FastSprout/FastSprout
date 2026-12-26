@@ -231,7 +231,7 @@ class TestModuleDependency:
 
 class TestPublicBoundary:
     @pytest.mark.parametrize(
-        "private", ["", "contracts.pricing", "facade.internal"]
+        "private", ["", "contracts.schemas", "facade.internal"]
     )
     @pytest.mark.parametrize("typing_only", [False, True])
     def test_provider_boundary(

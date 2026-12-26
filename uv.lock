@@ -833,6 +833,11 @@ data-sql = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "sqlmodel" },
 ]
+dev = [
+    { name = "packaging" },
+    { name = "pydantic-settings" },
+    { name = "pylint" },
+]
 docs = [
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
@@ -957,6 +962,7 @@ requires-dist = [
     { name = "fastsprout", extras = ["events"], marker = "extra == 'events-rabbit'" },
     { name = "fastsprout", extras = ["events-kafka", "events-nats", "events-rabbit", "testing"], marker = "extra == 'testing-events'" },
     { name = "fastsprout", extras = ["modular"], marker = "extra == 'boot'" },
+    { name = "fastsprout", extras = ["modular"], marker = "extra == 'dev'" },
     { name = "faststream", extras = ["kafka"], marker = "extra == 'events-kafka'", specifier = ">=0.7.5,<0.8" },
     { name = "faststream", extras = ["nats"], marker = "extra == 'events-nats'", specifier = ">=0.7.5,<0.8" },
     { name = "faststream", extras = ["rabbit"], marker = "extra == 'events-rabbit'", specifier = ">=0.7.5,<0.8" },
@@ -972,6 +978,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pydantic-settings", marker = "extra == 'modular'", specifier = ">=2,<3" },
     { name = "pydantic-settings-export", extras = ["email", "regions"], marker = "extra == 'docs'", specifier = ">=1.2,<2" },
+    { name = "pylint", marker = "extra == 'dev'", specifier = ">=4.0.5,<5" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=9.0.3" },
     { name = "pytest-asyncio", marker = "extra == 'testing'", specifier = ">=1.4.0" },
     { name = "python-multipart", marker = "extra == 'rest'", specifier = ">=0.0.18,<1" },
@@ -985,7 +992,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.14" },
     { name = "uv", marker = "extra == 'boot'", specifier = ">=0.7,<1" },
 ]
-provides-extras = ["data-sql", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "rest", "boot", "docs"]
+provides-extras = ["data-sql", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "dev", "rest", "boot", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
