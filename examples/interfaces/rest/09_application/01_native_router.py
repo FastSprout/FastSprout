@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import APIRouter, Rest, rest
+from fastsprout.interfaces.rest import REST, APIRouter, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 router = APIRouter()
 
@@ -26,11 +26,11 @@ async def stock() -> StockSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     app = api.asgi(Boot(api))
     app.include_router(router)
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         for path in ("/items", "/api/01-native-router/v0/stock"):
             response = await client.get(path)
             response.raise_for_status()

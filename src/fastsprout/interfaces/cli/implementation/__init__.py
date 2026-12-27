@@ -1,3 +1,3 @@
-from .adapter import Cli
+from .adapter import CLI
 
-__all__ = ["Cli"]
+__all__ = ["CLI"]

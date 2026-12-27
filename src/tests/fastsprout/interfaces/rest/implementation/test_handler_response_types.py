@@ -13,7 +13,7 @@ from fastapi.responses import (
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.configuration import (
     success_status,
 )
@@ -56,7 +56,7 @@ async def test_custom_request_validation_status_is_documented_for_dependencies()
     native = FastAPI()
     native.get("/item")(item)
     native.add_exception_handler(RequestValidationError, invalid_request)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_exception_handler(RequestValidationError, invalid_request)
@@ -107,7 +107,7 @@ async def test_response_validation_handler_matches_native_and_is_documented() ->
     native = FastAPI()
     native.get("/broken")(invalid)
     native.add_exception_handler(ResponseValidationError, invalid_response)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -150,7 +150,7 @@ async def test_falsey_response_class_matches_native_fastapi() -> None:
     class Public(Facade):
         read = rest.get("/item", response_class=TextResponse)(item)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()

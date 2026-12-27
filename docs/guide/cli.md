@@ -118,5 +118,5 @@ The console entry point
 exits with code 2 for invalid input. Action failures propagate after cleanup.
 
 Use `launch(boot)` at a console entry point. In an existing async application,
-use `await boot.run()` and supply arguments with `Cli(args=["quote",
+use `await boot.run()` and supply arguments with `CLI(args=["quote",
 "--item-count", "2"])`.

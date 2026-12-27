@@ -16,9 +16,9 @@ from pydantic import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Path, Rest, UploadFile, rest
+from fastsprout.interfaces.rest import REST, Path, UploadFile, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -41,7 +41,7 @@ async def test_form_schema_validation_matches_fastapi() -> None:
 
     native = FastAPI()
     native.post("/register")(register)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     cases = (
@@ -141,11 +141,11 @@ async def test_optional_upload_preserves_field_metadata_and_validators() -> (
         document = staticmethod(upload)
         required_document = staticmethod(required)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         empty = await client.post("/api/public/v0/documents")
         uploaded = await client.post(
             "/api/public/v0/documents",
@@ -199,7 +199,7 @@ async def test_generated_path_respects_fastapi_alias() -> None:
 
         explicit: Callable[..., Awaitable[int]] = exposed_explicit
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -265,7 +265,7 @@ async def test_patch_form_error_uses_selected_validation_alias(
         def __init__(self) -> None:
             self.items = ItemsService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(PublicItems))
     app = api.asgi(Boot(api))
     async with (

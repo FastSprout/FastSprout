@@ -150,8 +150,8 @@ uv run --extra rest fastsprout boot run --application examples.boot.rest:boot
 ```
 
 Set `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` to configure the
-server. `Rest(configure=...)` configures the native FastAPI application in
-each worker. `RestBoot(api, before_start=...)` runs an optional synchronous
+server. `REST(configure=...)` configures the native FastAPI application in
+each worker. `RESTBoot(api, before_start=...)` runs an optional synchronous
 callback once before Gunicorn starts its workers.
 
 See the [REST examples](../interfaces/rest/README.md) for request and response examples.

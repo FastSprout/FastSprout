@@ -7,10 +7,10 @@ from fastapi import APIRouter, FastAPI, Query, WebSocket
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.interfaces.common import BoundAction, bindings
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.mount import mount_actions
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize(
@@ -60,9 +60,9 @@ async def test_annotated_query_uses_kebab_case_and_retains_validation() -> None:
     class Catalog(Facade):
         quote = staticmethod(price)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         url = "/api/catalog/v0/price"
         accepted = await client.get(url, params={"price-limit": 12})
         rejected = await client.get(url, params={"price-limit": 0})
@@ -104,7 +104,7 @@ async def test_missing_api_route_reports_framework_error(
     class Public(Facade):
         check: Callable[[], Awaitable[bool]] = health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.openapi_url = "/openapi.json" if docs else None
@@ -131,7 +131,7 @@ async def test_missing_websocket_route_reports_framework_error(
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.openapi_url = "/openapi.json" if docs else None
@@ -174,7 +174,7 @@ async def test_missing_api_route_after_existing_route(
             original(router, path, *args, **kwargs)
 
     monkeypatch.setattr(APIRouter, "add_api_route", omit_second)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.openapi_url = None
@@ -212,7 +212,7 @@ async def test_missing_websocket_route_after_existing_route(
             original(application, path, *args, **kwargs)
 
     monkeypatch.setattr(FastAPI, "add_api_websocket_route", omit_second)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.openapi_url = None

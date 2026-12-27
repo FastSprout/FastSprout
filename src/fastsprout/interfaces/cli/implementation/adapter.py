@@ -6,23 +6,21 @@ from inspect import isawaitable
 from typing import Annotated, Literal
 
 import typer
-from pydantic_core import to_json, to_jsonable_python
+from pydantic_core import to_json
 from rich.console import Console
-from rich.pretty import Pretty
-from rich.table import Table
-from rich.text import Text
 from typer.main import get_command
 
 from fastsprout.core import FastSproutError
 
-from ...common import BoundAction, ModuleSelection
+from ...common import BoundAction
 from ...common.implementation.contract import action_contract
 from ...common.implementation.help import HelpText
-from ...common.protocols.helpable import Helpable
-from ..declaration import CliUsageError, arguments, command
-from .options import callback
+from ...common.implementation.options import callback
+from ...common.implementation.result import result_view
+from ...common.implementation.selection import TerminalSelection
+from ..declaration import CLIUsageError, arguments, command
 
-__all__ = ["Cli"]
+__all__ = ["CLI"]
 
 
 def options(
@@ -34,26 +32,11 @@ def options(
     """Typer passes root options to the result callback after command selection."""
 
 
-def cell(value: object) -> Text | Pretty:
-    return Text(value) if isinstance(value, str) else Pretty(value)
-
-
 def render(value: object, console: Console | None) -> None:
     if console is None:
         typer.echo(to_json(value))
-        return
-    data = to_jsonable_python(value)
-    rows = data if isinstance(data, list) else [data]
-    if not rows or not all(isinstance(row, dict) and row for row in rows):
-        console.print(Pretty(data))
-        return
-    columns = dict.fromkeys(key for row in rows for key in row)
-    table = Table(header_style="bold cyan")
-    for name in columns:
-        table.add_column(Text(name.replace("_", " ").title()))
-    for row in rows:
-        table.add_row(*(cell(row.get(name, "")) for name in columns))
-    console.print(table)
+    else:
+        console.print(result_view(value))
 
 
 async def dispatch(
@@ -102,18 +85,10 @@ def application(actions: Iterable[BoundAction]) -> typer.Typer:
     return root
 
 
-class Cli(ModuleSelection):
+class CLI(TerminalSelection):
     __doc__ = HelpText(
         "Run one command on Boot's event loop and print its result."
     )
-
-    def __help__(self) -> str:
-        """Read the selected public contracts without starting Boot."""
-        return "\n\n".join(
-            module.__help__()
-            for module in self.modules
-            if isinstance(module, Helpable)
-        )
 
     def __init__(
         self, *, args: Sequence[str] | None = None, name: str | None = None
@@ -143,8 +118,8 @@ class Cli(ModuleSelection):
                 standalone_mode=False,
             )
         except typer.TyperException as error:
-            raise CliUsageError(error.format_message()) from error
+            raise CLIUsageError(error.format_message()) from error
         except SystemExit as exit_status:
             if exit_status.code:
-                raise CliUsageError("Shell completion failed") from exit_status
+                raise CLIUsageError("Shell completion failed") from exit_status
             return None

@@ -13,23 +13,32 @@ from fastsprout.core.depends.bindings import dependency_bindings
 from fastsprout.core.depends.providers import ModuleProvider, separate_providers
 from fastsprout.core.depends.scope import separate_invocations
 from fastsprout.interfaces.common import ActionAdapterable, BoundAction
+from fastsprout.interfaces.common.implementation.selection import check_terminal
+from fastsprout.interfaces.common.implementation.views import (
+    ViewActions,
+)
 from fastsprout.interfaces.common.protocols.moduleable import (
     NamespaceModuleable,
     SelectedModule,
 )
+from fastsprout.interfaces.common.protocols.viewable import ViewAdapterable
 from fastsprout.modular import Facadeable, Moduleable
 from fastsprout.modular.implementation.activation import (
     ensure_module_inactive,
     module_scope,
     open_facade,
 )
-from fastsprout.modular.implementation.exposure import public_actions
+from fastsprout.modular.implementation.exposure import (
+    native_members,
+    public_actions,
+)
 from fastsprout.modular.implementation.namespace import (
     facade_namespace_actions,
     namespace_actions,
 )
 
 from .discovery import ModuleGraph
+from .host import Host
 
 __all__ = ["Boot", "selected_namespaces"]
 
@@ -37,41 +46,6 @@ type Declaration = Moduleable[Facadeable, BaseSettings]
 type ActionAdapter = (
     ActionAdapterable[SelectedModule] | ActionAdapterable[Declaration]
 )
-
-
-class HostAccessError(FastSproutError, RuntimeError):
-    """The host cannot provide the requested facade."""
-
-
-class Host:
-    def __init__(self) -> None:
-        self.facades: dict[type[Facadeable], Facadeable] = {}
-        self.actions: dict[type[Facadeable], tuple[BoundAction, ...]] = {}
-        self.namespaces: dict[str, tuple[BoundAction, ...]] = {}
-        self.active = False
-
-    def resolve[F: Facadeable](self, facade: type[F]) -> F:
-        value = self.facades.get(facade)
-        if not isinstance(value, facade):
-            raise HostAccessError(
-                f"Facade is not active: {facade.__qualname__}"
-            )
-        return value
-
-    def register[F: Facadeable](self, facade: type[F], value: F) -> None:
-        self.facades[facade] = value
-
-    def register_actions(
-        self, facade: type[Facadeable], actions: tuple[BoundAction, ...]
-    ) -> None:
-        self.actions[facade] = actions
-
-    def get[F: Facadeable](self, facade: type[F]) -> F:
-        if not self.active:
-            raise HostAccessError(
-                f"Facade is not active: {facade.__qualname__}"
-            )
-        return self.resolve(facade)
 
 
 def provider[F](facade: F) -> Callable[[], F]:
@@ -124,6 +98,7 @@ async def activate(
             distribution,
             tuple(item.facade for item in graph.order()),
         )
+        host.public[module.facade] = public
         host.register_actions(module.facade, (*public, *private))
 
     public = await open_facade(
@@ -146,15 +121,25 @@ def bound_actions(
     adapter: ActionAdapter,
     host: Host,
 ) -> tuple[BoundAction, ...]:
-    return tuple(
+    viewing = isinstance(adapter, ViewAdapterable) and adapter.view is not None
+    by_facade = host.public if viewing else host.actions
+    actions = tuple(
         action
         for module in adapter.modules
         for action in (
             host.namespaces[module.namespace]
             if isinstance(module, NamespaceModuleable)
-            else host.actions[module.facade]
+            else by_facade[module.facade]
         )
     )
+    if not viewing:
+        return actions
+    facades = {
+        m.facade: host.get(m.facade)
+        for m in adapter.modules
+        if not isinstance(m, NamespaceModuleable)
+    }
+    return ViewActions(actions, facades, native_members)
 
 
 async def run_adapters(
@@ -245,6 +230,7 @@ async def activate_modules(
     async with AsyncExitStack() as resources:
         resources.callback(host.facades.clear)
         resources.callback(host.actions.clear)
+        resources.callback(host.public.clear)
         try:
             for module in modules:
                 await activate(
@@ -277,6 +263,7 @@ class Boot:
         *adapters: Adapterable | ActionAdapter,
         modules: Sequence[Declaration] = (),
     ) -> None:
+        check_terminal(adapters)
         self.modules: tuple[Declaration, ...] = tuple(modules)
         self.adapters: Sequence[Adapterable | ActionAdapter] = adapters
 

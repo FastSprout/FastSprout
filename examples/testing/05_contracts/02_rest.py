@@ -6,7 +6,7 @@ from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import rest
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import BaseTestRestDataS
+from fastsprout.testing.interfaces import BaseTestRESTDataS
 
 
 class ExampleBookEntity(SQLEntity[UUID]):
@@ -26,6 +26,6 @@ class BooksService(DataS[ExampleBookEntity]):
     filter_schema = BookFilterSchema
 
 
-class TestBooksRest(BaseTestRestDataS[ExampleBookEntity]):
+class TestBooksREST(BaseTestRESTDataS[ExampleBookEntity]):
     service = BooksService
     backend = TestSQLite

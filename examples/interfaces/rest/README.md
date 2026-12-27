@@ -1,7 +1,7 @@
 # REST Examples
 
 Run the examples from the repository root. The HTTP examples use
-FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+FastSprout's `TestREST` to run the application lifespan and send requests in-process.
 The WebSocket example uses FastAPI's WebSocket test client.
 
 ```bash

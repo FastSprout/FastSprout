@@ -13,14 +13,14 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, Schema, dataclass
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     Request,
-    Rest,
     WebSocket,
     rest,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class RequestResources:
@@ -98,7 +98,7 @@ async def test_request_body_in_service_field_matches_fastapi() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
@@ -106,7 +106,7 @@ async def test_request_body_in_service_field_matches_fastapi() -> None:
         AsyncClient(
             transport=ASGITransport(app=native), base_url="http://test"
         ) as native_client,
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         expected = await native_client.post("/prices", json={"value": 42})
         actual = await client.post("/api/catalog/v0/prices", json={"value": 42})
@@ -136,9 +136,9 @@ async def test_openapi_documents_request_dependency_field_errors() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         schema = (await client.get("/api/catalog/v0/openapi.json")).json()
         denied = await client.get("/api/catalog/v0/prices")
 
@@ -169,9 +169,9 @@ async def test_class_dependency_waits_for_request(explicit: bool) -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert requests == []
         response = await client.get(
             "/api/catalog/v0/prices", headers={"x-token": "hello"}
@@ -213,11 +213,11 @@ async def test_nested_yield_provider_lifetime(kind: str) -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-token": "a"}
         )
@@ -273,7 +273,7 @@ def test_nested_websocket_field_lifetime() -> None:
     class Catalog(Facade):
         chat: ChatService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when

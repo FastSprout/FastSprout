@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -56,7 +56,7 @@ async def test_task_started_by_decorator_closes_its_own_stream() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -112,7 +112,7 @@ async def test_prefetch_closes_before_decorator_calls_action_again() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -176,7 +176,7 @@ async def test_decorator_after_rest_keeps_dependencies_for_background(
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -238,7 +238,7 @@ async def test_decorator_runs_sequential_action_streams_in_separate_scopes() -> 
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -282,7 +282,7 @@ async def test_sequential_stream_background_tasks_keep_their_own_resources() -> 
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

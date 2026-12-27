@@ -5,8 +5,8 @@ from collections.abc import Mapping
 import pytest
 
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.cli import Cli
-from fastsprout.interfaces.cli.declaration import CliUsageError, command
+from fastsprout.interfaces.cli import CLI
+from fastsprout.interfaces.cli.declaration import CLIUsageError, command
 from fastsprout.interfaces.common import BoundAction
 
 
@@ -36,7 +36,7 @@ commands = (
 async def test_union_does_not_block_other_commands(
     args: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    await Cli(args=args).run_actions(commands)
+    await CLI(args=args).run_actions(commands)
     assert ("3" if args else "echo") in capsys.readouterr().out
 
 
@@ -46,7 +46,7 @@ async def test_union_does_not_block_other_commands(
 async def test_union_and_mapping(
     raw: str, expected: str | int, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    await Cli(
+    await CLI(
         args=[
             "echo",
             "--value",
@@ -75,7 +75,7 @@ async def test_explicit_null_clears_default(explicit: bool) -> None:
         received.append(request)
 
     extra = ["--address", "null"] if explicit else []
-    await Cli(
+    await CLI(
         args=["record", "--value", "1", "--metadata", "{}", *extra]
     ).run_actions([BoundAction(record, "record", (), (command,))])
     (request,) = received
@@ -85,8 +85,8 @@ async def test_explicit_null_clears_default(explicit: bool) -> None:
 
 @pytest.mark.parametrize("raw", ["null", "not-json", '{"key":42}'])
 async def test_mapping_validation(raw: str) -> None:
-    with pytest.raises(CliUsageError, match="--metadata"):
-        await Cli(args=["echo", "--value", "1", "--metadata", raw]).run_actions(
+    with pytest.raises(CLIUsageError, match="--metadata"):
+        await CLI(args=["echo", "--value", "1", "--metadata", raw]).run_actions(
             commands
         )
 
@@ -108,7 +108,7 @@ async def test_boolean_collision(reverse: bool) -> None:
         pytest.fail("Ambiguous flags must not reach the action")
 
     with pytest.raises(FastSproutError, match="--no-notify") as caught:
-        await Cli(args=["send", "--no-notify"]).run_actions(
+        await CLI(args=["send", "--no-notify"]).run_actions(
             [BoundAction(resend if reverse else send, "send", (), (command,))]
         )
     assert "no_notify" in str(caught.value) and "notify" in str(caught.value)

@@ -9,9 +9,9 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Request, Rest, Security, WebSocket, rest
+from fastsprout.interfaces.rest import REST, Request, Security, WebSocket, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -151,8 +151,8 @@ async def chat(
 class CatalogFacade(Facade): ...
 
 
-def application() -> Rest:
-    api = Rest()
+def application() -> REST:
+    api = REST()
     api.include(
         Module(
             CatalogFacade, CatalogSettings(label="module"), configure=configure
@@ -163,7 +163,7 @@ def application() -> Rest:
 
 @pytest.mark.asyncio
 async def test_nested_override_at_startup_documents_security() -> None:
-    api = Rest()
+    api = REST()
     events.clear()
     api.include(
         Module(
@@ -172,7 +172,7 @@ async def test_nested_override_at_startup_documents_security() -> None:
             configure=configure_security,
         )
     )
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         denied = await client.get("/api/catalog/v0/nested")
         accepted = await client.get(
             "/api/catalog/v0/nested", auth=("Ada", "secret")
@@ -192,7 +192,7 @@ async def test_nested_override_at_startup_documents_security() -> None:
 async def test_late_security_override_and_restoration() -> None:
     api = application()
     calls.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         prefix = "/api/catalog/v0"
         initial = await client.get(f"{prefix}/profile")
         injectors[-1].dependency_overrides[original] = secured
@@ -221,7 +221,7 @@ async def test_late_security_shares_cache_and_keeps_stream_resources() -> None:
     api = application()
     calls.clear()
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         injectors[-1].dependency_overrides[original] = secured
         shared = await client.get(
             "/api/catalog/v0/shared", auth=("Ada", "secret")
@@ -251,7 +251,7 @@ async def test_core_and_native_overrides_remain_independent() -> None:
     api = application()
     app = api.asgi(Boot(api))
     app.dependency_overrides[original] = native_override
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         injectors[-1].dependency_overrides[original] = secured
         response = await client.get(
             "/api/catalog/v0/mixed", auth=("Ada", "secret")

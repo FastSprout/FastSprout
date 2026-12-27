@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse, Response
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.handler_docs import (
     handler_errors,
 )
@@ -55,7 +55,7 @@ async def test_default_handler_status_appears_in_openapi() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

@@ -6,15 +6,15 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Context, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPAuthorizationCredentials,
     HTTPBearer,
     HTTPException,
-    Rest,
     Security,
     rest,
 )
 from fastsprout.modular import BaseSettings, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -57,9 +57,9 @@ async def account(
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, CatalogSettings()))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/06-security-context/v0/account",
             headers={"Authorization": "Bearer example"},

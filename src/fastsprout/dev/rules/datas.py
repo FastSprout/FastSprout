@@ -23,8 +23,8 @@ __all__ = ["DataSOptionsChecker"]
 
 DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
 DATAS_OPTIONS = f"{DATAS_CLASS}.options"
-REST_DATAS = "fastsprout.interfaces.rest.declaration.RestDeclaration.datas"
-REST_DECLARATION = "fastsprout.interfaces.rest.declaration.RestDeclaration"
+REST_DATAS = "fastsprout.interfaces.rest.declaration.RESTDeclaration.datas"
+REST_DECLARATION = "fastsprout.interfaces.rest.declaration.RESTDeclaration"
 PAGE_CLASS = "fastsprout.actions.service.datas.types.Page"
 CLASS_SCHEMAS = set(SCHEMA_OPERATIONS)
 SCHEMA_OPTIONS = {name.removesuffix("_schema") for name in CLASS_SCHEMAS}

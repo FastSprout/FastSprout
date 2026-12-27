@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -22,7 +22,7 @@ async def test_openapi_omits_http_error_after_unconditional_return() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -79,7 +79,7 @@ async def test_openapi_documents_explicitly_reraised_http_error() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -122,7 +122,7 @@ async def test_conditional_reraise_is_documented() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

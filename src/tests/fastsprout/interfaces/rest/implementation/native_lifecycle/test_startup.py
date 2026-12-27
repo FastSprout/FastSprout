@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -47,7 +47,7 @@ async def test_fastapi_startup_and_shutdown_run_while_modules_are_active() -> (
     class Public(Facade):
         health: HealthService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -75,7 +75,7 @@ async def test_fastapi_router_lifespan_is_composed_with_boot() -> None:
         finally:
             events.append("router close")
 
-    api = Rest()
+    api = REST()
     app = api.asgi(Boot(api))
     router = APIRouter(lifespan=router_lifespan)
     router.on_startup.append(lambda: events.append("startup"))
@@ -92,7 +92,7 @@ async def test_fastapi_router_lifespan_is_composed_with_boot() -> None:
 async def test_default_router_events_match_native_fastapi() -> None:
     native_events: list[str] = []
     rest_events: list[str] = []
-    api = Rest()
+    api = REST()
 
     for app, events in (
         (FastAPI(), native_events),
@@ -111,7 +111,7 @@ async def test_default_router_events_match_native_fastapi() -> None:
 @pytest.mark.asyncio
 async def test_stateless_asgi_server_can_run_lifespan() -> None:
     # given
-    api = Rest()
+    api = REST()
     app = api.asgi(Boot(api))
     receive = AsyncMock(
         side_effect=[
@@ -143,7 +143,7 @@ def test_included_fastapi_lifespan_state_reaches_versioned_actions() -> None:
     class Public(Facade):
         health: Callable[..., Awaitable[str]] = exposed_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.include_router(APIRouter(lifespan=router_lifespan))
@@ -178,7 +178,7 @@ async def test_failed_fastapi_startup_unwinds_modules_and_routes() -> None:
     class Public(Facade):
         health: HealthService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

@@ -14,9 +14,9 @@ from pydantic import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 calls: list[tuple[str, type[object]]] = []
 
@@ -68,10 +68,10 @@ async def test_query_schema_uses_kebab_names_without_changing_json() -> None:
         find: Callable[..., Awaitable[ResultSchema]] = find_items
         body: Callable[..., Awaitable[FilterSchema]] = post_body
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     calls.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/find?price-limit=3&category=books&product-tags=a&product-tags=b"
         )
@@ -139,9 +139,9 @@ async def test_query_schema_openapi_with_another_query_parameter() -> None:
         find: Callable[..., Awaitable[ResultSchema]] = find_items
         body: Callable[..., Awaitable[FilterSchema]] = post_body
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/openapi.json")
 
     assert response.status_code == 200
@@ -183,10 +183,10 @@ async def test_kebab_query_field_collision_is_rejected() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     with pytest.raises(FastSproutError, match="price-limit"):
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass
 
 
@@ -210,9 +210,9 @@ async def test_recursive_query_schema_retains_original_type() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/find?search-term=book")
         spec = await client.get("/api/catalog/v0/openapi.json")
 
@@ -241,9 +241,9 @@ async def test_recursive_query_openapi_with_other_parameter() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/openapi.json")
 
     assert response.status_code == 200
@@ -284,9 +284,9 @@ async def test_custom_query_alias_generator_is_preserved() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/find?custom-price_limit=3")
         spec = await client.get("/api/catalog/v0/openapi.json")
 

@@ -19,7 +19,6 @@ LEARN_DIR = ROOT / "docs/learn/examples"
 README_BRAND = (
     "# FastSprout\n\n"
     '<img src="https://fastsprout.dev/dev/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
-    "**Typed building blocks for Python backends.**\n\n"
 )
 DOCS_BRAND = (
     "# FastSprout { .fs-visually-hidden }\n\n"
@@ -27,12 +26,13 @@ DOCS_BRAND = (
     '  <img src="assets/fastsprout-mark.svg" alt="" width="100" height="100">\n'
     "  <span>FastSprout</span>\n"
     "</div>\n\n"
-    '<p class="fs-lead">Typed building blocks for Python backends.</p>\n\n'
 )
 project_readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if not project_readme.startswith(README_BRAND):
     raise ValueError("README.md brand header changed")
-home = project_readme[len(README_BRAND) :].replace(
+lead, home = project_readme[len(README_BRAND) :].split("\n\n", 1)
+DOCS_BRAND += f'<p class="fs-lead">{lead.strip("*")}</p>\n\n'
+home = home.replace(
     "[Runnable examples](https://fastsprout.dev/dev/learn/examples/)",
     "[Runnable examples](learn/examples/index.md)",
 )
@@ -75,6 +75,7 @@ uv run --extra data-sql --extra events python {example}
 ```bash
 uv run --extra cli python {example} quote --item-count 2
 ```""",
+    "interfaces/tui": "Run `uv run --extra tui fastsprout boot run --application examples.interfaces.tui.01_commands.01_stock:boot` from the repository root.",
     "interfaces/events": """The Events interface publishes events through EventBus, delivers them
 to subscribers, tracks results, and runs scheduled publishers and middleware.
 The action publisher example also uses the modular extra. Run from the repository root:
@@ -84,7 +85,7 @@ uv run --extra events --extra modular python {example}
 ```
 """,
     "interfaces/rest": """Run the examples from the repository root. The HTTP examples use
-FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+FastSprout's `TestREST` to run the application lifespan and send requests in-process.
 The WebSocket example uses FastAPI's WebSocket test client.
 
 ```bash
@@ -126,7 +127,7 @@ uv run --extra rest --extra testing-data pytest -p fastsprout.testing.core.plugi
 
 def summary(path: Path) -> str:
     docstring = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
-    return (docstring or "").splitlines()[0] if docstring else ""
+    return docstring.splitlines()[0] if docstring else ""
 
 
 def description(path: Path) -> str:
@@ -214,7 +215,6 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
     generated[layer] = set()
     if not examples:
         continue
-
     if layer != "actions":
         first_example = examples[0].relative_to(ROOT).as_posix()
         layer_readme = [

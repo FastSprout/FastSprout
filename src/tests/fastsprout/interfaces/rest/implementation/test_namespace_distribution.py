@@ -10,12 +10,12 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
 from fastsprout.modular.implementation.package_discovery import (
     namespace_distribution,
 )
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize("editable", [False, True])
@@ -63,9 +63,9 @@ async def test_namespace_uses_its_installed_distribution_version(
         )
     monkeypatch.syspath_prepend(str(tmp_path))
     try:
-        api = Rest()
+        api = REST()
         api.include(Module.from_namespace("inventory_version"))
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/inventory-version/v4/items")
         assert response.json() == {"quantity": 12}
     finally:
@@ -103,10 +103,10 @@ async def test_installed_module_run_as_main_uses_distribution_version(
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.setitem(sys.modules, "__main__", namespace)
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("__main__"))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/inventory-main/v4/items")
     assert response.json() == {"quantity": 12}
 

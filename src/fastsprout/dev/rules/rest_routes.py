@@ -20,7 +20,7 @@ from .interface_decorators import (
     rest_mode,
 )
 from .rest_selection import (
-    RestSelectionTargetChecker,
+    RESTSelectionTargetChecker,
     datas_declaration,
     rest_selection_value,
 )
@@ -229,4 +229,4 @@ class ReservedBulkRouteChecker(BaseChecker):
 
 def register(linter: PyLinter) -> None:
     linter.register_checker(ReservedBulkRouteChecker(linter))
-    linter.register_checker(RestSelectionTargetChecker(linter))
+    linter.register_checker(RESTSelectionTargetChecker(linter))

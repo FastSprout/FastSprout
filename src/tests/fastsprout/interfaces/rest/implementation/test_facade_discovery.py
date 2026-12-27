@@ -11,9 +11,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 def load_example(monkeypatch: pytest.MonkeyPatch, path: Path) -> ModuleType:
@@ -82,10 +82,10 @@ async def test_facade_module_exposes_private_actions_with_its_settings(
         '[project]\nversion = "0.1.0"\n', encoding="utf-8"
     )
     catalog = load_example(monkeypatch, tmp_path / "catalog_example.py")
-    api = Rest()
+    api = REST()
     api.include(catalog.module)
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         for path in ("/public", "/private", "/prices"):
             response = await client.get(f"/api/catalog/v0{path}")
             assert response.status_code == 200
@@ -120,9 +120,9 @@ async def test_empty_facade_still_exposes_its_module_actions(
         '[project]\nversion = "0.1.0"\n', encoding="utf-8"
     )
     example = load_example(monkeypatch, tmp_path / "private_example.py")
-    api = Rest()
+    api = REST()
     api.include(example.catalog)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/status")).json() == 1
 
 
@@ -159,17 +159,17 @@ async def test_discovery_ignores_unrelated_dynamic_attributes(
         '[project]\nversion = "0.1.0"\n', encoding="utf-8"
     )
     example = load_example(monkeypatch, tmp_path / "dynamic_example.py")
-    api = Rest()
+    api = REST()
     api.include(example.catalog)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/status")).json() == 1
 
 
 async def test_facade_from_an_unloaded_python_module_still_activates() -> None:
     facade = type("OrphanFacade", (Facade,), {"__module__": "missing_module"})
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/orphan/v0/status")).status_code == 404
 
 
@@ -251,11 +251,11 @@ async def test_facade_module_does_not_register_an_ambiguous_action(
         encoding="utf-8",
     )
     example = load_example(monkeypatch, tmp_path / "ambiguous_example.py")
-    api = Rest()
+    api = REST()
     api.include(example.catalog)
     app = api.asgi(Boot(api))
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog/v0/stats")
     assert response.status_code == 404
 
@@ -291,9 +291,9 @@ async def test_facade_module_does_not_expose_another_modules_action(
         '[project]\nversion = "0.1.0"\n', encoding="utf-8"
     )
     example = load_example(monkeypatch, tmp_path / "separate_example.py")
-    api = Rest()
+    api = REST()
     api.include(example.catalog)
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/catalog")).json() == 1
         assert (await client.get("/api/catalog/v0/orders")).status_code == 404

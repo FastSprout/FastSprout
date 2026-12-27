@@ -9,11 +9,11 @@ from fastsprout.actions import DataS
 from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.binding import RouteBinding
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import configure
 from .test_datas_declaration import CountSchema, ProductEntity
@@ -31,7 +31,7 @@ async def test_rest_selects_datas_operations_without_changing_service() -> None:
         products: ProductsService
 
     module = Module(Catalog, configure=configure)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -41,7 +41,7 @@ async def test_rest_selects_datas_operations_without_changing_service() -> None:
                 ProductEntity(name="Notebook", price=12, description=None)
             )
             operations = catalog.products.operations
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             base = "/api/catalog/v0/products"
             listed = await client.get(base)
             found = await client.get(f"{base}/{created.id}")
@@ -72,13 +72,13 @@ async def test_rest_selection_hides_overridden_datas_operations() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         paths = (await client.get("/api/catalog/v0/openapi.json")).json()[
             "paths"
@@ -110,13 +110,13 @@ async def test_rest_selection_hides_static_and_class_overrides() -> None:
         static: StaticService
         grouped: ClassService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         paths = (await client.get("/api/catalog/v0/openapi.json")).json()[
             "paths"
@@ -137,13 +137,13 @@ async def test_rest_selection_overrides_inherited_selection() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         paths = (await client.get("/api/catalog/v0/openapi.json")).json()[
             "paths"
@@ -162,13 +162,13 @@ async def test_rest_selection_respects_disabled_datas_operations() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         paths = (await client.get("/api/catalog/v0/openapi.json")).json()[
             "paths"
@@ -189,13 +189,13 @@ async def test_empty_rest_selection_preserves_custom_actions() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         paths = (await client.get("/api/catalog/v0/openapi.json")).json()[
             "paths"
@@ -217,11 +217,11 @@ async def test_excluded_bulk_route_can_be_used_by_a_custom_action() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post("/api/catalog/v0/products/bulk")
 
     # then

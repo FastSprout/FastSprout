@@ -9,9 +9,9 @@ from pydantic_core import PydanticCustomError
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class FilterSchema(BaseSchema):
@@ -41,9 +41,9 @@ async def test_custom_error_keeps_message_and_context() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/find?price-limit=3")
 
     assert response.status_code == 422
@@ -68,9 +68,9 @@ async def test_explicit_query_alias_is_preserved() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/find?limit=3")
         spec = await client.get("/api/catalog/v0/openapi.json")
 
@@ -110,11 +110,11 @@ async def test_custom_error_rendering_matches_native_fastapi() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = exposed
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
     app.get("/native")(find_items)
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         error_renderings.clear()
         native = await client.get("/native?priceLimit=3")
         expected = len(error_renderings)
@@ -142,12 +142,12 @@ async def test_custom_error_rendering_with_dependency_overrides() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = rest.query(find_items)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
     app.get("/native")(find_items)
     app.dependency_overrides[unused] = unused
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         error_renderings.clear()
         native = await client.get("/native?priceLimit=3")
         expected = len(error_renderings)

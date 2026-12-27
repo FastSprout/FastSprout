@@ -8,6 +8,7 @@ from .declaration import rest
 from .protocols import Serveable
 
 __all__ = [
+    "REST",
     "APIKeyCookie",
     "APIKeyHeader",
     "APIKeyQuery",
@@ -39,7 +40,6 @@ __all__ = [
     "Query",
     "Request",
     "ResponseSchema",
-    "Rest",
     "Security",
     "SecurityScopes",
     "Serveable",
@@ -90,7 +90,7 @@ if TYPE_CHECKING:
     from fastapi.sse import EventSourceResponse
 
     from .exceptions import HTTPException, WebSocketException
-    from .implementation import Rest
+    from .implementation import REST
     from .schemas import (
         PlainTextResponseSchema,
         ResponseSchema,
@@ -101,7 +101,7 @@ if TYPE_CHECKING:
     )
 else:
     exports = {
-        "Rest": ".implementation",
+        "REST": ".implementation",
         "HTTPException": ".exceptions",
         "WebSocketException": ".exceptions",
         **dict.fromkeys(

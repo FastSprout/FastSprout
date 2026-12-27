@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -41,7 +41,7 @@ async def test_openapi_documents_renamed_action_error() -> None:
     class Public(Facade):
         item = exposed
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -71,7 +71,7 @@ async def test_openapi_documents_renamed_exception_handler() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_exception_handler(ValueError, handler)
@@ -110,7 +110,7 @@ async def test_openapi_omits_errors_in_empty_collections() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -8,9 +8,9 @@ from typing import Annotated
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import OAuth2, Rest, Security, rest
+from fastsprout.interfaces.rest import REST, OAuth2, Security, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 oauth2 = OAuth2()
 
@@ -33,9 +33,9 @@ async def authorization(
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/15-oauth-2/v0/authorization",
             headers={"Authorization": "Bearer demo-token"},

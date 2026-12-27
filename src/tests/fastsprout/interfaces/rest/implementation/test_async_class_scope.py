@@ -10,9 +10,9 @@ from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.common import Binding
 from fastsprout.interfaces.common.declaration import declare_action
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 pytestmark = pytest.mark.skipif(
     sys.version_info < (3, 14), reason="deferred annotations"
@@ -81,9 +81,9 @@ async def test_assigned_async_action_uses_its_original_class_scope(
         class Public(Facade):
             target: Target
 
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.post("/api/public/v0/target")
         assert response.json() == [{"value": 4}]
     assert calls == [1]

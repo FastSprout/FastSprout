@@ -16,7 +16,7 @@ from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .test_stream_iterable_response import BackgroundBody
@@ -41,7 +41,7 @@ async def test_returned_async_iterable_closes_after_complete_response() -> None:
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -76,7 +76,7 @@ async def test_returned_generator_closes_task_bound_scope_on_disconnect(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -119,7 +119,7 @@ async def test_returned_generator_closes_task_bound_scope_on_cancellation(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -161,7 +161,7 @@ async def test_returned_iterator_closes_on_cancellation(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -205,7 +205,7 @@ async def test_returned_generator_releases_scope_on_its_own_timeout(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

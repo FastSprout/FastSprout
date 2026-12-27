@@ -6,7 +6,7 @@ from fastapi.responses import PlainTextResponse, Response
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .aliases import (
@@ -41,7 +41,7 @@ async def test_nested_generic_response_alias_preserves_arguments() -> None:
             exposed_reversed_values
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -79,7 +79,7 @@ async def test_response_or_data_type_alias_is_supported() -> None:
     class Public(Facade):
         value: Callable[..., Awaitable[DataOrResponse]] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -108,7 +108,7 @@ async def test_response_or_data_generic_alias_keeps_its_type_argument() -> None:
     class Public(Facade):
         values: Callable[..., Awaitable[GenericResult[int]]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -142,7 +142,7 @@ async def test_response_alias_can_reference_specialized_alias() -> None:
     class Public(Facade):
         values: Callable[..., Awaitable[WrappedResult]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -171,7 +171,7 @@ async def test_response_or_recursive_data_alias() -> None:
     class Public(Facade):
         values: Callable[..., Awaitable[Response | Tree]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -195,7 +195,7 @@ async def test_response_alias_preserves_inner_annotation_metadata() -> None:
     class Public(Facade):
         value: Callable[..., Awaitable[DescribedResult]] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -224,7 +224,7 @@ async def test_response_or_data_uses_data_annotation_for_openapi() -> None:
             exposed_value
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -45,7 +45,7 @@ async def webhook_event() -> None:
 async def test_custom_openapi_uses_version_specific_metadata(
     override_server_flag: bool,
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.title = "Root"
@@ -94,7 +94,7 @@ async def test_custom_openapi_uses_version_specific_metadata(
 async def test_startup_metadata_matches_native_fastapi() -> None:
     native = FastAPI()
     native.add_api_route("/health", lambda: "ok")
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -140,7 +140,7 @@ async def test_startup_metadata_matches_native_fastapi() -> None:
 
 @pytest.mark.asyncio
 async def test_startup_keeps_version_specific_title() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -165,7 +165,7 @@ async def test_startup_keeps_version_specific_title() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("override", [False, True])
 async def test_openapi_version_changed_during_startup(override: bool) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -195,7 +195,7 @@ async def test_openapi_version_changed_during_startup(override: bool) -> None:
 async def test_regenerated_openapi_uses_current_metadata(
     override: bool, custom: bool
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI(title=app.title)
@@ -231,7 +231,7 @@ async def test_regenerated_openapi_uses_current_metadata(
 async def test_webhooks_replaced_during_startup(
     override: bool, custom: bool
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     original = app.webhooks
@@ -269,6 +269,6 @@ async def test_custom_server_metadata_before_first_request() -> None:
             schema = (await client.get("/api/public/v0/openapi.json")).json()
         assert schema["info"]["title"] == "Catalog"
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()

@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -58,7 +58,7 @@ async def test_factory_keeps_native_routes_and_lifespan(external: bool) -> None:
                 "value": "module"
             }
 
-    api = Rest(configure=configure, serve=serve)
+    api = REST(configure=configure, serve=serve)
     api.include(Module(Public))
     runtime = Boot(api)
 
@@ -78,7 +78,7 @@ async def test_asgi_factory_runs_configure_callback() -> None:
     def configure(app: FastAPI) -> None:
         app.title += " configured"
 
-    api = Rest(configure=configure)
+    api = REST(configure=configure)
 
     # when
     app = api.asgi(

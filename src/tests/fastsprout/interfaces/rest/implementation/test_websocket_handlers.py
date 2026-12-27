@@ -17,7 +17,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest import (
     WebSocketException as FrameworkWebSocketException,
 )
@@ -48,7 +48,7 @@ def test_fastsprout_websocket_exception(native: bool, accepted: bool) -> None:
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -88,7 +88,7 @@ def test_websocket_handler_and_dependency_cleanup(
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -116,7 +116,7 @@ def test_websocket_handler_registered_during_startup(native: bool) -> None:
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -144,7 +144,7 @@ def test_http_handler_registered_during_startup(native: bool) -> None:
     class Public(Facade):
         get_item = rest.get("/item")(item)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -189,7 +189,7 @@ def test_websocket_http_denial(native: bool, dependency: bool) -> None:
     class Public(Facade):
         chat = rest.websocket("/chat")(handle_chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:

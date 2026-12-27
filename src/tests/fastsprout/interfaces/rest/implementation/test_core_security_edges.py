@@ -18,14 +18,14 @@ from fastsprout.core.depends.marker import (
 )
 from fastsprout.interfaces.common import Operation
 from fastsprout.interfaces.common.implementation.contract import ActionContract
-from fastsprout.interfaces.rest import Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Security, rest
 from fastsprout.interfaces.rest.implementation.providers import (
     core_safe,
     native_security,
     provider_target,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class InputSchema(BaseSchema):
@@ -48,9 +48,9 @@ class SchemaFacade(Facade): ...
 
 @pytest.mark.asyncio
 async def test_native_schema_dependency_is_accepted() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(SchemaFacade))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/schema/v0/schema?value=42")
     assert response.json() == {"value": 42}
 

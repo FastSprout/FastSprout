@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import JSONResponse, Rest, rest
+from fastsprout.interfaces.rest import REST, JSONResponse, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class OutOfStockError(FastSproutError):
@@ -19,14 +19,14 @@ async def stock() -> None:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
 
     @api.exception_handler(OutOfStockError)
     def handle_out_of_stock(error: OutOfStockError) -> JSONResponse:
         return JSONResponse({"detail": "Out of stock"}, status_code=409)
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/03-exception-handler/v0/stock")
         print(response.status_code, response.json())
 

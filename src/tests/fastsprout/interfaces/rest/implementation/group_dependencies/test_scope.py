@@ -7,9 +7,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Request, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize("use_cache", [True, False])
@@ -61,11 +61,11 @@ async def test_nested_request_fields_have_independent_lifetimes(
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "a"}
         )
@@ -119,11 +119,11 @@ async def test_request_field_and_action_parameter_share_cached_value() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "a"}
         )
@@ -168,11 +168,11 @@ async def test_concurrent_nested_request_fields_are_isolated() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "a"}
         )
@@ -205,11 +205,11 @@ async def test_nested_request_field_accepts_async_callable() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "a"}
         )
@@ -258,11 +258,11 @@ async def test_nested_request_fields_share_cached_dependency() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "a"}
         )

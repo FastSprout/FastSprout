@@ -7,14 +7,14 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     Request,
-    Rest,
     WebSocket,
     rest,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class ServiceSettings(BaseSettings):
@@ -73,14 +73,14 @@ async def test_route_dependency_binds_service_method_per_module(
     class Orders(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(Catalog, ServiceSettings(label="catalog")),
         Module(Orders, ServiceSettings(label="orders")),
     )
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         responses = await gather(
             client.get(f"/api/catalog/v0/{path}"),
             client.get(f"/api/orders/v0/{path}"),
@@ -126,11 +126,11 @@ async def test_route_action_dependency_uses_settings_not_query_input() -> None:
     class Catalog(Facade):
         value = price
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, ServiceSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         first = await client.get("/api/catalog/v0/price")
         second = await client.get("/api/catalog/v0/price?label=attacker")
         schema = (await client.get("/api/catalog/v0/openapi.json")).json()
@@ -176,11 +176,11 @@ async def test_method_dependency_closes_resource_after_response(
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, ServiceSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/price", params={"fail": str(fail).lower()}
         )
@@ -214,7 +214,7 @@ def test_websocket_method_dependency_uses_its_service() -> None:
     async def override(settings: ServiceSettings = Depends()) -> None:
         calls.append((f"override:{settings.label}", 0))
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, ServiceSettings(label="module")))
     app = api.asgi(Boot(api))
 

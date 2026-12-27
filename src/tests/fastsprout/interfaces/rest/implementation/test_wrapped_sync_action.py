@@ -8,9 +8,9 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ThreadSchema(BaseSchema):
@@ -42,7 +42,7 @@ async def test_cached_sync_action_runs_off_loop(explicit: bool) -> None:
         def __init__(self) -> None:
             self.workers = WorkersService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -81,12 +81,12 @@ async def test_reused_sync_method_uses_module_settings() -> None:
     class Public(Facade):
         catalog: CatalogService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public, Settings(value="configured")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         result = await client.post("/api/public/v0/catalog")
 
     # then

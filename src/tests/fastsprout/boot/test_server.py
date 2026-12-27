@@ -6,16 +6,16 @@ import sys
 import pytest
 
 from fastsprout.boot import Boot
-from fastsprout.boot.server import RestBoot, RestServerSettings, create_app
+from fastsprout.boot.server import RESTBoot, RESTServerSettings, create_app
 from fastsprout.boot.startup import StartupSettings, current_startup
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import FastAPI, Rest
+from fastsprout.interfaces.rest import REST, FastAPI
 
 
 @pytest.mark.asyncio
 async def test_rest_boot_requires_cli_context() -> None:
     # given
-    mode = RestBoot(Rest())
+    mode = RESTBoot(REST())
 
     # when
     # then
@@ -36,9 +36,9 @@ async def test_rest_boot_executes_gunicorn_after_preparation(
         launch.append((path, args, env))
 
     monkeypatch.setattr(os, "execvpe", execute)
-    settings = RestServerSettings(bind="127.0.0.1:8123", workers=2)
-    mode = RestBoot(
-        Rest(), settings=settings, before_start=lambda: calls.append("prepare")
+    settings = RESTServerSettings(bind="127.0.0.1:8123", workers=2)
+    mode = RESTBoot(
+        REST(), settings=settings, before_start=lambda: calls.append("prepare")
     )
     startup = StartupSettings(application="project:modes", mode="rest")
     token = current_startup.set(startup)
@@ -88,7 +88,7 @@ async def test_rest_boot_reads_environment_settings(
 
     # when
     try:
-        await RestBoot(Rest()).run()
+        await RESTBoot(REST()).run()
     finally:
         current_startup.reset(token)
 
@@ -113,7 +113,7 @@ async def test_direct_rest_boot_does_not_pass_an_unrelated_mode(
 
     # when
     try:
-        await RestBoot(Rest()).run()
+        await RESTBoot(REST()).run()
     finally:
         current_startup.reset(token)
 
@@ -135,7 +135,7 @@ async def test_rest_boot_reports_invalid_server_settings(
     # when
     try:
         with pytest.raises(FastSproutError, match="workers") as error:
-            await RestBoot(Rest()).run()
+            await RESTBoot(REST()).run()
     finally:
         current_startup.reset(token)
 
@@ -163,7 +163,7 @@ async def test_failed_preparation_does_not_start_gunicorn(
     # when
     try:
         with pytest.raises(FastSproutError, match="preparation failed"):
-            await RestBoot(Rest(), before_start=prepare).run()
+            await RESTBoot(REST(), before_start=prepare).run()
     finally:
         current_startup.reset(token)
 
@@ -175,7 +175,7 @@ def test_create_app_loads_selected_rest_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    mode = RestBoot(Rest())
+    mode = RESTBoot(REST())
     monkeypatch.setattr(
         sys.modules[__name__], "modes", {"rest": mode}, raising=False
     )
@@ -194,7 +194,7 @@ def test_create_app_loads_direct_rest_boot(
 ) -> None:
     # given
     monkeypatch.setattr(
-        sys.modules[__name__], "direct_boot", RestBoot(Rest()), raising=False
+        sys.modules[__name__], "direct_boot", RESTBoot(REST()), raising=False
     )
     monkeypatch.setenv("FASTSPROUT_BOOT_APPLICATION", f"{__name__}:direct_boot")
     monkeypatch.delenv("FASTSPROUT_BOOT_MODE", raising=False)
@@ -218,5 +218,5 @@ def test_create_app_rejects_non_rest_mode(
 
     # when
     # then
-    with pytest.raises(FastSproutError, match="not a RestBoot"):
+    with pytest.raises(FastSproutError, match="not a RESTBoot"):
         create_app()

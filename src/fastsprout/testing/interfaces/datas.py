@@ -9,7 +9,7 @@ from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import TypeAdapter, ValidationError
 from fastsprout.data.entity import Entitieable
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.interfaces.rest.selection import selected_operations
 from fastsprout.modular import Module
 from fastsprout.testing.actions import BaseTestDataS
@@ -24,16 +24,16 @@ from .datas_helpers import (
     check_invalid_bodies,
     find_resource,
 )
-from .rest import TestRest
+from .rest import TestREST
 from .schemas import (
     IdentifierSchema,
     IdentifiersPageSchema,
 )
 
-__all__ = ["BaseTestRestDataS"]
+__all__ = ["BaseTestRESTDataS"]
 
 
-class BaseTestRestDataS[E: Entitieable](BaseTestDataS[E]):
+class BaseTestRESTDataS[E: Entitieable](BaseTestDataS[E]):
     """Check a DataS service through Python and its automatically mounted REST API."""
 
     @pytest.fixture(autouse=True)
@@ -41,7 +41,7 @@ class BaseTestRestDataS[E: Entitieable](BaseTestDataS[E]):
         self, request: pytest.FixtureRequest, data_service: DataS[E]
     ) -> None:
         name = request.node.name.partition("[")[0]
-        if name not in vars(BaseTestRestDataS):
+        if name not in vars(BaseTestRESTDataS):
             return
         operation = operation_for_test(name)
         if operation is not None and operation not in data_service.operations:
@@ -61,10 +61,10 @@ class BaseTestRestDataS[E: Entitieable](BaseTestDataS[E]):
 
     @given("the service exposed through REST")
     async def rest_api(self) -> AsyncIterator[tuple[AsyncClient, str]]:
-        api = Rest()
+        api = REST()
         api.include(Module.from_namespace(self.service.__module__))
         app = api.asgi(Boot(api))
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             yield client, find_resource(app, self.service)
 
     async def test_create_rest(

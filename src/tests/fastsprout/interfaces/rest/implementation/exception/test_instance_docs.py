@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -29,7 +29,7 @@ async def test_openapi_documents_existing_exception_without_running_action() -> 
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

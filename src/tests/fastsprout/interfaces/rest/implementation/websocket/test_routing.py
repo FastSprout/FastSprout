@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError, Schema, dataclass
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -32,7 +32,7 @@ async def test_duplicate_websocket_routes_fail_startup() -> None:
 
         other: Callable[..., Awaitable[None]] = exposed_other
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -52,7 +52,7 @@ async def test_websocket_and_http_binding_on_one_action_is_rejected() -> None:
 
         chat = rest.get("/chat")(chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -79,7 +79,7 @@ def test_websocket_action_in_a_group() -> None:
         def __init__(self, chat: ChatService = Depends()) -> None:
             self.chat = chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/public/v0/chat") as websocket:
@@ -96,7 +96,7 @@ def test_websocket_is_not_used_as_a_generated_path_key() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/public/v0/chat/42") as websocket:
@@ -126,7 +126,7 @@ def test_disconnect_releases_websocket_action_dependencies() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/public/v0/chat") as websocket:

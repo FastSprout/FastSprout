@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi import FastAPI, Request
 
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -29,7 +29,7 @@ async def test_rest_context_shuts_down_after_a_test_fails() -> None:
 
     # when
     with pytest.raises(RuntimeError, match="test failed") as error:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/status")
             assert response.status_code == 200 and response.json() is True
             raise RuntimeError("test failed")
@@ -54,7 +54,7 @@ async def test_rest_passes_lifespan_state_to_each_request() -> None:
         return value
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         first = await client.get("/state")
         second = await client.get("/state")
 

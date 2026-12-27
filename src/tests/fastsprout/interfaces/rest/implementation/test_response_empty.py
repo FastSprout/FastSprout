@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 type NullableResponse[T] = Response | T
@@ -43,7 +43,7 @@ async def test_no_content_accepts_response_or_none() -> None:
             exposed_aliased
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -81,7 +81,7 @@ async def test_no_content_accepts_wrapped_response_or_none() -> None:
             exposed_wrapped
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

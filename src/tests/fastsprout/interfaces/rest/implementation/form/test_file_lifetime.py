@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import File, Rest, rest
+from fastsprout.interfaces.rest import REST, File, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -45,7 +45,7 @@ async def test_uploaded_file_lifetime_matches_fastapi_for_streaming(
 
     native = FastAPI()
     native.post("/upload")(handle_upload)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

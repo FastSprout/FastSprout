@@ -8,9 +8,9 @@ import pytest
 
 from fastsprout.boot.implementation import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .conftest import load_installed_module
 from .test_discovery_regressions import AdapterWithoutFacadeLookup
@@ -181,13 +181,13 @@ async def test_rest_rejects_a_selected_facade_with_a_damaged_header(
     manifest = installed_modules / "example_a-1.0.dist-info/entry_points.txt"
     manifest.write_text("[fastsprout.modules] trailing\na = example_a:Public\n")
     selected = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(selected.module)
 
     with pytest.raises(
         FastSproutError, match="Invalid module contract metadata"
     ):
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pytest.fail("A module with damaged metadata was activated")
     assert selected.events == []
 

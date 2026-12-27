@@ -18,7 +18,7 @@ from fastsprout.interfaces.rest.implementation.query_errors import (
 )
 from fastsprout.interfaces.rest.implementation.query_models import query_model
 from fastsprout.modular import Facade
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .query_override_support import (
     DefaultSchema,
@@ -54,7 +54,7 @@ class TestQueryOverrideErrors:
         app = app_for(Catalog)
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             valid = await client.get("/api/catalog/v0/find?price-limit=3")
             invalid = await client.get("/api/catalog/v0/find?price-limit=0")
 
@@ -127,7 +127,7 @@ class TestQueryOverrideErrors:
         app = app_for(Catalog)
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get(
                 "/api/catalog/v0/find?price-limit=3&plain=4"
             )
@@ -152,7 +152,7 @@ class TestQueryOverrideErrors:
 
         app = app_for(Catalog)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get(
                 "/api/catalog/v0/find?price-limit=0&priceLimit=0"
             )
@@ -188,7 +188,7 @@ class TestQueryOverrideErrors:
 
         app = app_for(Catalog)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get(
                 "/api/catalog/v0/find?price-limit=3&priceLimit=7"
             )
@@ -227,7 +227,7 @@ class TestQueryOverrideErrors:
 
         app = app_for(Catalog)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog/v0/find?price-limit=3")
 
         # then
@@ -264,7 +264,7 @@ class TestQueryOverrideErrors:
         app = app_for(Catalog)
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog/v0/find?price-limit=3")
 
         # then

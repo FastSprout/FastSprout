@@ -14,9 +14,9 @@ from httpx import ASGITransport, AsyncClient
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -45,7 +45,7 @@ async def test_fastapi_request_dependency_and_background_task_lifetime(
     class Public(Facade):
         detail: Callable[..., Awaitable[dict[str, str]]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -97,7 +97,7 @@ async def test_action_dependency_outlives_background_task() -> None:
     class Public(Facade):
         detail: Callable[..., Awaitable[dict[str, str]]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -145,16 +145,16 @@ async def test_fastapi_dependency_scope_controls_stream_lifetime(
     class Public(Facade):
         values: Callable[..., AsyncIterator[ValueSchema]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
-    async with TestRest(native) as client:
+    async with TestREST(native) as client:
         native_response = await client.get("/values")
     native_events = events.copy()
     events.clear()
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/public/v0/values")
 
     assert response.status_code == native_response.status_code == 200

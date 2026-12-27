@@ -12,7 +12,7 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.boot.cli import boot
 from fastsprout.core import BaseSchema, Depends, PositiveInt
-from fastsprout.interfaces.cli import Cli, cli
+from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.modular import Facade, Module
 
 
@@ -46,7 +46,7 @@ class ReportsService:
 
 
 def application(*args: str) -> Boot:
-    terminal = Cli(args=args or None)
+    terminal = CLI(args=args or None)
     terminal.include(Module.from_namespace(__name__))
     return Boot(terminal)
 
@@ -90,13 +90,13 @@ def test_public_help_without_activation(
         """Check stock in the public catalog."""
 
     module = Module(CatalogFacade)
-    terminal = Cli()
+    terminal = CLI()
     terminal.include(module)
     assert terminal.__help__() == module.__help__() == CatalogFacade.__help__()
     for target in (CatalogFacade, module, terminal):
         help(target)
         assert "Check stock in the public catalog." in capsys.readouterr().out
-    assert "Run one command" in str(Cli.__doc__)
+    assert "Run one command" in str(CLI.__doc__)
 
 
 async def test_custom_facade_help(capsys: pytest.CaptureFixture[str]) -> None:
@@ -105,7 +105,7 @@ async def test_custom_facade_help(capsys: pytest.CaptureFixture[str]) -> None:
         def __help__(cls) -> str:
             return "Browse the catalog."
 
-    terminal = Cli(args=["--help"])
+    terminal = CLI(args=["--help"])
     terminal.include(Module(CatalogFacade))
     await terminal.run_actions([])
     assert "Browse the catalog." in capsys.readouterr().out
@@ -115,7 +115,7 @@ def test_namespace_help(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     namespace = Module.from_namespace(__name__, BaseSettings)
-    terminal = Cli()
+    terminal = CLI()
     terminal.include(namespace)
     assert terminal.__help__() == __doc__
     monkeypatch.setattr(

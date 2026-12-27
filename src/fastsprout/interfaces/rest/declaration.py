@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "UNSET",
-    "RestDeclaration",
+    "RESTDeclaration",
     "RouteBinding",
     "RouteOptions",
     "Unset",
@@ -66,7 +66,7 @@ class RouteMethod:
         )
 
 
-class RestDeclaration(RouteBinding[bool]):
+class RESTDeclaration(RouteBinding[bool]):
     """Expose a group or override the HTTP binding of one action."""
 
     query: RouteBinding = RouteBinding(kind=Operation.QUERY)
@@ -167,4 +167,4 @@ CRUD_BINDING = GroupActionBinding(
     partial(crud_actions, route=crud_route, route_type=RouteBinding)
 )
 
-rest: RestDeclaration = RestDeclaration()
+rest: RESTDeclaration = RESTDeclaration()

@@ -16,10 +16,10 @@ from fastsprout.core import (
 from fastsprout.data import DataR
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ProductEntity(SQLEntity[UUID]):
@@ -58,7 +58,7 @@ class ProductsService(DataS[ProductEntity]):
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     app = api.asgi(Boot(api))
     prefix = "/api/03-custom-crud/v0"
@@ -67,7 +67,7 @@ async def main() -> None:
             product = await DataS(ProductEntity).create(
                 ProductEntity(name="Notebook", price=12), datar=datar
             )
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             path = f"{prefix}/products/{product.id}"
             patch = await client.patch(path, json={"price": 15})
             patch.raise_for_status()

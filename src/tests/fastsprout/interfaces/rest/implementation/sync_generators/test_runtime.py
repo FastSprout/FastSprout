@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -43,7 +43,7 @@ async def test_sync_generator_streams_with_async_dependency() -> None:
     class Public(Facade):
         values: Callable[[], Iterator[int]] = stream_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -82,7 +82,7 @@ async def test_sync_generator_dependency_remains_open_for_background_tasks() -> 
     class Public(Facade):
         values: Callable[[BackgroundTasks], Iterator[int]] = stream_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -6,9 +6,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ItemSchema(BaseSchema):
@@ -41,11 +41,11 @@ async def test_local_group_factory_route(annotation: str) -> None:
     class Catalog(Facade):
         orders: OrdersService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/orders/items/read")
 
     # then

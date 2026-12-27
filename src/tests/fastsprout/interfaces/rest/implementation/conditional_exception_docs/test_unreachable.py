@@ -5,7 +5,7 @@ from fastapi import HTTPException, status
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -32,7 +32,7 @@ async def test_openapi_omits_errors_in_unreachable_branches() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -92,7 +92,7 @@ async def test_openapi_documents_unpacked_http_exception() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

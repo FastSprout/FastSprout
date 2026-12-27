@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -48,7 +48,7 @@ async def test_static_generators_keep_settings_of_each_module() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    first, second = Rest(), Rest()
+    first, second = REST(), REST()
     first.include(Module(First, Settings(value=1)))
     second.include(Module(Second, Settings(value=2)))
     first_app = first.asgi(Boot(first))
@@ -147,7 +147,7 @@ async def test_facade_static_generators_use_module_settings() -> None:
     class Public(Facade):
         streams: StreamsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public, Settings(value=5)))
     app = api.asgi(Boot(api))
     async with (

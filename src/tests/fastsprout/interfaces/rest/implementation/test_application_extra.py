@@ -8,7 +8,7 @@ from starlette.routing import Mount
 
 from fastsprout.boot import Boot
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -26,7 +26,7 @@ async def test_replacing_application_extra_is_visible_to_actions() -> None:
     class Public(Facade):
         detail: Callable[..., Awaitable[str]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.extra = {"name": "initial"}
@@ -66,7 +66,7 @@ async def test_versioned_app_can_override_and_delete_extra() -> None:
     class Public(Facade):
         detail: Callable[..., Awaitable[str]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.extra = {"name": "parent"}
@@ -118,7 +118,7 @@ async def test_custom_openapi_deletes_setting_only_for_the_version(
     class Public(Facade):
         detail: Callable[..., Awaitable[bool]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     setattr(app, name, root_setting)

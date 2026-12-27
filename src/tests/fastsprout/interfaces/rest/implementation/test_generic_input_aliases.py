@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 import fastsprout.interfaces.rest.implementation.path_validation as path_validation
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 type Identity[T] = T
@@ -141,7 +141,7 @@ class Public(Facade):
 
 
 def test_generic_aliases_preserve_body_and_path_inputs() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         model = client.post("/api/public/v0/submit", json={"value": 23})

@@ -11,9 +11,9 @@ from pydantic import BaseModel, PositiveInt
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def tracked[T](
@@ -63,7 +63,7 @@ async def test_versioned_sse_resolves_native_lifespan_dependency(
 
     async def serve(app: FastAPI) -> None:
         app.get("/native", response_class=EventSourceResponse)(rows)
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             native = await client.get("/native")
             module = "inherited" if inherited else "public"
             generated = await client.get(f"/api/{module}/v0/events")
@@ -82,7 +82,7 @@ async def test_versioned_sse_resolves_native_lifespan_dependency(
             == b"data: 3\n\n"
         )
 
-    api = Rest(serve=serve if custom_server else None)
+    api = REST(serve=serve if custom_server else None)
     api.include(Module(Inherited if inherited else Public))
     boot = Boot(api)
     if custom_server:
@@ -134,9 +134,9 @@ async def test_patch_and_reader_share_native_lifespan_dependency() -> None:
         def __init__(self) -> None:
             self.items = ItemsService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         result = await client.patch("/api/public/v0/items/1", json={"value": 7})
         read = await client.get("/api/public/v0/items/1")
         assert events == ["open"]
@@ -182,7 +182,7 @@ async def test_failed_version_dependency_unwinds_native_and_module_resources() -
     async def native(ready: Annotated[bool, root_dep]) -> bool:
         return ready
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native")(native)
@@ -235,14 +235,14 @@ async def test_lifespan_dependency_cache_isolated_across_versions_and_restarts(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0" if facade is First else "2.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(First), Module(Second))
     app = api.asgi(Boot(api))
     app.get("/native")(endpoint)
 
     paths = ("/native", "/api/first/v1/read", "/api/second/v2/read")
     for start in (1, 4):
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             results = [(await client.get(path)).json() for path in paths]
             assert set(results) == set(range(start, start + 3))
             assert [
@@ -277,12 +277,12 @@ async def test_lifespan_dependency_keeps_parent_middleware_request_state() -> (
         response.headers["x-observed"] = getattr(request.state, "observed", "")
         return response
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native")(endpoint)
     app.middleware("http")(middleware)
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         native = await client.get("/native")
         generated = await client.get("/api/public/v0/state")
 

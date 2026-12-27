@@ -10,7 +10,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.core import Depends as ActionDepends
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.execution import invoke_action
 from fastsprout.modular import Facade, Module
 
@@ -43,7 +43,7 @@ async def test_separate_actions_in_one_request_have_independent_caches() -> (
     class Public(Facade):
         values: Callable[..., Awaitable[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -88,7 +88,7 @@ async def test_returned_stream_dependencies_outlive_background_tasks() -> None:
     class Public(Facade):
         values: Callable[..., Awaitable[AsyncIterator[int]]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -131,7 +131,7 @@ async def test_direct_async_generator_dependencies_outlive_background_tasks() ->
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -174,7 +174,7 @@ async def test_static_async_generator_dependencies_outlive_background_tasks() ->
     class Public(Facade):
         values: ValuesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -213,7 +213,7 @@ async def test_async_generator_runs_service_dependencies() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

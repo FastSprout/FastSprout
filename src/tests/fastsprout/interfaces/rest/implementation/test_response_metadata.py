@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -37,7 +37,7 @@ async def test_additional_response_model_and_headers_match_fastapi(
 
     native = FastAPI()
     native.add_api_route("/item", read, methods=["GET"], responses=responses)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

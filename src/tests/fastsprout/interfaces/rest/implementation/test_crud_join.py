@@ -16,11 +16,11 @@ from fastsprout.core import (
 from fastsprout.data import DataR, Relationship, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.crud_schema import CrudRead, related_entity
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PublisherEntity(SQLEntity[UUID]):
@@ -123,7 +123,7 @@ async def test_crud_join_rejects_invalid_declarations(
     class Catalog(Facade):
         publications: ConflictingService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match=message):
@@ -169,7 +169,7 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
     class Catalog(Facade):
         books: BooksService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
@@ -178,7 +178,7 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
             publisher = await DataS(PublisherEntity).create(
                 PublisherEntity(name="Press"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.post(
                 "/api/catalog/v0/books",
                 json={"title": "Book", "publisher_id": str(publisher.id)},
@@ -200,14 +200,14 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
 async def test_crud_join_projects_related_fields_and_keeps_unmatched_rows() -> (
     None
 ):
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, configure=configure))
     async with TestSQLite(PublisherEntity, PublicationEntity):
         async with DataR() as datar:
             publisher = await DataS(PublisherEntity).create(
                 PublisherEntity(name="Press"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             base = "/api/test-crud-join/v0"
             path = f"{base}/publications"
             created = await client.post(

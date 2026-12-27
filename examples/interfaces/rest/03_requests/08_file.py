@@ -5,9 +5,9 @@ from typing import Annotated
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import File, Rest, UploadFile, rest
+from fastsprout.interfaces.rest import REST, File, UploadFile, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class DocumentSchema(BaseSchema):
@@ -23,9 +23,9 @@ async def upload(
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/08-file/v0/documents",
             files={"document": ("note.txt", b"Hello!")},

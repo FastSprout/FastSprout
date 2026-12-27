@@ -11,7 +11,7 @@ from fastsprout.boot.implementation.documentation_types import (
     local_action_docs,
 )
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -46,7 +46,7 @@ class TestDocumentationNamespaceExport:
             )
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         # when
@@ -81,7 +81,7 @@ class TestDocumentationNamespaceExport:
             "fastsprout.boot.implementation.documentation_types.getsource",
             unavailable,
         )
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
 
         # when
@@ -113,7 +113,7 @@ class TestDocumentationNamespaceExport:
             )
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         # when
@@ -182,7 +182,7 @@ class TestDocumentationNamespaceExport:
             + "__all__ = ['Public']\n"
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         # when
@@ -219,7 +219,7 @@ class TestDocumentationNamespaceExport:
             + "__all__ = ['Public']\n"
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         # when
@@ -250,7 +250,7 @@ class TestDocumentationNamespaceExport:
             + "__all__ = ['Public']\n"
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         reference = documentation(Boot(api))
@@ -263,7 +263,7 @@ class TestDocumentationNamespaceExport:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(Inline, "__module__", "not_loaded")
-        api = Rest()
+        api = REST()
         api.include(Module(Inline))
 
         assert "::: not_loaded.Inline\n" in documentation(Boot(api))

@@ -10,7 +10,7 @@ from fastsprout.boot.implementation.documentation_annotations import (
     resolve_annotation,
 )
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade
 from fastsprout.modular.implementation.namespace import facade_members
 
@@ -89,7 +89,7 @@ def test_documentation_does_not_evaluate_forward_annotations(
         + "'broken': '[', 'unknown_attr': 'missing.name'}\n"
     )
     module = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(module.module)
 
     # when
@@ -123,7 +123,7 @@ def test_documentation_resolves_class_local_forward_types(
         + "module = Module(LocalFacade)\n"
     )
     module = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(module.module)
 
     # when
@@ -155,7 +155,7 @@ def test_documentation_does_not_evaluate_native_deferred_annotations(
         + "Public.__annotations__ = {'pricing': 'Pricingable'}\n"
     )
     module = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(module.module)
 
     # when
@@ -198,7 +198,7 @@ def test_public_schema_aliases_are_not_repeated_as_internal_paths(
         + "        raise AssertionError('service must not run')\n"
     )
     selected = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(selected.module)
 
     # when

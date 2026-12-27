@@ -12,10 +12,10 @@ from fastsprout.core import (
 )
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class BookEntity(SQLEntity[UUID]):
@@ -35,9 +35,9 @@ class BooksService(DataS[BookEntity]):
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestSQLite(BookEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(BookEntity), TestREST(api.asgi(Boot(api))) as client:
         path = "/api/05-custom-action/v0/books"
         created = await client.post(path, json={"title": "Dune"})
         created.raise_for_status()

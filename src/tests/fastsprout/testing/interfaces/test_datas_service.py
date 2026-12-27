@@ -17,7 +17,7 @@ from fastsprout.data.capabilities.query import FieldPredicate
 from fastsprout.interfaces.rest import FastAPI, rest
 from fastsprout.testing.core import pytest
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import BaseTestRestDataS
+from fastsprout.testing.interfaces import BaseTestRESTDataS
 from fastsprout.testing.interfaces.datas_helpers import find_resource
 from tests.fastsprout.testing.actions.entities import BookEntity
 
@@ -94,32 +94,32 @@ class LimitedBooksService(DataS[BookEntity]):
     config = DataS.options(operations=frozenset({"get", "list"}))
 
 
-class TestBooksRest(BaseTestRestDataS[BookEntity]):
+class TestBooksREST(BaseTestRESTDataS[BookEntity]):
     service = BooksService
     backend = TestSQLite
 
 
-class TestBooksRestWithPatch(BaseTestRestDataS[BookEntity]):
+class TestBooksRESTWithPatch(BaseTestRESTDataS[BookEntity]):
     service = BooksWithPatchService
     backend = TestSQLite
 
 
-class TestConstrainedBooksRest(BaseTestRestDataS[ConstrainedBookEntity]):
+class TestConstrainedBooksREST(BaseTestRESTDataS[ConstrainedBookEntity]):
     service = ConstrainedBooksService
     backend = TestSQLite
 
 
-class TestSchemaBooksRest(BaseTestRestDataS[ConstrainedBookEntity]):
+class TestSchemaBooksREST(BaseTestRESTDataS[ConstrainedBookEntity]):
     service = SchemaBooksService
     backend = TestSQLite
 
 
-class TestDTOBooksRest(BaseTestRestDataS[ConstrainedBookEntity]):
+class TestDTOBooksREST(BaseTestRESTDataS[ConstrainedBookEntity]):
     service = DTOBooksService
     backend = TestSQLite
 
 
-class TestLimitedBooksRest(BaseTestRestDataS[BookEntity]):
+class TestLimitedBooksREST(BaseTestRESTDataS[BookEntity]):
     service = LimitedBooksService
     backend = TestSQLite
 
@@ -129,7 +129,7 @@ def test_missing_service_route_reports_a_framework_error() -> None:
         find_resource(FastAPI(), BooksService)
 
 
-class TestRangeRest(BaseTestRestDataS[ConstrainedBookEntity]):
+class TestRangeREST(BaseTestRESTDataS[ConstrainedBookEntity]):
     service = RangeBooksService
     backend = TestSQLite
 

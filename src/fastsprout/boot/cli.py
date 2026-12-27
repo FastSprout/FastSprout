@@ -11,7 +11,7 @@ import typer
 from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
-from fastsprout.interfaces.cli.declaration import CliUsageError, arguments
+from fastsprout.interfaces.cli.declaration import CLIUsageError, arguments
 
 from .implementation import Boot
 from .implementation.documentation_files import (
@@ -139,7 +139,7 @@ def launch(application: Boot) -> None:
     """Run a console entry point and report invalid input after shutdown."""
     try:
         asyncio.run(application.run())
-    except* CliUsageError as errors:
+    except* CLIUsageError as errors:
         for error in errors.exceptions:
             typer.echo(f"Error: {error}", err=True)
         sys.exit(2)

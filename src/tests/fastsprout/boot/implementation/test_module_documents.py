@@ -15,7 +15,7 @@ from fastsprout.boot.implementation.module_documents import (
     module_documents,
 )
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -24,7 +24,7 @@ from .conftest import load_installed_module
 def test_inline_module_has_no_packaged_guides() -> None:
     class Local(Facade): ...
 
-    api = Rest()
+    api = REST()
     api.include(Module(Local))
 
     assert module_documents(Boot(api)) == {}
@@ -47,7 +47,7 @@ def test_namespace_module_documents(
         "guide_namespace/__init__.py,,\nguide_namespace/docs/index.md,,\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("guide_namespace"))
 
     documents = module_documents(Boot(api))
@@ -119,7 +119,7 @@ def test_facade_reexport_uses_documentation_from_its_own_distribution(
     (source / "index.md").write_text("# Guide\n")
     (info / "RECORD").write_text("example_a/docs/index.md,,\n")
     selected = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(selected.module)
 
     documents = module_documents(Boot(api))
@@ -139,9 +139,9 @@ def test_worker_includes_guides_from_module_dependencies(
     )
     (installed_modules / "worker_guides.py").write_text(
         "from fastsprout.boot import Boot\n"
-        "from fastsprout.interfaces.rest import Rest\n"
+        "from fastsprout.interfaces.rest import REST\n"
         "from example_b import module\n"
-        "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+        "api = REST()\napi.include(module)\napp = Boot(api)\n"
     )
     output = installed_modules / "export.json"
     monkeypatch.setattr(sys, "path", sys.path.copy())

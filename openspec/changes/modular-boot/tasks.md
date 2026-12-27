@@ -264,7 +264,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.2b Point package and site documentation links to fastsprout.dev and the primary source repository to GitLab; keep examples runnable from the published documentation.
 - [x] 6.2c Keep README-based documentation generation aligned with the published logo and examples links.
 - [x] 6.2d Regenerate the documentation home page after the source links move to GitLab.
-- [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
+- [x] 6.2e Package `TestREST` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
   GitLab documentation checks and Pages install the REST extra for the API reference and REST examples.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
   - [x] Verify discovery orders installed module dependencies without configuring modules or opening their resources. Remote provider selection remains deferred.
@@ -578,7 +578,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Uploaded files remain open during streamed responses and their background tasks, and close after both successful and failing background tasks, matching native FastAPI. On an ASGI client disconnect, files close and native yield dependencies receive the disconnect before cleanup.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI app and router configuration for versioned APIs, including lifespan, middleware, exception handlers, dependencies, and OpenAPI customizations.
     An APIRouter with FastAPI's native frontend registration can be included in an API version. Comparisons verify that a generated action wins over a static file at the same path, and that frontend dependencies, HEAD, HTML navigation fallback, and missing asset responses follow the installed FastAPI version.
-    A router included directly in a version during parent startup now runs its own lifespan. Its state is visible in that version and does not replace state on the parent. Version cleanup runs before parent cleanup, and a failed version startup removes the mounted routes. A root router added after `Rest.asgi()` also starts before the versions and closes after them, whether added to the app or its router.
+    A router included directly in a version during parent startup now runs its own lifespan. Its state is visible in that version and does not replace state on the parent. Version cleanup runs before parent cleanup, and a failed version startup removes the mounted routes. A root router added after `REST.asgi()` also starts before the versions and closes after them, whether added to the app or its router.
     A configured FastAPI router prefix is included in generated HTTP and WebSocket paths within the version mount. If that prefix already declares the inferred action key, it appears only once. Compared both forms with native FastAPI, including OpenAPI path parameters.
     An ASGI factory receives the REST-compatible FastAPI constructor without a duplicate option list. Constructor lifespan state reaches versioned actions, native and versioned OpenAPI caches remain independent, and FastAPI 0.166 telemetry runs under the root configuration without reappearing in a version when disabled.
     Versioned apps use FastAPI's native lifespan dependency solver when present. Its request state stays local to the mounted version, and its resources close before the module shuts down. Versioned SSE tests verify startup, reuse across requests, and cleanup, including under a custom server that runs the supplied ASGI lifespan.
@@ -628,7 +628,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Support and test per-action WebSocket names and dependencies alongside HTTP route configuration, including inherited and overridden service dependencies.
   - [ ] Follow-up outside the review goal: track additional version-specific FastAPI differences as individual tasks with executable comparisons.
     An earlier local experiment combined coverage artifacts across Python versions and tested FastAPI 0.166.0 on Python 3.14. The combined GitLab gate was removed; it is not the current CI configuration.
-    The same wheel started two Gunicorn ASGI workers over a Unix socket, served versioned HTTP and OpenAPI with a root router added after `Rest.asgi()`, and shut both workers down cleanly. The locked local repository run had 4,086 passed, 41 skipped, 59 deselected and four expected failures. The 100% repository coverage gate failed at 99.72%; the combined evidence across both FastAPI versions reached 99.98% and does not replace the per-run gate. Two subsequent focused regressions verify that a closed stream does not close its resource again or suppress a response error, and that binding a class-method action directly to a subclass instance retains the subclass. Both passed on the locked and upper-end configurations, bringing combined repository statement coverage to 11,705/11,705.
+    The same wheel started two Gunicorn ASGI workers over a Unix socket, served versioned HTTP and OpenAPI with a root router added after `REST.asgi()`, and shut both workers down cleanly. The locked local repository run had 4,086 passed, 41 skipped, 59 deselected and four expected failures. The 100% repository coverage gate failed at 99.72%; the combined evidence across both FastAPI versions reached 99.98% and does not replace the per-run gate. Two subsequent focused regressions verify that a closed stream does not close its resource again or suppress a response error, and that binding a class-method action directly to a subclass instance retains the subclass. Both passed on the locked and upper-end configurations, bringing combined repository statement coverage to 11,705/11,705.
     Constructor signature checks now cover FastAPI and APIRouter as well as native HTTP and WebSocket registration. The checks detect newly exposed options that still need a decision on root ownership or inheritance by a version. Behavioral tests are still required for parity.
     Full-repository BasedPyright passes. The runtime fixtures still test typed Pydantic extras, recursive and forward references, and cyclic aliases. No diagnostics were suppressed.
     A stable single-process Python 3.13 local suite passed 3,777 tests with 30 skipped, 59 deselected and eight expected failures. Docker, external integrations and slow tests were excluded. Repository coverage was 99.71%, below the 100% checker threshold.
@@ -676,7 +676,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     A fresh FastSprout wheel passed 79 copied collision, validation, handler, and startup tests outside the checkout on Python 3.14.10/FastAPI 0.166.0; the test module supplied its own project version.
   - [x] Verify native WebSocket subprotocol negotiation, binary messages, and close codes through a versioned action.
   - [x] Apply native FastAPI exception handlers at runtime and include statically resolvable statuses in OpenAPI. Document unhandled 500 responses without exposing internal errors.
-    `Rest.exception_handler` accepts synchronous and asynchronous handlers with their original types. Synchronous handlers run in a worker thread; statically known statuses remain visible in OpenAPI.
+    `REST.exception_handler` accepts synchronous and asynchronous handlers with their original types. Synchronous handlers run in a worker thread; statically known statuses remain visible in OpenAPI.
     A fixed-status HTTP exception keeps its documented status when a subclass inherits the constructor unchanged, for both `raise Error` and `raise Error()`. Inference is skipped if the subclass changes where the constructor's `super()` resolves.
     For a simple forwarding constructor, static analysis binds explicit positional and keyword arguments and reads omitted values from the loaded defaults. It does not evaluate default expressions, expanded arguments, or conditional status transformations in the constructor.
     A native exception handler can translate a status with a literal mapping's `get` and preserve the original status as its fallback. OpenAPI reflects the actual response without running the handler or assuming the outcome of an arbitrary call in the fallback.
@@ -723,8 +723,28 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 7.5 Run the same complete installed module artifact in a monolith and two real processes before 1.0.0; verify B -> A business results, public errors, cancellation, context propagation, and compatibility using configuration changes only.
 - [ ] 7.6 Implement the ready MCP adapter with automatic tool registration and shared runtime ownership, including HTTP operation and mounting with web; verify real tool calls reuse public actions without forwarding tools or a second module activation.
 - [x] 7.7 Implement the ready Typer CLI adapter with automatic command registration; verify typed arguments, async invocation on the active runtime, the agreed exit-result contract, and cleanup without forwarding commands or nested event loops.
-- [ ] 7.8 Implement the ready TUI adapter's basic input forms and result views from action contracts; verify interactive invocation, input validation, group selection, and cleanup without mandatory hand-written forwarding forms.
+- [x] 7.8 Implement the ready TUI adapter's basic input forms and result views from action contracts; verify interactive invocation, input validation, group selection, and cleanup without mandatory hand-written forwarding forms.
 - [ ] 7.9 Implement the ready events adapter with automatic subscription registration using existing event capabilities; verify payload mapping to native actions, invocation context, outputs/errors, and cleanup without forwarding event handlers.
+
+- [x] 7.10 Reuse CLI paths, completion, help and parsing in the default TUI prompt. Test complete commands, missing input, history and terminal ownership.
+- [x] 7.11 Compose native function and method references with Textual widgets and reusable panels. Test DI, forms, tables, streams, cancellation and safe mounting.
+- [x] 7.12 Infer default presentations from action contracts and support native Textual widgets in custom views.
+- [x] 7.13 Generate a DataS view and individual CRUD controls. Test filters, sorting, pagination, selection, bulk changes, confirmation and disabled operations.
+- [x] 7.14 Add optional Vim modes, navigation, search, help and typed key overrides. Use one Literal type for shortcut keys. Verify unannotated BINDINGS overrides with mypy and Pyright, and test footer keycaps, text entry, focus and destructive shortcuts with Textual Pilot.
+- [x] 7.15 Publish runnable examples and generated docs for the prompt, composed actions, custom presentations, DataS and Vim bindings.
+
+- [x] 7.16 Connect typed table selection to detail actions through Textual reactivity. Test empty selection, independent instances, stale reads and incompatible key types.
+- [x] 7.17 Refresh linked views after successful mutations. Test preserved filters, sort order, selection and deletion of the selected record.
+- [x] 7.18 Show loading, empty, validation and error states. Test read retry and prevent automatic write retries.
+- [x] 7.19 Use the Textual screen stack for navigation. Verify focus and state restoration, mount and unmount cleanup and late results.
+- [x] 7.20 Verify Textual themes, styles and custom widgets in a runnable split-view example.
+- [x] 7.21 Resolve widget, screen and application bindings. Test conflicts, effective help and text input in Vim mode.
+- [x] 7.22 Provide a reusable BaseTestTUI in Testing with Textual Pilot. Exercise default and custom screens, selection, saves, errors, navigation and cleanup.
+
+- [x] 7.23 Start TUI from a View composing one or more facades. Verify typed references to public groups and actions in mypy and Pyright, module-owned instances and rejection of a standalone service root.
+- [x] 7.24 Compose nested ActionGroups recursively. Reuse Common command paths and test collisions independently of the visual layout.
+- [x] 7.25 Specialize ActionGroup for DataS. Bind list, detail and mutation components automatically within the same group instance. Test two modules using the same service class.
+- [x] 7.26 Run one business service through CLI and TUI with identical schemas, validation and dependencies. Show the code a second interface reuses in a runnable example without duplicate forms, registrations or forwarding methods.
 
 ## 8. Boot configuration and operations — deferred
 

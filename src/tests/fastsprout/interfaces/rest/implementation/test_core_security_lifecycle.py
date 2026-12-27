@@ -8,9 +8,9 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Request, Rest, Security, WebSocket, rest
+from fastsprout.interfaces.rest import REST, Request, Security, WebSocket, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class ProfileSchema(BaseSchema):
@@ -139,12 +139,12 @@ class CatalogFacade(Facade): ...
 @pytest.mark.asyncio
 async def test_core_security_resources_are_cached_and_closed() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, configure=configure))
     events.clear()
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         headers = {"X-Label": "module"}
         first = await client.get(
             "/api/catalog/v0/cached", headers=headers, auth=("Ada", "secret")
@@ -176,12 +176,12 @@ async def test_uncached_core_dependency_does_not_fill_cache() -> None:
         calls.append(1)
         return ProfileSchema(username=str(len(calls)))
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, configure=configure))
     calls.clear()
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         path = "/api/catalog/v0/core-cache"
         original = await client.get(path, auth=("Ada", "secret"))
         original_calls = calls.copy()
@@ -197,7 +197,7 @@ async def test_uncached_core_dependency_does_not_fill_cache() -> None:
 
 def test_core_security_receives_websocket() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade))
 
     # when
@@ -215,10 +215,10 @@ def test_core_security_receives_websocket() -> None:
 async def test_core_resources_inside_native_security_close_on_rejection_and_stream() -> (
     None
 ):
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade))
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         path = "/api/catalog/v0/native-stream"
         headers = {"X-Label": "module"}
         denied = await client.get(path, headers=headers)

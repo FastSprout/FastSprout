@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, Field
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -32,7 +32,7 @@ async def test_response_or_optional_model_preserves_validation_metadata() -> (
             ],
         ] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -65,7 +65,7 @@ async def test_response_or_model_validates_data_returned_by_action() -> None:
     class Public(Facade):
         value: Callable[..., Awaitable[Response | Item]] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

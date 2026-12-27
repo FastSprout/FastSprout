@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -94,7 +94,7 @@ def test_included_frontend_keeps_native_priority_and_dependencies(
     native = FastAPI()
     native.get("/ui/health")(Public().health)
     native.include_router(frontend(tmp_path), prefix="/ui")
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=configure))
     headers = {"Accept": accept, "Token": token}

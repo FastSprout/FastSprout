@@ -5,7 +5,7 @@ from typing import Literal
 from fastsprout.boot import Boot
 from fastsprout.boot.cli import launch
 from fastsprout.core import BaseSchema, PositiveInt
-from fastsprout.interfaces.cli import Cli, cli
+from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.modular import Module
 
 
@@ -28,7 +28,7 @@ async def quote(request: QuoteRequestSchema) -> QuoteSchema:
     )
 
 
-terminal = Cli()
+terminal = CLI()
 terminal.include(Module.from_namespace(__name__))
 boot = Boot(terminal)
 

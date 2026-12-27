@@ -6,15 +6,15 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPBasic,
     HTTPBasicCredentials,
     HTTPException,
-    Rest,
     Security,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 basic = HTTPBasic()
 
@@ -36,9 +36,9 @@ async def profile() -> ProfileSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/07-basic/v0/profile", auth=("reader", "demo")
         )

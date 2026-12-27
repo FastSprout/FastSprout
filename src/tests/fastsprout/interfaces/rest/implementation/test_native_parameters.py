@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -41,7 +41,7 @@ async def test_default_routes_keep_aliased_complex_inputs_in_the_body() -> None:
 
         total: Callable[..., Awaitable[int]] = exposed_total
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -89,7 +89,7 @@ async def test_native_dependency_cache_respects_use_cache_and_request_boundaries
     class Public(Facade):
         values: Callable[..., Awaitable[list[int]]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -131,7 +131,7 @@ async def test_native_response_metadata_and_multiple_query_values() -> None:
     class Public(Facade):
         process: Callable[..., Awaitable[dict[str, object]]] = exposed_process
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     url = "http://test"
@@ -188,7 +188,7 @@ async def test_service_first_parameter_uses_annotated_validation() -> None:
         def __init__(self) -> None:
             self.prices = PricesService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -227,7 +227,7 @@ async def test_native_discriminated_request_and_response_models() -> None:
     class Public(Facade):
         create: Callable[..., Awaitable[Cat | Dog]] = exposed_create
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -281,7 +281,7 @@ async def test_native_dependency_cache_isolated_between_concurrent_requests() ->
     class Public(Facade):
         values: Callable[..., Awaitable[list[int]]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -10,14 +10,14 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     OAuth2AuthorizationCodeBearer,
-    Rest,
     Security,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 oauth2 = OAuth2AuthorizationCodeBearer(
     authorizationUrl="https://identity.example/authorize",
@@ -40,9 +40,9 @@ async def account() -> AccountSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/12-oauth-2-authorization-code/v0/account",
             headers={"Authorization": "Bearer demo-token"},

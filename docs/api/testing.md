@@ -6,7 +6,7 @@
 
 ::: fastsprout.testing.actions.datas.BaseTestDataS
 
-::: fastsprout.testing.interfaces.datas.BaseTestRestDataS
+::: fastsprout.testing.interfaces.datas.BaseTestRESTDataS
 
 ::: fastsprout.testing.core
     options:
@@ -53,8 +53,8 @@
 
 ## Interfaces
 
-Import `TestRest` from `fastsprout.testing.interfaces`.
+Import `TestREST` from `fastsprout.testing.interfaces`.
 
 ::: fastsprout.testing.interfaces.rest.rest_client
     options:
-      heading: TestRest
+      heading: TestREST

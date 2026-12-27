@@ -14,10 +14,10 @@ from fastapi.security import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Header, Request, Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Header, Request, Security, rest
 from fastsprout.interfaces.rest.implementation.providers import core_safe
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -109,7 +109,7 @@ def test_request_with_default_requires_native_resolution() -> None:
 @pytest.mark.asyncio
 async def test_core_security_settings_and_nested_overrides() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             CatalogFacade, CatalogSettings(label="module"), configure=configure
@@ -129,7 +129,7 @@ async def test_core_security_settings_and_nested_overrides() -> None:
         return request.headers["X-Label"]
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/profile"
         denied = await client.get(path)
         initial = await client.get(path, auth=("Ada", "secret"))
@@ -178,13 +178,13 @@ async def test_core_and_native_overrides_remain_separate() -> None:
     async def core_override() -> ProfileSchema:
         return ProfileSchema(username="core")
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, configure=configure))
     app = api.asgi(Boot(api))
     app.dependency_overrides[plain_guard] = native_override
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/mixed"
         denied = await client.get(path)
         native = await client.get(path, auth=("Ada", "secret"))
@@ -206,12 +206,12 @@ async def test_core_security_preserves_oauth_scopes() -> None:
     async def override_token(scopes: SecurityScopes) -> str:
         return "/".join(scopes.scopes)
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/oauth"
         denied = await client.get(path)
         accepted = await client.get(

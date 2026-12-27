@@ -4,7 +4,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
 
 from .fixtures import CatalogVersion
@@ -12,7 +12,7 @@ from .fixtures import CatalogVersion
 
 @pytest.mark.asyncio
 async def test_fastapi_servers_apply_to_versioned_openapi() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.servers = [{"url": "https://api.example.com/catalog"}]
@@ -34,7 +34,7 @@ async def test_fastapi_servers_apply_to_versioned_openapi() -> None:
 
 @pytest.mark.asyncio
 async def test_versioned_openapi_does_not_change_parent_servers() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.servers = [{"url": "https://api.example.com"}]
@@ -62,7 +62,7 @@ async def test_openapi_servers_configured_during_startup(
     override: str | None,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -121,7 +121,7 @@ async def test_openapi_uses_current_servers_when_regenerating_schema(
     include_root: bool,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.root_path_in_servers = include_root
@@ -154,7 +154,7 @@ async def test_openapi_uses_current_servers_when_regenerating_schema(
 @pytest.mark.asyncio
 async def test_root_path_in_servers_follows_native_fastapi() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     native = FastAPI()

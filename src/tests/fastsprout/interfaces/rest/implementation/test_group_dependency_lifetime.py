@@ -9,9 +9,9 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import BackgroundTasks, Rest, rest
+from fastsprout.interfaces.rest import REST, BackgroundTasks, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize("via_rest", [False, True])
@@ -61,10 +61,10 @@ async def test_nested_field_closes_before_outer_continues(  # noqa: C901
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
     if via_rest:
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/catalog/v0/prices/outer")
             assert response.json() == {"value": 0}
     else:
@@ -167,7 +167,7 @@ async def test_rejected_returned_iterator_closes_both_resources() -> None:
 
 @pytest.fixture
 def returned_field_stream() -> tuple[
-    Rest, list[str], list[BaseException | None], FastSproutError
+    REST, list[str], list[BaseException | None], FastSproutError
 ]:
     events: list[str] = []
     errors: list[BaseException | None] = []
@@ -207,7 +207,7 @@ def returned_field_stream() -> tuple[
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     return api, events, errors, failure
 
@@ -215,7 +215,7 @@ def returned_field_stream() -> tuple[
 @pytest.mark.parametrize("fail", [False, True])
 async def test_rest_returned_iterator_retains_field_resource(
     returned_field_stream: tuple[
-        Rest, list[str], list[BaseException | None], FastSproutError
+        REST, list[str], list[BaseException | None], FastSproutError
     ],
     fail: bool,
 ) -> None:
@@ -224,7 +224,7 @@ async def test_rest_returned_iterator_retains_field_resource(
 
     # when
     response = None
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         with pytest.raises(FastSproutError) if fail else nullcontext():
             response = await client.get(
                 "/api/catalog/v0/prices", params={"fail": str(fail).lower()}
@@ -275,11 +275,11 @@ async def test_returned_iterator_field_receives_background_failure() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         with pytest.raises(FastSproutError) as caught:
             await client.get("/api/catalog/v0/prices")
 

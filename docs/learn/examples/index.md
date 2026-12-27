@@ -134,6 +134,12 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **1. Commands**
     - [1. Quote](interfaces/cli/1-commands/1-quote.md)
     - [2. Service](interfaces/cli/1-commands/2-service.md)
+- **TUI**
+  - **1. Commands**
+    - [1. Stock](interfaces/tui/1-commands/1-stock.md)
+  - **2. Views**
+    - [1. Dashboard](interfaces/tui/2-views/1-dashboard.md)
+    - [2. Library](interfaces/tui/2-views/2-library.md)
 - **Events**
   - **1. Decorators**
     - [1. Pub Pusher](interfaces/events/1-decorators/1-pub-pusher.md)

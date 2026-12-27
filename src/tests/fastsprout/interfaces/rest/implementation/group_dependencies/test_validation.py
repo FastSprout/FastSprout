@@ -9,9 +9,9 @@ from starlette.websockets import WebSocketDisconnect
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, Schema, dataclass
-from fastsprout.interfaces.rest import Request, Rest, WebSocket, rest
+from fastsprout.interfaces.rest import REST, Request, WebSocket, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize(
@@ -47,12 +47,12 @@ async def test_nested_request_override_validates_its_inputs(
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer",
             headers={"x-token": "value"},
@@ -99,7 +99,7 @@ def test_nested_websocket_override_closes_on_validation_error() -> None:
     class Catalog(Facade):
         chat: ChatService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
 

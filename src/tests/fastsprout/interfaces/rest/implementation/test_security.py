@@ -7,18 +7,18 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.interfaces.rest import (
+    REST,
     APIKeyCookie,
     APIKeyHeader,
     APIKeyQuery,
     HTTPAuthorizationCredentials,
     HTTPBearer,
     OAuth2PasswordBearer,
-    Rest,
     SecurityScopes,
     rest,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -43,7 +43,7 @@ async def test_fastapi_oauth2_scopes_are_enforced_and_documented() -> None:
     class Public(Facade):
         items: Callable[..., Awaitable[str]] = exposed_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -81,7 +81,7 @@ async def test_fastapi_security_is_exposed_and_documented() -> None:
     class Public(Facade):
         token: Callable[..., Awaitable[str]] = exposed_token
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -128,7 +128,7 @@ async def test_fastapi_dependency_receives_request_input_and_override() -> None:
 
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -168,7 +168,7 @@ async def test_app_dependencies_apply_to_versioned_actions() -> None:
     class Public(Facade):
         health: Callable[..., Awaitable[bool]] = exposed_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.dependencies.append(Depends(bearer))
@@ -219,7 +219,7 @@ class TestAPIKeySecurity:
         class Public(Facade):
             token: Callable[..., Awaitable[str | None]] = exposed
 
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
         app = api.asgi(Boot(api))
         headers = {
@@ -230,7 +230,7 @@ class TestAPIKeySecurity:
         params = {"access-key": "secret"} if location == "query" else {}
 
         # when
-        async with TestRest(native) as reference, TestRest(app) as client:
+        async with TestREST(native) as reference, TestREST(app) as client:
             expected = [
                 await reference.get("/token"),
                 await reference.get("/token", headers=headers, params=params),

@@ -9,9 +9,9 @@ from pydantic import Field, model_validator
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class FiltersSchema(BaseSchema):
@@ -32,9 +32,9 @@ async def test_query_schema_uses_effective_generated_aliases() -> None:
     class Catalog(Facade):
         find = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/find?price-limit=3&category-name=books&stock=2"
         )
@@ -75,9 +75,9 @@ async def test_query_schema_validator_receives_native_aliases() -> None:
     class Catalog(Facade):
         find = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         kebab = await client.get("/api/catalog/v0/find?price-limit=3")
         camel = await client.get("/api/catalog/v0/find?priceLimit=4")
         spec = (await client.get("/api/catalog/v0/openapi.json")).json()
@@ -107,13 +107,13 @@ async def test_empty_query_alias_matches_fastapi(kind: str) -> None:
     class Catalog(Facade):
         value = rest.get("/value")(handler)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
     async with (
-        TestRest(native) as expected,
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(native) as expected,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         native_response = await expected.get("/value?value_name=book")
         response = await client.get("/api/catalog/v0/value?value_name=book")
@@ -155,7 +155,7 @@ def test_empty_websocket_query_alias_matches_fastapi(kind: str) -> None:
     class Catalog(Facade):
         chat = rest.websocket("/chat")(handler)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when

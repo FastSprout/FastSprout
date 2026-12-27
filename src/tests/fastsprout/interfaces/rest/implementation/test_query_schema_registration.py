@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_query_schema_aliases import FilterSchema, ResultSchema
 
@@ -36,9 +36,9 @@ async def test_query_schema_in_a_native_dependency_uses_kebab_names() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/find?price-limit=3&category=books"
         )
@@ -83,10 +83,10 @@ async def test_query_schema_survives_native_dependency_overrides() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         app.dependency_overrides[unrelated] = unrelated
         rebuilt = await client.get(
             "/api/catalog/v0/find?price-limit=3&category=books"
@@ -133,9 +133,9 @@ async def test_same_query_schema_can_be_used_by_multiple_routes() -> None:
         find: Callable[..., Awaitable[ResultSchema]] = find_items
         count: Callable[..., Awaitable[ResultSchema]] = count_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         spec = (await client.get("/api/catalog/v0/openapi.json")).json()
         for path in ("find", "count"):
             response = await client.get(
@@ -164,7 +164,7 @@ def test_query_schema_in_websocket() -> None:
     class Catalog(Facade):
         chat: Callable[..., Awaitable[None]] = chat_action
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect(
@@ -207,7 +207,7 @@ def test_query_dependency_factory_is_not_called_during_registration() -> None:
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     with TestClient(api.asgi(Boot(api))):
         assert calls == []
@@ -245,10 +245,10 @@ async def test_query_schema_preserves_custom_constructor_with_overrides() -> (
     class Catalog(Facade):
         find: Callable[..., Awaitable[ResultSchema]] = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         direct = await client.get("/api/catalog/v0/find?price-limit=3")
         app.dependency_overrides[unrelated] = unrelated
         rebuilt = await client.get("/api/catalog/v0/find?price-limit=4")

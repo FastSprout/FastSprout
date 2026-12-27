@@ -8,7 +8,7 @@ from starlette.routing import Mount
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -40,7 +40,7 @@ async def test_serve_configures_exception_handler_before_first_request() -> (
         assert response.json() == {"detail": "missing"}
         assert "404" in schema["paths"]["/item"]["get"]["responses"]
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()
 
@@ -71,7 +71,7 @@ async def test_serve_replaces_exception_handler_mapping() -> None:
             response = await client.get("/api/public/v0/item")
         assert response.status_code == 404
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()
 
@@ -112,7 +112,7 @@ async def test_versioned_exception_handler_does_not_change_parent() -> None:
             response = await client.get("/api/public/v0/item")
         assert response.status_code == 404
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()
 
@@ -129,7 +129,7 @@ async def test_removed_versioned_handler_stays_removed() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

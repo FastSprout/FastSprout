@@ -6,13 +6,13 @@ from typing import AsyncIterator
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import (
+    REST,
     EventSourceResponse,
-    Rest,
     ServerSentEventSchema,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceSchema(BaseSchema):
@@ -28,9 +28,9 @@ async def prices() -> AsyncIterator[ServerSentEventSchema]:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         async with client.stream(
             "GET", "/api/02-server-sent-events/v0/prices"
         ) as response:

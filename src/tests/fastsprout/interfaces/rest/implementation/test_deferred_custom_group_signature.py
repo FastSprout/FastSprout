@@ -9,9 +9,9 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class InputSchema(BaseSchema):
@@ -70,9 +70,9 @@ async def test_custom_signature_resolves_before_a_rest_request(
     class Public(Facade):
         catalog: CatalogService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert calls == ["evaluated"]
         response = await client.post(
             "/api/public/v0/catalog", json={"value": 3}

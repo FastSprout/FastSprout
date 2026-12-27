@@ -50,7 +50,7 @@ The accepted public composition is `adapter.include(*modules)`, `Boot(*adapters)
 ```python
 modules = (catalog_module, orders_module)
 
-api = Rest()
+api = REST()
 api.include(*modules)
 app = api.asgi(Boot(api))
 ```
@@ -163,6 +163,73 @@ Documentation and graphs remain opt-in and independent of runtime startup. Setti
 
 Remote execution is accepted only after the same module artifact runs in two real processes with public context/errors and compatibility checks. Go/Rust core work remains after 1.0.0 and starts with measurements; it does not block the Python monolith.
 
+### Compose terminal screens from actions
+
+The default Textual screen provides a command prompt below a scrollable history.
+It reuses CLI command paths, completions, schemas and `__help__`. A CLI action
+needs no second decorator to appear in this interactive mode. Keep explicit
+`@tui` declarations for terminal-only actions. Boot owns one terminal at a time.
+
+A view composes one or more facades from included modules. It can select
+whole facades or individual public groups. ActionGroup is the unit of recursive
+composition. DataS specializes that group with built-in CRUD controls.
+A single service is a component inside the view. Boot activates the modules
+once and resolves references against their active instances.
+
+Proposed API:
+
+```python
+class Dashboard(View):
+    def compose(self) -> ComposeResult:
+        yield InventoryFacade
+        yield SalesFacade
+
+
+terminal = TUI(Dashboard, vim=True)
+terminal.include(inventory_module, sales_module)
+boot = Boot(terminal)
+```
+
+A custom layout can select specific groups and actions. Use `self.get(FacadeType)` to read typed fields from an active facade.
+Bind keys to service methods by reference.
+
+```python
+class Inventory(View):
+    BINDINGS = [
+        ("a", ProductsService.create, "Add"),
+        ("i", ProductsService.patch, "Edit"),
+        ("dd", ProductsService.delete, "Delete"),
+        ("f5", ProductsService.list, "Refresh"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        with Horizontal():
+            yield self.get(InventoryFacade).products
+            yield self.get(SalesFacade).orders
+```
+
+Use one shared `Literal` type for shortcut keys. Derive runtime validation
+from that type. The footer and help display the effective bindings.
+
+### Connect terminal components with Textual state
+
+Reuse Common's action hierarchy for command paths. A view controls presentation
+independently of command nesting. Native widgets, themes and bindings remain
+available alongside generated components. Keep business actions free of UI code.
+
+Use Textual reactive attributes, messages and the screen stack. Within a view,
+link list, detail and mutation components from the same DataS instance.
+Selection changes load the selected record. Clearing selection clears details.
+Refresh related views after successful writes. Keep state local to the group
+instance so two modules using the same service class cannot share selection.
+Cancel obsolete reads and discard late results when selection changes.
+
+**Deferred: context-based permissions.** A future TUI release will use the
+current FastSprout `Context` to determine which actions appear in controls,
+commands, shortcuts and help. Each invocation must check permissions against
+the active context, even if the screen opened under a different context.
+This work is outside the current TUI scope.
+
 ## Risks / Trade-offs
 
 - A long epic backlog can be mistaken for permission to implement everything. Mitigation: task groups identify deferred phases; select one explicitly requested increment before code changes.
@@ -210,7 +277,7 @@ Start with distribution and public-facade views. JSON is a candidate, not an acc
 
 ## Unified startup and project documentation
 
-The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `RestBoot(api)` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `Rest(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
+The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `RESTBoot(api)` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `REST(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
 
 Modules already accept a settings class or an explicit instance. Activation constructs the class and validates required values. Tests can pass an explicit instance. Actions, Service and DataS receive those settings through module-scoped dependency injection.
 

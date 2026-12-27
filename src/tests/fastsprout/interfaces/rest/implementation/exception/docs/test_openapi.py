@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 http_error = HTTPException
@@ -28,7 +28,7 @@ async def test_openapi_documents_errors_not_caught_by_an_unrelated_handler() -> 
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -67,7 +67,7 @@ async def test_openapi_documents_static_http_exceptions_without_running_action()
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -112,7 +112,7 @@ async def test_openapi_ignores_nested_and_caught_raises_and_keeps_custom_descrip
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["404"] = {"description": "Custom missing response"}
@@ -162,7 +162,7 @@ class Public(Facade):
 @pytest.mark.asyncio
 async def test_patch_documents_its_own_errors() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

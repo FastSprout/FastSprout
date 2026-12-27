@@ -15,9 +15,9 @@ from starlette.types import Message, Receive, Scope, Send
 import fastsprout.interfaces.rest.implementation.stream as stream
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CustomBody:
@@ -103,7 +103,7 @@ def response_app() -> tuple[FastAPI, list[str]]:
 
         custom: Callable[..., Awaitable[Response]] = exposed_custom
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     return api.asgi(Boot(api)), events
 
@@ -172,7 +172,7 @@ async def test_returned_stream_keeps_dependencies(
     app, events = response_app
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/public/v0/values")
         generic = await client.get("/api/public/v0/generic")
         custom = await client.get("/api/public/v0/custom")
@@ -206,10 +206,10 @@ async def test_response_or_data_keeps_stream_dependencies_through_background() -
             exposed_values
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         data = await client.get("/api/public/v0/values")
         streamed = await client.get(
             "/api/public/v0/values", params={"stream": "true"}
@@ -248,12 +248,12 @@ async def test_file_response_keeps_action_dependency_until_sent(
     class Public(Facade):
         document: Callable[..., Awaitable[FileResponse]] = exposed_document
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get(
             "/api/public/v0/document", headers={"range": "bytes=0-3"}
         )

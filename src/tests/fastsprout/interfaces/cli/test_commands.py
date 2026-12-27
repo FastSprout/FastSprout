@@ -15,8 +15,8 @@ from fastsprout.core import (
     PydanticField,
     StrEnum,
 )
-from fastsprout.interfaces.cli import Cli
-from fastsprout.interfaces.cli.declaration import CliUsageError, command
+from fastsprout.interfaces.cli import CLI
+from fastsprout.interfaces.cli.declaration import CLIUsageError, command
 from fastsprout.interfaces.common import ActionGroup, BoundAction
 
 
@@ -74,19 +74,19 @@ async def test_bash_completion(
     monkeypatch.setenv("_STORE_COMPLETE", "complete_bash")
     monkeypatch.setenv("COMP_WORDS", f"store {words}")
     monkeypatch.setenv("COMP_CWORD", str(len(words.split())))
-    await Cli(name="store").run_actions(commands)
+    await CLI(name="store").run_actions(commands)
     assert capsys.readouterr().out.strip() == expected
 
 
 async def test_help(capsys: pytest.CaptureFixture[str]) -> None:
-    await Cli(args=["shop", "place-order", "--help"]).run_actions(commands)
+    await CLI(args=["shop", "place-order", "--help"]).run_actions(commands)
     assert "Units to ship" in capsys.readouterr().out
-    await Cli(args=[]).run_actions(commands)
+    await CLI(args=[]).run_actions(commands)
     assert "hidden" not in capsys.readouterr().out
 
 
 async def test_nested_request(capsys: pytest.CaptureFixture[str]) -> None:
-    await Cli(
+    await CLI(
         args=[
             "shop",
             "place-order",
@@ -105,7 +105,7 @@ async def test_nested_request(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 async def test_stream(capsys: pytest.CaptureFixture[str]) -> None:
-    await Cli(args=["shop", "events"]).run_actions(commands)
+    await CLI(args=["shop", "events"]).run_actions(commands)
     assert capsys.readouterr().out.splitlines() == [
         '{"number":2}',
         '{"number":3}',
@@ -123,26 +123,26 @@ async def test_stream(capsys: pytest.CaptureFixture[str]) -> None:
     ],
 )
 async def test_invalid_input(args: list[str]) -> None:
-    with pytest.raises(CliUsageError):
-        await Cli(args=["shop", "place-order", *args]).run_actions(commands)
+    with pytest.raises(CLIUsageError):
+        await CLI(args=["shop", "place-order", *args]).run_actions(commands)
 
 
 async def test_conflicts() -> None:
     with pytest.raises(FastSproutError, match="shop place-order"):
-        await Cli().run_actions((*commands, commands[0]))
+        await CLI().run_actions((*commands, commands[0]))
 
 
 async def test_input_contract() -> None:
     with pytest.raises(FastSproutError, match="Pydantic"):
-        await Cli().run_actions(
+        await CLI().run_actions(
             [BoundAction(lambda value: value, "broken", (), (command,))]
         )
 
 
 async def test_bad_shell(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("_STORE_COMPLETE", "complete_unknown")
-    with pytest.raises(CliUsageError):
-        await Cli(name="store").run_actions(commands)
+    with pytest.raises(CLIUsageError):
+        await CLI(name="store").run_actions(commands)
 
 
 def test_passive_import() -> None:
@@ -159,7 +159,7 @@ async def test_positional_request(capsys: pytest.CaptureFixture[str]) -> None:
     def show(request: AddressSchema, /) -> AddressSchema:
         return request
 
-    await Cli(args=["show", "--number", "1"]).run_actions(
+    await CLI(args=["show", "--number", "1"]).run_actions(
         [BoundAction(show, "show", (), (command,))]
     )
     assert capsys.readouterr().out.strip() == '{"number":1}'
@@ -172,11 +172,11 @@ async def test_positional_dependency_before_request() -> None:
         return request
 
     with pytest.raises(FastSproutError, match="positional-only"):
-        await Cli().run_actions([BoundAction(show, "show", (), (command,))])
+        await CLI().run_actions([BoundAction(show, "show", (), (command,))])
 
 
 async def test_rich_stream(capsys: pytest.CaptureFixture[str]) -> None:
-    await Cli(args=["--output", "rich", "shop", "events"]).run_actions(commands)
+    await CLI(args=["--output", "rich", "shop", "events"]).run_actions(commands)
     text = capsys.readouterr().out
     assert text.count("Number") == 2
     assert text.index("2") < text.index("3")
@@ -192,7 +192,7 @@ async def test_rich_uses_serialized_values(
     def label() -> LabelSchema:
         return LabelSchema(title="[bold]Offer[/bold]", secret="hidden")
 
-    await Cli(args=["--output", "rich", "label"]).run_actions(
+    await CLI(args=["--output", "rich", "label"]).run_actions(
         [BoundAction(label, "label", (), (command,))]
     )
     text = capsys.readouterr().out
@@ -204,7 +204,7 @@ async def test_rich_list(capsys: pytest.CaptureFixture[str]) -> None:
     def addresses() -> list[AddressSchema]:
         return [AddressSchema(number=2), AddressSchema(number=3)]
 
-    await Cli(args=["--output", "rich", "addresses"]).run_actions(
+    await CLI(args=["--output", "rich", "addresses"]).run_actions(
         [BoundAction(addresses, "addresses", (), (command,))]
     )
     text = capsys.readouterr().out
@@ -233,7 +233,7 @@ async def test_list_output(
     def results() -> list[dict[str, int]]:
         return [{"item_id": 1}, {"item_id": 2, "stock": 14}]
 
-    await Cli(args=[*args, "results"]).run_actions(
+    await CLI(args=[*args, "results"]).run_actions(
         [BoundAction(results, "results", (), (command,))]
     )
     text = capsys.readouterr().out
@@ -245,14 +245,14 @@ async def test_list_output(
 
 
 async def test_empty_list(capsys: pytest.CaptureFixture[str]) -> None:
-    await Cli(args=["--output", "rich", "empty"]).run_actions(
+    await CLI(args=["--output", "rich", "empty"]).run_actions(
         [BoundAction(lambda: [], "empty", (), (command,))]
     )
     assert capsys.readouterr().out.strip() == "[]"
 
 
 async def test_invalid_output() -> None:
-    with pytest.raises(CliUsageError, match="--output"):
-        await Cli(args=["--output", "xml", "shop", "events"]).run_actions(
+    with pytest.raises(CLIUsageError, match="--output"):
+        await CLI(args=["--output", "xml", "shop", "events"]).run_actions(
             commands
         )

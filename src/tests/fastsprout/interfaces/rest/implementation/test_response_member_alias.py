@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core.types.aliases import resolve_alias
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 type NativeResponse = Response
@@ -52,7 +52,7 @@ async def test_response_member_alias_preserves_data_validation() -> None:
             ..., Awaitable[NativeResponseChain | dict[str, int]]
         ] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -109,7 +109,7 @@ async def test_response_in_generic_alias_preserves_data_validation() -> None:
             exposed_nested
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -168,7 +168,7 @@ async def test_union_wrapped_in_identity_alias_preserves_validation() -> None:
             ..., Awaitable[Identity[Identity[Response | dict[str, int]]]]
         ] = exposed_repeated
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -221,7 +221,7 @@ async def test_resolve_alias_without_data_alternative() -> None:
             exposed_raw
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

@@ -8,9 +8,9 @@ import pytest
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.interfaces.rest import Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Request, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize(
@@ -52,11 +52,11 @@ async def test_nested_request_field_closes_before_outer_recovers(
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-token": "a"}
         )

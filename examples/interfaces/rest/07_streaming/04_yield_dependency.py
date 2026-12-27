@@ -5,9 +5,9 @@ from typing import AsyncIterator
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceSchema(BaseSchema):
@@ -29,9 +29,9 @@ async def main() -> None:
     assert direct == [12, 24]
     print(direct)
 
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         async with client.stream(
             "GET", "/api/04-yield-dependency/v0/prices"
         ) as response:

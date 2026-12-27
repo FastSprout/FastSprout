@@ -11,7 +11,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -87,7 +87,7 @@ async def test_sync_action_stream_keeps_dependencies_through_background() -> (
     class Public(Facade):
         rows: Callable[..., Iterator[int]] = exposed_rows
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -127,7 +127,7 @@ async def test_sync_closeable_iterator_is_closed_after_response(
     class Public(Facade):
         rows: Callable[..., Awaitable[Iterator[int]]] = exposed_rows
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -162,7 +162,7 @@ async def test_sync_closeable_iterator_is_closed_on_cancellation() -> None:
     class Public(Facade):
         rows: Callable[..., Awaitable[Iterator[int]]] = exposed_rows
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -202,7 +202,7 @@ async def test_sync_closeable_iterator_is_closed_in_cancelled_scope() -> None:
     class Public(Facade):
         rows: Callable[..., Awaitable[Iterator[int]]] = exposed_rows
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

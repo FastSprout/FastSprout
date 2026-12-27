@@ -6,7 +6,7 @@ from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.rest import rest
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import BaseTestRestDataS
+from fastsprout.testing.interfaces import BaseTestRESTDataS
 
 
 class RatingEntity(SQLEntity[UUID]):
@@ -25,6 +25,6 @@ class RatingsService(DataS[RatingEntity]):
     )
 
 
-class TestRatings(BaseTestRestDataS[RatingEntity]):
+class TestRatings(BaseTestRESTDataS[RatingEntity]):
     service = RatingsService
     backend = TestSQLite

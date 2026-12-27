@@ -7,7 +7,7 @@ generates OpenAPI documentation for the exposed routes.
 
 [Actions](actions.md) define the operations and their dependencies.
 [Modular](modular.md) packages them with module settings. Choose which modules
-to expose with `Rest.include()`. [Boot](../reference/modular-boot.md) starts
+to expose with `REST.include()`. [Boot](../reference/modular-boot.md) starts
 those modules and their module dependencies, binds their actions, and closes
 module resources at shutdown.
 REST turns the selected actions into routes using their interface declarations.
@@ -78,9 +78,9 @@ Save this declaration as `server.py` in a project with a `[project]` version
 in `pyproject.toml`.
 
 ```python
-from fastsprout.boot.server import RestBoot
+from fastsprout.boot.server import RESTBoot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 
 
@@ -93,9 +93,9 @@ async def greeting() -> GreetingSchema:
     return GreetingSchema(message="Hello, FastSprout!")
 
 
-api = Rest()
+api = REST()
 api.include(Module.from_namespace(__name__))
-boot = RestBoot(api)
+boot = RESTBoot(api)
 ```
 
 Start the application from the project directory.
@@ -110,9 +110,9 @@ defaults to one. Each worker opens and closes its own modules. Module settings
 remain on the module declaration.
 
 To add native routes or configure the FastAPI lifespan, pass a callback to
-`Rest(configure=...)`. The callback receives the application in each worker.
+`REST(configure=...)`. The callback receives the application in each worker.
 For work that must run once before workers start, pass a synchronous callback
-to `RestBoot(api, before_start=...)`.
+to `RESTBoot(api, before_start=...)`.
 
 ## Run an example
 
@@ -142,7 +142,7 @@ python 01_validate_request.py
 The filename and project version determine the mount path. For example,
 `01_validate_request.py` with version `0.1.0` mounts at
 `/api/01-validate-request/v0`.
-The HTTP examples use FastSprout's `TestRest` to run the app lifespan and send
+The HTTP examples use FastSprout's `TestREST` to run the app lifespan and send
 requests without opening a port. The WebSocket example uses `TestClient`
 from `fastsprout.testing.interfaces` for `websocket_connect()`.
 
@@ -197,7 +197,7 @@ The major comes from the installed distribution version or the closest
 source project's `[project].version`. For example, Catalog version `2.4.1`
 mounts at `/api/catalog/v2`. REST requires a module version at startup.
 
-Use `Rest(prefix="/public")` for `/public/catalog/v2`, or `Rest(prefix="")` for
+Use `REST(prefix="/public")` for `/public/catalog/v2`, or `REST(prefix="")` for
 `/catalog/v2`. Each module and major has its own Swagger UI at `/docs`, ReDoc
 at `/redoc`, and schema at `/openapi.json` relative to its mount.
 Two modules can expose the same method and route. Within one mount, each method

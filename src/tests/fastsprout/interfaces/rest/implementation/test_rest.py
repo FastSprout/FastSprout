@@ -17,7 +17,7 @@ from fastsprout.interfaces.common import (
     Operation,
     operation,
 )
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -157,7 +157,7 @@ class ActionCapture(ModuleSelection):
         )
 
 
-class TestRest:
+class TestREST:
     @pytest.mark.asyncio
     async def test_native_actions_are_exposed_with_http_validation(
         self,
@@ -208,7 +208,7 @@ class TestRest:
                 param["name"] for param in quote_operation["parameters"]
             ] == ["region"]
 
-        api = Rest(serve=serve)
+        api = REST(serve=serve)
         api.include(Module(CatalogFacade, PricingSettings(rate=7)))
         capture = ActionCapture()
         capture.include(Module(OtherFacade))
@@ -265,7 +265,7 @@ class TestRest:
                 "/orders/all/lookup",
             }
 
-        api = Rest(serve=serve)
+        api = REST(serve=serve)
         module = Module(OrdersFacade, PricingSettings(rate=7))
         api.include(module)
 
@@ -279,7 +279,7 @@ class TestRest:
     async def test_modules_can_expose_the_same_route_at_the_same_major(
         self,
     ) -> None:
-        api = Rest()
+        api = REST()
         api.include(
             Module(CatalogFacade, PricingSettings(rate=7)), Module(OtherFacade)
         )

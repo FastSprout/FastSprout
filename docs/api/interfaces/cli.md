@@ -4,7 +4,7 @@ See the [CLI guide](../../guide/cli.md) for command discovery, Pydantic validati
 
 ::: fastsprout.interfaces.cli.declaration.cli
 
-::: fastsprout.interfaces.cli.implementation.Cli
+::: fastsprout.interfaces.cli.implementation.CLI
     options:
       inherited_members:
         - include

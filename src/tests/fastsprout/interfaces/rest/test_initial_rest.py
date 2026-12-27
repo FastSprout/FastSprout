@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -37,7 +37,7 @@ class Catalog(Facade):
 
 
 def test_rest_exposes_service_with_module_settings() -> None:
-    api = Rest(prefix="/custom")
+    api = REST(prefix="/custom")
     api.include(Module(Catalog, Settings(multiplier=20)))
     app = api.asgi(Boot(api))
 
@@ -74,7 +74,7 @@ def test_nested_service_keeps_its_module_settings() -> None:
     class Nested(Facade):
         parent: ParentService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Nested, Settings(multiplier=9)))
 
     # when
@@ -90,7 +90,7 @@ def test_nested_service_keeps_its_module_settings() -> None:
 
 def test_application_restarts_without_duplicate_routes() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
 
@@ -109,7 +109,7 @@ def test_application_restarts_without_duplicate_routes() -> None:
 def test_invalid_prefix_fails_before_start() -> None:
     # given / when / then
     with pytest.raises(FastSproutError, match="prefix must start"):
-        Rest(prefix="invalid")
+        REST(prefix="invalid")
 
 
 def test_module_namespaces_allow_the_same_service_routes() -> None:
@@ -117,7 +117,7 @@ def test_module_namespaces_allow_the_same_service_routes() -> None:
     class AnotherCatalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog), Module(AnotherCatalog))
 
     # when
@@ -140,7 +140,7 @@ def test_positional_only_input_is_passed_to_the_native_action() -> None:
     class Inventory(Facade):
         items: ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Inventory))
 
     # when

@@ -15,9 +15,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, PositiveInt
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class QuoteRequestSchema(BaseSchema):
@@ -33,7 +33,7 @@ async def quote(request: QuoteRequestSchema) -> QuoteSchema:
     return QuoteSchema(total=12 * request.quantity)
 
 
-api = Rest()
+api = REST()
 api.include(Module.from_namespace(__name__))
 app = api.asgi(Boot(api))
 
@@ -41,7 +41,7 @@ app = api.asgi(Boot(api))
 if __name__ == "__main__":
 
     async def main() -> None:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             quote = await client.post(
                 "/api/01-validate-request/v0/quote", json={"quantity": 3}
             )

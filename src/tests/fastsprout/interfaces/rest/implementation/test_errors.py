@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -35,7 +35,7 @@ class Public(Facade):
 
 @pytest.mark.asyncio
 async def test_native_http_errors_and_unhandled_error_documentation() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(ItemPublic))
     app = api.asgi(Boot(api))
     async with (
@@ -63,7 +63,7 @@ async def test_native_http_errors_and_unhandled_error_documentation() -> None:
 
 @pytest.mark.asyncio
 async def test_fastapi_debug_mode_applies_to_versioned_actions() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.debug = True
@@ -84,7 +84,7 @@ async def test_fastapi_debug_mode_applies_to_versioned_actions() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("debug", [True, False])
 async def test_debug_configuration_changed_during_startup(debug: bool) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.debug = not debug
@@ -118,14 +118,14 @@ async def test_custom_serve_can_enable_debug_before_first_request() -> None:
         assert response.status_code == 500
         assert "developer debug message" in response.text
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()
 
 
 @pytest.mark.asyncio
 async def test_versioned_app_keeps_distinct_debug_setting() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -154,7 +154,7 @@ async def test_versioned_app_keeps_distinct_debug_setting() -> None:
 async def test_explicit_debug_is_not_overridden_by_parent(
     local_debug: bool,
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.debug = local_debug

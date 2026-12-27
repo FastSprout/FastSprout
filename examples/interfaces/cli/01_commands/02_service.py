@@ -4,7 +4,7 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.boot.cli import launch
 from fastsprout.core import BaseSchema, StrEnum
-from fastsprout.interfaces.cli import Cli, cli
+from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.modular import Module
 
 
@@ -52,7 +52,7 @@ class StockService:
         )
 
 
-terminal = Cli()
+terminal = CLI()
 terminal.include(Module.from_namespace(__name__))
 boot = Boot(terminal)
 

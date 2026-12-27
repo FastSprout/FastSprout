@@ -16,7 +16,7 @@ from .interface_decorators import (
 )
 
 __all__ = [
-    "RestSelectionTargetChecker",
+    "RESTSelectionTargetChecker",
     "datas_declaration",
     "rest_selection_value",
 ]
@@ -58,7 +58,7 @@ def known_rest_selection(decorator: nodes.NodeNG) -> bool:
     return not isinstance(inferred, nodes.Const) or inferred.value is not None
 
 
-class RestSelectionTargetChecker(BaseChecker):
+class RESTSelectionTargetChecker(BaseChecker):
     name = "fastsprout-rest-selection-target"
 
     def __init__(self, linter: PyLinter) -> None:

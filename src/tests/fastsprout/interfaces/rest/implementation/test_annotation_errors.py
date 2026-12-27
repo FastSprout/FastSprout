@@ -10,7 +10,7 @@ from starlette.background import BackgroundTask
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -42,7 +42,7 @@ async def test_uninspectable_response_does_not_block_runtime(
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -125,7 +125,7 @@ async def test_startup_does_not_evaluate_response_annotations(
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.openapi_url = "/openapi.json" if docs else None

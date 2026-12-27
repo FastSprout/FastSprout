@@ -8,6 +8,7 @@ from pathlib import Path
 TITLE_WORDS = {
     "api": "API",
     "cli": "CLI",
+    "tui": "TUI",
     "crud": "CRUD",
     "datar": "DataR",
     "dto": "DTO",
@@ -157,6 +158,7 @@ def on_config(config):
         "actions",
         "data",
         "interfaces/cli",
+        "interfaces/tui",
         "interfaces/events",
         "interfaces/rest",
         "testing",

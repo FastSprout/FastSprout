@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -38,7 +38,7 @@ async def test_static_async_generators_work_in_both_decorator_orders() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -91,7 +91,7 @@ async def test_facade_static_async_generator_uses_settings_and_lifecycle() -> (
     with pytest.raises(FastSproutError, match="closed"):
         await anext(stream)
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -188,7 +188,7 @@ async def test_inherited_static_async_generator_does_not_change_parent() -> (
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -223,7 +223,7 @@ async def test_static_sync_generators_work_in_both_decorator_orders() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

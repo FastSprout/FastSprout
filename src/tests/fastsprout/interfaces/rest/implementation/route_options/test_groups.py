@@ -5,7 +5,7 @@ from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .fixtures import Item, ItemsFacade, ItemsService, NestedFacade
@@ -13,7 +13,7 @@ from .fixtures import Item, ItemsFacade, ItemsService, NestedFacade
 
 @pytest.mark.asyncio
 async def test_nested_service_options_follow_nearest_declaration() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(NestedFacade))
     app = api.asgi(Boot(api))
     async with (
@@ -33,7 +33,7 @@ async def test_nested_service_options_follow_nearest_declaration() -> None:
 
 @pytest.mark.asyncio
 async def test_put_and_patch_options_remain_independent() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(ItemsFacade))
     app = api.asgi(Boot(api))
 
@@ -97,7 +97,7 @@ async def test_patch_can_clear_inherited_status_without_affecting_put() -> None:
         def __init__(self) -> None:
             self.records = RecordsService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

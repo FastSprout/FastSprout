@@ -11,7 +11,7 @@ from starlette.routing import Mount
 
 from fastsprout.boot import Boot
 from fastsprout.core.exceptions import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -37,7 +37,7 @@ def test_fastapi_constructor_and_lifespan() -> None:
         assert app.title == "Inventory"
         yield {"health": "ready"}
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(
         Boot(api),
@@ -100,7 +100,7 @@ def test_version_runs_the_lifespan_of_its_included_router(fails: bool) -> None:
     async def health(request: Request) -> str:
         return request.state.health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=root_lifespan))
     app.get("/health")(health)
@@ -140,7 +140,7 @@ def test_version_preserves_openapi_extension_added_during_lifespan() -> None:
         version.include_router(APIRouter(lifespan=extend_openapi))
         yield
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=configure))
 
@@ -160,7 +160,7 @@ def test_fastapi_constructor_preserves_native_telemetry(
 ) -> None:
     _ = pytest.importorskip("fastapi.telemetry")
     trace = pytest.importorskip("opentelemetry.trace")
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     tracer_provider = Mock()
     tracer_provider.get_tracer.return_value = trace.NoOpTracer()
@@ -214,7 +214,7 @@ def test_native_router_prefix_applies_inside_version(prefix_key: bool) -> None:
         current = rest.query(lookup)
         events = rest.websocket(websocket_route)(push)
 
-    api = Rest(prefix="/gateway")
+    api = REST(prefix="/gateway")
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
     native = FastAPI()

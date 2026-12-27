@@ -18,7 +18,7 @@ from starlette.routing import Mount
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 type TokenHeader = Annotated[str, Header()]
@@ -44,7 +44,7 @@ async def test_fastapi_exception_handler_applies_to_versioned_actions() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -94,7 +94,7 @@ async def test_fastapi_header_and_query_are_not_turned_into_path_keys() -> None:
 
         session: Callable[..., Awaitable[str]] = exposed_session
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -151,7 +151,7 @@ async def test_fastapi_request_response_and_background_tasks() -> None:
     class Public(Facade):
         detail: Callable[..., Awaitable[JSONResponse]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -187,7 +187,7 @@ async def test_fastapi_dependency_override_applies_in_versioned_app() -> None:
     async def replacement() -> str:
         return "replacement"
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

@@ -7,7 +7,7 @@ from pydantic import Field, RootModel
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Schema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.declaration import RouteOptions
 from fastsprout.modular import Facade, Module
 
@@ -43,7 +43,7 @@ async def test_response_serialization_matches_fastapi(
     class Public(Facade):
         get = rest.query(**options)(item)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_api_route("/native", item, methods=["GET"], **options)
@@ -70,7 +70,7 @@ async def test_query_sets_status_and_response_class() -> None:
     class Public(Facade):
         message: Callable[..., Awaitable[str]] = exposed_message
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -105,7 +105,7 @@ async def test_service_response_defaults_apply_to_action_overrides() -> None:
         def __init__(self) -> None:
             self.messages = MessagesService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -135,7 +135,7 @@ async def test_query_options_combine_with_explicit_get_path() -> None:
     class Public(Facade):
         message: Callable[..., Awaitable[str]] = exposed_message
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -167,7 +167,7 @@ async def test_explicit_none_resets_service_response_defaults() -> None:
         def __init__(self) -> None:
             self.messages = MessagesService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

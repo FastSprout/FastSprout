@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -67,7 +67,7 @@ async def test_parent_middleware_and_server_handler_match_native_order(
     class Public(Facade):
         item = rest.get("/item")(fail)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native")(fail)
@@ -114,7 +114,7 @@ async def test_server_handler_status_matches_fastapi(
     class Public(Facade):
         item = rest.get("/item")(fail)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI(debug=debug)
@@ -163,7 +163,7 @@ async def test_server_handler_docs_follow_debug_changed_at_startup(
     class Public(Facade):
         item = rest.get("/item")(fail)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.debug = not debug
@@ -209,7 +209,7 @@ async def test_direct_openapi_follows_debug_before_first_request() -> None:
         observed.append("503" in updated["paths"]["/item"]["get"]["responses"])
         observed.append(mount.app.openapi() is updated)
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_exception_handler(500, server_handler)
@@ -233,7 +233,7 @@ async def test_removed_default_handler_matches_fastapi(
     class Public(Facade):
         item = rest.get("/item")(require_integer if validation else fail_http)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()

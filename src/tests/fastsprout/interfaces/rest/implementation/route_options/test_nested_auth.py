@@ -7,9 +7,9 @@ from starlette.websockets import WebSocketDisconnect
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     Request,
-    Rest,
     WebSocket,
     rest,
 )
@@ -59,7 +59,7 @@ def test_nested_http_authorization(empty: bool) -> None:
     class Catalog(Facade):
         outer: OuterService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     path = "/api/catalog/v0/outer/inner/list"
     with TestClient(api.asgi(Boot(api))) as client:
@@ -107,7 +107,7 @@ def test_nested_websocket_authorization(empty: bool) -> None:
     class Catalog(Facade):
         outer: OuterService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     path = "/api/catalog/v0/outer/inner/chat"
     with TestClient(api.asgi(Boot(api))) as client:

@@ -8,7 +8,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -126,7 +126,7 @@ async def test_generator_action_closes_dependencies_on_http_disconnect() -> (
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     chunks: list[bytes] = []

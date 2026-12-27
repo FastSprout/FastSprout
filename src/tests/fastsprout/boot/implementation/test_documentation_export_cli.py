@@ -28,9 +28,9 @@ class TestDocumentationExportCLI:
         (installed_modules / "docs_app.py").write_text(
             "import os\nassert 'PRIVATE_TOKEN' not in os.environ\n"
             "from fastsprout.boot import Boot\n"
-            "from fastsprout.interfaces.rest import Rest\n"
+            "from fastsprout.interfaces.rest import REST\n"
             "from example_b import module\n"
-            "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+            "api = REST()\napi.include(module)\napp = Boot(api)\n"
         )
         authored = installed_modules / "docs/guide.md"
         authored.parent.mkdir()
@@ -115,9 +115,9 @@ class TestDocumentationExportCLI:
 
         (installed_modules / "docs_app.py").write_text(
             "from fastsprout.boot import Boot\n"
-            "from fastsprout.interfaces.rest import Rest\n"
+            "from fastsprout.interfaces.rest import REST\n"
             "from example_b import module\n"
-            "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+            "api = REST()\napi.include(module)\napp = Boot(api)\n"
         )
         skill.write_text("User instructions\n")
         result = runner.invoke(

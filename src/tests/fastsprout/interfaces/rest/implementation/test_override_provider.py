@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.versioned import VersionedFastAPI
 from fastsprout.modular import Facade, Module
 
@@ -39,7 +39,7 @@ async def test_aliased_dependencies_keep_their_own_override_provider() -> None:
     class Public(Facade):
         owners: Callable[..., Awaitable[list[str]]] = exposed_owners
 
-    api = Rest()
+    api = REST()
     module = Module(Public)
     api.include(module)
     app = api.asgi(Boot(api))
@@ -66,7 +66,7 @@ def test_alias_of_native_dependency_is_injected_and_overridden() -> None:
     class Public(Facade):
         token: Callable[..., Awaitable[str]] = exposed_token
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     with TestClient(app) as client:
@@ -104,7 +104,7 @@ async def test_request_app_can_update_dependency_overrides(
         configure = rest.post("/configure")(handle_configure)
         user = rest.get("/user")(handle_user)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -147,7 +147,7 @@ def test_websocket_app_can_update_dependency_overrides(
         configure = rest.websocket("/configure")(handle_configure)
         user = rest.websocket("/user")(handle_user)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
@@ -174,7 +174,7 @@ async def test_custom_dependency_override_provider(
     class Public(Facade):
         user = rest.get("/user")(handle_user)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     provider = FastAPI()
@@ -206,7 +206,7 @@ def test_websocket_custom_dependency_override_provider(native: bool) -> None:
     class Public(Facade):
         socket = rest.websocket("/socket")(handle)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     provider = FastAPI()

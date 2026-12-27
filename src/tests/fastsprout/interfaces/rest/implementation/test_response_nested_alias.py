@@ -6,7 +6,7 @@ from fastapi.responses import PlainTextResponse, Response
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 type MaybeNumber = Response | int
@@ -42,7 +42,7 @@ async def test_union_with_nested_response_alias(kind: str) -> None:
             {"plain": plain, "generic": typed, "nested": nested}[kind]
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -84,7 +84,7 @@ async def test_nested_alias_specializes_transformed_type_parameters() -> None:
     class Public(Facade):
         values: Callable[..., Awaitable[NestedList[int]]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -128,7 +128,7 @@ async def test_nested_alias_specializations_are_independent() -> None:
             exposed_text
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -173,7 +173,7 @@ async def test_union_alias_containing_only_responses_keeps_data_validation() -> 
             exposed_item
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -9,9 +9,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ItemSchema(BaseSchema):
@@ -52,9 +52,9 @@ async def test_namespace_uses_package_name_and_only_its_actions(
     )
     monkeypatch.setitem(sys.modules, "__main__", namespace)
 
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("__main__"))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/items")
         assert response.json() == {"name": "catalog"}
         payload = {"name": "book"}
@@ -78,7 +78,7 @@ async def test_namespace_rejects_an_incompatible_group_provider() -> None:
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_providers[ItemsService] = lambda: "wrong type"
 
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, configure=configure))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match="ItemsService returned str"):
@@ -99,9 +99,9 @@ async def test_main_namespace_uses_its_script_name(
         vars(namespace),
     )
     monkeypatch.setitem(sys.modules, "__main__", namespace)
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("__main__"))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/status")).json() == 1
 
 
@@ -130,10 +130,10 @@ async def test_partial_stream_does_not_hide_its_namespace_action(
         vars(namespace),
     )
     monkeypatch.setitem(sys.modules, "catalog", namespace)
-    api = Rest()
+    api = REST()
     api.include(Module(namespace.Public))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         direct = await client.get("/api/public/v0/stream/one")
         partial_response = await client.get("/api/public/v0/items")
 

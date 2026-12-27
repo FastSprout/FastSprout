@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -45,7 +45,7 @@ async def test_startup_handlers_are_isolated_by_module_version(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0" if facade is First else "2.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(First), Module(Second))
     app = api.asgi(Boot(api))
 
@@ -121,6 +121,6 @@ async def test_direct_openapi_after_serve_configures_handler() -> None:
         responses = changed["paths"]["/item"]["get"]["responses"]
         assert "409" in responses and "404" not in responses
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()

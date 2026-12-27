@@ -17,9 +17,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastsprout.boot.server import RestBoot
+from fastsprout.boot.server import RESTBoot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import FastAPI, Rest, rest
+from fastsprout.interfaces.rest import FastAPI, REST, rest
 from fastsprout.modular import BaseSettings, Facade, Module
 
 
@@ -74,9 +74,9 @@ def configure(app: FastAPI) -> None:
     app.add_api_route("/health", health)
 
 
-api = Rest(configure=configure)
+api = REST(configure=configure)
 api.include(Module(Public, AppSettings))
-boot = RestBoot(api, before_start=lambda: record("prepare"))
+boot = RESTBoot(api, before_start=lambda: record("prepare"))
 """
 
 

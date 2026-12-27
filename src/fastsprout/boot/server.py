@@ -8,15 +8,15 @@ from typing import ClassVar
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fastsprout.core import FastSproutError, PositiveInt, ValidationError
-from fastsprout.interfaces.rest import FastAPI, Rest
+from fastsprout.interfaces.rest import REST, FastAPI
 
 from .implementation import Boot
 from .startup import StartupSettings, current_startup, select_mode
 
-__all__ = ["RestBoot", "RestServerSettings", "create_app"]
+__all__ = ["RESTBoot", "RESTServerSettings", "create_app"]
 
 
-class RestServerSettings(BaseSettings):
+class RESTServerSettings(BaseSettings):
     """Gunicorn settings independent of module settings."""
 
     model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
@@ -27,14 +27,14 @@ class RestServerSettings(BaseSettings):
     workers: PositiveInt = 1
 
 
-class RestBoot(Boot):
+class RESTBoot(Boot):
     """Run one REST interface in independently activated Gunicorn workers."""
 
     def __init__(
         self,
-        api: Rest,
+        api: REST,
         *,
-        settings: RestServerSettings | None = None,
+        settings: RESTServerSettings | None = None,
         before_start: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(api)
@@ -47,13 +47,13 @@ class RestBoot(Boot):
         startup = current_startup.get()
         if startup is None:
             raise FastSproutError(
-                "RestBoot must be started through fastsprout boot run"
+                "RESTBoot must be started through fastsprout boot run"
             )
         try:
             settings = (
                 self.settings
                 if self.settings is not None
-                else RestServerSettings()
+                else RESTServerSettings()
             )
         except ValidationError as error:
             fields = ", ".join(str(item["loc"][0]) for item in error.errors())
@@ -92,6 +92,6 @@ def create_app() -> FastAPI:
     """Create the selected application in a Gunicorn worker."""
     options: dict[str, str] = {}
     selected = select_mode(StartupSettings(**options))
-    if not isinstance(selected, RestBoot):
-        raise FastSproutError("Selected Boot mode is not a RestBoot")
+    if not isinstance(selected, RESTBoot):
+        raise FastSproutError("Selected Boot mode is not a RESTBoot")
     return selected.api.asgi(selected)

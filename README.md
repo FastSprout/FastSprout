@@ -2,7 +2,7 @@
 
 <img src="https://fastsprout.dev/dev/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">
 
-**Typed building blocks for Python backends.**
+**Write your business logic once. FastSprout handles the boilerplate.**
 
 <p class="fs-badges">
 <a href="https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/pipelines?ref=development"><img alt="Pipeline" src="https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/badges/development/pipeline.svg"></a>

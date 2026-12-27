@@ -6,9 +6,9 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class SourceSchema(BaseSchema):
@@ -45,11 +45,11 @@ async def test_group_exposes_standalone_sync_generator_without_binding_self() ->
             item.value for item in public.readings.rows(NumberSchema(value=7))
         ] == [7, 8]
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     app.post("/native")(values)
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         native = await client.post("/native", json={"value": 7})
         generated = await client.post(
             "/api/public/v0/readings", json={"value": 7}
@@ -102,13 +102,13 @@ async def test_standalone_group_generator_uses_its_own_module() -> None:
     with pytest.raises(FastSproutError, match="closed"):
         next(suspended)
 
-    live_api = Rest()
-    archive_api = Rest()
+    live_api = REST()
+    archive_api = REST()
     live_api.include(live)
     archive_api.include(archive)
     async with (
-        TestRest(live_api.asgi(Boot(live_api))) as live_client,
-        TestRest(archive_api.asgi(Boot(archive_api))) as archive_client,
+        TestREST(live_api.asgi(Boot(live_api))) as live_client,
+        TestREST(archive_api.asgi(Boot(archive_api))) as archive_client,
     ):
         live_result, archive_result = await gather(
             live_client.post("/api/public/v0/readings"),
