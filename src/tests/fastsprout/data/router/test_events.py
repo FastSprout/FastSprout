@@ -139,3 +139,24 @@ async def test_data_can_publish_to_an_empty_collection() -> None:
     (created,) = events
     assert type(created) is CreateEvent[ItemEntity]
     assert created.entity.id == item.id
+
+
+@pytest.mark.usefixtures("signpost")
+async def test_update_and_query_delete_publish_the_affected_item(
+    bus: EventBus,
+) -> None:
+    async with DataR(bus=bus) as data:
+        items = data.ability(ItemEntity)
+        item = await items.create(ItemEntity(id=1, name="before"))
+        item.name = "after"
+        await items.update(item)
+        assert await items.delete_by_query(SQLQuery(ItemEntity)) == 1
+
+    updates = [
+        state.event.entity
+        async for state in await bus.get(UpdateEvent[ItemEntity])
+    ]
+    assert [(entity.id, entity.name) for entity in updates] == [(1, "after")]
+    assert [
+        state.event.id async for state in await bus.get(DeleteEvent[int])
+    ] == [1]
