@@ -747,6 +747,11 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.25 Specialize ActionGroup for DataS. Bind list, detail and mutation components automatically within the same group instance. Test two modules using the same service class.
 - [x] 7.26 Run one business service through CLI and TUI with identical schemas, validation and dependencies. Show the code a second interface reuses in a runnable example without duplicate forms, registrations or forwarding methods.
 - [x] 7.27 Display images in TUI layouts and command history. Verify terminal fallback, accessible descriptions, streamed results and invalid input. Include a runnable example.
+- [x] 7.28 Expose Boot.launch() as a synchronous console script and preserve CLI usage errors and async cleanup.
+- [x] 7.29 Package a shared CLI and TUI application in one wheel with one command. Document uvx and uv tool install and verify both installed modes.
+- [x] 7.30 Resolve interface groups before activation. Test Console with interactive input, CLI arguments, help, pipes and competing terminal owners.
+- [ ] 7.31 Implement Network for REST, MCP over HTTP, Web and gRPC. Share compatible ASGI routes and manage the native gRPC listener in the same group. Verify port and route conflicts, worker ownership and cleanup on failure.
+- [ ] 7.32 Implement Messaging for Events with broker connections owned by the group. Verify subscription startup, shared module activation with Network and shutdown of in-flight handlers.
 
 ## 8. Boot configuration and operations — deferred
 

@@ -155,3 +155,26 @@ each worker. `RESTBoot(api, before_start=...)` runs an optional synchronous
 callback once before Gunicorn starts its workers.
 
 See the [REST examples](../interfaces/rest/README.md) for request and response examples.
+
+## Run CLI and TUI with one command
+
+From the repository root, build the local framework and the
+[warehouse application](warehouse/src/warehouse/__init__.py). The application
+wheel declares one command in [pyproject.toml](warehouse/pyproject.toml).
+Use the local framework wheel until the terminal interfaces are published.
+
+```bash
+uv build --wheel --out-dir dist/warehouse
+uv build --wheel examples/boot/warehouse --out-dir dist/warehouse
+uvx --with ./dist/warehouse/fastsprout-*.whl --from ./dist/warehouse/warehouse-*.whl warehouse stock --item pen
+uvx --with ./dist/warehouse/fastsprout-*.whl --from ./dist/warehouse/warehouse-*.whl warehouse
+```
+
+Enter `/stock --item pen` in the TUI. Press Ctrl+Q to exit.
+Install the command on your PATH to use either mode.
+
+```bash
+uv tool install --with ./dist/warehouse/fastsprout-*.whl ./dist/warehouse/warehouse-*.whl
+warehouse stock --item notebook
+warehouse
+```

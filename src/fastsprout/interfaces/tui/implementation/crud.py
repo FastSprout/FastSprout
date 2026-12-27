@@ -1,9 +1,11 @@
 """Browse an active DataS group and submit its enabled operations."""
 
+from collections.abc import Callable
 from functools import partial
 from typing import ClassVar, cast
 
 from pydantic import BaseModel
+from rich.console import RenderableType
 from rich.text import Text
 from textual import on
 from textual.events import Key
@@ -24,6 +26,9 @@ __all__ = ["Records"]
 
 
 class Records(Grid):
+    render_detail: Callable[[object], RenderableType] = staticmethod(
+        result_view
+    )
     rows: list[BaseModel]
     prefix: str
     filters: BaseSchema | None
@@ -53,9 +58,12 @@ class Records(Grid):
         self.marked.clear()
         self.redraw()
 
+    @on(DataTable.RowHighlighted)
     @on(DataTable.CellHighlighted)
     def highlight(self) -> None:
         self.hints()
+        if not self.details.display:
+            return
         self.run_worker(
             self.show_detail(self.selected), exclusive=True, group="details"
         )
@@ -70,7 +78,7 @@ class Records(Grid):
         try:
             value = await self.service.get(key)
             content = (
-                result_view(
+                self.render_detail(
                     value.model_dump(
                         include=set(field_names(self.service.entity, "read"))
                     )
@@ -83,9 +91,12 @@ class Records(Grid):
         if key == self.selected and self.is_mounted:
             self.details.update(content)
 
+    @on(DataTable.RowSelected)
     @on(DataTable.CellSelected)
-    def open_detail(self) -> None:
+    async def open_detail(self) -> None:
         if self.selected is not None and "get" in self.operations:
+            if not self.details.display:
+                await self.show_detail(self.selected)
             self.app.push_screen(Detail(self.details.content))
 
     @on(Input.Submitted)
@@ -158,7 +169,7 @@ class Records(Grid):
         if operation == "list":
             await self.load()
         elif operation == "get":
-            self.open_detail()
+            await self.open_detail()
         else:
             self.request_write(operation)
 

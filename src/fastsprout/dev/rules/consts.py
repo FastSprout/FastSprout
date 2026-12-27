@@ -131,6 +131,7 @@ IMPLEMENTATION_IMPORTS = {
             "os",
             "pathlib",
             "re",
+            "shlex",
             "subprocess",
             "sys",
             "tempfile",
@@ -150,7 +151,6 @@ IMPLEMENTATION_IMPORTS = {
             "itertools",
             "os",
             "pathlib",
-            "re",
         }
     ),
     "tests": frozenset({"pytest", "tests", "typing_extensions"}),

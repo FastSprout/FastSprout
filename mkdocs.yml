@@ -116,8 +116,10 @@ nav:
       - Data: guide/data.md
       - Events: guide/events.md
       - Modular: guide/modular.md
-      - CLI: guide/cli.md
-      - TUI: guide/tui.md
+      - Terminal:
+          - CLI: guide/cli.md
+          - TUI: guide/tui.md
+          - Console: guide/console.md
       - REST: guide/rest.md
       - Boot: reference/modular-boot.md
       - Testing: guide/testing.md

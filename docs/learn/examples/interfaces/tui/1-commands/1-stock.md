@@ -4,9 +4,15 @@
 
 Browse stock commands and validate a replenishment request.
 
-Save as `warehouse.py`. Run `fastsprout boot run --application warehouse:boot`
+Run `fastsprout boot run --application warehouse:boot`
 to open the interactive view. Use `python warehouse.py stock levels` for the
 same service in the CLI.
+
+Save the source as `warehouse.py`.
+
+```bash
+python warehouse.py stock forecast --quantity 3 --region South
+```
 
 ## Source
 
@@ -17,26 +23,5 @@ same service in the CLI.
 ## Result
 
 ```text
-
- Usage: 01_stock.py [OPTIONS] COMMAND [ARGS]...
-
- Browse stock commands and validate a replenishment request.
-
- Save as `warehouse.py`. Run `fastsprout boot run --application warehouse:boot`
- to open the interactive view. Use `python warehouse.py stock levels` for the
- same service in the CLI.
-
-╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --output                    <json|rich>  Rich in a terminal, JSON when       │
-│                                          redirected.                         │
-│ --install-completion        <bool>       Install completion for the current  │
-│                                          shell.                              │
-│ --show-completion           <bool>       Show completion for the current     │
-│                                          shell, to copy it or customize the  │
-│                                          installation.                       │
-│ --help                      <bool>       Show this message and exit.         │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ stock                                                                        │
-╰──────────────────────────────────────────────────────────────────────────────╯
+{"region":"South","available":11}
 ```

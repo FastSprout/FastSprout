@@ -1,13 +1,15 @@
 """Store the modules explicitly selected by one adapter."""
 
+import sys
 from collections.abc import Sequence
 
 from fastsprout.core import FastSproutError
 
+from ..protocols.console import CommandLineable, Screenable
 from ..protocols.helpable import Helpable
 from ..protocols.moduleable import SelectedModule
 
-__all__ = ["ModuleSelection", "TerminalSelection", "check_terminal"]
+__all__ = ["Console", "ModuleSelection", "TerminalSelection", "check_terminal"]
 
 
 class ModuleSelection:
@@ -36,6 +38,39 @@ class TerminalSelection(ModuleSelection):
             for module in self.modules
             if isinstance(module, Helpable)
         )
+
+
+class Console:
+    """Share one command between CLI arguments and an interactive TUI."""
+
+    uses_terminal: bool = True
+
+    def __init__(self, cli: CommandLineable, tui: Screenable) -> None:
+        self.cli = cli
+        self.tui = tui
+
+    def include(self, *modules: SelectedModule) -> None:
+        self.cli.include(*modules)
+        self.tui.include(*modules)
+
+    @property
+    def modules(self) -> Sequence[SelectedModule]:
+        return self.cli.modules
+
+    def select_interfaces(self) -> tuple[CommandLineable | Screenable]:
+        if self.cli.modules != self.tui.modules:
+            raise FastSproutError(
+                "Use Console.include() to share modules between CLI and TUI"
+            )
+        if (
+            not self.cli.command_args
+            and sys.stdin
+            and sys.stdin.isatty()
+            and sys.stdout
+            and sys.stdout.isatty()
+        ):
+            return (self.tui,)
+        return (self.cli,)
 
 
 def check_terminal(adapters: Sequence[object]) -> None:

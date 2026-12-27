@@ -1,9 +1,11 @@
-"""Calculate a quote with a validated quantity and a choice of currency."""
+"""Calculate a quote with a validated quantity and a choice of currency.
+
+Run: python 01_quote.py quote --item-count 2
+"""
 
 from typing import Literal
 
 from fastsprout.boot import Boot
-from fastsprout.boot.cli import launch
 from fastsprout.core import BaseSchema, PositiveInt
 from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.modular import Module
@@ -33,9 +35,5 @@ terminal.include(Module.from_namespace(__name__))
 boot = Boot(terminal)
 
 
-def main() -> None:
-    launch(boot)
-
-
 if __name__ == "__main__":
-    main()
+    boot.launch()

@@ -173,3 +173,21 @@ def on_config(config):
             item["Examples"] = examples
             break
     return config
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]", "", name.lower().replace(" ", "-"))
+
+
+def index_links(items: Navigation, depth: int = 0) -> list[str]:
+    lines = []
+    for item in items:
+        label, target = next(iter(item.items()))
+        indentation = "  " * depth
+        if isinstance(target, str):
+            url = target.removeprefix("learn/examples/")
+            lines.append(f"{indentation}- [{label}]({url})")
+        else:
+            lines.append(f"{indentation}- **{label}**")
+            lines.extend(index_links(target, depth + 1))
+    return lines

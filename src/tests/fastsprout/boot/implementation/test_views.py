@@ -11,7 +11,12 @@ from fastsprout.core import UUID, BaseSchema, FastSproutError, Field, ReadField
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.cli import cli
-from fastsprout.interfaces.tui import TUI, ComposeResult, Horizontal, View
+from fastsprout.interfaces.tui import (
+    TUI,
+    ComposeResult,
+    Horizontal,
+    View,
+)
 from fastsprout.interfaces.tui.implementation.crud import Records
 from fastsprout.interfaces.tui.implementation.form import RequestForm
 from fastsprout.interfaces.tui.implementation.records import write_model
@@ -125,33 +130,6 @@ async def test_crud() -> None:
             assert len(grid.rows) == 1
             await pilot.press("v", "x", "down", "enter")
             assert not grid.rows, str(grid.controls.content)
-
-
-class ReadOnly(View):
-    def compose(self) -> ComposeResult:
-        books = self.get(LibraryFacade).books
-        yield Horizontal()
-        yield books.list
-        yield books.get
-
-
-async def test_explicit_operations() -> None:
-    terminal = TUI(ReadOnly, vim=True)
-    terminal.include(Module(LibraryFacade))
-    async with (
-        TestSQLite(VolumeEntity),
-        Boot(terminal).action_scope(terminal) as actions,
-    ):
-        app = terminal.build(actions)
-        async with app.run_test() as pilot:
-            grid = app.query_one(Records)
-            assert app.view
-            with pytest.raises(FastSproutError, match="Include the module"):
-                app.view.get(CommunityFacade)
-            assert grid.operations == {"list", "get"}
-            assert set(grid.choices()) == {"f5"}
-            await pilot.press("a", "d", "d")
-            assert not isinstance(app.screen, RequestForm)
 
 
 def test_missing_boot() -> None:

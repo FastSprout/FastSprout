@@ -1,8 +1,10 @@
-"""Group commands under a service and complete enum values."""
+"""Group commands under a service and complete enum values.
+
+Run: python 02_service.py stock by-region
+"""
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.boot.cli import launch
 from fastsprout.core import BaseSchema, StrEnum
 from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.modular import Module
@@ -58,4 +60,4 @@ boot = Boot(terminal)
 
 
 if __name__ == "__main__":
-    launch(boot)
+    boot.launch()

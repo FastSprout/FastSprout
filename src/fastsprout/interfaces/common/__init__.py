@@ -14,7 +14,12 @@ from .declaration import (
     declare_action,
     operation,
 )
-from .protocols import ActionAdapterable, ActionScopeable, ModuleSelectionable
+from .protocols import (
+    ActionAdapterable,
+    ActionScopeable,
+    InterfaceGroupable,
+    ModuleSelectionable,
+)
 
 __all__ = [
     "ActionAdapterable",
@@ -22,6 +27,8 @@ __all__ = [
     "ActionScopeable",
     "Binding",
     "BoundAction",
+    "Console",
+    "InterfaceGroupable",
     "ModuleSelection",
     "ModuleSelectionable",
     "Operation",
@@ -33,14 +40,13 @@ __all__ = [
 
 
 if TYPE_CHECKING:
-    from .implementation.selection import ModuleSelection
+    from .implementation.selection import Console, ModuleSelection
 else:
 
     def __getattr__(name: str) -> object:
-        if name == "ModuleSelection":
+        if name in {"Console", "ModuleSelection"}:
             # Selection imports Modular, which already uses Common declarations.
             # pylint: disable-next=lazy-import
-            return import_module(
-                ".implementation.selection", __name__
-            ).ModuleSelection
+            selection = import_module(".implementation.selection", __name__)
+            return getattr(selection, name)
         return object.__getattribute__(modules[__name__], name)

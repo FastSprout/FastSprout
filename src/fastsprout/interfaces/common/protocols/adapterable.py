@@ -7,7 +7,7 @@ from typing import Protocol, runtime_checkable
 from ..declaration import BoundAction
 from .selectionable import ModuleSelectionable
 
-__all__ = ["ActionAdapterable", "ActionScopeable"]
+__all__ = ["ActionAdapterable", "ActionScopeable", "InterfaceGroupable"]
 
 
 @runtime_checkable
@@ -19,3 +19,10 @@ class ActionScopeable[T](Protocol):
     def action_scope(
         self, adapter: ActionAdapterable[T], /
     ) -> AbstractAsyncContextManager[tuple[BoundAction, ...]]: ...
+
+
+@runtime_checkable
+class InterfaceGroupable[T](ModuleSelectionable[T], Protocol):
+    """Select the interfaces to activate for one Boot run."""
+
+    def select_interfaces(self) -> tuple[ActionAdapterable[T], ...]: ...

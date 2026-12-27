@@ -1,6 +1,5 @@
 """FastSprout's boot command line interface."""
 
-import asyncio
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -11,7 +10,7 @@ import typer
 from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
-from fastsprout.interfaces.cli.declaration import CLIUsageError, arguments
+from fastsprout.interfaces.cli.declaration import arguments
 
 from .implementation import Boot
 from .implementation.documentation_files import (
@@ -137,12 +136,7 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
 
 def launch(application: Boot) -> None:
     """Run a console entry point and report invalid input after shutdown."""
-    try:
-        asyncio.run(application.run())
-    except* CLIUsageError as errors:
-        for error in errors.exceptions:
-            typer.echo(f"Error: {error}", err=True)
-        sys.exit(2)
+    application.launch()
 
 
 @boot_commands.command()

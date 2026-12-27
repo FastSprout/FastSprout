@@ -2,6 +2,7 @@
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -90,7 +91,19 @@ def example_command(source: Path, root: Path) -> list[str]:
             "-o",
             "verbosity_test_cases=1",
         ]
-    return [sys.executable, str(source)]
+    command = terminal_example(source, root)
+    return [sys.executable, str(source), *shlex.split(command)[2:]]
+
+
+def terminal_example(source: Path, root: Path) -> str:
+    if not source.is_relative_to(root / "examples/interfaces"):
+        return ""
+    match = re.search(
+        r"^Run: (python [\w-]+\.py .+)$",
+        source.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    return match[1] if match else ""
 
 
 def run_python_example(source: Path, root: Path) -> str:

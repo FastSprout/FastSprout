@@ -97,18 +97,20 @@ class CLI(TerminalSelection):
         self.args = args
         self.name = name
 
+    @property
+    def command_args(self) -> Sequence[str]:
+        """Resolve arguments at invocation time, including Boot overrides."""
+        if self.args is not None:
+            return self.args
+        return arguments.get(tuple(sys.argv[1:]))
+
     async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
         result = self.parse(application(actions))
         if isawaitable(result):
             await result
 
     def parse(self, app: typer.Typer) -> object:
-        args = (
-            self.args
-            if self.args is not None
-            else arguments.get(tuple(sys.argv[1:]))
-        )
-        args = args or ["--help"]
+        args = self.command_args or ["--help"]
         if "--help" in args:
             app.info.help = self.__help__()
         try:
@@ -120,6 +122,8 @@ class CLI(TerminalSelection):
         except typer.TyperException as error:
             raise CLIUsageError(error.format_message()) from error
         except SystemExit as exit_status:
-            if exit_status.code:
+            if exit_status.code and not isinstance(
+                exit_status.__context__, BrokenPipeError
+            ):
                 raise CLIUsageError("Shell completion failed") from exit_status
             return None

@@ -1,5 +1,6 @@
 """Parse real Typer commands and completion requests."""
 
+import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator
@@ -83,6 +84,20 @@ async def test_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Units to ship" in capsys.readouterr().out
     await CLI(args=[]).run_actions(commands)
     assert "hidden" not in capsys.readouterr().out
+
+
+async def test_help_consumer_closes_pipe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reader, writer = os.pipe()
+    os.close(reader)
+    with (
+        os.fdopen(writer, "w", buffering=1) as output,
+        monkeypatch.context() as patch,
+    ):
+        patch.setattr(sys, "stdout", output)
+        patch.setattr(sys, "stderr", sys.stderr)
+        await CLI(args=["--help"]).run_actions(commands)
 
 
 async def test_nested_request(capsys: pytest.CaptureFixture[str]) -> None:

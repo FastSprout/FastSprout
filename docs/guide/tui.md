@@ -1,73 +1,166 @@
 # TUI
 
-Open existing `@cli` commands in a full-screen terminal with `TUI()`. FastSprout
-builds a form from the request model and displays the result in a scrollable
-history. The same service can also provide one-shot CLI commands.
+Use `TUI()` to run actions in a full-screen terminal. FastSprout builds a
+form from each request schema and keeps results in a scrollable history.
+A [Console](console.md) can also run the same actions from a shell.
 
-## Open the warehouse
+## Open your first form
 
-Install `pip install 'fastsprout[tui]'` and save this example as `warehouse.py`.
-
-```{.python}
---8<-- "examples/interfaces/tui/01_commands/01_stock.py"
-```
-
-From the directory containing the file, run the interactive application.
+Install `fastsprout[tui]` and save the [booking example](../learn/examples/interfaces/tui/1-commands/4-form.md)
+as `booking.py`. Start the application from that directory.
 
 ```bash
-fastsprout boot run --application warehouse:boot
+pip install 'fastsprout[tui]'
+fastsprout boot run --application booking:boot
 ```
 
-1. Type `/stock levels` and press Enter. The table shows five units in North and
-   eight in South.
-2. Type `/stock forecast` and press Enter. Enter `0` for quantity to see the validation
-   error. Your input stays in the form.
-3. Replace the quantity with `3`. Use Tab to move to Region, select South
-   and press Ctrl+R. The result shows eleven units.
+1. Type `/book --room studio` and press Enter. The form keeps the room and asks for the missing seat count.
+2. Enter `0` and press Ctrl+R. The validation error appears in the form.
+3. Replace zero with `3` and press Ctrl+R. The history shows `studio` and a total of `24`.
 
-To get the same forecast in a script, run the CLI entry point.
+Enter `/book --room studio --seats 3` to skip the form. Press Ctrl+Q to quit.
+Running `python booking.py` instead performs the example's headless form check.
 
-```bash
-python warehouse.py stock forecast --quantity 3 --region South
-```
+## Choose a screen
 
-You can also type `/stock forecast --quantity 3 --region South` in the
-prompt. Press Tab to complete a command or option. Add `--help` to see
-its fields. Omit a required value to open the form with the other values
-filled in. Each Boot instance runs one terminal interface at a time.
-Use `@tui` for commands available only in the interactive prompt.
+| Workflow | Example | First interaction |
+| --- | --- | --- |
+| Search commands and complete options | [Stock](../learn/examples/interfaces/tui/1-commands/1-stock.md) | Type `/stock` and press Tab. |
+| Submit a partial request | [Booking form](../learn/examples/interfaces/tui/1-commands/4-form.md) | Enter `/book --room studio`. |
+| Cancel a stream | [Countdown](../learn/examples/interfaces/tui/1-commands/3-progress.md) | Enter `/countdown --seconds 10` and press Esc. |
+| Display binary data | [Image](../learn/examples/interfaces/tui/1-commands/2-image.md) | Enter `/palette`. |
+| Arrange two modules | [Dashboard](../learn/examples/interfaces/tui/2-views/1-dashboard.md) | Press F6 to run the dispatch action. |
+| Edit database rows | [Library](../learn/examples/interfaces/tui/2-views/2-library.md) | Press `a` to add a book. |
+| Inspect a cluster snapshot | [Pod browser](#browse-pods-with-vim-keys) | Search for `worker`. |
+| Review code | [Review console](#build-a-code-review-console) | Enter `/rules`. |
+| Change session state | [Task queue](#bind-keys-to-service-actions) | Press F7 to finish the next job. |
 
-## Compose a dashboard
+## Bind keys to service actions
 
-A `View` chooses what appears on screen. Yield a facade to include all its
-public groups, or use `self.get(SupportFacade).returns` to select one group
-from its active instance. Boot resolves the dependencies. Each nested service
-contributes a segment to the command path. A top-level service with one
-action uses its service name alone.
+Use `@tui` for a prompt-only command. Use `@cli` to make the same command
+available in both interfaces. For a dashboard, declare a `View` and yield
+the active services or actions that belong on screen.
 
-Save the following as `dashboard.py` and run
-`fastsprout boot run --application dashboard:boot`.
+The [task queue](../learn/examples/interfaces/tui/3-applications/3-task-queue.md)
+keeps the jobs on a service. The view binds keys directly to its actions.
 
 ```{.python}
---8<-- "examples/interfaces/tui/02_views/01_dashboard.py"
+--8<-- "examples/interfaces/tui/03_applications/03_task_queue.py:45:52"
 ```
 
-The `Panels` widget groups both modules. `OperationsApp` sets the theme and
-border so the services can run unchanged outside the terminal.
+Press F6, F7 and F6 again. The same service instance now holds two jobs.
+Restart the application to get a new queue. The example uses
+`BaseTestTUI` to press F7 and check the active service without a display.
 
-Press F6 to run the dispatch action. A binding pairs a literal key with
-an action reference and a label. A focused table handles its local keys
-first. Text fields keep printable keys for editing.
+For two modules on one screen, the [dashboard](../learn/examples/interfaces/tui/2-views/1-dashboard.md)
+places a facade and a selected service side by side in `Horizontal`.
+A focused table handles local keys first. Text inputs keep printable keys
+for editing.
+
+## Build a terminal application
+
+Choose the screen that matches your workflow. A K9s-style browser starts with
+a table and follows the selected row. A Codex-style console starts with a
+prompt and appends results as they arrive. Both examples use the same
+`Console(CLI(), TUI(...))` entry point. Run either file in a terminal to open
+its screen, or pass arguments to run one command.
+
+### Browse pods with Vim keys
+
+![Pod browser with the failing worker selected and seven restarts in the row](../assets/tui-pods.png)
+
+[Open the complete pod browser](../learn/examples/interfaces/tui/3-applications/1-pod-browser.md)
+and save the source as `pods.py`. Use a FastSprout build with `Console`.
+
+```bash
+pip install 'fastsprout[tui,testing-data]'
+python pods.py
+```
+
+The example seeds ten rows in temporary SQLite. It works offline and
+never connects to Kubernetes. Find the pod that keeps restarting.
+
+1. Press `j` and `k` to move between rows. Press `/`, type `worker` and press
+   Enter to select the matching row.
+2. Press Enter again to inspect the pod. The worker in `store` shows
+   `CrashLoopBackOff` and seven restarts. The Events section explains why the next restart is delayed.
+3. Press Esc to return to the table and Ctrl+Q to quit. Run the command
+   below to get the same alert in a pipeline.
+
+```bash
+python pods.py pods | python -m json.tool
+```
+
+![Describe view for the worker pod with container readiness and the BackOff warning](../assets/tui-detail.png)
+
+- `PodEntity` defines the columns. `PodsService` reads the rows and its
+  `alerts` action selects pods whose status differs from `Running`.
+- `PodBrowser.compose()` yields `pods.list` and `pods.get` from the active
+  facade. FastSprout combines them into one table with details. Adding
+  records, editing and deletion are absent from this view. Enforce access
+  to the underlying data separately.
+- `TUI(PodBrowser, vim=True)` handles navigation and search. The CLI exposes
+  the single command of `PodsService` as `pods`. Both use the same snapshot
+  during a run.
+
+To use cluster data, replace the sample rows with a snapshot from
+your provider. Keep cluster credentials and API calls out of the view.
+This example takes one snapshot per launch. It does not watch for changes.
+
+### Build a code review console
+
+![Review history with two local rules, a finding on line one and a clean second review](../assets/tui-review.png)
+
+[Open the complete review console](../learn/examples/interfaces/tui/3-applications/2-code-review.md)
+and save the source as `review.py`. This example needs only `fastsprout[tui]`.
+
+```bash
+python review.py
+```
+
+Enter these commands one at a time. The history keeps the earlier findings
+visible while you try a different snippet.
+
+```text
+/rules
+print(token)
+return 42
+```
+
+The history pairs each snippet with its result. The first review flags a
+debugging call. The second reports no matches.
+You can also select `/review` and enter the snippet at the same prompt.
+For a command with an explicit argument, type `/review --code 'print(token)'`.
+Ctrl+L clears history and Ctrl+Q exits.
+
+To see how a stream reaches another program, run this Bash command with two
+lines of input.
+
+```bash
+python review.py review --code $'print(token)\nbreakpoint()' | cat
+```
+
+The action yields one `FindingSchema` per match. The TUI renders each
+finding in its history. A pipe receives one JSON object per line. Neither
+interface waits for a complete list of findings.
+
+The sample checks line prefixes locally. It never executes the snippet or
+sends it to a model. To connect a model, keep the prompt and result handling
+in `ReviewApp` and replace the loop in `review` with an async provider
+that yields typed findings. Pass the provider through `fastsprout.core.Depends`.
+Let cancellation reach the provider so pressing Esc stops the request.
+
+To publish either application under its own command name, follow
+[Ship CLI and TUI in one wheel](console.md).
+For the pod browser, expose a synchronous entry point that also opens the
+database context used by `main()`.
 
 ## Manage records
 
-Install `pip install 'fastsprout[tui,testing-data]'` for this SQLite example.
-Save it as `library.py` and run `python -c "import library; library.run()"`.
-The example uses a temporary database. Records last until you quit.
-
-```{.python}
---8<-- "examples/interfaces/tui/02_views/02_library.py"
-```
+The [library](../learn/examples/interfaces/tui/2-views/2-library.md) uses
+`fastsprout[tui,testing-data]` and temporary SQLite. Save the file as
+`library.py` and run `python -c "import library; library.run()"`. Closing
+the application discards the rows.
 
 The generated table uses the operations enabled on the DataS instance.
 To show only the list and details, replace the body of `Library.compose`
@@ -96,9 +189,6 @@ selected identifier if it still exists.
 | `v`, `b` / `x` | Mark records, then edit or delete the selection. |
 | `:` | Focus the command prompt. |
 
-Run `python library.py` for a headless check. The test drives the same
-view with Textual Pilot and reads the new book through the active facade.
-
 ## Keyboard controls
 
 | Key | Action |
@@ -124,54 +214,17 @@ Async streams display each item as it arrives.
 
 ## Show an image
 
-Return `ImageSchema(data=content, alt="Front cover")` from an action.
-Pass encoded image bytes, such as a PNG or JPEG. The history shows the
-description followed by colored half-blocks. This also works for each
-image yielded by a stream. A string containing a filename stays text.
-
-```{.python}
---8<-- "examples/interfaces/tui/01_commands/02_image.py"
-```
-
-For a fixed panel, yield an `Image` widget in a view. Supply a trusted
-local file. The widget selects a graphics protocol when the terminal
-supports one and falls back to characters otherwise.
-
-```python
-from fastsprout.interfaces.tui import ComposeResult, Image, View
-
-
-class Cover(View):
-    def compose(self) -> ComposeResult:
-        yield Image("cover.png")
-```
+Return `ImageSchema(data=content, alt="Front cover")` with encoded image
+bytes. The [palette example](../learn/examples/interfaces/tui/1-commands/2-image.md)
+uses an embedded image. The history displays the description and colored
+half-blocks. For a fixed panel, yield `Image("cover.png")` in a view.
 
 ## Customize the application
 
-Pass a `TUIApp` subclass to `TUI(app=...)`. The warehouse example changes
-the window title. You can also add a keyboard shortcut
-and customize how a result appears.
-
-```{.python}
-class StockApp(TUIApp):
-    TITLE = "Warehouse"
-    BINDINGS = [("ctrl+b", "browse", "Browse")]
-
-    def action_browse(self) -> None:
-        self.prompt.focus()
-        self.prompt.value = "/stock "
-
-    def render_result(self, value: object) -> str:
-        if isinstance(value, StockSchema):
-            return f"{value.region} has {value.available} units"
-        return str(value)
-```
-
-Use `widget.styles` to set styles in Python. Pyright checks property names
-and border styles. Textual validates color strings at runtime. For optional
-[Textual stylesheets](https://textual.textualize.io/guide/CSS/), the default
-view exposes `#history`, `#status`, `#commands` and `#prompt`.
-
-To retain
-the built-in table for other results, return `super().render_result(value)`
-and use Rich's `RenderableType` as the return annotation.
+Pass a `TUIApp` subclass to `TUI(app=...)`. The
+[countdown](../learn/examples/interfaces/tui/1-commands/3-progress.md) overrides
+`render_result` for each tick. The review console renders snippets as literal `Text` so
+brackets in Python code stay visible. The pod browser uses `DataTable` row
+selection and loads details when you press Enter. The dashboard sets the
+theme and panel border with typed
+`widget.styles` properties.

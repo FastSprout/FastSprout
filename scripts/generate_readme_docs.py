@@ -1,15 +1,20 @@
 import ast
 import os
-import re
 from itertools import groupby
 from pathlib import Path
 
-from docs_nav import render_example_output, run_python_example, source_fence
+from docs_nav import (
+    render_example_output,
+    run_python_example,
+    source_fence,
+    terminal_example,
+)
 from example_navigation import (
-    Navigation,
     example_parts,
     example_sections,
+    index_links,
     shared_name,
+    slug,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +79,12 @@ uv run --extra data-sql --extra events python {example}
     "interfaces/cli": """Run a command with Pydantic validation and shell completion.
 ```bash
 uv run --extra cli python {example} quote --item-count 2
+```
+
+[Redirect output with `>`, `>>`, `|` and `tee`](04_output/03_pipeline.sh) with Bash:
+
+```bash
+uv run --extra cli bash examples/interfaces/cli/04_output/03_pipeline.sh 7
 ```""",
     "interfaces/tui": "Run `uv run --extra tui fastsprout boot run --application examples.interfaces.tui.01_commands.01_stock:boot` from the repository root.",
     "interfaces/events": """The Events interface publishes events through EventBus, delivers them
@@ -139,10 +150,6 @@ def description(path: Path) -> str:
     ).strip()
 
 
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9-]", "", name.lower().replace(" ", "-"))
-
-
 def example_page(layer: str, example: Path) -> tuple[Path, str]:
     parts = example_parts(example)
     folders = [f"{number}-{slug(title)}" for number, title in parts[:-1]]
@@ -154,6 +161,12 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     if layer == "interfaces/rest":
         guide = Path(os.path.relpath(ROOT / "docs/guide/rest.md", page.parent))
         setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
+    if command := terminal_example(example, ROOT):
+        filename = command.split()[1]
+        setup = [f"Save the source as `{filename}`.", "", "```bash"]
+        if layer == "interfaces/cli":
+            setup.append("pip install 'fastsprout[cli]'")
+        setup.extend([command, "```", ""])
     content = [
         f"# {number}. {title}",
         "",
@@ -176,20 +189,6 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
     ]
     return page, "\n".join(content)
-
-
-def index_links(items: Navigation, depth: int = 0) -> list[str]:
-    lines = []
-    for item in items:
-        label, target = next(iter(item.items()))
-        indentation = "  " * depth
-        if isinstance(target, str):
-            url = target.removeprefix("learn/examples/")
-            lines.append(f"{indentation}- [{label}]({url})")
-        else:
-            lines.append(f"{indentation}- **{label}**")
-            lines.extend(index_links(target, depth + 1))
-    return lines
 
 
 learn = [

@@ -285,3 +285,16 @@ The same module and public facade are intended for a local monolith and a separa
 Optional project documentation combines generated API and configuration references with authored Markdown from the project and installed module packages. Generated files belong under `docs/generated/`; authored module content remains separate and survives regeneration. Public services and actions are documented by default when generating docs, with an opt-out. Reuse pydantic-settings-export for a combined environment example and settings reference, including selected modules' activated dependencies, without copying runtime environment or secrets. Dependency graphs remain independently optional.
 
 The skill directs LLMs to the current project's generated references, module-authored guides, public facades, settings and dependencies. Project inventories come from generated documentation. The command syntax, service documentation opt-out, Markdown discovery and packaging mechanism remain open.
+
+### Group interfaces by the resources they share
+
+`Console(CLI(), TUI(Dashboard))` owns one terminal. The application calls
+`include(*modules)` once and exports `boot = Boot(console)`. The process
+selects one interface at launch so help, completion and pipelines work
+without entering a full-screen application.
+
+The planned `Network(REST(), MCP(), GRPC(), Web())` shares ASGI routing
+where supported. Native gRPC can listen on its own port without requiring
+a second public group. `Messaging(Events())` will own broker subscriptions.
+MCP over stdio belongs to Console and must have exclusive access to stdio.
+Boot owns module activation and cleanup across groups in each process.

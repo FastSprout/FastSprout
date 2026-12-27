@@ -1,15 +1,16 @@
 """Browse stock commands and validate a replenishment request.
 
-Save as `warehouse.py`. Run `fastsprout boot run --application warehouse:boot`
+Run `fastsprout boot run --application warehouse:boot`
 to open the interactive view. Use `python warehouse.py stock levels` for the
 same service in the CLI.
+
+Run: python warehouse.py stock forecast --quantity 3 --region South
 """
 
 from typing import Literal
 
 from fastsprout.actions import action
 from fastsprout.boot import Boot
-from fastsprout.boot.cli import launch
 from fastsprout.core import BaseSchema, PositiveInt
 from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.interfaces.tui import TUI, TUIApp
@@ -60,4 +61,4 @@ boot = Boot(terminal)
 if __name__ == "__main__":
     command = CLI()
     command.include(*terminal.modules)
-    launch(Boot(command))
+    Boot(command).launch()

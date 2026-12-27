@@ -96,14 +96,9 @@ class TUIApp(App[None]):
         if self.view:
             self.history.styles.height = 5
             self.configure_views()
-            labels = [f"[{key}] {self.custom[key][1]}" for key in self.keys]
-            self.status.update(
-                Text(
-                    "   ".join(
-                        [": Commands    ? Actions    Tab Change focus", *labels]
-                    )
-                )
-            )
+            labels = [": Commands    ? Actions    Tab Change focus"]
+            labels.extend(f"[{key}] {self.custom[key][1]}" for key in self.keys)
+            self.status.update(Text("   ".join(labels)))
             return
         self.prompt.focus()
         self.history.write(Text("Available actions", style="bold"))
@@ -125,6 +120,7 @@ class TUIApp(App[None]):
             if target is c.source
         }
         for records in self.query(Records):
+            records.render_detail = self.render_result
             for name in records.operations:
                 target = getattr(type(records.service), name, None)
                 records.custom.update(
