@@ -11,7 +11,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 2. OpenSpec migration
 
-- [x] 2.1 Record the five capability deltas, design decisions, task traceability, and deferred milestones; verified strict OpenSpec validation and complete coverage of former task groups #72 and #198-#211.
+- [x] 2.1 Record the five capability deltas, design decisions, task traceability, and deferred milestones; verified strict OpenSpec validation and complete coverage of former task groups #72 and #198-#210.
 - [x] 2.2 Retire the separate root checklist and replace its config references with OpenSpec artifacts; verified the file is absent and no repository planning references still depend on it.
 - [x] 2.3 Separate the epic roadmap from the boot-contracts code/spec increment under the same epic; verify that deferred planning stays outside the index and the contract source blobs remain unchanged.
 
@@ -264,7 +264,8 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.2b Point package and site documentation links to fastsprout.dev and the primary source repository to GitLab; keep examples runnable from the published documentation.
 - [x] 6.2c Keep README-based documentation generation aligned with the published logo and examples links.
 - [x] 6.2d Regenerate the documentation home page after the source links move to GitLab.
-- [x] 6.2e Package `TestREST` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
+- [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
+  The current public name is `TestREST`.
   GitLab documentation checks and Pages install the REST extra for the API reference and REST examples.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
   - [x] Verify discovery orders installed module dependencies without configuring modules or opening their resources. Remote provider selection remains deferred.
@@ -807,7 +808,6 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - Review each explicitly selected increment and its exact staged checks before committing; commits, pushes, publication, and archival remain separate user instructions.
 - Archive only when the tracked accepted scope is complete; do not describe historical prototypes or local-only checks as completed runtime/remote acceptance.
-- After 1.0.0, continue [core task #211](https://openproject.3dcra.eu/work_packages/211): benchmark stable Python execution, select Go/Rust and an integration boundary from measured bottlenecks, implement critical paths, and demonstrate improvements while preserving the Python API, typing, async/lazy/stream semantics, dependency/context lifetimes, and ordinary supported-platform wheels.
 
 ## 12. LLM-oriented code graphs — proposed for 0.4.0
 

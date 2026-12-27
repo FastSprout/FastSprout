@@ -13,8 +13,6 @@ context: |
   - Before 1.0.0, the same complete module source and artifact must also work in a
     separate process. Host configuration and implementation bindings change, while
     business logic stays the same. Verify this with an actual two-process test.
-  - A Go/Rust core is planned only after 1.0.0, based on measurements and preserving
-    the Python API, typing, async behavior, streams, and ordinary wheel installation.
   - The overall plan is one modular epic with subtasks. Do not implement the entire
     roadmap in a single increment or create duplicate epics for the same requirements.
 

@@ -161,7 +161,7 @@ The CLI remains in Boot, using Typer and the `boot` object. Generation must deli
 
 Documentation and graphs remain opt-in and independent of runtime startup. Settings references come from pydantic-settings-export. Graphs distinguish package declarations from observed use and share import data rather than introducing another parser.
 
-Remote execution is accepted only after the same module artifact runs in two real processes with public context/errors and compatibility checks. Go/Rust core work remains after 1.0.0 and starts with measurements; it does not block the Python monolith.
+Remote execution is accepted only after the same module artifact runs in two real processes with public context/errors and compatibility checks.
 
 ### Compose terminal screens from actions
 
@@ -234,7 +234,7 @@ This work is outside the current TUI scope.
 
 - A long epic backlog can be mistaken for permission to implement everything. Mitigation: task groups identify deferred phases; select one explicitly requested increment before code changes.
 - Prototype or superseded contract test results can be mistaken for accepted behavior. Mitigation: distinguish verified declaration/composition protocols from pending runtime tasks and verify each increment independently of prototypes.
-- Retiring the old checklist could lose unresolved requirements. Mitigation: map all former task groups to capability specs and phased tasks, including connection configuration, actual remote CI, optional tooling, and post-1.0 work.
+- Retiring the old checklist could lose unresolved requirements. Mitigation: map all former task groups to capability specs and phased tasks, including connection configuration, actual remote CI, and optional tooling.
 - Broad typing or generated stubs can conceal an invalid public API. Mitigation: native precise contracts, structural fixtures, and positive/negative checks in both type checkers.
 - Python 3.14 defers class annotations: reading only `vars(cls)` can miss public fields, while standard annotation inspection can execute annotation expressions even in string or forward-reference formats. An ownership implementation must account for type-only contracts and this observable behavior; the weak-registry experiment does not resolve that tradeoff.
 - DataS installs guarded operations on each instance during construction. A stream ownership experiment that only changes class descriptors misses these instance-bound operations; it also needs to preserve existing disabled-operation behavior and lazy resource cleanup.
@@ -253,21 +253,20 @@ No production deployment occurs in this migration. Planning rollback restores th
 
 ## Task Traceability
 
-All entries remain under [epic #65](https://openproject.3dcra.eu/work_packages/65). Links retain the former task references without asserting their remote status.
+Plan archived the modular epic FST-65 and its related issues. The links below point to the original OpenProject work packages. Track progress in [the OpenSpec checklist](tasks.md).
 
 | Existing task | OpenSpec destination |
 | --- | --- |
-| [Boot #72](https://openproject.3dcra.eu/work_packages/72), [settings/lifecycle #200](https://openproject.3dcra.eu/work_packages/200) | `boot` and activation/connection tasks |
-| [Packaging #198](https://openproject.3dcra.eu/work_packages/198) | `modular` package resolution and runtime selection |
-| [Facade #199](https://openproject.3dcra.eu/work_packages/199) | `modular` public API and `module-inspection` help |
-| [Adapters #201](https://openproject.3dcra.eu/work_packages/201) | `boot` entry contract and `module-execution` interface exposure |
-| [Middleware #202](https://openproject.3dcra.eu/work_packages/202), [context #203](https://openproject.3dcra.eu/work_packages/203) | `module-execution` |
-| [Imports #204](https://openproject.3dcra.eu/work_packages/204) | `modular` public boundaries and graph input |
-| [Compatibility #205](https://openproject.3dcra.eu/work_packages/205) | `modular` and two-process execution tasks |
-| [Examples #206](https://openproject.3dcra.eu/work_packages/206) | Standalone A/B acceptance across capability specs |
-| [Graph #207](https://openproject.3dcra.eu/work_packages/207), [docs #208](https://openproject.3dcra.eu/work_packages/208) | `module-inspection` |
-| [CI #209](https://openproject.3dcra.eu/work_packages/209), [generator #210](https://openproject.3dcra.eu/work_packages/210) | `module-tooling`; automatic Git/hooks included |
-| [Core #211](https://openproject.3dcra.eu/work_packages/211) | Deferred post-1.0 measurement and compatibility milestone |
+| [Boot #72](https://openproject.3dcra.eu/work_packages/72), [settings/lifecycle FST-200](https://openproject.3dcra.eu/work_packages/200) | `boot` and activation/connection tasks |
+| [Packaging FST-198](https://openproject.3dcra.eu/work_packages/198) | `modular` package resolution and runtime selection |
+| [Facade FST-199](https://openproject.3dcra.eu/work_packages/199) | `modular` public API and `module-inspection` help |
+| [Adapters FST-201](https://openproject.3dcra.eu/work_packages/201) | `boot` entry contract and `module-execution` interface exposure |
+| [Middleware FST-202](https://openproject.3dcra.eu/work_packages/202), [context FST-203](https://openproject.3dcra.eu/work_packages/203) | `module-execution` |
+| [Imports FST-204](https://openproject.3dcra.eu/work_packages/204) | `modular` public boundaries and graph input |
+| [Compatibility FST-205](https://openproject.3dcra.eu/work_packages/205) | `modular` and two-process execution tasks |
+| [Examples FST-206](https://openproject.3dcra.eu/work_packages/206) | Standalone A/B acceptance across capability specs |
+| [Graph FST-207](https://openproject.3dcra.eu/work_packages/207), [docs FST-208](https://openproject.3dcra.eu/work_packages/208) | `module-inspection` |
+| [CI FST-209](https://openproject.3dcra.eu/work_packages/209), [generator FST-210](https://openproject.3dcra.eu/work_packages/210) | `module-tooling`; automatic Git/hooks included |
 
 ## LLM-oriented code graph — proposed for 0.4.0
 
