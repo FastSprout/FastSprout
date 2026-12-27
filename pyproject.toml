@@ -71,7 +71,7 @@ events-kafka = [
 modular = ["pydantic-settings>=2,<3", "packaging>=24"]
 dev = ["fastsprout[modular]", "pylint>=4.0.5,<5"]
 cli = ["fastsprout[boot]", "rich>=13.8"]
-tui = ["fastsprout[cli]", "textual>=8.2,<9"]
+tui = ["fastsprout[cli]", "textual>=8.2,<9", "textual-image>=0.14.4,<0.15"]
 rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
 
 boot = [

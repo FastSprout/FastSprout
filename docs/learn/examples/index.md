@@ -137,6 +137,7 @@ Find an example by layer. Each page shows the code and its recorded output.
 - **TUI**
   - **1. Commands**
     - [1. Stock](interfaces/tui/1-commands/1-stock.md)
+    - [2. Image](interfaces/tui/1-commands/2-image.md)
   - **2. Views**
     - [1. Dashboard](interfaces/tui/2-views/1-dashboard.md)
     - [2. Library](interfaces/tui/2-views/2-library.md)

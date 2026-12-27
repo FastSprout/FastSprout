@@ -745,6 +745,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.24 Compose nested ActionGroups recursively. Reuse Common command paths and test collisions independently of the visual layout.
 - [x] 7.25 Specialize ActionGroup for DataS. Bind list, detail and mutation components automatically within the same group instance. Test two modules using the same service class.
 - [x] 7.26 Run one business service through CLI and TUI with identical schemas, validation and dependencies. Show the code a second interface reuses in a runnable example without duplicate forms, registrations or forwarding methods.
+- [x] 7.27 Display images in TUI layouts and command history. Verify terminal fallback, accessible descriptions, streamed results and invalid input. Include a runnable example.
 
 ## 8. Boot configuration and operations — deferred
 

@@ -12,6 +12,8 @@ __all__ = [
     "TUI",
     "ComposeResult",
     "Horizontal",
+    "Image",
+    "ImageSchema",
     "TUIApp",
     "Vertical",
     "View",
@@ -27,11 +29,17 @@ if TYPE_CHECKING:
         Vertical,
         View,
     )
+    from .implementation.images import Image, ImageSchema
 else:
 
     def __getattr__(name: str) -> object:
         if name in __all__:
+            target = (
+                ".implementation.images"
+                if name in {"Image", "ImageSchema"}
+                else ".implementation"
+            )
             # Passive declarations must work without the optional terminal toolkit.
             # pylint: disable-next=lazy-import
-            return getattr(import_module(".implementation", __name__), name)
+            return getattr(import_module(target, __name__), name)
         return object.__getattribute__(modules[__name__], name)

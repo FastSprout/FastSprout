@@ -53,7 +53,7 @@ IMPLEMENTATION_IMPORTS = {
     ),
     "fastsprout.dev.rules": frozenset({"astroid", "pylint"}),
     "fastsprout.interfaces.tui": frozenset(
-        {"pydantic", "pydantic_core", "textual", "rich"}
+        {"pydantic", "pydantic_core", "textual", "rich", "textual_image"}
     ),
     "fastsprout.interfaces.cli": frozenset(
         {"pydantic", "pydantic_core", "rich", "typer"}

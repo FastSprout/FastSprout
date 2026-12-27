@@ -638,6 +638,14 @@ The TUI SHALL accept typed action references, reusable components and Textual wi
 - **THEN** static checks identify incompatible inputs, result fields and component contracts without repeating the action signature
 - **AND** changing the layout, styles or renderer leaves direct Python calls unchanged
 
+#### Scenario: Display an image
+- **WHEN** a view yields an image widget
+- **THEN** it uses the terminal's supported graphics protocol or a character fallback
+- **WHEN** an action returns or streams an image result
+- **THEN** the history shows its description and a scrollable color preview
+- **AND** invalid image data reports an error without closing the session
+- **AND** ordinary strings remain text and never trigger file or network reads
+
 ### Requirement: DataS drives the terminal CRUD view
 
 The TUI SHALL derive available controls, schemas and bulk operations from the selected DataS service and its enabled operations.

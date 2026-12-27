@@ -8,7 +8,7 @@ from inspect import isawaitable
 from typing import ClassVar
 
 from pydantic import BaseModel, ValidationError
-from rich.console import RenderableType
+from rich.console import RenderableType, RichCast
 from rich.text import Text
 from textual import on
 from textual.app import App, ComposeResult
@@ -263,6 +263,8 @@ class TUIApp(App[None]):
 
     def render_result(self, value: object) -> RenderableType:
         """Return a Rich renderable for one result or stream item."""
+        if isinstance(value, RichCast):
+            return value.__rich__()
         return result_view(value)
 
     async def show_result(self, result: object) -> None:

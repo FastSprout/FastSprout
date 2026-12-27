@@ -122,6 +122,30 @@ FastSprout resolves `Depends` arguments outside the form.
 A single model gives one table row. A list of models gives one table.
 Async streams display each item as it arrives.
 
+## Show an image
+
+Return `ImageSchema(data=content, alt="Front cover")` from an action.
+Pass encoded image bytes, such as a PNG or JPEG. The history shows the
+description followed by colored half-blocks. This also works for each
+image yielded by a stream. A string containing a filename stays text.
+
+```{.python}
+--8<-- "examples/interfaces/tui/01_commands/02_image.py"
+```
+
+For a fixed panel, yield an `Image` widget in a view. Supply a trusted
+local file. The widget selects a graphics protocol when the terminal
+supports one and falls back to characters otherwise.
+
+```python
+from fastsprout.interfaces.tui import ComposeResult, Image, View
+
+
+class Cover(View):
+    def compose(self) -> ComposeResult:
+        yield Image("cover.png")
+```
+
 ## Customize the application
 
 Pass a `TUIApp` subclass to `TUI(app=...)`. The warehouse example changes
