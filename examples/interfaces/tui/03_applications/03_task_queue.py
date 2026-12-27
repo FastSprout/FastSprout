@@ -42,6 +42,7 @@ class DispatchFacade(Facade):
     queue: QueueService
 
 
+# --8<-- [start:dispatch-view]
 class DispatchView(View):
     BINDINGS = (
         ("f6", QueueService.inspect_jobs, "Inspect"),
@@ -50,6 +51,9 @@ class DispatchView(View):
 
     def compose(self) -> ComposeResult:
         yield self.get(DispatchFacade).queue
+
+
+# --8<-- [end:dispatch-view]
 
 
 dispatch = Module(DispatchFacade)

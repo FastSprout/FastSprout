@@ -45,7 +45,7 @@ The [task queue](../learn/examples/interfaces/tui/3-applications/3-task-queue.md
 keeps the jobs on a service. The view binds keys directly to its actions.
 
 ```{.python}
---8<-- "examples/interfaces/tui/03_applications/03_task_queue.py:45:52"
+--8<-- "examples/interfaces/tui/03_applications/03_task_queue.py:dispatch-view"
 ```
 
 Press F6, F7 and F6 again. The same service instance now holds two jobs.
