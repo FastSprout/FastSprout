@@ -16,6 +16,7 @@ from ..declaration import BoundAction
 
 __all__ = [
     "decode",
+    "form_json",
     "needs_json",
     "option_type",
     "positional_input",
@@ -40,6 +41,11 @@ def needs_json(annotation: object) -> bool:
         return needs_json(get_args(annotation)[0])
     target = origin or annotation
     return isinstance(target, type) and issubclass(target, (BaseModel, Mapping))
+
+
+def form_json(annotation: object) -> bool:
+    """Forms enter the entire list in one field. CLI flags can repeat."""
+    return get_origin(option_type(annotation)) is list or needs_json(annotation)
 
 
 def decode(value: str) -> object:

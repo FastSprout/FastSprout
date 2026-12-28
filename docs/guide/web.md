@@ -23,7 +23,7 @@ message before the action runs.
 
 Use `Web(prefix="/shop")` to serve the page at `/shop/`. Apply `@web` to
 a service to show its actions together. Blank inputs use schema defaults.
-Enter nested objects as JSON. Dependencies stay off the form.
+Enter lists and nested objects as JSON, for example `["blue", "small"]`. Dependencies stay off the form.
 
 ## Share a module with gRPC
 

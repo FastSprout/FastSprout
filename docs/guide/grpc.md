@@ -61,6 +61,23 @@ with grpc.insecure_channel("127.0.0.1:50051") as channel:
 The listener binds to loopback by default. Change the port with
 `GRPC(port=50052)`. Keep plaintext traffic on a trusted network.
 
+## Update a collection
+
+For a field such as `tags: list[str] | None = None`, the generated client
+uses a nested message. Leave `tags` unset to keep the current tags. Send
+an empty message to clear them, or set `values` to replace them.
+
+```python
+clear_request.tags.SetInParent()
+replace_request.tags.values.extend(["sale", "new"])
+```
+
+Maps use `request.labels.values.update({"size": "small"})`. Required
+collections and fields imported from an existing Protobuf contract keep
+their native Protobuf representation. If a published contract already uses
+a bare repeated field or map for an optional collection, publish the new
+shape under a new major version and regenerate the client.
+
 ## Inspect a running server
 
 With `grpcurl` installed, use reflection to inspect and call the service
@@ -84,9 +101,11 @@ Run this check against that directory before regenerating clients.
 fastsprout boot generate grpc --application prices:boot --check
 ```
 
-The check reads existing files without writing. It rejects missing baselines,
-removed fields and methods, changes to field types or numbers, and changes
-between unary and streaming responses. Generation also checks an existing
+Keep the generated contracts for one Boot mode in a dedicated directory.
+The check treats every `.proto` file there as part of the baseline and leaves
+the files unchanged. It rejects missing or removed contracts, removed fields
+and methods, removed or renumbered enum values, changes to field types or
+numbers, and changes between unary and streaming responses. Generation also checks an existing
 contract before replacing it. The check covers wire declarations. Test
 business rules and Pydantic constraints separately.
 

@@ -15,7 +15,7 @@ from fastsprout.interfaces.common.implementation.endpoint import (
 )
 from fastsprout.interfaces.common.implementation.inputs import (
     decode,
-    needs_json,
+    form_json,
     option_type,
 )
 
@@ -37,7 +37,7 @@ def editors(endpoint: Endpoint) -> dict[str, ui.input]:
                 label,
                 password=annotation is SecretStr,
                 placeholder="JSON"
-                if needs_json(annotation)
+                if form_json(annotation)
                 else field.description,
             ).classes("w-full")
 
@@ -50,7 +50,7 @@ async def run(endpoint: Endpoint, fields: dict[str, ui.input]) -> str:
     if model:
         values = {
             name: decode(widget.value)
-            if needs_json(model.model_fields[name].annotation)
+            if form_json(model.model_fields[name].annotation)
             else widget.value
             for name, widget in fields.items()
             if widget.value

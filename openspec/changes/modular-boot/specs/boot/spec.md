@@ -403,6 +403,13 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **THEN** it SHALL compare the selected declarations with the saved contracts without writing files
 - **AND** missing contracts, changed field numbers or types, removed fields or methods and incompatible method signatures SHALL fail the check
 - **AND** adding or reordering fields SHALL preserve the existing field numbers
+- **AND** removing a saved package or removing or renumbering an enum value SHALL fail the check
+
+#### Scenario: Preserve collection presence in generated gRPC messages
+- **WHEN** a caller omits a collection field with a default in a generated request
+- **THEN** the action SHALL receive the schema default without marking the field as supplied
+- **AND** an explicitly present empty collection SHALL remain empty and count as supplied
+- **AND** required collections and imported Protobuf fields SHALL retain their wire representation
 
 #### Scenario: Run Messaging with Network
 - **WHEN** Boot selects a module for both Messaging and Network

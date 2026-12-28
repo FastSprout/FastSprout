@@ -25,11 +25,19 @@ class BatchSchema(BaseSchema):
     payload: bytes
     counts: list[CountSchema]
     flags: dict[str, bool]
+    summary: CountSchema | None = None
+    tags: list[str] | None = None
+    labels: dict[str, str] | None = None
 
 
 @grpc
 async def echo(request: BatchSchema) -> BatchSchema:
     return request
+
+
+@grpc
+async def supplied(request: BatchSchema) -> CountSchema:
+    return CountSchema(count=len(request.model_fields_set & {"tags", "labels"}))
 
 
 @grpc
@@ -82,6 +90,15 @@ with grpc.insecure_channel(sys.argv[1]) as channel:
     assert other.Clear(models.Empty(),timeout=3) == models.Empty()
     batch = models.BatchSchema(title="box",payload=bytes([0,255]),counts=[request],flags={"x":True})
     assert other.Echo(batch,timeout=3) == batch
+    assert other.Supplied(batch,timeout=3).count == 0
+    batch.summary.CopyFrom(request)
+    batch.tags.SetInParent()
+    batch.labels.SetInParent()
+    assert other.Supplied(batch,timeout=3).count == 2
+    assert other.Echo(batch,timeout=3) == batch
+    batch.tags.values.append("red")
+    batch.labels.values["size"] = "small"
+    assert other.Echo(batch,timeout=3) == batch
     for data in (b"", bytes([255])):
         try:
             channel.unary_unary("/test_generation.v0.PricesService/Quote")(data,timeout=3)
@@ -120,6 +137,11 @@ async def test_lint(tmp_path: Path) -> None:
     await generate_grpc(boot, tmp_path, check=False)
     await generate_grpc(boot, tmp_path, check=True)
     source = tmp_path / "test_generation_v0.proto"
+    removed = tmp_path / "old.proto"
+    removed.write_text('syntax="proto3"; package old; message Old {}')
+    with pytest.raises(FastSproutError, match=r"old\.proto"):
+        await generate_grpc(boot, tmp_path, check=True)
+    removed.unlink()
     original = source.read_text()
     source.write_text(
         original.replace("map<string, bool>", "map<string, string>")

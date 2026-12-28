@@ -98,3 +98,21 @@ def test_imported_rpc_address_survives_python_renaming() -> None:
     source = generated["warehouse.v1"].source()
     assert "service Inventory {" in source
     assert "rpc GetSKU(ItemSchema) returns (ItemSchema);" in source
+
+
+def test_enum_compatibility(tmp_path: Path) -> None:
+    # given
+    previous = tmp_path / "original.proto"
+    current = tmp_path / "current.proto"
+    source = 'syntax="proto3"; enum Status { UNKNOWN=0; READY=1; }'
+    previous.write_text(source)
+    # when
+    current.write_text(source.replace("READY=1;", "READY=1; DONE=2;"))
+    compiler.check_contract(previous, compiler.compile_contract(current))
+    # then
+    for change in ("READY=2;", ""):
+        current.write_text(source.replace("READY=1;", change))
+        with pytest.raises(FastSproutError, match=r"Status\.READY"):
+            compiler.check_contract(
+                previous, compiler.compile_contract(current)
+            )

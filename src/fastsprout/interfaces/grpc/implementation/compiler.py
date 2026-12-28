@@ -65,6 +65,13 @@ def compile_files(
 
 def surface(file: FileDescriptorProto) -> dict[str, tuple[object, ...]]:
     entries: dict[str, tuple[object, ...]] = {"package": (file.package,)}
+    entries.update(
+        {
+            f"{enum.name}.{member.name}": (member.number,)
+            for enum in file.enum_type
+            for member in enum.value
+        }
+    )
     for message in file.message_type:
         entries[message.name] = ()
         for nested in message.nested_type:
@@ -120,7 +127,9 @@ def generate(
             source = write_source(folder, contract)
             file = compile_contract(source, clients=not check)
             verify(output / source.name, file, check=check)
-        if not check:
+        if check:
+            check_packages(output, folder)
+        else:
             output.mkdir(parents=True, exist_ok=True)
             for path in folder.iterdir():
                 (output / path.name).write_bytes(path.read_bytes())
@@ -131,3 +140,13 @@ def verify(previous: Path, file: FileDescriptorProto, *, check: bool) -> None:
         check_contract(previous, file)
     elif check:
         raise FastSproutError(f"Missing reference contract {previous}")
+
+
+def check_packages(previous: Path, current: Path) -> None:
+    removed = sorted(
+        path.name
+        for path in previous.glob("*.proto")
+        if not (current / path.name).exists()
+    )
+    if removed:
+        raise FastSproutError(f"Removed gRPC contracts: {', '.join(removed)}")

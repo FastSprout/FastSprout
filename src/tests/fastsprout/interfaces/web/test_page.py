@@ -14,6 +14,7 @@ from fastsprout.modular import Module
 
 class OrderSchema(BaseSchema):
     quantity: PositiveInt
+    tags: list[str]
 
 
 @web
@@ -40,8 +41,9 @@ async def test_page() -> None:
         user.find("Run").click()
         await user.should_see("quantity: Field required")
         user.find("Quantity *").type("2")
+        user.find("Tags *").type('["blue","small"]')
         user.find("Run").click()
-        await user.should_see('{"quantity":2}')
+        await user.should_see('{"quantity":2,"tags":["blue","small"]}')
 
         user.find("Quantity *").clear().type("9")
         user.find("Run").click()

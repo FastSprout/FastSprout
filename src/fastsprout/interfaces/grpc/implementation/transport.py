@@ -13,7 +13,11 @@ from contextlib import aclosing
 
 import grpc as rpc
 import grpc.aio as aio
-from google.protobuf.descriptor import MethodDescriptor
+from google.protobuf.descriptor import (
+    Descriptor,
+    FieldDescriptor,
+    MethodDescriptor,
+)
 from google.protobuf.json_format import ParseDict
 from google.protobuf.message import DecodeError, Message
 from google.protobuf.message_factory import GetMessageClass
@@ -23,13 +27,43 @@ from fastsprout.core import FastSproutError, TypeAdapter, ValidationError
 from fastsprout.core.types.iterable import resolve_any_iterable
 from fastsprout.interfaces.common.implementation.endpoint import Endpoint
 
+from .schema import collection_name
+
 __all__ = ["handler"]
+
+
+def pack_field(field: FieldDescriptor, value: object) -> object:
+    model = field.message_type
+    if model is None or not isinstance(value, (dict, list)):
+        return value
+    if (
+        model.containing_type is field.containing_type
+        and model.name == collection_name(field.name)
+    ):
+        return pack(model, {"values": value})
+    if model.GetOptions().map_entry and isinstance(value, dict):
+        item = model.fields_by_name["value"]
+        return {key: pack_field(item, entry) for key, entry in value.items()}
+    if isinstance(value, list):
+        return [pack(model, item) for item in value]
+    return pack(model, value)
+
+
+def pack(model: Descriptor, value: dict[str, object]) -> dict[str, object]:
+    return {
+        name: pack_field(model.fields_by_name[name], item)
+        for name, item in value.items()
+    }
 
 
 def unpack(value: object) -> object:
     if isinstance(value, Message):
         return {
-            field.name: unpack(getattr(value, field.name))
+            field.name: unpack(getattr(value, field.name).values)
+            if field.message_type is not None
+            and field.message_type.containing_type is field.containing_type
+            and field.message_type.name == collection_name(field.name)
+            else unpack(getattr(value, field.name))
             for field in value.DESCRIPTOR.fields
             if not field.has_presence or value.HasField(field.name)
         }
@@ -70,7 +104,8 @@ class Call:
             values = self.endpoint.response.dump_python(
                 result, warnings="error", by_alias=False
             )
-            ParseDict(to_jsonable_python(values, bytes_mode="base64"), response)
+            encoded = to_jsonable_python(values, bytes_mode="base64")
+            ParseDict(pack(self.method.output_type, encoded), response)
         return response.SerializeToString()
 
     async def request(

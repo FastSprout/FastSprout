@@ -19,7 +19,11 @@ from fastsprout.interfaces.common.implementation.inputs import option_type
 
 from .. import RPC, ProtoField
 
-__all__ = ["Contract", "contracts"]
+__all__ = ["Contract", "collection_name", "contracts"]
+
+
+def collection_name(field: str) -> str:
+    return f"FastSproutCollection_{field}"
 
 
 def identifier(name: str) -> str:
@@ -105,6 +109,14 @@ class Contract:
                 kind = original.wire
             else:
                 kind = self.field_type(option_type(field.annotation))
+                if not field.is_required() and kind.startswith(
+                    ("map<", "repeated ")
+                ):
+                    wrapper = collection_name(name)
+                    self.messages[message].append(
+                        f"  message {wrapper} {{ {kind} values = 1; }}"
+                    )
+                    kind = wrapper
             self.messages[message].append(
                 f"  {kind} {identifier(name)} = {number};"
             )
