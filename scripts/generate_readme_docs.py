@@ -94,6 +94,17 @@ The action publisher example also uses the modular extra. Run from the repositor
 uv run --extra events --extra modular python {example}
 ```
 """,
+    "interfaces/grpc": """Generate Python clients and inspect the service on port 50051 with `grpcurl`.
+
+```bash
+uv run --extra grpc fastsprout boot generate grpc --application examples.interfaces.grpc.01_methods.02_service:boot
+uv run --extra grpc fastsprout boot run --application examples.interfaces.grpc.01_methods.02_service:boot
+```""",
+    "interfaces/web": """Start the server and open http://127.0.0.1:8000/web/.
+
+```bash
+uv run --extra web fastsprout boot run --application examples.interfaces.web.01_forms.01_price:boot
+```""",
     "interfaces/mcp": """Call a tool through the MCP SDK without starting a server process.
 
 ```bash
@@ -138,11 +149,6 @@ uv run --extra rest --extra testing-data pytest -p fastsprout.testing.core.plugi
 ```
 """,
 }
-
-
-def summary(path: Path) -> str:
-    docstring = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
-    return docstring.splitlines()[0] if docstring else ""
 
 
 def description(path: Path) -> str:
@@ -234,7 +240,7 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
             for path in variants:
                 relative = path.relative_to(EXAMPLES_DIR / layer).as_posix()
                 layer_readme.append(
-                    f"| [{relative}]({relative}) | {summary(path)} |"
+                    f"| [{relative}]({relative}) | {description(path).splitlines()[0]} |"
                 )
             layer_readme.append("")
         readmes[EXAMPLES_DIR / layer / "README.md"] = (

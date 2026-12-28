@@ -121,6 +121,8 @@ nav:
           - TUI: guide/tui.md
           - Console: guide/console.md
       - REST: guide/rest.md
+      - gRPC: guide/grpc.md
+      - Web: guide/web.md
       - MCP: guide/mcp.md
       - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
@@ -137,6 +139,8 @@ nav:
           - CLI: api/interfaces/cli.md
           - TUI: api/interfaces/tui.md
           - REST: api/interfaces/rest.md
+          - gRPC: api/interfaces/grpc.md
+          - Web: api/interfaces/web.md
           - MCP: api/interfaces/mcp.md
           - Events: api/interfaces/events.md
       - Modular: api/modular.md

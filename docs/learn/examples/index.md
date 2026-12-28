@@ -179,6 +179,13 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **4. Brokers**
     - [1. In Memory](interfaces/events/4-brokers/1-in-memory.md)
     - [2. Async Queue](interfaces/events/4-brokers/2-async-queue.md)
+- **gRPC**
+  - **1. Methods**
+    - [1. Price](interfaces/grpc/1-methods/1-price.md)
+    - [2. Service](interfaces/grpc/1-methods/2-service.md)
+- **Web**
+  - **1. Forms**
+    - [1. Price](interfaces/web/1-forms/1-price.md)
 - **MCP**
   - **1. Tools**
     - [1. Service](interfaces/mcp/1-tools/1-service.md)

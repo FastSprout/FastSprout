@@ -16,6 +16,7 @@ TITLE_WORDS = {
     "pyd": "Pydantic",
     "rest": "REST",
     "mcp": "MCP",
+    "grpc": "gRPC",
     "sql": "SQL",
     "sqlite": "SQLite",
     "postgresql": "PostgreSQL",
@@ -163,6 +164,8 @@ def on_config(config):
         "interfaces/events",
         "interfaces/rest",
         "interfaces/mcp",
+        "interfaces/grpc",
+        "interfaces/web",
         "testing",
     )
     examples.extend(

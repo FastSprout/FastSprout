@@ -355,6 +355,55 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **AND** specific HTTP prefixes take precedence over a root application
 - **AND** startup failure and normal shutdown close listeners and applications in reverse order before releasing modules
 
+#### Scenario: Import an existing proto3 contract
+- **WHEN** a developer runs `fastsprout boot generate schema books.proto --output schemas.py`
+- **THEN** Boot SHALL compile the file and its imports and emit typed FastSprout schemas with the original field numbers and wire types
+- **AND** Boot SHALL reject unsupported oneof fields, ambiguous names and existing output files
+
+#### Scenario: Select groups with literal names
+- **WHEN** a service uses `@all_in` with no arguments
+- **THEN** each active compatible interface SHALL receive its actions without starting extra adapters
+- **WHEN** a service uses `@all_in("network", "console", exclude={"grpc"})`
+- **THEN** Common SHALL select REST, Web, MCP, CLI and TUI by default
+- **AND** explicit method declarations SHALL override generated defaults
+- **AND** mypy and Pyright SHALL reject unknown group and interface names
+- **AND** the messaging group SHALL infer subscriptions only from single Event arguments unless an explicit event subscription exists
+
+#### Scenario: Add service code to an existing project
+- **WHEN** a developer runs `fastsprout boot generate service` with an OpenAPI JSON or proto3 file
+- **THEN** Boot SHALL create a new Python package containing typed schemas and services with `@all_in` declarations
+- **AND** Boot SHALL leave existing files, startup settings, dependency metadata and Git configuration unchanged
+
+#### Scenario: Import an existing gRPC service
+- **WHEN** a developer runs `fastsprout boot new inventory --proto stock.proto`
+- **THEN** Boot SHALL package the generated service with a gRPC listener and tests
+- **AND** the service SHALL retain its original package, service name and RPC method names for unary and server-streaming calls
+- **AND** Boot SHALL reject client streaming, duplicate Python names and simultaneous OpenAPI and Protobuf inputs before writing files
+
+#### Scenario: Create a REST module from a local OpenAPI contract
+- **WHEN** a developer runs `fastsprout boot new inventory --openapi openapi.json`
+- **THEN** Boot SHALL generate an installable module with REST actions, schemas, tests and a Network boot declaration
+- **AND** unimplemented operations SHALL return HTTP 501 after request validation
+- **AND** Boot SHALL reject external schema references, conflicting names and unsupported operations before creating the destination
+
+#### Scenario: Generate a gRPC client from a selected Boot mode
+- **WHEN** a developer runs `fastsprout boot generate grpc` for a mode with one gRPC listener
+- **THEN** Boot SHALL emit a versioned Protobuf file and typed Python messages and stubs for each selected module with gRPC actions
+- **AND** generation SHALL leave listeners, console commands and sibling interfaces stopped
+- **AND** module dependencies SHALL stay out of request messages
+
+#### Scenario: Discover and call gRPC actions
+- **WHEN** a client inspects the server through gRPC reflection
+- **THEN** the service and method descriptors SHALL match the generated contract
+- **AND** generator actions SHALL return a server stream while single results use unary responses
+- **AND** a native-only Network SHALL run without opening an HTTP listener
+
+#### Scenario: Check an existing Protobuf contract
+- **WHEN** a developer runs the generator with `--check`
+- **THEN** it SHALL compare the selected declarations with the saved contracts without writing files
+- **AND** missing contracts, changed field numbers or types, removed fields or methods and incompatible method signatures SHALL fail the check
+- **AND** adding or reordering fields SHALL preserve the existing field numbers
+
 #### Scenario: Run Messaging with Network
 - **WHEN** Boot selects a module for both Messaging and Network
 - **THEN** both groups SHALL share the module activation and its event bus

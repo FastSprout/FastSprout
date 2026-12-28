@@ -724,3 +724,18 @@ parameters, required JSON object bodies and one success response per action
 (200, 201, 202 or 204). Boot uses the package name and major version for
 the route prefix. It does not import server URLs, error handlers or
 authentication. Documents requiring security schemes are rejected.
+
+### Add only the service to an existing project
+
+Use the same [OpenAPI document](#start-a-module-from-openapi) to generate a
+Python package inside your source tree.
+
+```bash
+fastsprout boot generate service openapi.json --output src/inventory
+```
+
+The package contains `inventory/actions/service.py` and
+`inventory/contracts/schemas.py`. Boot uses the destination name for
+`InventoryService`. Your existing project supplies the entry point and
+chooses which interfaces to run. The command refuses to overwrite an existing
+directory. Without `--output`, it writes to `generated/openapi`.

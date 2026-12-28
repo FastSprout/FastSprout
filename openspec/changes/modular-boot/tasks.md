@@ -753,6 +753,12 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.31 Implement Network for REST, MCP over HTTP, Web and gRPC. Share compatible ASGI routes and manage the native gRPC listener in the same group. Verify port and route conflicts, worker ownership and cleanup on failure.
 - [x] 7.31a Give the example packages optional local Boot declarations. Run each wheel through CLI and TUI, verify that B loads A without starting A's Boot, and run the same modules under the monolith.
 - [x] 7.31b Generate an optional package-local Boot with `fastsprout boot new --standalone`. Verify the installed command, action selection, import boundaries and the default passive package.
+- [x] 7.31c Serve unary JSON calls with GRPC alone or alongside NiceGUI Web. Verify form submission, schema validation, shared settings, port conflicts and shutdown.
+- [x] 7.31d Generate versioned Protobuf and typed Python clients from selected actions. Serve unary methods and generator responses with reflection, retain JSON routes and reject incompatible field or RPC changes with --check.
+- [x] 7.31e Import proto3 messages and local imports into typed BaseSchema classes, retaining field numbers and wire types. Reject unsupported oneof declarations and existing outputs.
+- [x] 7.31f Generate an installable REST server module from a local OpenAPI 3 JSON contract with typed requests, response schemas and explicit HTTP 501 stubs. Validate the contract before creating files.
+- [x] 7.31g Select interfaces on services with `@all_in`, typed group literals and exclusions. Preserve explicit bindings and request models across interfaces in generated OpenAPI services.
+- [x] 7.31h Generate service packages from local OpenAPI 3 JSON or proto3 RPC definitions. Reuse those services in new modules and verify unary and server-streaming RPCs with an original client.
 - [x] 7.32 Implement Messaging for Events with broker connections owned by the group. Verify subscription startup, shared module activation with Network and shutdown of in-flight handlers.
 
 ## 8. Boot configuration and operations — deferred

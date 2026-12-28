@@ -11,6 +11,8 @@ Find signatures and docstrings by package.
     - [Common adapter contracts](interfaces/common.md)
     - [CLI commands and completion](interfaces/cli.md)
     - [TUI forms and result views](interfaces/tui.md)
+    - [gRPC methods and streams](interfaces/grpc.md)
+    - [Web forms with NiceGUI](interfaces/web.md)
     - [MCP tools and Streamable HTTP](interfaces/mcp.md)
     - [REST decorators and HTTP server](interfaces/rest.md)
 - [Modular packages and public facades](modular.md)

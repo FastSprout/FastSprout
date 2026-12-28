@@ -106,15 +106,39 @@ def terminal_example(source: Path, root: Path) -> str:
     return match[1] if match else ""
 
 
+def network_setup(extra: str) -> list[str]:
+    if extra == "mcp":
+        return [
+            "Install `fastsprout[mcp,testing]` and run the file with Python.",
+            "",
+        ]
+    return [
+        "Save the source as `prices.py`. Run the action directly or start the server.",
+        "",
+        "```bash",
+        f"pip install 'fastsprout[{extra}]'",
+        "python prices.py",
+        *(
+            ["fastsprout boot generate grpc --application prices:boot"]
+            if extra == "grpc"
+            else []
+        ),
+        "fastsprout boot run --application prices:boot",
+        "```",
+        "",
+        "Open `http://127.0.0.1:8000/web/`."
+        if extra == "web"
+        else "Inspect `generated/grpc/prices_v0.proto` or run `grpcurl -plaintext 127.0.0.1:50051 list`.",
+        "",
+    ]
+
+
 def example_setup(
     layer: str, example: Path, page: Path, root: Path
 ) -> list[str]:
     setup = []
-    if layer == "interfaces/mcp":
-        setup = [
-            "Install `fastsprout[mcp,testing]` and run the file with Python.",
-            "",
-        ]
+    if layer in {"interfaces/grpc", "interfaces/web", "interfaces/mcp"}:
+        return network_setup(layer.split("/")[-1])
     if layer == "interfaces/rest":
         guide = Path(os.path.relpath(root / "docs/guide/rest.md", page.parent))
         setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
