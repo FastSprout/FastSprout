@@ -165,6 +165,10 @@ def run(
 @boot_commands.command()
 def new(
     package: Annotated[str, typer.Argument(help="Python import package name")],
+    openapi: Annotated[
+        Path | None,
+        typer.Option(help="Generate REST actions from local OpenAPI 3 JSON"),
+    ] = None,
     destination: Annotated[
         Path | None, typer.Option(help="Destination for the new module project")
     ] = None,
@@ -237,6 +241,7 @@ def new(
         project = generate_module(
             package,
             destination or Path(package),
+            openapi=openapi,
             distribution=distribution,
             docs=docs,
             standalone=standalone,

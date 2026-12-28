@@ -15,7 +15,7 @@ from .metadata import PackageMetadata
 from .project import Layer, ModuleDependency, resolve_layers
 from .python import FrameworkMetadata, PythonTarget
 
-__all__ = ["module_context", "source_path"]
+__all__ = ["TemplateValue", "module_context", "source_path"]
 
 type TemplateValue = str | bool | list[str] | list[dict[str, str]]
 
@@ -56,6 +56,7 @@ def module_context(
     *,
     docs: bool,
     standalone: bool = False,
+    rest: bool = False,
     fastsprout_source: Path | None,
     python: str | None,
     layers: Sequence[Layer],
@@ -76,6 +77,8 @@ def module_context(
         if layer is not Layer.MODULAR and layer.value in framework.extras
     ]
     runtime = [str(Requirement(value)) for value in runtime_dependencies]
+    if rest:
+        extras.append("rest")
     if extras:
         runtime.append(f"fastsprout[{','.join(extras)}]{bound}")
     sources = [

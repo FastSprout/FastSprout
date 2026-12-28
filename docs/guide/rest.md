@@ -667,3 +667,60 @@ it in the configured write schema. DELETE returns `204 No Content`.
 See the [REST API reference](../api/interfaces/rest.md) for the public entry points.
 Use the [REST pytest example](../learn/examples/testing/4-interfaces/1-rest.md)
 to test the API without opening a port.
+
+## Start a module from OpenAPI
+
+Save this OpenAPI 3 document as `openapi.json`.
+
+```json
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Inventory", "version": "0.1.0"},
+  "paths": {
+    "/items/{id}": {
+      "get": {
+        "operationId": "getItem",
+        "parameters": [
+          {"in": "path", "name": "id", "required": true,
+           "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {
+            "description": "One item",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Item": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
+    }
+  }
+}
+```
+
+```bash
+fastsprout boot new inventory --openapi openapi.json
+cd inventory
+uv sync --extra runtime
+uv run --no-sync fastsprout boot run --application inventory.boot:boot
+```
+
+Open `/api/inventory/v0/openapi.json` to inspect the generated routes.
+`GET /api/inventory/v0/items/0` fails validation with HTTP 422.
+`GET /api/inventory/v0/items/1` returns HTTP 501 until you implement
+`get_item` in `src/inventory/actions/service.py`. Replace its placeholder
+test in `src/tests/test_operations.py` when you implement the action.
+
+The generated `InventoryService` uses [`@all_in`](../api/interfaces/common.md#share-a-service-across-interfaces).
+Its methods retain the HTTP paths from the contract. Other interfaces see
+the same request schemas. The generated Boot configuration starts REST only.
+
+This command creates a server package once. It accepts local OpenAPI 3.0
+and 3.1 JSON with object schemas, local schema references, path and query
+parameters, required JSON object bodies and one success response per action
+(200, 201, 202 or 204). Boot uses the package name and major version for
+the route prefix. It does not import server URLs, error handlers or
+authentication. Documents requiring security schemes are rejected.

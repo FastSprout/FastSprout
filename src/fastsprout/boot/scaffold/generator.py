@@ -12,8 +12,9 @@ from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError
 
-from .context import module_context
+from .context import TemplateValue, module_context
 from .git import initialize_repository
+from .openapi import openapi_files
 from .project import Layer, ModuleDependency
 
 __all__ = ["generate_module", "lock_project"]
@@ -23,6 +24,7 @@ def generate_module(
     package: str,
     destination: Path,
     *,
+    openapi: Path | None = None,
     distribution: str | None = None,
     docs: bool = False,
     standalone: bool = False,
@@ -55,6 +57,7 @@ def generate_module(
         distribution,
         destination,
         docs=docs,
+        rest=openapi is not None,
         standalone=standalone,
         fastsprout_source=fastsprout_source,
         python=python,
@@ -63,6 +66,27 @@ def generate_module(
         dependencies=dependencies,
         runtime_dependencies=runtime_dependencies,
     )
+    render_project(package, destination, data, openapi)
+    if lock:
+        lock_project(destination)
+    if git:
+        initialize_repository(destination)
+    return destination
+
+
+def render_project(
+    package: str,
+    destination: Path,
+    data: dict[str, TemplateValue],
+    openapi: Path | None,
+) -> None:
+    generated: dict[str, str] = {}
+    if openapi is not None:
+        if data["standalone"] or not data["has_actions"]:
+            raise FastSproutError(
+                "OpenAPI requires actions and a REST boot mode"
+            )
+        generated = openapi_files(openapi, package, str(data["class_name"]))
     destination.mkdir(parents=True)
     with as_file(
         files("fastsprout.boot.scaffold").joinpath("templates", "module")
@@ -71,21 +95,29 @@ def generate_module(
             str(template),
             destination,
             data=data,
+            exclude=["src", "README.md"] if generated else [],
             defaults=True,
             overwrite=False,
             quiet=True,
         )
-    format_project(destination)
-    if lock:
-        lock_project(destination)
-    if git:
-        initialize_repository(destination)
-    return destination
+    for filename, code in generated.items():
+        target = destination / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(code, encoding="utf-8")
+    format_project(destination, generated=bool(generated))
 
 
-def format_project(destination: Path) -> None:
+def format_project(destination: Path, *, generated: bool = False) -> None:
     """Use the project's standard formatter for variable-length names and imports."""
-    for arguments in (("check", "--fix", "--select", "I,RUF022"), ("format",)):
+    for arguments in (
+        (
+            "check",
+            "--fix",
+            "--select",
+            "I,RUF022,F401" if generated else "I,RUF022",
+        ),
+        ("format",),
+    ):
         subprocess.run(
             [
                 sys.executable,
