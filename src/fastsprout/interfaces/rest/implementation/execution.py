@@ -30,7 +30,7 @@ from fastsprout.interfaces.common.implementation.contract import (
     publish_signature,
 )
 
-from ..crud_schema import CrudBodyError
+from ...common.implementation.crud import CrudBodyError
 from ..exceptions import HTTPException, RESTRequestValidationError
 from .core_security import prepare_core_security
 from .nested_security import track_core_parameter

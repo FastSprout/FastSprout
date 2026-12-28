@@ -1,4 +1,4 @@
-"""Expose DataS bulk actions through REST."""
+"""Build bulk actions for a DataS service."""
 
 from collections.abc import Sequence
 from inspect import Parameter, Signature
@@ -14,8 +14,9 @@ from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
-from ..common.implementation.contract import publish_signature
-from .crud_schema import CrudBodyError, CrudRead, convert_body
+from ..contract import publish_signature
+from ..crud import CrudBodyError, convert_body
+from .read import CrudRead
 
 __all__ = ["bulk_action"]
 

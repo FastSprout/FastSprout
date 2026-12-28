@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from http import HTTPMethod
 from types import new_class
 from typing import (
@@ -21,14 +20,13 @@ from fastsprout.core.exceptions import FastSproutError
 from fastsprout.core.types.identificable import IdentificatableType
 from fastsprout.data.entity import Entitieable
 
-from ..common import Binding, Operation
+from ..common import Operation
 from ..common.declaration import (
-    GroupActionBinding,
     attach_binding,
     bindings,
 )
+from ..common.implementation.datas.actions import CRUD_BINDING
 from .binding import UNSET, RouteBinding, Unset
-from .crud import crud_actions
 from .options import DataSOptions, RouteOptions, WebSocketOptions
 from .status import HttpStatus
 
@@ -151,20 +149,7 @@ def expose_datas[T, E: Entitieable, R](
             setattr(service, "page_schema" if name == "page" else name, value)
     if CRUD_BINDING not in bindings(service):
         attach_binding(service, CRUD_BINDING)
-    return service
+    return attach_binding(service, RouteBinding())
 
-
-def crud_route(
-    method: HTTPMethod, path: str, status: HttpStatus | None
-) -> Binding:
-    responses: dict[int | str, dict[str, object]] | None = (
-        {404: {"description": "Not found"}} if path.endswith("/{id}") else None
-    )
-    return RouteBinding(method, path, status_code=status, responses=responses)
-
-
-CRUD_BINDING = GroupActionBinding(
-    partial(crud_actions, route=crud_route, route_type=RouteBinding)
-)
 
 rest: RESTDeclaration = RESTDeclaration()

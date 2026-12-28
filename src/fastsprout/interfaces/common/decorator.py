@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import overload
 
+from fastsprout.actions import DataS
 from fastsprout.core.action import (
     ActionReturn,
     DeclaredActionable,
@@ -11,7 +12,8 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.types.schema import Schema
 
-from .declaration import Binding, prepare_action
+from .declaration import Binding, attach_binding, bindings, prepare_action
+from .implementation.datas.actions import CRUD_BINDING
 
 __all__ = ["ActionBinding"]
 
@@ -52,4 +54,10 @@ class ActionBinding(Binding):
         return self.bind(target)
 
     def bind(self, target: object) -> object:
+        if (
+            isinstance(target, type)
+            and issubclass(target, DataS)
+            and CRUD_BINDING not in bindings(target)
+        ):
+            attach_binding(target, CRUD_BINDING)
         return prepare_action(target, self)

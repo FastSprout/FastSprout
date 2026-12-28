@@ -12,6 +12,7 @@ from zlib import crc32
 from pydantic import BaseModel
 from pydantic.alias_generators import to_pascal
 
+from fastsprout.actions.service.datas import Page
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common.implementation.endpoint import Endpoint
 from fastsprout.interfaces.common.implementation.inputs import option_type
@@ -40,6 +41,12 @@ def schema_model(model: object) -> type[BaseModel] | None:
     raise FastSproutError(f"Expected a Protobuf schema, got {model!r}")
 
 
+def message_name(model: type[BaseModel]) -> str:
+    if issubclass(model, Page) and model.__name__.startswith("Page["):
+        return identifier(model.__name__[5:-1] + "Page")
+    return identifier(getattr(model, "__proto_name__", model.__name__))
+
+
 class Contract:
     def __init__(self, package: str) -> None:
         self.package = package
@@ -66,11 +73,7 @@ class Contract:
 
     def message(self, model: object) -> str:
         model = schema_model(model)
-        name = (
-            identifier(getattr(model, "__proto_name__", model.__name__))
-            if model
-            else "Empty"
-        )
+        name = message_name(model) if model else "Empty"
         if self.models.setdefault(name, model) is not model:
             raise FastSproutError(f"Conflicting Protobuf message {name}")
         if name in self.messages:

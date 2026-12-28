@@ -49,6 +49,7 @@ __all__ = [
     "response_model",
     "route_options",
     "route_signature",
+    "status_number",
     "success_status",
 ]
 
@@ -140,6 +141,19 @@ def route_options(action: BoundAction) -> RouteOptions:
             if inherited:
                 options["dependencies"] = (*inherited, *(declared or ()))
     return options
+
+
+def status_number(name: HttpStatus | None) -> int | None:
+    if name is None:
+        return None
+    code = (
+        getattr(status, name, None)
+        if name in get_args(HttpStatus.__value__)
+        else None
+    )
+    if isinstance(code, int):
+        return code
+    raise FastSproutError(f"Unknown REST HTTP status {name!r}")
 
 
 def response_defaults(

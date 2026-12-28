@@ -11,6 +11,9 @@ from rich.text import Text
 from fastsprout.core import FastSproutError
 from fastsprout.core.action import CallableActionable
 from fastsprout.interfaces.common.groups import includes
+from fastsprout.interfaces.common.implementation.datas.models import (
+    model_action,
+)
 
 from ...common import BoundAction
 from ...common.implementation.contract import action_contract
@@ -25,6 +28,7 @@ __all__ = ["Command", "discover"]
 
 class Command:
     def __init__(self, action: BoundAction) -> None:
+        action = model_action(action)
         contract = action_contract(action)
         owner = getattr(action.action, "bound_owner", None)
         self.source: object = getattr(type(owner), action.name, action.action)

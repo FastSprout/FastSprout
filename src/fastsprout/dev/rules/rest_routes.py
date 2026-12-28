@@ -64,7 +64,7 @@ def configured_operations(binding: object) -> set[str] | None:
 
 
 def call_operations(call: nodes.Call) -> set[str] | None:
-    operations: set[str] = {route.operation for route in ROUTES}
+    operations: set[str] = set(ROUTES)
     for keyword in call.keywords:
         if keyword.arg == "operations":
             if (
@@ -98,7 +98,7 @@ def data_options(node: nodes.ClassDef) -> set[str] | None:
             break
         if bindings := cls.locals.get("config"):
             return configured_operations(bindings[-1])
-    return {route.operation for route in ROUTES}
+    return set(ROUTES)
 
 
 def service_methods(node: nodes.ClassDef) -> list[nodes.FunctionDef]:
@@ -121,7 +121,7 @@ def rest_selection(node: nodes.ClassDef) -> set[str] | None:
         for decorator in cls.decorators.nodes:
             if (value := rest_selection_value(decorator)) is not None:
                 return literal_operations(value)
-    return {route.operation for route in ROUTES}
+    return set(ROUTES)
 
 
 def rest_options(node: nodes.ClassDef) -> set[str] | None:
@@ -213,17 +213,16 @@ class ReservedBulkRouteChecker(BaseChecker):
         self, method: nodes.FunctionDef, prefix: str, operations: set[str]
     ) -> None:
         for declared in declared_routes(method):
-            for route in ROUTES:
+            for operation, (verb, suffix, _) in ROUTES.items():
                 if (
-                    route.suffix.startswith("/bulk")
-                    and route.operation in operations
-                    and declared
-                    == (route.method.value.lower(), prefix + route.suffix)
+                    suffix.startswith("/bulk")
+                    and operation in operations
+                    and declared == (verb.value.lower(), prefix + suffix)
                 ):
                     self.add_message(
                         "reserved-bulk-route",
                         node=method,
-                        args=(declared[1], route.operation),
+                        args=(declared[1], operation),
                     )
 
 

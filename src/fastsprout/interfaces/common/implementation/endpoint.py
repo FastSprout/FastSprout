@@ -10,6 +10,7 @@ from ..declaration import Binding, BoundAction
 from ..groups import includes
 from ..types import InterfaceName
 from .contract import action_contract
+from .datas.models import model_action
 from .inputs import request_model
 from .invocation import named_invocation, single_result
 
@@ -18,6 +19,7 @@ __all__ = ["Endpoint", "endpoints"]
 
 class Endpoint:
     def __init__(self, action: BoundAction, *, streams: bool = False) -> None:
+        action = model_action(action)
         contract = action_contract(action)
         self.action: BoundAction = action
         self.streaming: bool = contract.stream_item is not None

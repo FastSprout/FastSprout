@@ -4,7 +4,7 @@ from typing import overload
 
 from fastsprout.core import FastSproutError
 
-from .declaration import Binding, BoundAction, prepare_action
+from .declaration import Binding, BoundAction
 from .decorator import ActionBinding
 from .types import InterfaceGroup, InterfaceName
 
@@ -53,7 +53,7 @@ def all_in(
 ) -> object:
     """Expose a service to all interfaces or the selected groups."""
     if len(groups) == 1 and isinstance(groups[0], type) and exclude is None:
-        return prepare_action(groups[0], Interfaces((), None))
+        return Interfaces((), None).bind(groups[0])
     if any(not isinstance(group, str) for group in groups):
         raise FastSproutError(
             "Expected interface group names or a service class"

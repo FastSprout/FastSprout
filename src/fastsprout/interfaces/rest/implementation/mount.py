@@ -27,7 +27,7 @@ from fastsprout.interfaces.common import (
     BoundAction,
 )
 
-from ..crud import CRUD_ACTION
+from ...common.implementation.datas.actions import CRUD_ACTION
 from ..declaration import RouteOptions
 from .configuration import (
     document_native_errors,

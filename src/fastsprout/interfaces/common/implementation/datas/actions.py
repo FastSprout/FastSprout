@@ -1,7 +1,6 @@
-"""Translate enabled DataS operations into HTTP actions."""
+"""Build actions for enabled DataS operations."""
 
 from collections.abc import Awaitable, Callable, Iterator
-from http import HTTPMethod
 from inspect import Parameter, Signature, getattr_static
 
 from pydantic import BaseModel, ValidationError, create_model
@@ -19,29 +18,22 @@ from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 from fastsprout.data.types import Valuable
 
-from ..common import ActionGroup, Binding, BoundAction, bindings
-from ..common.implementation.contract import group_name, publish_signature
-from .bulk import bulk_action
-from .crud_routes import ROUTES, CrudRoute
-from .crud_schema import (
-    CrudBodyError,
-    CrudRead,
-    convert_body,
-    projected_model,
-    read_model,
+from ...declaration import (
+    ActionGroup,
+    Binding,
+    BoundAction,
+    GroupActionBinding,
+    bindings,
 )
-from .selection import selected_operations
-from .status import HttpStatus
+from ..contract import publish_signature
+from ..crud import CrudBodyError, convert_body, projected_model
+from .bulk import bulk_action
+from .operations import OPERATIONS, CrudOperation
+from .read import CrudRead, read_model
 
-__all__ = ["CRUD_ACTION", "crud_actions"]
+__all__ = ["CRUD_ACTION", "CRUD_BINDING"]
 
 CRUD_ACTION = Binding()
-
-
-def resource_path(groups: tuple[ActionGroup, ...]) -> str:
-    return "/" + "/".join(
-        group_name(group.name).replace("_", "-") for group in groups
-    )
 
 
 def body_schema[
@@ -54,7 +46,7 @@ def body_schema[
 ](
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
     entity: type[BaseModel],
-    operation: CrudRoute,
+    operation: CrudOperation,
 ) -> type[BaseModel] | None:
     if operation.schema is None:
         return None
@@ -69,7 +61,7 @@ def body_schema[
         return configured_body_schema(configured, operation)
     else:
         raise FastSproutError(
-            f"REST CRUD {operation.operation} requires a validated body schema"
+            f"DataS CRUD {operation.operation} requires a validated body schema"
         )
     return projected_model(
         entity,
@@ -81,7 +73,7 @@ def body_schema[
 
 
 def configured_body_schema(
-    configured: type[BaseModel], operation: CrudRoute
+    configured: type[BaseModel], operation: CrudOperation
 ) -> type[BaseModel]:
     if operation.operation not in {"update", "bulk_update"}:
         return configured
@@ -93,8 +85,8 @@ def configured_body_schema(
     )
 
 
-def route_signature(
-    operation: CrudRoute,
+def operation_signature(
+    operation: CrudOperation,
     key: object,
     body: type[BaseModel] | None,
     result: object,
@@ -142,7 +134,7 @@ def page_schema[Item](
         )
     model = Page.__class_getitem__(read)
     if not isinstance(model, type):
-        raise FastSproutError("REST CRUD could not build the page schema")
+        raise FastSproutError("DataS CRUD could not build the page schema")
     return model
 
 
@@ -160,7 +152,7 @@ async def invoke_crud(
         raise CrudBodyError(error) from error
 
 
-def route_action[
+def operation_action[
     Entity: Entitieable,
     Read: Valuable | Entitieable,
     Create: Schema | Entitieable,
@@ -169,7 +161,7 @@ def route_action[
     CreateMode: UndefinedType | None,
 ](
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
-    operation: CrudRoute,
+    operation: CrudOperation,
     body: type[BaseModel] | None,
     read: CrudRead[Entity],
     key: object,
@@ -210,7 +202,7 @@ def route_action[
     invoke.__name__ = operation.operation
     publish_signature(
         invoke,
-        route_signature(
+        operation_signature(
             operation,
             key,
             body,
@@ -222,7 +214,7 @@ def route_action[
     return FunctionAction(invoke).bind_owner(service)
 
 
-def enabled_routes[
+def enabled_operations[
     Entity: Entitieable,
     Read: Valuable | Entitieable,
     Create: Schema | Entitieable,
@@ -231,18 +223,10 @@ def enabled_routes[
     CreateMode: UndefinedType | None,
 ](
     service: DataS[Entity, Read, Create, Update, Patch, CreateMode],
-    route_type: type[Binding],
-) -> Iterator[CrudRoute]:
-    selected = selected_operations(type(service))
-    for entry in ROUTES:
+) -> Iterator[CrudOperation]:
+    for entry in OPERATIONS:
         native = getattr_static(type(service), entry.operation)
-        if (
-            entry.operation not in service.operations
-            or (selected is not None and entry.operation not in selected)
-            or any(
-                isinstance(binding, route_type) for binding in bindings(native)
-            )
-        ):
+        if entry.operation not in service.operations or any(bindings(native)):
             continue
         if (
             entry.operation != "patch"
@@ -254,18 +238,12 @@ def enabled_routes[
 def crud_actions(
     owner: object,
     groups: tuple[ActionGroup, ...],
-    *,
-    route: Callable[[HTTPMethod, str, HttpStatus | None], Binding],
-    route_type: type[Binding],
 ) -> Iterator[BoundAction]:
     if not isinstance(owner, DataS):
-        raise FastSproutError("@rest.datas requires a DataS service")
-    routes = tuple(enabled_routes(owner, route_type))
-    if not routes:
-        return
+        raise FastSproutError("CRUD requires a DataS service")
     entity = owner.entity
     if not issubclass(entity, BaseModel):
-        raise FastSproutError("REST CRUD requires a validated DataS entity")
+        raise FastSproutError("DataS CRUD requires a validated DataS entity")
     readable = field_names(owner.read_schema, "read")
     joins = declared_joins(owner.joins, owner.entity, readable)
     read = CrudRead(
@@ -274,15 +252,14 @@ def crud_actions(
         else projected_model(entity, readable, "Read"),
         joins,
     )
-    path = resource_path(groups)
     key = entity.model_fields["id"].annotation
-    for entry in routes:
-        body = body_schema(owner, entity, entry)
-        action = route_action(owner, entry, body, read, key)
-        url = f"{path}/{{id}}" if entry.item else f"{path}{entry.suffix}"
-        yield BoundAction(
-            action,
-            entry.operation,
-            groups,
-            (route(entry.method, url, entry.status), CRUD_ACTION),
-        )
+    bodies: dict[str | None, type[BaseModel] | None] = {}
+    for entry in enabled_operations(owner):
+        if entry.schema not in bodies:
+            bodies[entry.schema] = body_schema(owner, entity, entry)
+        body = bodies[entry.schema]
+        action = operation_action(owner, entry, body, read, key)
+        yield BoundAction(action, entry.operation, groups, (CRUD_ACTION,))
+
+
+CRUD_BINDING = GroupActionBinding(crud_actions)

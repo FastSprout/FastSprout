@@ -1,8 +1,11 @@
 """Join declared resources in CRUD responses."""
 
+from typing import cast
+
 import pytest
 
 from fastsprout.actions import DataS, Join, Page
+from fastsprout.actions.service.datas.types import DataSConfiguration
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
@@ -16,8 +19,11 @@ from fastsprout.core import (
 from fastsprout.data import DataR, Relationship, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
+from fastsprout.interfaces.common.implementation.datas.read import (
+    CrudRead,
+    related_entity,
+)
 from fastsprout.interfaces.rest import REST, rest
-from fastsprout.interfaces.rest.crud_schema import CrudRead, related_entity
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
 from fastsprout.testing.interfaces import TestREST
@@ -50,13 +56,15 @@ class PublicationPageSchema(Page[PublicationEntity]):
     page=PublicationPageSchema,
 )
 class PublicationsService:
-    config = DataS.options(
-        joins=(
-            Join(
-                PublicationEntity.publisher_id,
-                PublisherEntity,
-                name="publisher",
-            ),
+    config: DataSConfiguration[PublicationEntity, PublicationEntity] = (
+        DataS.options(
+            joins=(
+                Join(
+                    PublicationEntity.publisher_id,
+                    PublisherEntity,
+                    name="publisher",
+                ),
+            )
         )
     )
 
@@ -99,7 +107,7 @@ def test_datas_join_options_are_inherited_and_can_be_cleared() -> None:
     [
         (
             Join(PublicationEntity.publisher_id, PublisherEntity, name="title"),
-            "Invalid REST CRUD join 'title'",
+            "Invalid DataS CRUD join 'title'",
         ),
         (
             Join(
@@ -117,7 +125,9 @@ async def test_crud_join_rejects_invalid_declarations(
     join: Join[PublicationEntity, UUID] | Join[PublisherEntity, UUID],
     message: str,
 ) -> None:
-    @rest.datas(PublicationEntity, joins=(join,))
+    @rest.datas(
+        PublicationEntity, joins=(cast(Join[PublicationEntity, UUID], join),)
+    )
     class ConflictingService: ...
 
     class Catalog(Facade):
@@ -136,9 +146,11 @@ async def test_crud_join_requires_a_data_router() -> None:
         Join(PublicationEntity.publisher_id, PublisherEntity, name="publisher"),
     )
     reader = CrudRead(PublicationEntity, joins)
-    with pytest.raises(FastSproutError, match="REST CRUD join requires DataR"):
+    with pytest.raises(FastSproutError, match="DataS CRUD join requires DataR"):
         await reader.serialize(
-            PublicationEntity(title="Book"), PublicationEntity, None
+            PublicationEntity(title="Book", publisher_id=None),
+            PublicationEntity,
+            None,
         )
 
 

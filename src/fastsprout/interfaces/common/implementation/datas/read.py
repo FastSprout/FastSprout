@@ -15,17 +15,10 @@ from fastsprout.core.types.protocols.identificable import Identificatable
 from fastsprout.data import DataR
 from fastsprout.data.entity import Entitieable
 
-from ..common.implementation.crud import (
-    CrudBodyError,
-    convert_body,
-    projected_model,
-)
+from ..crud import projected_model
 
 __all__ = [
-    "CrudBodyError",
     "CrudRead",
-    "convert_body",
-    "projected_model",
     "read_model",
     "related_entity",
 ]
@@ -45,7 +38,7 @@ def read_model[E: Entitieable](
             or not isinstance(target, type)
             or not issubclass(target, BaseModel)
         ):
-            raise FastSproutError(f"Invalid REST CRUD join {name!r}")
+            raise FastSproutError(f"Invalid DataS CRUD join {name!r}")
         model = projected_model(
             target, field_names(join.target, "read"), "Read"
         )
@@ -87,7 +80,7 @@ class CrudRead[E: Entitieable]:
         if not self.joins:
             return response.model_validate(result, from_attributes=True)
         if not isinstance(datar, DataR):
-            raise FastSproutError("REST CRUD join requires DataR")
+            raise FastSproutError("DataS CRUD join requires DataR")
         if isinstance(result, Page):
             rows = await self.rows(cast(list[E], list(result.items)), datar)
             return response.model_validate({**vars(result), "items": rows})

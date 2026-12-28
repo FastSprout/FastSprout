@@ -1,0 +1,119 @@
+"""Use the same DataS service from a terminal and a network worker."""
+
+from json import loads
+from unittest.mock import patch
+
+import pytest
+
+from fastsprout.actions import DataS
+from fastsprout.boot import Boot
+from fastsprout.core import UUID, DependencyInjector, Field, ReadField
+from fastsprout.data import DataR, provide_datar
+from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.data.backend.sql.helpers import PrimaryKey
+from fastsprout.interfaces.cli import CLI
+from fastsprout.interfaces.common import all_in
+from fastsprout.interfaces.common.implementation.endpoint import endpoints
+from fastsprout.interfaces.events.adapter import Events
+from fastsprout.interfaces.grpc import grpc
+from fastsprout.interfaces.grpc.implementation.adapter import descriptors
+from fastsprout.interfaces.grpc.implementation.schema import contracts
+from fastsprout.interfaces.mcp import MCP
+from fastsprout.interfaces.rest import REST, rest
+from fastsprout.interfaces.tui.implementation.commands import discover
+from fastsprout.interfaces.web import web
+from fastsprout.modular import Facade, Module
+from fastsprout.modular.implementation.exposure import actions
+from fastsprout.testing.data import TestSQLite
+from fastsprout.testing.interfaces import TestREST
+
+
+class BookEntity(SQLEntity[UUID]):
+    id: ReadField[UUID] = PrimaryKey("id")
+    title: Field[str]
+
+
+@all_in
+class BooksService(DataS[BookEntity]): ...
+
+
+class Catalog(Facade):
+    books: BooksService
+
+
+def configure(injector: DependencyInjector) -> None:
+    injector.dependency_providers[DataR] = provide_datar
+
+
+async def test_shared_operations() -> None:
+    selected = tuple(
+        action._replace(module_name="catalog")
+        for action in actions(BooksService())
+    )
+    assert len(selected) == len({action.name for action in selected}) == 10
+    session = Events().session()
+    with patch.object(session.bus, "subscribe") as subscribe:
+        session.register(selected)
+        subscribe.assert_not_called()
+    assert "/books bulk-create" in discover(selected)
+    tools = await MCP().server(selected).list_tools()
+    assert {tool.name for tool in tools} == {
+        "catalog.books." + action.name.replace("_", "-") for action in selected
+    }
+    pool = descriptors(contracts(tuple(endpoints(selected, grpc, "grpc"))))
+    service = pool.FindServiceByName("catalog.v0.BooksService")
+    assert len(service.methods) == 10
+    assert (
+        service.methods_by_name["List"].output_type.name == "BookEntityReadPage"
+    )
+
+
+async def test_terminal_and_web_share_records(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async with (
+        TestSQLite(BookEntity),
+        Module(Catalog, configure=configure) as catalog,
+    ):
+        selected = tuple(actions(catalog.books))
+        await CLI(args=["books", "create", "--title", "Dune"]).run_actions(
+            selected
+        )
+        book = loads(capsys.readouterr().out)
+        operations = {
+            item.action.name: item for item in endpoints(selected, web, "web")
+        }
+
+        async def submit(name: str, **fields: object) -> object:
+            item = operations[name]
+            assert item.model is not None
+            return loads(await item.call(item.model.model_validate(fields)))
+
+        assert await submit("get", id=book["id"]) == book
+        assert await submit("update", id=book["id"], body={"title": "It"}) == {
+            **book,
+            "title": "It",
+        }
+        assert await submit("bulk_create", body=[{"title": "Solaris"}])
+        assert await submit("bulk_delete", body=[book["id"]]) == {"count": 1}
+
+
+async def test_rest_selection_does_not_limit_console() -> None:
+    @all_in("console")
+    @rest(operations={"list"})
+    class LibraryService(DataS[BookEntity]):
+        config = DataS.options(operations=frozenset({"get", "list"}))
+
+    class Library(Facade):
+        library: LibraryService
+
+    api = REST()
+    api.include(Module(Library, configure=configure))
+    async with TestREST(api.asgi(Boot(api))) as client:
+        docs = (await client.get("/api/library/v0/openapi.json")).json()
+        assert set(docs["paths"]) == {"/library"}
+        assert set(docs["paths"]["/library"]) == {"get"}
+    assert set(discover(actions(LibraryService()))) == {
+        "/library list",
+        "/library get",
+    }

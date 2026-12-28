@@ -12,6 +12,9 @@ from typer.main import get_command
 
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common.groups import includes
+from fastsprout.interfaces.common.implementation.datas.models import (
+    model_action,
+)
 
 from ...common import BoundAction
 from ...common.implementation.contract import action_contract
@@ -72,6 +75,7 @@ def application(actions: Iterable[BoundAction]) -> typer.Typer:
     for action in actions:
         if not includes(action, "cli", command):
             continue
+        action = model_action(action)
         contract = action_contract(action)
         path = contract.hierarchy
         if path in groups or any(

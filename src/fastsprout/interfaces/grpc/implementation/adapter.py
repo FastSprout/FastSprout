@@ -25,7 +25,7 @@ from .compiler import compile_contract, generate, write_source
 from .schema import Contract, contracts
 from .transport import handler
 
-__all__ = ["GRPC"]
+__all__ = ["GRPC", "descriptors"]
 
 
 def descriptors(packages: dict[str, Contract]) -> DescriptorPool:

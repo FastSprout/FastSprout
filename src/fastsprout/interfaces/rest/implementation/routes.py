@@ -5,9 +5,8 @@ from functools import partial
 from http import HTTPMethod
 from inspect import Parameter, signature
 from re import findall, sub
-from typing import NamedTuple, get_args
+from typing import NamedTuple
 
-from fastapi import status
 from fastapi._compat import field_annotation_is_scalar
 from fastapi.params import Body, Depends, Param, ParamTypes, Path
 from starlette.convertors import FloatConvertor, PathConvertor, StringConvertor
@@ -27,11 +26,12 @@ from fastsprout.interfaces.common.implementation.contract import (
     publish_signature,
 )
 
+from ...common.implementation.datas.actions import CRUD_ACTION
+from ..crud_routes import crud_route
 from ..declaration import RouteBinding, RouteOptions
 from ..rules import valid_rest_stack
 from ..selection import selected_action
-from ..status import HttpStatus
-from .configuration import response_defaults, route_options
+from .configuration import response_defaults, route_options, status_number
 from .execution import invoke_action, prepare_route_parameter
 from .group_dependencies import native_group_dependencies
 from .path_validation import (
@@ -194,23 +194,19 @@ def route_binding(action: BoundAction) -> RouteBinding | None:
     return RouteBinding() if includes(action, "rest") else None
 
 
-def status_number(name: HttpStatus | None) -> int | None:
-    if name is None:
-        return None
-    code = (
-        getattr(status, name, None)
-        if name in get_args(HttpStatus.__value__)
-        else None
-    )
-    if isinstance(code, int):
-        return code
-    raise FastSproutError(f"Unknown REST HTTP status {name!r}")
-
-
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
     if binding is None or not selected_action(action):
         return None
+    if CRUD_ACTION in action.bindings:
+        binding = crud_route(action)
+        action = action._replace(bindings=(binding, CRUD_ACTION))
+    return build_route(action, prefix, binding)
+
+
+def build_route(
+    action: BoundAction, prefix: str, binding: RouteBinding
+) -> RouteSpec:
     cache: dict[ProviderKey, Callable[..., object]] = {}
     core_cache: dict[ProviderKey, Callable[..., object]] = {}
     contract = action_contract(
