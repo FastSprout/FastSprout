@@ -28,13 +28,13 @@ from fastsprout.testing.data import TestSQLite
 from fastsprout.testing.interfaces import TestREST
 
 
-class BookEntity(SQLEntity[UUID]):
+class ShelfBookEntity(SQLEntity[UUID]):
     id: ReadField[UUID] = PrimaryKey("id")
     title: Field[str]
 
 
 @all_in
-class BooksService(DataS[BookEntity]): ...
+class BooksService(DataS[ShelfBookEntity]): ...
 
 
 class Catalog(Facade):
@@ -64,7 +64,8 @@ async def test_shared_operations() -> None:
     service = pool.FindServiceByName("catalog.v0.BooksService")
     assert len(service.methods) == 10
     assert (
-        service.methods_by_name["List"].output_type.name == "BookEntityReadPage"
+        service.methods_by_name["List"].output_type.name
+        == "ShelfBookEntityReadPage"
     )
 
 
@@ -72,7 +73,7 @@ async def test_terminal_and_web_share_records(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     async with (
-        TestSQLite(BookEntity),
+        TestSQLite(ShelfBookEntity),
         Module(Catalog, configure=configure) as catalog,
     ):
         selected = tuple(actions(catalog.books))
@@ -101,7 +102,7 @@ async def test_terminal_and_web_share_records(
 async def test_rest_selection_does_not_limit_console() -> None:
     @all_in("console")
     @rest(operations={"list"})
-    class LibraryService(DataS[BookEntity]):
+    class LibraryService(DataS[ShelfBookEntity]):
         config = DataS.options(operations=frozenset({"get", "list"}))
 
     class Library(Facade):

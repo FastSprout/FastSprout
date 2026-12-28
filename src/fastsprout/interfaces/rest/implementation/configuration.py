@@ -126,8 +126,7 @@ def response_model(
         and not is_body_allowed_for_status_code(status_code)
     ):
         return None
-    model = Union[data]  # noqa: UP007
-    model = specialize_alias(model, generics)
+    model = specialize_alias(Union[data], generics)  # noqa: UP007
     return Annotated[model, *metadata] if metadata else model
 
 
@@ -220,7 +219,7 @@ def documented_responses(
     custom: dict[int | str, dict[str, object]],
     success: int,
 ) -> dict[int | str, dict[str, object]]:
-    documented = {
+    documented: dict[int | str, dict[str, object]] = {
         code: inherited.get(
             code,
             inherited.get(

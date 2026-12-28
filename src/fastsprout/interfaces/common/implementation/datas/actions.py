@@ -235,15 +235,22 @@ def enabled_operations[
             yield entry
 
 
+def validated_entity(entity: type) -> type[BaseModel]:
+    if not issubclass(entity, BaseModel):
+        raise FastSproutError("DataS CRUD requires a validated DataS entity")
+    return entity
+
+
 def crud_actions(
     owner: object,
     groups: tuple[ActionGroup, ...],
 ) -> Iterator[BoundAction]:
     if not isinstance(owner, DataS):
         raise FastSproutError("CRUD requires a DataS service")
-    entity = owner.entity
-    if not issubclass(entity, BaseModel):
-        raise FastSproutError("DataS CRUD requires a validated DataS entity")
+    operations = tuple(enabled_operations(owner))
+    if not operations:
+        return
+    entity = validated_entity(owner.entity)
     readable = field_names(owner.read_schema, "read")
     joins = declared_joins(owner.joins, owner.entity, readable)
     read = CrudRead(
@@ -254,7 +261,7 @@ def crud_actions(
     )
     key = entity.model_fields["id"].annotation
     bodies: dict[str | None, type[BaseModel] | None] = {}
-    for entry in enabled_operations(owner):
+    for entry in operations:
         if entry.schema not in bodies:
             bodies[entry.schema] = body_schema(owner, entity, entry)
         body = bodies[entry.schema]
