@@ -21,7 +21,6 @@ from .interface_decorators import (
 )
 from .rest_selection import (
     RESTSelectionTargetChecker,
-    datas_declaration,
     rest_selection_value,
 )
 
@@ -130,13 +129,9 @@ def rest_options(node: nodes.ClassDef) -> set[str] | None:
         for item in node.decorators.nodes
     ):
         return None
-    declaration = datas_declaration(node.decorators.nodes)
-    if declaration is not None:
-        operations = call_operations(declaration)
-    elif inherits_datas(node):
-        operations = data_options(node)
-    else:
+    if not inherits_datas(node):
         return None
+    operations = data_options(node)
     selected = rest_selection(node)
     return (
         None

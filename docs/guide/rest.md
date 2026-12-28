@@ -533,7 +533,7 @@ from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
 
-Use `@rest(operations={"get", "list"})` to expose only those DataS operations
+Use `@rest.datas(operations={"get", "list"})` to expose only those DataS operations
 through REST. This selection also applies to overridden CRUD methods; custom
 actions remain available. It does not change the service's own operations or
 enable operations disabled by `DataS.options(...)`.
@@ -590,7 +590,7 @@ The `operations` option accepts a `frozenset` of
 `DataSOperation` names; an unknown name raises `FastSproutError` during
 configuration.
 The `invalid-datas-chunk-size` Pylint rule reports statically known invalid
-chunk sizes in DataS settings and `@rest.datas(...)`. Values determined at
+chunk sizes in DataS settings. Values determined at
 runtime are checked during configuration.
 The `invalid-datas-operations` rule also reports statically known invalid
 operation names and collection types. `invalid-datas-dependencies` catches
@@ -607,17 +607,19 @@ entries.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-Alternatively, pass the entity as the first positional argument to
-`@rest.datas(...)`.
-The decorator accepts `read_schema`, `create_schema`, `update_schema`,
-`patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
-Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
-Invalid dependency markers are rejected during configuration.
-Joins must implement `Joinable`; objects missing its members are rejected
-during configuration. REST checks join names, source fields, and target models
-when it registers routes.
-The `rest-datas-declaration` lint rule checks that the entity and these
-settings live on a single decorator. Generated modules enable the interface rules.
+Declare the entity on `DataS[BookEntity]`. Put shared settings such as
+`chunk_size`, `joins` and `dependencies` in `DataS.options(...)`. Use
+`@rest.datas(operations=...)` to restrict the HTTP routes.
+
+```python
+@rest.datas(operations={"get", "list"})
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(chunk_size=500)
+```
+
+The `rest-datas-declaration` rule reports repeated selections, positional
+entities and service settings passed to the decorator. Generated modules
+enable these checks.
 For an existing project, install `fastsprout[dev]` and configure Pylint:
 
 ```toml

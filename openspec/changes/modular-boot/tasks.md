@@ -469,7 +469,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Apply a custom FastAPI OpenAPI URL to versioned schemas and documentation pages.
   - [x] Keep PATCH explicit; do not generate PATCH from GET or PUT.
   - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
-  - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
+  - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest` on DataS subclasses. A configured PATCH schema calls `DataS.patch` directly.
   - [x] Skip CRUD schema validation when no CRUD routes are enabled, while keeping custom actions available.
   - [x] Check that Pylint accepts inherited DataS actions and requires a decorator on each newly declared public action.
   - [x] Make generated item PUT replace any supplied writable fields and preserve omitted fields without extra configuration; retain validation, OpenAPI and custom update behavior.
@@ -506,22 +506,23 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
     - [x] Generate enabled DataS operations once in Common for `@all_in`. Verify REST filtering, terminal and Web calls on shared data, MCP tools, compiled gRPC methods, and no implicit event subscriptions.
-    - [x] Select REST DataS operations with `@rest(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
+    - [x] Restrict `.datas(operations=...)` to DataS subclasses on REST, Web, gRPC, CLI, MCP and TUI. Remove positional entities and general decorator operation selection. Verify independent selections, type checks, Pylint and runtime validation.
+    - [x] Select REST DataS operations with `@rest.datas(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
     - [x] Report statically identifiable non-DataS REST selection targets in Pylint, including aliases and inherited classes; keep unknown targets unresolved.
   - [x] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
     - [x] Report statically known invalid chunk sizes in `DataS.options(...)` and DataS constructors through Pylint, including aliases and inherited services; enable the rule in generated projects.
-    - [x] Apply the same chunk-size check to `@rest.datas(...)` and aliases of configured decorators.
+    - [x] Check chunk sizes on aliases of DataS.options and reject shared settings passed to interface selectors.
     - [x] Check chunk sizes declared on DataS service classes and inherited services, including invalid `None`.
-    - [x] Report statically invalid DataS operation names and collection types in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS dependency collections and missing Depends markers in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS page models in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS read, create, update, and patch schemas in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS join collections and entries in options, REST decorators, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS operation names and collection types in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS dependency collections and missing Depends markers in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS page models in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS read, create, update, and patch schemas in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS join collections and entries in options and service class declarations; enable the rule in generated projects.
   - [x] Ship the existing interface Pylint rules in the wheel and enable them in generated projects. Verify valid and invalid REST declarations through generated configuration and an installed wheel without requiring FastAPI for the plugin itself.
   - [x] Report repeated `@rest.datas` declarations on the same service through Pylint, including aliased decorators, without adding a runtime error.
   - [x] Verify nested HTTP and WebSocket service authorization stays active when an action declares empty or `None` dependencies.
-  - [x] Report conflicting DataS options inherited from a base class and repeated in the decorator; permit option overrides between decorated services.
-  - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and settings in the service body.
+  - [x] Reject DataS configuration on interface selectors and allow a subclass to narrow its inherited selection.
+  - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and unsupported selector arguments.
   - [x] Recheck interface lint changes: the full non-integration suite passed 4,682 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. Repository-wide Pylint and BasedPyright passed on Python 3.12–3.14; the latter reported nine warnings for deliberate non-`self` receivers in tests.
   - [x] Recheck inherited settings and configured alias lint changes: the full non-integration suite passed 4,684 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. The installed wheel reports both errors on Python 3.12–3.14.
   - [x] Verify custom CRUD methods on `DataS[Entity]` subclasses are typed by Pyright and mypy without plugins, assertions, or repeated default schema arguments; include `self.patch` with a custom patch schema.

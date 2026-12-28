@@ -18,7 +18,7 @@ class BookEntity(SQLEntity[UUID]):
     title: Field[str]
 
 
-@rest(operations={"get", "list"})
+@rest.datas(operations={"get", "list"})
 class BooksService(DataS[BookEntity]): ...
 
 

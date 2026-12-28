@@ -4,6 +4,7 @@ from typing import overload
 
 from fastsprout.core import FastSproutError
 
+from .datas import selected_action
 from .declaration import Binding, BoundAction
 from .decorator import ActionBinding
 from .types import InterfaceGroup, InterfaceName
@@ -66,6 +67,11 @@ def all_in(
 def includes(
     action: BoundAction, name: InterfaceName, *explicit: Binding
 ) -> bool:
+    if (
+        explicit
+        and (selected := selected_action(action, explicit[0])) is not None
+    ):
+        return selected
     declarations = (*action.bindings, *action.group_bindings)
     if any(binding in explicit for binding in declarations):
         return True

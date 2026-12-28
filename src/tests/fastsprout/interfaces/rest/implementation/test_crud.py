@@ -5,7 +5,7 @@ from typing import Self
 import pytest
 from pydantic import model_validator
 
-from fastsprout.actions import DataS, Page, Service
+from fastsprout.actions import DataS, Page
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
@@ -50,18 +50,20 @@ class RenameSchema(BaseSchema):
     name: str
 
 
-@rest.datas(
-    ItemEntity,
-    patch_schema=RenameSchema,
-    operations=frozenset({"create", "get", "list", "patch", "delete"}),
-)
-class ItemsService: ...
+@rest
+class ItemsService(DataS[ItemEntity]):
+    config = DataS.options(
+        patch_schema=RenameSchema,
+        operations=frozenset({"create", "get", "list", "patch", "delete"}),
+    )
 
 
-@rest.datas(ItemEntity, operations=frozenset({"create", "get"}))
-class ArchivedService:
+@rest
+class ArchivedService(DataS[ItemEntity]):
+    config = DataS.options(operations=frozenset({"get"}))
+
     @rest.post("/archive", status_code="HTTP_201_CREATED")
-    async def create(
+    async def archive(
         self, entity: ItemEntity, datar: DataR = Depends()
     ) -> ItemEntity:
         return await DataS(ItemEntity).create(entity, datar=datar)
@@ -71,20 +73,9 @@ def configure(injector: DependencyInjector) -> None:
     injector.dependency_providers[DataR] = provide_datar
 
 
-@pytest.mark.parametrize("base", [DataS, Service])
-def test_rest_datas_rejects_non_entity_types(base: type[object]) -> None:
-    with pytest.raises(FastSproutError, match="must be a FastSprout entity"):
-        rest.datas(base)  # type: ignore[arg-type]
-
-
 def test_rest_datas_rejects_the_base_service() -> None:
-    with pytest.raises(FastSproutError, match="must decorate a service class"):
-        rest.datas(ItemEntity)(DataS)
-
-
-def test_rest_datas_rejects_unknown_options() -> None:
-    with pytest.raises(FastSproutError, match="Unknown DataS options: patch"):
-        rest.datas(ItemEntity, **{"patch": RenameSchema})  # type: ignore[call-arg]
+    with pytest.raises(FastSproutError, match="DataS service subclass"):
+        rest.datas(operations={"get"})(DataS)
 
 
 def test_rest_datas_rejects_a_binding_on_an_unrelated_group() -> None:
@@ -199,8 +190,12 @@ class UnvalidatedEntity(Entitieable[int, None]):
 async def test_rest_datas_rejects_unvalidated_models(
     entity: type[Entitieable], schema: type[Schema], message: str
 ) -> None:
-    @rest.datas(entity, create_schema=schema, operations=frozenset({"create"}))
-    class InvalidService: ...
+    @rest
+    class InvalidService(DataS):
+        entity_type = entity
+        config = DataS.options(
+            create_schema=schema, operations=frozenset({"create"})
+        )
 
     class Inventory(Facade):
         invalid: InvalidService
@@ -214,12 +209,12 @@ async def test_rest_datas_rejects_unvalidated_models(
 
 
 async def test_rest_datas_projects_writable_fields_from_dto() -> None:
-    @rest.datas(
-        ItemEntity,
-        create_schema=ItemCreateDTO,
-        operations=frozenset({"create"}),
-    )
-    class DTOItemsService: ...
+    @rest
+    class DTOItemsService(DataS[ItemEntity]):
+        config = DataS.options(
+            create_schema=ItemCreateDTO,
+            operations=frozenset({"create"}),
+        )
 
     class Inventory(Facade):
         items: DTOItemsService

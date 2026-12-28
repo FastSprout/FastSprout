@@ -9,8 +9,9 @@ from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import TypeAdapter, ValidationError
 from fastsprout.data.entity import Entitieable
-from fastsprout.interfaces.rest import REST
-from fastsprout.interfaces.rest.selection import selected_operations
+from fastsprout.interfaces.common import bindings
+from fastsprout.interfaces.common.datas import selected_operations
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.actions import BaseTestDataS
 from fastsprout.testing.actions.operations import operation_for_test
@@ -46,7 +47,7 @@ class BaseTestRESTDataS[E: Entitieable](BaseTestDataS[E]):
         operation = operation_for_test(name)
         if operation is not None and operation not in data_service.operations:
             pytest.skip(f"DataS operation {operation!r} is disabled")
-        selected = selected_operations(type(data_service))
+        selected = selected_operations(bindings(type(data_service)), rest)
         if (
             operation is not None
             and selected is not None

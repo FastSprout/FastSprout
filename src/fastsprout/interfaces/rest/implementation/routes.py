@@ -26,11 +26,11 @@ from fastsprout.interfaces.common.implementation.contract import (
     publish_signature,
 )
 
+from ...common.datas import selected_action
 from ...common.implementation.datas.actions import CRUD_ACTION
 from ..crud_routes import crud_route
-from ..declaration import RouteBinding, RouteOptions
+from ..declaration import RouteBinding, RouteOptions, rest
 from ..rules import valid_rest_stack
-from ..selection import selected_action
 from .configuration import response_defaults, route_options, status_number
 from .execution import invoke_action, prepare_route_parameter
 from .group_dependencies import native_group_dependencies
@@ -191,12 +191,12 @@ def route_binding(action: BoundAction) -> RouteBinding | None:
     for item in (*own, *action.group_bindings):
         if isinstance(item, RouteBinding):
             return item
-    return RouteBinding() if includes(action, "rest") else None
+    return RouteBinding() if includes(action, "rest", rest) else None
 
 
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
-    if binding is None or not selected_action(action):
+    if binding is None or selected_action(action, rest) is False:
         return None
     if CRUD_ACTION in action.bindings:
         binding = crud_route(action)

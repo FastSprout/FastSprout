@@ -16,6 +16,7 @@ from fastsprout.interfaces.common.implementation.datas.models import (
 )
 
 from ...common import BoundAction
+from ...common.datas import selected_action
 from ...common.implementation.contract import action_contract
 from ...common.implementation.inputs import positional_input, request_model
 from ...common.implementation.options import parse_options
@@ -90,12 +91,16 @@ class Command:
         return self.invoke(**{self.key: request})
 
 
+def visible(action: BoundAction, actions: Iterable[BoundAction]) -> bool:
+    if isinstance(actions, ViewActions):
+        return selected_action(action, tui) is not False
+    return includes(action, "tui", tui, cli_binding)
+
+
 def discover(actions: Iterable[BoundAction]) -> dict[str, Command]:
     commands: dict[str, Command] = {}
     for action in actions:
-        if not isinstance(actions, ViewActions) and not includes(
-            action, "tui", tui, cli_binding
-        ):
+        if not visible(action, actions):
             continue
         if any(group.crud for group in action.groups) and not getattr(
             action.action, "bound_owner", None

@@ -4,9 +4,9 @@ from importlib import import_module
 from sys import modules
 from typing import TYPE_CHECKING
 
-from ..common.decorator import ActionBinding
+from ..common.decorator import ServiceBinding
 
-mcp: ActionBinding = ActionBinding()
+mcp: ServiceBinding = ServiceBinding()
 
 __all__ = ["MCP", "mcp"]
 

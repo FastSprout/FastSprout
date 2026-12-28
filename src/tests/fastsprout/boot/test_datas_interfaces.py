@@ -7,20 +7,31 @@ import pytest
 
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
-from fastsprout.core import UUID, DependencyInjector, Field, ReadField
+from fastsprout.core import (
+    UUID,
+    DependencyInjector,
+    FastSproutError,
+    Field,
+    ReadField,
+)
 from fastsprout.data import DataR, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.cli import CLI
+from fastsprout.interfaces.cli import CLI, cli
 from fastsprout.interfaces.common import all_in
+from fastsprout.interfaces.common.groups import includes
 from fastsprout.interfaces.common.implementation.endpoint import endpoints
+from fastsprout.interfaces.common.implementation.views import ViewActions
 from fastsprout.interfaces.events.adapter import Events
 from fastsprout.interfaces.grpc import grpc
 from fastsprout.interfaces.grpc.implementation.adapter import descriptors
 from fastsprout.interfaces.grpc.implementation.schema import contracts
-from fastsprout.interfaces.mcp import MCP
+from fastsprout.interfaces.mcp import MCP, mcp
 from fastsprout.interfaces.rest import REST, rest
+from fastsprout.interfaces.tui import TUI, View, tui
 from fastsprout.interfaces.tui.implementation.commands import discover
+from fastsprout.interfaces.tui.implementation.crud import Records
+from fastsprout.interfaces.tui.implementation.view import components
 from fastsprout.interfaces.web import web
 from fastsprout.modular import Facade, Module
 from fastsprout.modular.implementation.exposure import actions
@@ -101,7 +112,7 @@ async def test_terminal_and_web_share_records(
 
 async def test_rest_selection_does_not_limit_console() -> None:
     @all_in("console")
-    @rest(operations={"list"})
+    @rest.datas(operations={"list"})
     class LibraryService(DataS[ShelfBookEntity]):
         config = DataS.options(operations=frozenset({"get", "list"}))
 
@@ -118,3 +129,52 @@ async def test_rest_selection_does_not_limit_console() -> None:
         "/library list",
         "/library get",
     }
+
+
+async def test_independent_datas_selections() -> None:
+    @all_in
+    @rest.datas(operations={"list"})
+    @web.datas(operations={"get"})
+    @grpc.datas(operations={"list", "get"})
+    @cli.datas(operations={"create"})
+    @mcp.datas(operations=set())
+    @tui.datas(operations={"list"})
+    class InventoryService(DataS[ShelfBookEntity]): ...
+
+    service = InventoryService()
+    selected = tuple(actions(service))
+    assert {item.name for item in selected if includes(item, "cli", cli)} == {
+        "create"
+    }
+    assert {item.action.name for item in endpoints(selected, web, "web")} == {
+        "get"
+    }
+    assert {item.action.name for item in endpoints(selected, grpc, "grpc")} == {
+        "get",
+        "list",
+    }
+    assert await MCP().server(selected).list_tools() == []
+    assert set(discover(selected)) == {"/inventory list"}
+    assert "delete" in service.operations
+
+    class Inventory(Facade):
+        books: InventoryService
+
+    terminal = TUI(View)
+    terminal.include(Module(Inventory))
+    async with Boot(terminal).action_scope(terminal) as scope:
+        assert isinstance(scope, ViewActions)
+        view = View()
+        view.actions = scope
+        books = view.get(Inventory).books
+        table = next(components(books, view, {}, False))
+        assert isinstance(table, Records) and table.operations == {"list"}
+        with pytest.raises(FastSproutError, match="delete is disabled"):
+            list(components(books.delete, view, {}, False))
+
+
+def test_cli_selection_does_not_expose_tui() -> None:
+    @cli.datas(operations={"get"})
+    class InventoryService(DataS[ShelfBookEntity]): ...
+
+    assert not discover(actions(InventoryService()))

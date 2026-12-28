@@ -89,7 +89,7 @@ class DTOBooksService(DataS[ConstrainedBookEntity]):
     config = DataS.options(create_schema=BookCreateDTO)
 
 
-@rest(operations={"list"})
+@rest.datas(operations={"list"})
 class LimitedBooksService(DataS[BookEntity]):
     config = DataS.options(operations=frozenset({"get", "list"}))
 

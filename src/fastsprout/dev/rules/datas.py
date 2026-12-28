@@ -17,14 +17,14 @@ from .datas_schemas import (
     invalid_filter_schema,
     invalid_schema,
 )
-from .interface_decorators import inherits_datas
+from .interface_decorators import decorator_path, inherits_datas, interface_name
+from .rest_selection import is_selection
 
 __all__ = ["DataSOptionsChecker"]
 
 DATAS_CLASS = "fastsprout.actions.service.datas.implementation.service.DataS"
 DATAS_OPTIONS = f"{DATAS_CLASS}.options"
-REST_DATAS = "fastsprout.interfaces.rest.declaration.RESTDeclaration.datas"
-REST_DECLARATION = "fastsprout.interfaces.rest.declaration.RESTDeclaration"
+INTERFACE_DATAS = "fastsprout.interfaces.common.datas.DataSInterface.datas"
 PAGE_CLASS = "fastsprout.actions.service.datas.types.Page"
 CLASS_SCHEMAS = set(SCHEMA_OPERATIONS)
 SCHEMA_OPTIONS = {name.removesuffix("_schema") for name in CLASS_SCHEMAS}
@@ -37,11 +37,12 @@ DEPENDENCY_MARKERS = {
 
 
 def datas_call(target: nodes.NodeNG) -> bool:
+    path, reexport = decorator_path(target)
+    if path[-1:] == ("datas",) and interface_name(path, reexport) is not None:
+        return True
     inferred = safe_infer(target)
-    if isinstance(inferred, Instance):
-        return inferred.qname() == REST_DECLARATION
     if isinstance(inferred, nodes.FunctionDef):
-        return inferred.qname() in {DATAS_OPTIONS, REST_DATAS}
+        return inferred.qname() in {DATAS_OPTIONS, INTERFACE_DATAS}
     if not isinstance(inferred, nodes.ClassDef):
         return False
     try:
@@ -224,7 +225,9 @@ class DataSOptionsChecker(BaseChecker):
             if (
                 keyword.arg in CALL_OPTION_VALIDATORS
                 and CALL_OPTION_VALIDATORS[keyword.arg](
-                    keyword.value, allow_none=True
+                    keyword.value,
+                    allow_none=keyword.arg != "operations"
+                    or not is_selection(node),
                 )
                 and datas_call(node.func)
             ):

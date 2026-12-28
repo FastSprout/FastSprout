@@ -5,7 +5,6 @@ from typing import cast
 import pytest
 
 from fastsprout.actions import DataS, Join, Page
-from fastsprout.actions.service.datas.types import DataSConfiguration
 from fastsprout.boot import Boot
 from fastsprout.core import (
     UUID,
@@ -50,22 +49,18 @@ class PublicationPageSchema(Page[PublicationEntity]):
     source: str = "catalog"
 
 
-@rest.datas(
-    PublicationEntity,
-    patch_schema=PublicationPatchSchema,
-    page=PublicationPageSchema,
-)
-class PublicationsService:
-    config: DataSConfiguration[PublicationEntity, PublicationEntity] = (
-        DataS.options(
-            joins=(
-                Join(
-                    PublicationEntity.publisher_id,
-                    PublisherEntity,
-                    name="publisher",
-                ),
-            )
-        )
+@rest
+class PublicationsService(DataS[PublicationEntity]):
+    config = DataS.options(
+        patch_schema=PublicationPatchSchema,
+        page=PublicationPageSchema,
+        joins=(
+            Join(
+                PublicationEntity.publisher_id,
+                PublisherEntity,
+                name="publisher",
+            ),
+        ),
     )
 
 
@@ -125,10 +120,11 @@ async def test_crud_join_rejects_invalid_declarations(
     join: Join[PublicationEntity, UUID] | Join[PublisherEntity, UUID],
     message: str,
 ) -> None:
-    @rest.datas(
-        PublicationEntity, joins=(cast(Join[PublicationEntity, UUID], join),)
-    )
-    class ConflictingService: ...
+    @rest
+    class ConflictingService(DataS[PublicationEntity]):
+        config = DataS.options(
+            joins=(cast(Join[PublicationEntity, UUID], join),)
+        )
 
     class Catalog(Facade):
         publications: ConflictingService

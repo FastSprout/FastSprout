@@ -6,7 +6,7 @@ from sys import modules
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..common.binding import attach_binding
-from ..common.decorator import ActionBinding
+from ..common.decorator import ActionBinding, ServiceBinding
 
 
 class ProtoField(NamedTuple):
@@ -35,7 +35,7 @@ class RPC(ActionBinding):
         return attach_binding(grpc.bind(target), self)
 
 
-class GRPCDeclaration(ActionBinding):
+class GRPCDeclaration(ServiceBinding):
     @staticmethod
     def method(package: str, service: str, method: str) -> ActionBinding:
         """Keep the original RPC address when importing a service."""

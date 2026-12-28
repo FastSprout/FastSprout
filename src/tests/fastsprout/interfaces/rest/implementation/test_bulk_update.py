@@ -84,8 +84,9 @@ async def test_bulk_put_preserves_configured_aliases(
     update_schema: type[BaseSchema], valid: dict[str, str | dict[str, str]]
 ) -> None:
     # given
-    @rest.datas(ProductEntity, update_schema=update_schema)
-    class ProductsService: ...
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(update_schema=update_schema)
 
     class Catalog(Facade):
         products: ProductsService

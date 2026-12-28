@@ -23,7 +23,7 @@ DataS(BookEntity, read=42)  # invalid
 DataS(BookEntity, create=Bad)  # invalid
 DataS(BookEntity, update=[])  # invalid
 DataS(BookEntity, patch=BookInput())  # invalid
-@rest.datas(BookEntity, read_schema=Bad)  # invalid
+DataS.options(read_schema=Bad)  # invalid
 class BooksService: pass
 class BrokenService(DataS[BookEntity]):
     read_schema = str  # invalid
@@ -38,7 +38,7 @@ DataS.options(read_schema=None)
 DataS.options(patch_schema=None)
 DataS.options(patch_schema=Undefined)
 DataS(BookEntity, read=BookRead, create=BookInput, update=BookEntity)
-@rest.datas(BookEntity, update_schema=None, patch_schema=BookInput)
+DataS.options(update_schema=None, patch_schema=BookInput)
 class ValidService: pass
 class DefaultsService(DataS[BookEntity]):
     patch_schema = None

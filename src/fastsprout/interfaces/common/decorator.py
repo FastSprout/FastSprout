@@ -12,10 +12,11 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.types.schema import Schema
 
+from .datas import DataSInterface
 from .declaration import Binding, attach_binding, bindings, prepare_action
 from .implementation.datas.actions import CRUD_BINDING
 
-__all__ = ["ActionBinding"]
+__all__ = ["ActionBinding", "ServiceBinding"]
 
 
 class ActionBinding(Binding):
@@ -61,3 +62,7 @@ class ActionBinding(Binding):
         ):
             attach_binding(target, CRUD_BINDING)
         return prepare_action(target, self)
+
+
+class ServiceBinding(ActionBinding, DataSInterface):
+    """Expose native actions or selected DataS operations."""

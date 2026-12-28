@@ -257,8 +257,15 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
+#### Scenario: Only DataS subclasses support operation selection
+- **WHEN** a service uses `@rest.datas(operations=...)`, `@web.datas(...)`, `@grpc.datas(...)`, `@cli.datas(...)`, `@mcp.datas(...)` or `@tui.datas(...)`
+- **THEN** the decorator SHALL preserve the concrete DataS subclass and narrow its enabled operations only on that interface
+- **AND** ordinary interface decorators SHALL reject `operations`
+- **AND** Pyright, mypy, Pylint and runtime validation SHALL reject selections on ordinary services
+- **AND** the service SHALL specify the entity via DataS inheritance and shared settings via DataS.options, without a positional entity on the decorator
+
 #### Scenario: REST selects DataS operations independently
-- **WHEN** a DataS service declares `@rest(operations={"get", "list"})`
+- **WHEN** a DataS service declares `@rest.datas(operations={"get", "list"})`
 - **THEN** REST exposes only those enabled DataS operations, including overrides
 - **AND** other custom actions remain available through their REST declarations
 - **AND** the service's native operations and settings remain unchanged

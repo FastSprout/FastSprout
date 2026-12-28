@@ -10,6 +10,9 @@ from textual.widgets import DataTable, Input, Static
 from fastsprout.core import BaseSchema
 from fastsprout.core.dto.conversion import field_names
 
+from ...common import bindings
+from ...common.datas import selected_operations
+from .. import tui
 from ..protocols.recordable import Recordable
 from .navigation import choices
 
@@ -26,7 +29,12 @@ class Grid(Vertical):
     def __init__(self, service: Recordable, vim: bool) -> None:
         super().__init__()
         self.service: Recordable = service
-        self.operations: frozenset[str] = service.operations
+        selected = selected_operations(bindings(type(service)), tui)
+        self.operations: frozenset[str] = (
+            service.operations
+            if selected is None
+            else service.operations & selected
+        )
         self.vim: bool = vim
         self.table: DataTable[Text] = DataTable(cursor_type="cell")
         self.search: Input = Input(placeholder="Find in table")

@@ -73,8 +73,24 @@ For example, the CLI command `books get --id <uuid>`, the TUI command
 `catalog.books.get`, gRPC generates `catalog.v1.BooksService/Get`, and
 Web builds a form for the identifier.
 
-Use `@all_in("console")` with `@rest(operations={"list", "get"})` to keep
-writes in the terminal while allowing HTTP clients to read books.
+Select operations independently on REST, Web, gRPC, CLI, MCP and TUI.
+For example, let HTTP clients read books and let operators add them from
+the terminal.
+
+```python
+from fastsprout.interfaces.cli import cli
+from fastsprout.interfaces.rest import rest
+
+
+@rest.datas(operations={"list", "get"})
+@cli.datas(operations={"list", "get", "create"})
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(chunk_size=500)
+```
+
+Each selection can only narrow the operations enabled by the service.
+Use `@rest` or `@cli` without arguments to expose all enabled operations.
+An empty set hides CRUD operations and keeps custom actions available.
 Generated CRUD operations do not subscribe to events.
 
 ## Network

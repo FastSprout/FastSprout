@@ -2,12 +2,12 @@
 
 from fastsprout.core import FastSproutError
 
-from .decorator import ActionBinding
+from .decorator import ServiceBinding
 
 __all__ = ["CLIUsageError", "TerminalBinding", "cli_binding"]
 
 
-class TerminalBinding(ActionBinding):
+class TerminalBinding(ServiceBinding):
     """Expose a service or a schema action in a terminal."""
 
 
