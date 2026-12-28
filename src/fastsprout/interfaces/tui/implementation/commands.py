@@ -10,11 +10,12 @@ from rich.text import Text
 
 from fastsprout.core import FastSproutError
 from fastsprout.core.action import CallableActionable
+from fastsprout.interfaces.common.groups import includes
 
 from ...common import BoundAction
 from ...common.implementation.contract import action_contract
+from ...common.implementation.inputs import positional_input, request_model
 from ...common.implementation.options import parse_options
-from ...common.implementation.terminal import positional_input, request_model
 from ...common.implementation.views import ViewActions
 from ...common.terminal import cli_binding
 from .. import tui
@@ -88,9 +89,8 @@ class Command:
 def discover(actions: Iterable[BoundAction]) -> dict[str, Command]:
     commands: dict[str, Command] = {}
     for action in actions:
-        if not isinstance(actions, ViewActions) and not any(
-            binding in (tui, cli_binding)
-            for binding in (*action.bindings, *action.group_bindings)
+        if not isinstance(actions, ViewActions) and not includes(
+            action, "tui", tui, cli_binding
         ):
             continue
         if any(group.crud for group in action.groups) and not getattr(

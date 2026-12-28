@@ -9,6 +9,7 @@ from starlette.applications import Starlette
 
 from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
+from fastsprout.interfaces.common.groups import includes
 from fastsprout.interfaces.common.implementation.contract import (
     ActionContract,
     action_contract,
@@ -48,7 +49,7 @@ class MCP(ModuleSelection):
         for action in actions:
             if selected and action.module_key not in selected:
                 continue
-            if mcp not in (*action.bindings, *action.group_bindings):
+            if not includes(action, "mcp", mcp):
                 continue
             contract = action_contract(action)
             name = ".".join(

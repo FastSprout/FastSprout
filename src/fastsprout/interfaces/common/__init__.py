@@ -14,12 +14,14 @@ from .declaration import (
     declare_action,
     operation,
 )
+from .groups import all_in
 from .protocols import (
     ActionAdapterable,
     ActionScopeable,
     InterfaceGroupable,
     ModuleSelectionable,
 )
+from .types import InterfaceGroup, InterfaceName
 
 __all__ = [
     "ActionAdapterable",
@@ -28,13 +30,16 @@ __all__ = [
     "Binding",
     "BoundAction",
     "Console",
+    "InterfaceGroup",
     "InterfaceGroupable",
+    "InterfaceName",
     "Messaging",
     "ModuleSelection",
     "ModuleSelectionable",
     "Network",
     "NetworkSettings",
     "Operation",
+    "all_in",
     "bindings",
     "declare",
     "declare_action",

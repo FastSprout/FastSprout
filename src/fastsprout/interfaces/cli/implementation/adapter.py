@@ -11,6 +11,7 @@ from rich.console import Console
 from typer.main import get_command
 
 from fastsprout.core import FastSproutError
+from fastsprout.interfaces.common.groups import includes
 
 from ...common import BoundAction
 from ...common.implementation.contract import action_contract
@@ -69,7 +70,7 @@ def application(actions: Iterable[BoundAction]) -> typer.Typer:
     groups: dict[tuple[str, ...], typer.Typer] = {(): root}
     commands: set[tuple[str, ...]] = set()
     for action in actions:
-        if command not in (*action.bindings, *action.group_bindings):
+        if not includes(action, "cli", command):
             continue
         contract = action_contract(action)
         path = contract.hierarchy

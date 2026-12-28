@@ -17,6 +17,7 @@ from starlette.routing import compile_path
 from fastsprout.core.depends.marker import FastSproutDepends, dependency_marker
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import BoundAction, Operation
+from fastsprout.interfaces.common.groups import includes
 from fastsprout.interfaces.common.implementation.callable import (
     original_function,
 )
@@ -187,12 +188,10 @@ def route_binding(action: BoundAction) -> RouteBinding | None:
     explicit = {item.method: item for item in own if item.method is not None}
     if explicit:
         return next(iter(explicit.values()))
-    if own:
-        return own[0]
-    return next(
-        (b for b in action.group_bindings if isinstance(b, RouteBinding)),
-        None,
-    )
+    for item in (*own, *action.group_bindings):
+        if isinstance(item, RouteBinding):
+            return item
+    return RouteBinding() if includes(action, "rest") else None
 
 
 def status_number(name: HttpStatus | None) -> int | None:

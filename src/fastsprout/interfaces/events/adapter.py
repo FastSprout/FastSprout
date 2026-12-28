@@ -7,6 +7,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from fastsprout.core import DependencyInjector, FastSproutError, TypeAdapter
 from fastsprout.core.event import EventPublishable
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
+from fastsprout.interfaces.common.groups import includes
 from fastsprout.interfaces.common.implementation.contract import action_contract
 from fastsprout.interfaces.common.implementation.invocation import single_result
 
@@ -16,6 +17,23 @@ from .declaration import Subscription
 from .event import Event
 
 __all__ = ["Events"]
+
+
+def subscriptions(action: BoundAction) -> tuple[type[Event], ...]:
+    explicit = tuple(
+        event
+        for binding in action.bindings
+        if isinstance(binding, Subscription)
+        for event in binding.event_types
+    )
+    if explicit or not includes(action, "events"):
+        return explicit
+    params = tuple(action_contract(action).signature.parameters.values())
+    if len(params) == 1:
+        model = params[0].annotation
+        if isinstance(model, type) and issubclass(model, Event):
+            return (model,)
+    return ()
 
 
 def handler(action: BoundAction) -> EventHandler[Event]:
@@ -70,11 +88,8 @@ class EventSession(ModuleSelection):
 
     def register(self, actions: tuple[BoundAction, ...]) -> None:
         for action in actions:
-            for binding in action.bindings:
-                if isinstance(binding, Subscription):
-                    callback = handler(action)
-                    for event_type in binding.event_types:
-                        self.bus.subscribe(event_type, callback)
+            for event_type in subscriptions(action):
+                self.bus.subscribe(event_type, handler(action))
 
     @asynccontextmanager
     async def subscribe(

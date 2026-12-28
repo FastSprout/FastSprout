@@ -13,7 +13,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static
 
-from ...common.implementation.terminal import decode, needs_json, option_type
+from ...common.implementation.inputs import decode, needs_json, option_type
 
 __all__ = ["RequestForm"]
 

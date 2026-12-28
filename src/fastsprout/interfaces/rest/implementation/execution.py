@@ -10,6 +10,7 @@ from fastapi.params import Depends, Query, Security
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
+from fastsprout.core import BaseSchema
 from fastsprout.core.depends.fields import defer_field_owner
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
@@ -212,7 +213,7 @@ def adapt_provider_signature(
     except (TypeError, NameError, ValueError):
         return provider
     parameters = []
-    changed = False
+    changed = isinstance(provider, type) and issubclass(provider, BaseSchema)
     for parameter in native_signature.parameters.values():
         parameter = parameter.replace(
             annotation=hints.get(parameter.name, parameter.annotation)
@@ -244,6 +245,17 @@ def native_request_dependency(
     cache: dict[ProviderKey, Callable[..., object]] | None,
 ) -> Parameter:
     marker, annotation = dependency_marker(parameter, parameter.annotation)
+    if (
+        marker is None
+        and isinstance(annotation, type)
+        and issubclass(annotation, BaseSchema)
+        and uses_request_inputs(annotation, ())
+    ):
+        return parameter.replace(
+            default=Depends(
+                adapt_request_provider(annotation, owner, cache=cache)
+            )
+        )
     if not isinstance(marker, FastSproutDepends):
         return parameter
     provider = marker.dependency or annotation

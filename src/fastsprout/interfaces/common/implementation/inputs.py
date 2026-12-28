@@ -1,4 +1,4 @@
-"""Share request signatures and input conversion across terminal interfaces."""
+"""Share request signatures and input conversion across interfaces."""
 
 from collections.abc import Mapping
 from inspect import Parameter, Signature
@@ -64,7 +64,7 @@ def request_model(
         or not issubclass(model, BaseModel)
     ):
         raise FastSproutError(
-            f"Terminal action {action.name} expects one Pydantic request model or no input"
+            f"Action {action.name} expects one Pydantic request model or no input"
         )
 
     return model
@@ -78,7 +78,7 @@ def positional_input(action: BoundAction, parameter: Parameter) -> bool:
         != parameter.name
     ):
         raise FastSproutError(
-            f"Terminal action {action.name} cannot expose a positional-only input after a dependency"
+            f"Action {action.name} cannot expose a positional-only input after a dependency"
         )
 
     return positional

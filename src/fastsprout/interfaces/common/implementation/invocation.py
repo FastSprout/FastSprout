@@ -8,7 +8,7 @@ from fastsprout.core import FastSproutError
 from ..declaration import BoundAction
 from .contract import ActionContract, publish_signature
 
-__all__ = ["single_result"]
+__all__ = ["named_invocation", "single_result"]
 
 
 def positional_inputs(
@@ -36,6 +36,12 @@ def single_result(
 ) -> Callable[..., Awaitable[object]]:
     if contract.stream_item is not None:
         raise FastSproutError(f"Expected a single result from {action.name}")
+    return named_invocation(action, contract)
+
+
+def named_invocation(
+    action: BoundAction, contract: ActionContract
+) -> Callable[..., Awaitable[object]]:
     positional = positional_inputs(action, contract)
 
     async def invoke(**values: object) -> object:

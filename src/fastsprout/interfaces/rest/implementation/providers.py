@@ -10,6 +10,7 @@ from typing import Annotated, get_type_hints
 from fastapi.params import Body, Depends, Param, Security
 from fastapi.security.base import SecurityBase
 
+from fastsprout.core import BaseSchema
 from fastsprout.core.depends.bindings import (
     current_bindings,
     dependency_bindings,
@@ -108,7 +109,9 @@ def provider_target(provider: Callable[..., object]) -> object:
     while isinstance(provider, partial):
         provider = provider.func
     if isclass(provider):
-        return provider.__init__
+        return (
+            provider if issubclass(provider, BaseSchema) else provider.__init__
+        )
     try:
         provider = unwrap(
             provider,

@@ -2,9 +2,11 @@
 
 import pytest
 
+from fastsprout.actions import action
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.common import BoundAction
+from fastsprout.interfaces.common import BoundAction, all_in
 from fastsprout.interfaces.events import Event, EventBus, Events, event
+from fastsprout.modular.implementation.exposure import actions
 
 
 class ChangeEvent(Event):
@@ -56,3 +58,26 @@ def test_reject_ambiguous_payload() -> None:
         Events().session().register(
             (BoundAction(combine, "combine", (), (event(ChangeEvent),)),)
         )
+
+
+async def test_messaging_group_infers_only_typed_events() -> None:
+    @all_in("messaging")
+    class ChangesService:
+        @action
+        async def change(self, message: ChangeEvent) -> AmountSchema:
+            return AmountSchema(amount=message.amount)
+
+        @action
+        async def unrelated(self, request: AmountSchema) -> AmountSchema:
+            return request
+
+    bus = EventBus()
+    async with (
+        Events(lambda: bus)
+        .session()
+        .subscribe(tuple(actions(ChangesService())))
+    ):
+        state = await bus.publish(ChangeEvent(amount=4))
+        done, pending = await state.wait(timeout=2)
+    assert not pending
+    assert list(done) == [AmountSchema(amount=4)]
