@@ -60,6 +60,29 @@ handlers before releasing the module. To use a broker, pass a factory
 that creates a fresh `EventBus` to `Events`. An explicit `@sub(..., bus=bus)`
 stays on that bus and you manage its lifetime.
 
+## Use an event as an action input
+
+Use `@event(OrderEvent)` on an action to subscribe when Messaging starts.
+The [catalog example](mcp.md#share-an-action-with-rest-and-events) accepts
+a `QuoteRequestSchema`. FastSprout validates the event fields against that
+schema and injects the module's settings. A handler that accepts the event
+itself gets the original instance, including its event ID.
+
+Inside an action that receives `bus: EventBus = Depends()`, publish an order
+and wait for its result.
+
+```python
+state = await bus.publish(OrderEvent(quantity=2))
+result = await state.wait(timeout=2)
+done, pending = result
+```
+
+`done` contains successful replies. Inspect `result.errors` for validation or
+handler failures. A timeout leaves unfinished deliveries in `pending`.
+You can also subscribe a no-input action to trigger it on every matching event.
+[Run the typed reply example](../learn/examples/interfaces/events/3-bus/5-action-input.md)
+to see the publisher and subscriber together.
+
 ## Finish a receipt before CLI exit
 
 Save this as `dispatch.py`. The command publishes an order and returns.

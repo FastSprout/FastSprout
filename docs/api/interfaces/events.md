@@ -1,5 +1,9 @@
 # Events API
 
+::: fastsprout.interfaces.events.declaration.event
+
+::: fastsprout.interfaces.events.adapter.Events
+
 ::: fastsprout.interfaces.events
     options:
       show_root_heading: false

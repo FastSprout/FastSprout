@@ -13,12 +13,12 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.schema import Schema
-from fastsprout.interfaces.common import Binding
 from fastsprout.interfaces.common.declaration import prepare_action
 from fastsprout.interfaces.events.backend.protocols.brokerable import (
     EventHandler,
 )
 from fastsprout.interfaces.events.bus import IN_MEMORY_EVENT_BUS, EventBus
+from fastsprout.interfaces.events.declaration import Subscription
 from fastsprout.interfaces.events.event import Event, ScheduleEvent
 
 __all__ = ["Subscription", "pub", "sub"]
@@ -139,11 +139,6 @@ def pub(
         return publish_result
 
     return cast(PubDecoratorable, wrapper)
-
-
-class Subscription(Binding):
-    def __init__(self, event_types: tuple[type[Event], ...]) -> None:
-        self.event_types = event_types
 
 
 def sub[T: Event](

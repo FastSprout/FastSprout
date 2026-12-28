@@ -15,6 +15,7 @@ TITLE_WORDS = {
     "orm": "ORM",
     "pyd": "Pydantic",
     "rest": "REST",
+    "mcp": "MCP",
     "sql": "SQL",
     "sqlite": "SQLite",
     "postgresql": "PostgreSQL",
@@ -161,6 +162,7 @@ def on_config(config):
         "interfaces/tui",
         "interfaces/events",
         "interfaces/rest",
+        "interfaces/mcp",
         "testing",
     )
     examples.extend(

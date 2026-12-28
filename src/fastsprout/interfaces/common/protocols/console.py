@@ -1,13 +1,15 @@
-"""Structural contracts for the two modes of a console."""
+"""Structural contracts for console transports."""
 
-from collections.abc import Sequence
-from typing import Protocol
+from collections.abc import Iterable, Sequence
+from typing import Protocol, runtime_checkable
 
+from ..declaration import BoundAction
 from .adapterable import ActionAdapterable
 from .moduleable import SelectedModule
+from .selectionable import ModuleSelectionable
 from .viewable import ViewAdapterable
 
-__all__ = ["CommandLineable", "Screenable"]
+__all__ = ["CommandLineable", "Screenable", "Stdioable"]
 
 
 class CommandLineable(ActionAdapterable[SelectedModule], Protocol):
@@ -17,3 +19,8 @@ class CommandLineable(ActionAdapterable[SelectedModule], Protocol):
 
 class Screenable(ActionAdapterable[SelectedModule], ViewAdapterable, Protocol):
     """Interactive adapter with an optional view."""
+
+
+@runtime_checkable
+class Stdioable(ModuleSelectionable[SelectedModule], Protocol):
+    async def run_stdio(self, actions: Iterable[BoundAction], /) -> None: ...

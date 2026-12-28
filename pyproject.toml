@@ -38,7 +38,7 @@ fastsprout-settings = "fastsprout.modular.documentation:SettingsExportPlugin"
 
 [project.optional-dependencies]
 data-sql = ["sqlmodel==0.0.44", 'sqlalchemy[asyncio]']
-events = ["bubus>=1.5.6", "croniter>=6.2.4"]
+events = ["fastsprout[boot]", "bubus>=1.5.6", "croniter>=6.2.4"]
 testing = ["httpx>=0.28,<1", "hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
 standard = ["fastsprout[data-sql,events]"]
 testing-data = [
@@ -72,6 +72,7 @@ modular = ["pydantic-settings>=2,<3", "packaging>=24"]
 dev = ["fastsprout[modular]", "pylint>=4.0.5,<5"]
 cli = ["fastsprout[boot]", "rich>=13.8"]
 tui = ["fastsprout[cli]", "textual>=8.2,<9", "textual-image>=0.14.4,<0.15"]
+mcp = ["fastsprout[boot]", "mcp>=1.30,<2", "gunicorn>=24,<27"]
 rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
 
 boot = [
@@ -92,7 +93,7 @@ docs = [
 
 [dependency-groups]
 dev = [
-    "fastsprout[testing,tui]",
+    "fastsprout[mcp,testing,tui]",
     "basedpyright>=1.39.3",
     "import-linter[ui]>=2.3",
     "ipython>=9.4.0",
@@ -111,7 +112,7 @@ dev = [
     "graphifyy>=0.9.93",
 ]
 docs = [
-    "fastsprout[tui]",
+    "fastsprout[mcp,tui]",
     "aiosqlite>=0.22.1",
     "beautifulsoup4>=4.13,<5",
     "markdownify>=1.2,<2",

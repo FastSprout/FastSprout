@@ -106,6 +106,27 @@ def terminal_example(source: Path, root: Path) -> str:
     return match[1] if match else ""
 
 
+def example_setup(
+    layer: str, example: Path, page: Path, root: Path
+) -> list[str]:
+    setup = []
+    if layer == "interfaces/mcp":
+        setup = [
+            "Install `fastsprout[mcp,testing]` and run the file with Python.",
+            "",
+        ]
+    if layer == "interfaces/rest":
+        guide = Path(os.path.relpath(root / "docs/guide/rest.md", page.parent))
+        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
+    if command := terminal_example(example, root):
+        filename = command.split()[1]
+        setup = [f"Save the source as `{filename}`.", "", "```bash"]
+        if layer == "interfaces/cli":
+            setup.append("pip install 'fastsprout[cli]'")
+        setup.extend([command, "```", ""])
+    return setup
+
+
 def run_python_example(source: Path, root: Path) -> str:
     environment = os.environ.copy()
     source_path = str(root / "src")

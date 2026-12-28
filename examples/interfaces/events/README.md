@@ -33,6 +33,7 @@ uv run --extra events --extra modular python examples/interfaces/events/01_decor
 | [03_bus/02_custom_event_bus.py](03_bus/02_custom_event_bus.py) | Use a Bubus-backed bus through a Depends provider override. |
 | [03_bus/03_result_schema.py](03_bus/03_result_schema.py) | Wait for a receipt from one event while retaining other subscriber results. |
 | [03_bus/04_action_publisher.py](03_bus/04_action_publisher.py) | Publish an event from a service and choose its bus when opening the module. |
+| [03_bus/05_action_input.py](03_bus/05_action_input.py) | Validate the payload as an action request and read the typed reply. |
 
 ## 4. Brokers
 

@@ -200,7 +200,12 @@ def interface_name(path: tuple[str, ...], reexport: bool) -> str | None:
         return "all_in"
     if not tail or tail[0] not in RANK:
         return None
-    if reexport or len(tail) == 1 or tail[0] == tail[1]:
+    if (
+        reexport
+        or len(tail) == 1
+        or tail[0] == tail[1]
+        or tail[:2] == ("events", "event")
+    ):
         return tail[0]
     return None
 

@@ -3,18 +3,46 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import cast
 
-from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core import DependencyInjector, FastSproutError, TypeAdapter
 from fastsprout.core.event import EventPublishable
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
+from fastsprout.interfaces.common.implementation.contract import action_contract
+from fastsprout.interfaces.common.implementation.invocation import single_result
 
 from .backend.protocols.brokerable import EventHandler, ManagedBrokerable
 from .bus import EventBus
-from .decorators import Subscription
+from .declaration import Subscription
 from .event import Event
 
 __all__ = ["Events"]
+
+
+def handler(action: BoundAction) -> EventHandler[Event]:
+    contract = action_contract(action)
+    invoke = single_result(action, contract)
+    parameters = tuple(contract.signature.parameters.values())
+    if not parameters:
+
+        async def trigger(message: Event) -> object:
+            return await invoke()
+
+        return trigger
+    if len(parameters) != 1:
+        raise FastSproutError(f"Expected one event payload on {action.name}")
+    parameter = parameters[0]
+    adapter: TypeAdapter[object] = TypeAdapter(parameter.annotation)
+
+    async def deliver(message: Event) -> object:
+        model = parameter.annotation
+        value = (
+            message
+            if isinstance(model, type) and isinstance(message, model)
+            else adapter.validate_python(message.model_dump(), by_name=True)
+        )
+        return await invoke(**{parameter.name: value})
+
+    return deliver
 
 
 class Events:
@@ -44,10 +72,9 @@ class EventSession(ModuleSelection):
         for action in actions:
             for binding in action.bindings:
                 if isinstance(binding, Subscription):
+                    callback = handler(action)
                     for event_type in binding.event_types:
-                        self.bus.subscribe(
-                            event_type, cast(EventHandler[Event], action.action)
-                        )
+                        self.bus.subscribe(event_type, callback)
 
     @asynccontextmanager
     async def subscribe(

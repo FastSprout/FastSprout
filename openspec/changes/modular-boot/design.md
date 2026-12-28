@@ -301,5 +301,11 @@ before releasing the modules. Private dependencies go in `internal=`. Network mo
 prefix through `HTTPMountable`. A native gRPC adapter implements `Listenable`
 to own a separate port within the same lifespan. Native listeners require
 one Gunicorn worker. `Messaging(Events())` owns broker subscriptions. Each activation creates a bus and provides it to the selected modules through dependency injection.
-MCP over stdio belongs to Console and must have exclusive access to stdio.
+`Network(MCP())` mounts Streamable HTTP at `/mcp/`. `Console(MCP())` gives
+the same tool registry exclusive access to stdio. Tools use the module name
+and action hierarchy. A mount can narrow the network selection with
+`include()`. The module key is attached once during discovery so all
+interfaces receive the same bound action. Messaging maps a passive
+`@event(EventType)` declaration to the public request signature and returns
+handler results and errors through the broker's existing event state.
 Boot owns module activation and cleanup across groups in each process.

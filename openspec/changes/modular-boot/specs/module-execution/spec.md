@@ -120,6 +120,20 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
 
+#### Scenario: A client discovers MCP tools
+- **WHEN** a client initializes a Streamable HTTP session on a Network mount or a stdio session through Console
+- **THEN** the SDK SHALL expose selected `@mcp` actions and services with module-qualified names, public inputs and descriptions
+- **AND** Boot SHALL supply dependencies from the active module and keep them out of the tool schema
+- **AND** the client SHALL receive structured results or tool errors
+- **AND** duplicate names and streaming results SHALL fail registration
+
+#### Scenario: Messaging delivers an event to a schema action
+- **WHEN** a selected action declares `@event(OrderEvent)` and the broker delivers a matching event
+- **THEN** Messaging SHALL preserve an accepted event instance or validate the payload against the action request schema
+- **AND** a trigger without a request SHALL receive no positional payload
+- **AND** the bound action SHALL run with its module dependencies and report results and errors through the existing event state
+- **AND** importing a passive declaration SHALL NOT subscribe it to a process-wide bus
+
 #### Scenario: An included module depends on another module
 - **WHEN** an included module's REST action uses an installed dependency's facade
 - **THEN** Boot activates the dependency and the action uses it

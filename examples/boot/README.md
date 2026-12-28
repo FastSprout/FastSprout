@@ -180,6 +180,21 @@ curl http://127.0.0.1:8000/api/warehouse-api/v0/stock
 Both return the stock level of 12 for region `west`. Replacing the Gunicorn
 worker keeps the API available without repeating the startup command.
 
+## Use the same action from MCP, REST and Events
+
+[catalog.py](catalog.py) exposes one quote calculation through three interfaces.
+
+```bash
+UNIT_PRICE=18 uv run --extra rest --extra events --extra mcp fastsprout boot run --application examples.boot.catalog:boot
+```
+
+Connect to `http://127.0.0.1:8000/mcp/` and call `catalog.quote` with
+`{"request":{"quantity":2}}`. Expect `{"total":36}`.
+
+For a subprocess client, [prices.py](prices.py) exposes a tool over stdio.
+Configure the client to run `fastsprout boot run --application examples.boot.prices:boot`
+from the repository root. Call `prices.quote` with the same arguments.
+
 ## Publish from HTTP or CLI
 
 [messaging.py](messaging.py) accepts an order over HTTP. Send the request

@@ -31,7 +31,7 @@ containers =
     fastsprout
     tests.fastsprout
 layers =
-    interfaces.rest | interfaces.events | interfaces.cli | interfaces.tui
+    interfaces.rest | interfaces.mcp | interfaces.events | interfaces.cli | interfaces.tui
     interfaces.common
 
 [importlinter:contract:FastSprout-testing-core-architecture]

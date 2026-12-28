@@ -175,9 +175,13 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [2. Custom Event Bus](interfaces/events/3-bus/2-custom-event-bus.md)
     - [3. Result Schema](interfaces/events/3-bus/3-result-schema.md)
     - [4. Action Publisher](interfaces/events/3-bus/4-action-publisher.md)
+    - [5. Action Input](interfaces/events/3-bus/5-action-input.md)
   - **4. Brokers**
     - [1. In Memory](interfaces/events/4-brokers/1-in-memory.md)
     - [2. Async Queue](interfaces/events/4-brokers/2-async-queue.md)
+- **MCP**
+  - **1. Tools**
+    - [1. Service](interfaces/mcp/1-tools/1-service.md)
 - **REST**
   - **1. Decorators**
     - [1. Action](interfaces/rest/1-decorators/1-action.md)

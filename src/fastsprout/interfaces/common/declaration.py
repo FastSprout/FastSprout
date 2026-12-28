@@ -99,6 +99,7 @@ class BoundAction(NamedTuple):
     group_bindings: tuple[Binding, ...] = ()
     read_module_major: Callable[[], int | None] | None = None
     module_name: str = ""
+    module_key: str | type[object] | None = None
 
 
 class GroupActionBinding(Binding):
@@ -132,17 +133,16 @@ def prepare_generator(
 ) -> object:
     receiver = True if owner is not None else None
     if is_async_stream(target):
-        if is_original_stream(target):
-            run = target
-        else:
+        run = target
+        if not is_original_stream(target):
             run = stream_dependencies(target, receiver=receiver)
         return async_generator_method(run, owner) if owner is not None else run
-    run = sync_generator_dependencies(
+    sync_run = sync_generator_dependencies(
         cast(Callable[..., Generator[object, None, object]], target),
         receiver=receiver,
     )
-    discard_copied_bindings(target, run)
-    return sync_method(run, owner) if owner is not None else run
+    discard_copied_bindings(target, sync_run)
+    return sync_method(sync_run, owner) if owner is not None else sync_run
 
 
 def prepare_static_stream(function: Callable[..., object]) -> object:
@@ -195,6 +195,7 @@ def prepare_class_method[Owner, **P, R](
     original = member.__func__
     function = original.target if is_function_action(original) else original
     dependencies = original.dependencies if is_function_action(original) else ()
+    action: ClassStreamAction | ClassMethodAction | SyncClassMethodAction
     if is_async_stream(function):
         source = (
             getattr(function, STREAM_SOURCE)

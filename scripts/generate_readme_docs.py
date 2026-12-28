@@ -1,13 +1,12 @@
 import ast
-import os
 from itertools import groupby
 from pathlib import Path
 
 from docs_nav import (
+    example_setup,
     render_example_output,
     run_python_example,
     source_fence,
-    terminal_example,
 )
 from example_navigation import (
     example_parts,
@@ -95,6 +94,11 @@ The action publisher example also uses the modular extra. Run from the repositor
 uv run --extra events --extra modular python {example}
 ```
 """,
+    "interfaces/mcp": """Call a tool through the MCP SDK without starting a server process.
+
+```bash
+uv run --extra mcp --extra testing python {example}
+```""",
     "interfaces/rest": """Run the examples from the repository root. The HTTP examples use
 FastSprout's `TestREST` to run the application lifespan and send requests in-process.
 The WebSocket example uses FastAPI's WebSocket test client.
@@ -157,16 +161,6 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
     fence = source_fence(example)
-    setup = []
-    if layer == "interfaces/rest":
-        guide = Path(os.path.relpath(ROOT / "docs/guide/rest.md", page.parent))
-        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
-    if command := terminal_example(example, ROOT):
-        filename = command.split()[1]
-        setup = [f"Save the source as `{filename}`.", "", "```bash"]
-        if layer == "interfaces/cli":
-            setup.append("pip install 'fastsprout[cli]'")
-        setup.extend([command, "```", ""])
     content = [
         f"# {number}. {title}",
         "",
@@ -174,7 +168,7 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
         description(example),
         "",
-        *setup,
+        *example_setup(layer, example, page, ROOT),
         "## Source",
         "",
         f"{fence}{{.python}}",
