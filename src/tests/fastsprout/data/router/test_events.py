@@ -3,10 +3,11 @@ from typing import Literal
 import pytest
 
 from fastsprout.core import dataclass
+from fastsprout.core.event import Eventable
 from fastsprout.data.backend.sql import SQLQuery, SQLSignpost
 from fastsprout.data.events import CreateEvent, DeleteEvent, UpdateEvent
 from fastsprout.data.router import DataR
-from fastsprout.events import EventBus
+from fastsprout.interfaces.events import EventBus
 from fastsprout.testing.core import given, then, when
 
 from .conftest import ItemEntity
@@ -120,3 +121,42 @@ class TestDataEvents:
             assert received[0].name == (
                 "created" if operation == "create" else "after"
             )
+
+
+@pytest.mark.usefixtures("signpost")
+async def test_data_can_publish_to_an_empty_collection() -> None:
+    class RecordedEvents(list[Eventable]):
+        async def publish(self, *events: Eventable) -> None:
+            self.extend(events)
+
+    events = RecordedEvents()
+    async with DataR(bus=events) as data:
+        item = await data.ability(ItemEntity).create(
+            ItemEntity(id=1, name="new")
+        )
+        assert not events
+
+    (created,) = events
+    assert type(created) is CreateEvent[ItemEntity]
+    assert created.entity.id == item.id
+
+
+@pytest.mark.usefixtures("signpost")
+async def test_update_and_query_delete_publish_the_affected_item(
+    bus: EventBus,
+) -> None:
+    async with DataR(bus=bus) as data:
+        items = data.ability(ItemEntity)
+        item = await items.create(ItemEntity(id=1, name="before"))
+        item.name = "after"
+        await items.update(item)
+        assert await items.delete_by_query(SQLQuery(ItemEntity)) == 1
+
+    updates = [
+        state.event.entity
+        async for state in await bus.get(UpdateEvent[ItemEntity])
+    ]
+    assert [(entity.id, entity.name) for entity in updates] == [(1, "after")]
+    assert [
+        state.event.id async for state in await bus.get(DeleteEvent[int])
+    ] == [1]

@@ -10,7 +10,7 @@ from starlette.responses import StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -51,7 +51,7 @@ async def test_upload_file_is_closed_on_stream_disconnect(native: bool) -> None:
     class Public(Facade):
         receive_file = rest.post("/upload")(upload)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:

@@ -7,6 +7,8 @@ from pathlib import Path
 
 TITLE_WORDS = {
     "api": "API",
+    "cli": "CLI",
+    "tui": "TUI",
     "crud": "CRUD",
     "datar": "DataR",
     "dto": "DTO",
@@ -151,7 +153,16 @@ def example_nav(
 def on_config(config):
     examples: Navigation = [{"Overview": "learn/examples/index.md"}]
     docs_dir = Path(config["docs_dir"])
-    layers = ("core", "actions", "data", "events", "interfaces/rest", "testing")
+    layers = (
+        "core",
+        "actions",
+        "data",
+        "interfaces/cli",
+        "interfaces/tui",
+        "interfaces/events",
+        "interfaces/rest",
+        "testing",
+    )
     examples.extend(
         {label: pages}
         for label, pages in example_sections(docs_dir, layers).items()
@@ -162,3 +173,21 @@ def on_config(config):
             item["Examples"] = examples
             break
     return config
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]", "", name.lower().replace(" ", "-"))
+
+
+def index_links(items: Navigation, depth: int = 0) -> list[str]:
+    lines = []
+    for item in items:
+        label, target = next(iter(item.items()))
+        indentation = "  " * depth
+        if isinstance(target, str):
+            url = target.removeprefix("learn/examples/")
+            lines.append(f"{indentation}- [{label}]({url})")
+        else:
+            lines.append(f"{indentation}- **{label}**")
+            lines.extend(index_links(target, depth + 1))
+    return lines

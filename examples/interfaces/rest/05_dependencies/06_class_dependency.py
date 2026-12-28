@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Request, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class RequestDetails:
@@ -28,9 +28,9 @@ class StatusService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/06-class-dependency/v0/status",
             headers={"x-request-id": "abc"},

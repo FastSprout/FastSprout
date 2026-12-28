@@ -5,9 +5,9 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class Settings(BaseSettings):
@@ -42,10 +42,10 @@ async def test_rest_rejects_property_reexport_of_a_public_group() -> None:
             def prices(self) -> PricesService:
                 return catalog.storage
 
-        api = Rest()
+        api = REST()
         api.include(Module(Reexport, Settings(label="consumer")))
         with pytest.raises(FastSproutError, match=r"Reexport\.prices.*owned"):
-            async with TestRest(api.asgi(Boot(api))):
+            async with TestREST(api.asgi(Boot(api))):
                 pytest.fail("A foreign service was exposed through REST")
 
         assert (await catalog.prices.price()).label == "catalog"

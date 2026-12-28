@@ -10,6 +10,7 @@ from pylint.typing import MessageDefinitionTuple
 from .consts import (
     DTO_BASE,
     ENTITY_BASE,
+    EVENT_BASE,
     NON_SCHEMA_BASES,
     PROJECT_ROOT,
     PROTOCOL_BASES,
@@ -38,6 +39,11 @@ class NamesChecker(BaseChecker):
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
         self.msgs: dict[str, MessageDefinitionTuple] = {
+            "C9547": (
+                "Event class %r must have a name ending in Event",
+                "event-class-name",
+                "Use the Event suffix on FastSprout event subclasses.",
+            ),
             "C9525": (
                 "Entity class %r must have a name ending in Entity",
                 "entity-class-name",
@@ -125,6 +131,8 @@ class NamesChecker(BaseChecker):
             and ancestors.isdisjoint(NON_SCHEMA_BASES)
         ):
             self.add_message("schema-class-name", node=node, args=(node.name,))
+        if EVENT_BASE in ancestors and not node.name.endswith("Event"):
+            self.add_message("event-class-name", node=node, args=(node.name,))
         if entity and not node.name.endswith("Entity"):
             self.add_message("entity-class-name", node=node, args=(node.name,))
 

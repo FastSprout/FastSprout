@@ -11,9 +11,9 @@ from starlette.background import BackgroundTask
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
+from fastsprout.interfaces.rest import REST, StreamingResponseSchema, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ValueSchema(BaseSchema):
@@ -75,15 +75,15 @@ async def test_stream_background_respects_native_scope(
     class Public(Facade):
         stream: Callable[..., Awaitable[StreamingResponseSchema]] = exposed
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(native) as client:
+    async with TestREST(native) as client:
         with expectation():
             native_response = await client.get("/values")
     native_events = events.copy()
     events.clear()
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         with expectation():
             response = await client.get("/api/public/v0/stream")
 

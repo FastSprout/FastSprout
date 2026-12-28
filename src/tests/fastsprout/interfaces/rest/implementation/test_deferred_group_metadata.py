@@ -11,9 +11,9 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 if TYPE_CHECKING:
 
@@ -114,9 +114,9 @@ async def test_later_schema_is_resolved_for_a_rest_request(
     class Public(Facade):
         catalog: CatalogService = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.request(
             "POST", "/api/public/v0/catalog", json={"value": 3}
         )
@@ -141,10 +141,10 @@ async def test_metadata_errors_surface_when_rest_needs_the_annotation() -> None:
     facade = type(
         "Catalog", (Facade,), {"__annotations__": {"catalog": CatalogService}}
     )
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
     with pytest.raises(FastSproutError, match="metadata failed") as error:
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass
     assert isinstance(error.value.__cause__, ValueError)
     assert calls == ["evaluated"]
@@ -197,9 +197,9 @@ async def test_native_deferred_annotations_resolve_when_served(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/catalog/v1/catalog", json={"value": 3}
         )

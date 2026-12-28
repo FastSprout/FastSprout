@@ -1,5 +1,13 @@
 # Repository agent instructions
 
+## First principle
+
+Measure FastSprout by how much repetitive code application developers can
+leave out. Keep business rules in the application, independent of the framework
+and the interface that invokes them. FastSprout owns integration, bookkeeping
+and lifecycle. Before adding an API, show which repeated work it removes and
+verify that a second interface can reuse the same business logic unchanged.
+
 ## Context management
 
 - For multi-step tasks, keep the current state in `.codex_state.md` at the
@@ -42,8 +50,6 @@
 - Name service classes with a `Service` suffix, for example `ItemsService`.
   Pylint checks this with `service-class-name`. Common derives kebab-case
   segments without the suffix, so REST uses `/item-model` for `ItemModelService`.
-- FastSprout exists to make application development easier. The framework owns
-  its bookkeeping, lifecycle, and integration details.
 - Do not require people, AI-generated code, or generators to add boilerplate
   solely to accommodate framework internals. For example, action groups must
   not need manual `__weakref__` declarations for module lifecycle tracking.

@@ -14,7 +14,7 @@ from fastsprout.actions.action import FunctionAction
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.interfaces.common import BoundAction, bindings, declare_action
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.declaration import RouteBinding
 from fastsprout.interfaces.rest.implementation.routes import route_for
 from fastsprout.modular import Facade, Module
@@ -108,7 +108,7 @@ async def test_invalid_routes_fail_startup(
     facade: type[Facade], message: str
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
     app = api.asgi(Boot(api))
 
@@ -141,7 +141,7 @@ async def test_positional_input_with_keyword_only_dependency() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = find_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -172,7 +172,7 @@ async def test_unknown_status_fails_startup(
     class InvalidStatus(Facade):
         health: Callable[[], Awaitable[bool]] = check_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(InvalidStatus))
     app = api.asgi(Boot(api))
 
@@ -218,7 +218,7 @@ async def test_custom_registration_errors_are_not_rewritten(
     class Public(Facade):
         health: Callable[[], Awaitable[bool]] = check_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     if unique_id_hook:
@@ -244,10 +244,10 @@ async def test_rest_requires_a_server_for_boot_run() -> None:
     class Public(Facade):
         health: Callable[[], Awaitable[bool]] = check_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     with pytest.RaisesGroup(
-        pytest.RaisesExc(FastSproutError, match="Use Rest.asgi")
+        pytest.RaisesExc(FastSproutError, match="Use REST.asgi")
     ):
         await Boot(api).run()

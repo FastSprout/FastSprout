@@ -30,7 +30,7 @@ from .versioned import mounted_lifespan
 if TYPE_CHECKING:
     from ..protocols import Serveable
 
-__all__ = ["Rest"]
+__all__ = ["REST"]
 
 
 def default_app() -> RootFastAPI:
@@ -39,7 +39,7 @@ def default_app() -> RootFastAPI:
     return app
 
 
-class Rest(ModuleSelection):
+class REST(ModuleSelection):
     """Expose actions and API docs under `/api/{module}/v{major}` by default."""
 
     def __init__(
@@ -126,7 +126,7 @@ class Rest(ModuleSelection):
 
     async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
         if self.serve_application is None:
-            raise FastSproutError("Use Rest.asgi(Boot(api)) for an ASGI server")
+            raise FastSproutError("Use REST.asgi(Boot(api)) for an ASGI server")
         app = self.configure_app(default_app())
         mounted: list[BaseRoute] = []
         mount_actions(app, actions, self.prefix, mounted)

@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
+from fastsprout.interfaces.rest import REST, StreamingResponseSchema, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -44,13 +44,13 @@ async def test_reusable_stream_response_matches_native_fastapi(
     class Public(Facade):
         items: Callable[..., Awaitable[StreamingResponseSchema]] = exposed_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
     async with (
-        TestRest(native) as reference,
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(native) as reference,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         expected = [(await reference.get("/items")).content for _ in range(2)]
         first = await client.get("/api/public/v0/items")

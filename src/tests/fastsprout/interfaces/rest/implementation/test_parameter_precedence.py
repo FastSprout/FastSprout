@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, Field
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -42,7 +42,7 @@ async def test_last_fastapi_marker_controls_generated_path_and_alias() -> None:
 
         search: Callable[..., Awaitable[str]] = exposed_search
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -108,7 +108,7 @@ async def test_patch_uses_last_path_alias() -> None:
         def __init__(self) -> None:
             self.items = ItemsService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

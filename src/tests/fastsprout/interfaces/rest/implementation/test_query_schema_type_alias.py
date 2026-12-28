@@ -6,9 +6,9 @@ from fastapi import Query
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_query_schema_aliases import FilterSchema
 
@@ -45,9 +45,9 @@ async def test_nested_type_alias_of_query_schema_uses_kebab_names() -> None:
         generic = find_generic
         default = find_default
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/find?price-limit=3&category=books"
         )
@@ -86,9 +86,9 @@ async def test_generic_query_schema_keeps_its_specialization() -> None:
     class Catalog(Facade):
         find = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/find?limit-value=3")
         invalid = await client.get("/api/catalog/v0/find?limit-value=invalid")
 

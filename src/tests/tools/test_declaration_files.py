@@ -22,6 +22,7 @@ def test_constants_are_reported_outside_constant_files(package: Path) -> None:
         "LIMIT = 5\n__all__ = []\nlocal = 1\nLOW, HIGH = (1, 2)\n"
         "from typing import ClassVar, Final\nminimum: Final[int] = 0\n"
         "class Cache:\n    limit: ClassVar[Final[int]] = 3\n"
+        "    def reset(self) -> None:\n        self.LIMIT: int = 0\n"
     )
     assert lint(path, "--disable=all", "--enable=constant-file") == [
         ("constant-file", 1),
@@ -135,7 +136,7 @@ def test_local_declarations_and_unresolved_annotations(package: Path) -> None:
     [
         "src/fastsprout/core/dto/base.py",
         "src/fastsprout/actions/service/datas/types.py",
-        "src/fastsprout/events/event.py",
+        "src/fastsprout/core/event.py",
     ],
 )
 def test_non_schema_framework_types_keep_their_own_names(filename: str) -> None:

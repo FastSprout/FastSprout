@@ -9,13 +9,13 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     OAuth2PasswordRequestForm,
     OAuth2PasswordRequestFormStrict,
-    Rest,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class FormSchema(BaseSchema):
@@ -47,9 +47,9 @@ async def strict_form(
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         payload = {"username": "reader", "password": "demo"}
         response = await client.post(
             "/api/16-oauth-2-password-forms/v0/form", data=payload

@@ -3,9 +3,9 @@
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_class_provider_override_can_expose_nested_routes() -> None:
@@ -31,9 +31,9 @@ async def test_class_provider_override_can_expose_nested_routes() -> None:
     def configure(injector: DependencyInjector) -> None:
         injector.dependency_overrides[ItemsBase] = ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/orders/items/count")
 
     assert response.status_code == 200
@@ -61,9 +61,9 @@ async def test_annotated_request_provider_runs_only_during_requests() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert calls == []
         for expected in (1, 2):
             response = await client.get("/api/catalog/v0/prices")
@@ -104,7 +104,7 @@ async def test_method_dependency_honors_native_and_core_overrides() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             Catalog, ServiceSettings(label="module"), configure=injectors.append
@@ -113,7 +113,7 @@ async def test_method_dependency_honors_native_and_core_overrides() -> None:
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         statuses = [(await client.get("/api/catalog/v0/price")).status_code]
         app.dependency_overrides[PricesService.authorize] = native_override
         statuses.append((await client.get("/api/catalog/v0/price")).status_code)
@@ -156,7 +156,7 @@ async def test_static_method_dependency_honors_class_overrides() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             Catalog, ServiceSettings(label="module"), configure=injectors.append
@@ -165,7 +165,7 @@ async def test_static_method_dependency_honors_class_overrides() -> None:
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         responses = [(await client.get("/api/catalog/v0/price")).status_code]
         app.dependency_overrides[PricesService.authorize] = override
         responses.append(

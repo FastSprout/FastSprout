@@ -5,9 +5,9 @@ from typing import AsyncIterator
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Middleware
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceSchema(BaseSchema):
@@ -36,9 +36,9 @@ class PricesService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/07-middleware/v0/prices")
         response.raise_for_status()
         print(response.json())

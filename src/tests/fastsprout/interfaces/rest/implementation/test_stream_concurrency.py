@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -47,7 +47,7 @@ async def test_concurrent_streams_keep_separate_resources_until_background() -> 
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

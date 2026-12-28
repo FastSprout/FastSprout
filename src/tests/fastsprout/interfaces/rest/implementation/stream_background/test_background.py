@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .fixtures import trace_stream, tracked
@@ -46,7 +46,7 @@ async def test_async_generator_dependency_closes_after_background_failure() -> (
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -92,7 +92,7 @@ async def test_async_generator_dependency_closes_after_background_cancellation()
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -137,7 +137,7 @@ async def test_decorator_before_rest_keeps_dependencies_for_background() -> (
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -187,7 +187,7 @@ async def test_nested_action_stream_keeps_dependencies_for_its_background(
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -234,7 +234,7 @@ async def test_suppressed_background_failure_matches_fastapi() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -272,7 +272,7 @@ async def test_generator_failure_reaches_its_yield_dependency() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

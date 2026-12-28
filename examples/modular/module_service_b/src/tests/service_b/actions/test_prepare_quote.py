@@ -13,7 +13,7 @@ from service_a.facade import PriceRequest, ServiceAFacade
 
 from service_b.facade import (
     InvocationID,
-    QuotePrepared,
+    QuotePreparedEvent,
     QuoteRejected,
     QuoteRejectionReason,
     QuoteRequest,
@@ -64,8 +64,8 @@ async def test_quote_has_own_settings_and_context(
             result.price.invocation_id is result.invocation_id is invocation_id
         )
         assert invocation_id == call.label
-        event = QuotePrepared.from_quote(result)
-        restored = QuotePrepared.from_transport(
+        event = QuotePreparedEvent.from_quote(result)
+        restored = QuotePreparedEvent.from_transport(
             event.model_dump_json(), event.__event_id__
         )
         assert restored.quantity == result.price.quantity

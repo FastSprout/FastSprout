@@ -5,9 +5,9 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class InputSchema(BaseSchema):
@@ -34,9 +34,9 @@ async def test_error_from_a_generic_constructor_is_not_a_missing_type() -> None:
     class Catalog(Facade):
         catalog: CatalogService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     with pytest.raises(FastSproutError, match="generic failed") as error:
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass
     assert isinstance(error.value.__cause__, NameError)

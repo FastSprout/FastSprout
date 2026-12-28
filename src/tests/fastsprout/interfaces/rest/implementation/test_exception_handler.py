@@ -6,9 +6,9 @@ from fastapi import FastAPI, Request
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import JSONResponse, Rest, rest
+from fastsprout.interfaces.rest import REST, JSONResponse, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class UnavailableError(FastSproutError):
@@ -25,7 +25,7 @@ class InventoryFacade(Facade):
 
 
 async def test_rest_handler_propagates_an_unmatched_exception() -> None:
-    api = Rest()
+    api = REST()
 
     @api.exception_handler(UnavailableError)
     async def handle(error: UnavailableError) -> JSONResponse:
@@ -44,7 +44,7 @@ async def test_rest_exception_handler_runs_and_documents_status(
     boot_run: bool,
 ) -> None:
     async def serve(app: FastAPI) -> None:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/inventory/v0/stock")
             schema = await client.get("/api/inventory/v0/openapi.json")
             unscoped = await client.get("/api/v0/stock")
@@ -54,7 +54,7 @@ async def test_rest_exception_handler_runs_and_documents_status(
         assert response.json() == {"detail": "No stock"}
         assert "409" in schema.json()["paths"]["/stock"]["get"]["responses"]
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(InventoryFacade))
 
     @api.exception_handler(UnavailableError)
@@ -77,14 +77,14 @@ async def test_sync_exception_handler_runs_in_worker_and_documents_status(
     handler_threads: list[int] = []
 
     async def serve(app: FastAPI) -> None:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/inventory/v0/stock")
             schema = await client.get("/api/inventory/v0/openapi.json")
         assert response.status_code == 409
         assert response.json() == {"detail": "No stock"}
         assert "409" in schema.json()["paths"]["/stock"]["get"]["responses"]
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(InventoryFacade))
 
     @api.exception_handler(UnavailableError)

@@ -19,7 +19,7 @@ class TestPublicFacade:
     @then("help exposes the public module API")
     def test_help(self, text: str) -> None:
         assert "Public API of ServiceB." in text
-        assert "QuotePrepared" in text
+        assert "QuotePreparedEvent" in text
         assert "QuoteRejectionReason" in text
 
 

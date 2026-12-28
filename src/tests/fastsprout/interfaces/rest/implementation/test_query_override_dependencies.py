@@ -13,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from fastsprout.interfaces.rest import rest
 from fastsprout.modular import Facade
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .query_override_support import (
     DefaultSchema,
@@ -62,7 +62,7 @@ class TestQueryOverrideDependencies:
         app = app_for(Catalog)
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             urls = [
                 "/api/catalog/v0/first?price-limit=0",
                 "/api/catalog/v0/second?order-limit=0",
@@ -99,7 +99,7 @@ class TestQueryOverrideDependencies:
         app = app_for(Catalog)
         app.get("/native")(find_items)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             annotation_evaluations.clear()
             native = await client.get("/native?priceLimit=2")
             expected = len(annotation_evaluations)
@@ -150,7 +150,7 @@ class TestQueryOverrideDependencies:
 
         app = app_for(Catalog)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get(
                 "/api/catalog/v0/find?price-limit=2",
                 headers={"Authorization": "Bearer secret"},
@@ -186,7 +186,7 @@ class TestQueryOverrideDependencies:
         app = app_for(Catalog)
         app.get("/native")(find_items)
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             annotation_evaluations.clear()
             native = await client.get("/native?priceLimit=2&value=3")
             expected = len(annotation_evaluations)

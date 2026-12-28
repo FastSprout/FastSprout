@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -56,7 +56,7 @@ async def test_named_mount_links_match_native_fastapi(root_path: str) -> None:
     version.get("/links", name="links")(mounted_links)
     native = FastAPI()
     native.mount("/custom/linked-catalog/v0", version)
-    api = Rest(prefix="/custom")
+    api = REST(prefix="/custom")
     api.include(Module(LinkedCatalog))
     child = api.asgi(Boot(api))
     origin = "https://api.example.test"
@@ -122,7 +122,7 @@ async def test_request_url_for_finds_versioned_route(root_path: str) -> None:
 
         link: Callable[..., Awaitable[str]] = exposed_link
 
-    api = Rest(prefix="/custom")
+    api = REST(prefix="/custom")
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -170,7 +170,7 @@ async def test_duplicate_route_names_follow_fastapi_first_match(
         "fastsprout.modular.implementation.exposure.module_major",
         lambda facade, _: 1 if facade is First else 2,
     )
-    api = Rest()
+    api = REST()
     api.include(Module(First), Module(Second))
     app = api.asgi(Boot(api))
     async with (

@@ -1,0 +1,27 @@
+import asyncio
+from typing import assert_type
+
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.events import Event, EventResult, EventState
+
+
+class OrderCreatedEvent(Event):
+    order_id: int
+
+
+class Receipt(BaseSchema):
+    number: str
+
+
+async def results(state: EventState[OrderCreatedEvent]) -> None:
+    raw = await state.wait()
+    assert_type(raw, EventResult[OrderCreatedEvent, object])
+    result = await state.wait(Receipt, return_when="FIRST_COMPLETED")
+    assert_type(result, EventResult[OrderCreatedEvent, Receipt])
+    assert_type(result.state, EventState[OrderCreatedEvent])
+    assert_type(await result.wait(), EventResult[OrderCreatedEvent, Receipt])
+    done, pending = await state.wait(Receipt)
+    assert_type(done, list[Receipt])
+    assert_type(pending, list[asyncio.Future[object]])
+    assert_type(done[0].number, str)
+    await state.wait(str)  # error: reportCallIssue,reportArgumentType; mypy: type-var

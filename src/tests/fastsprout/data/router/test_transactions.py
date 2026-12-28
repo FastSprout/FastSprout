@@ -4,7 +4,7 @@ from fastsprout.data.backend.sql import SQLQuery
 from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.events import CreateEvent
 from fastsprout.data.router import DataR
-from fastsprout.events import EventBus
+from fastsprout.interfaces.events import EventBus
 from fastsprout.testing.core import given, then, when
 
 from .conftest import ItemEntity, JoinCustomerEntity, JoinOrderEntity

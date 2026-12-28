@@ -9,9 +9,9 @@ from pydantic_settings import BaseSettings
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 PRIVATE_SERVICE = "_service"
 
@@ -145,9 +145,9 @@ async def test_slotted_rest_service_with_annotation_only_facade() -> None:
     class Catalog(Facade):
         labels: LabelsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, Settings(label="catalog")))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         spec = (await client.get("/api/catalog/v0/openapi.json")).json()
         response = await client.get("/api/catalog/v0/labels")
 

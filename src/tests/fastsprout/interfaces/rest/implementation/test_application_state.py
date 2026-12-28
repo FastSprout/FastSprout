@@ -11,7 +11,7 @@ from starlette.types import Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -47,7 +47,7 @@ async def test_versioned_router_uses_fastapi_default_handler() -> None:
             scope, receive, send
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.default = fallback
@@ -94,7 +94,7 @@ def test_versioned_router_uses_fastapi_websocket_default_handler() -> None:
         await receive()
         await send({"type": "websocket.close", "code": 4005})
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.default = fallback
@@ -106,7 +106,7 @@ def test_versioned_router_uses_fastapi_websocket_default_handler() -> None:
 
 @pytest.mark.asyncio
 async def test_versioned_app_works_without_fastapi_extra_attribute() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     if hasattr(app, "extra"):
@@ -134,7 +134,7 @@ async def test_versioned_action_uses_fastapi_application_state() -> None:
     class VisitPublic(Facade):
         detail: Callable[[Request], Awaitable[str]] = visit
 
-    api = Rest()
+    api = REST()
     api.include(Module(VisitPublic))
     app = api.asgi(Boot(api))
     app.state.name = "catalog"
@@ -170,7 +170,7 @@ def test_websocket_uses_fastapi_application_state() -> None:
     class ChatPublic(Facade):
         chat: Callable[[WebSocket], Awaitable[None]] = handle_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(ChatPublic))
     app = api.asgi(Boot(api))
     app.state.name = "catalog"
@@ -194,7 +194,7 @@ def test_websocket_uses_fastapi_application_state() -> None:
 
 @pytest.mark.asyncio
 async def test_replacing_application_state_is_visible_to_actions() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(StatePublic))
     app = api.asgi(Boot(api))
     app.state.name = "initial"
@@ -216,7 +216,7 @@ async def test_replacing_application_state_is_visible_to_actions() -> None:
 
 @pytest.mark.asyncio
 async def test_versioned_app_can_override_its_application_state() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(StatePublic))
     app = api.asgi(Boot(api))
     app.state.name = "parent"
@@ -241,7 +241,7 @@ async def test_custom_openapi_uses_selected_application_state_and_extra(
     override: bool,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.state.name = "root"

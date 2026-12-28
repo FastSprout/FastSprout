@@ -12,10 +12,10 @@ from fastsprout.core import (
 from fastsprout.data import DataR, Relationship
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class AuthorEntity(SQLEntity[UUID]):
@@ -38,14 +38,14 @@ class BooksService(DataS[BookEntity]):
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     async with TestSQLite(AuthorEntity, BookEntity):
         async with DataR() as datar:
             author = await DataS(AuthorEntity).create(
                 AuthorEntity(name="Frank Herbert"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             path = "/api/02-crud-join/v0/books"
             body = {"title": "Dune", "author_id": str(author.id)}
             created = await client.post(path, json=body)

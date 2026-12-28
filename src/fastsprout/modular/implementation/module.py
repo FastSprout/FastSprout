@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from contextlib import AsyncExitStack
 from contextvars import ContextVar
+from sys import modules
 from types import TracebackType
 from typing import Generic
 
@@ -10,6 +11,8 @@ from pydantic_settings import BaseSettings
 from typing_extensions import TypeVar
 
 from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.interfaces.common.implementation.help import HelpText
+from fastsprout.interfaces.common.protocols.helpable import Helpable
 
 from ..protocols import Facadeable
 from .activation import open_facade
@@ -27,6 +30,8 @@ class InactiveModuleError(FastSproutError, RuntimeError):
 
 
 class NamespaceModule[SettingsT: BaseSettings | type[BaseSettings]]:
+    __doc__ = HelpText("Run interface declarations owned by a Python module.")
+
     def __init__(
         self,
         namespace: str,
@@ -37,9 +42,17 @@ class NamespaceModule[SettingsT: BaseSettings | type[BaseSettings]]:
         self.settings = settings
         self.configure = configure
 
+    def __help__(self) -> str:
+        namespace = modules.get(self.namespace)
+        if namespace is None:
+            return self.namespace
+        if isinstance(namespace, Helpable):
+            return namespace.__help__()
+        return namespace.__doc__ or self.namespace
+
 
 class Module(Generic[FacadeT, SettingsT]):
-    """Declare and open a module's local facade."""
+    __doc__ = HelpText("Declare and open a module's local facade.")
 
     def __init__(
         self,

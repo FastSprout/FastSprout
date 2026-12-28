@@ -10,12 +10,12 @@ from fastapi.security import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Request, Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Request, Security, rest
 from fastsprout.interfaces.rest.implementation.execution import (
     adapt_request_provider,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -141,13 +141,13 @@ class TestSecurityModuleSettings:
         def configure(injector: DependencyInjector) -> None:
             injector.dependency_providers[label] = replacement
 
-        api = Rest()
+        api = REST()
         api.include(
             Module(CatalogFacade, CatalogSettings(), configure=configure)
         )
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/catalog/v0/labels")
 
         # then
@@ -172,14 +172,14 @@ class TestSecurityModuleSettings:
             target.dependency_providers.update(injector.dependency_providers)
             target.dependency_overrides = injector.dependency_overrides
 
-        api = Rest()
+        api = REST()
         api.include(
             Module(CatalogFacade, CatalogSettings(), configure=configure)
         )
         app = api.asgi(Boot(api))
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             path = "/api/catalog/v0/registered-profile"
             denied = await client.get(path)
             first = await client.get(path, auth=("Ada", "secret"))
@@ -208,11 +208,11 @@ class TestSecurityModuleSettings:
     @pytest.mark.asyncio
     async def test_security_provider_on_service(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get(
                 "/api/catalog/v0/service-profile", auth=("Ada", "secret")
             )
@@ -224,11 +224,11 @@ class TestSecurityModuleSettings:
     @pytest.mark.parametrize("path", ["/profile", "/profile-default"])
     async def test_native_security_and_settings(self, path: str) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             denied = await client.get(f"/api/catalog/v0{path}")
             allowed = await client.get(
                 f"/api/catalog/v0{path}", auth=("Ada", "secret")
@@ -243,7 +243,7 @@ class TestSecurityModuleSettings:
     @pytest.mark.asyncio
     async def test_native_overrides_remain_available(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
         app = api.asgi(Boot(api))
 
@@ -259,7 +259,7 @@ class TestSecurityModuleSettings:
             return CatalogSettings(label="other")
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             app.dependency_overrides[guarded] = replacement
             first = await client.get(
                 "/api/catalog/v0/profile", auth=("Ada", "secret")
@@ -276,11 +276,11 @@ class TestSecurityModuleSettings:
     @pytest.mark.asyncio
     async def test_scopes_are_preserved(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get(
                 "/api/catalog/v0/scoped",
                 headers={"Authorization": "Bearer token"},

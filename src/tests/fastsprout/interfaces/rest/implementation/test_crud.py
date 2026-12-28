@@ -28,10 +28,10 @@ from fastsprout.interfaces.common.declaration import (
     GroupActionBinding,
     bindings,
 )
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ItemEntity(SQLEntity[UUID]):
@@ -107,7 +107,7 @@ async def test_rest_datas_rejects_an_unresolved_page_schema(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, configure=configure))
     monkeypatch.setattr(Page, "__class_getitem__", lambda item: object())
 
@@ -118,7 +118,7 @@ async def test_rest_datas_rejects_an_unresolved_page_schema(
     with pytest.raises(
         FastSproutError, match="could not build the page schema"
     ):
-        async with TestRest(app):
+        async with TestREST(app):
             pass
 
 
@@ -126,9 +126,9 @@ async def test_rest_datas_rejects_an_unresolved_page_schema(
 async def test_crud_publishes_only_public_fields_and_enabled_operations() -> (
     None
 ):
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, configure=configure))
-    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(ItemEntity), TestREST(api.asgi(Boot(api))) as client:
         base = "/api/test-crud/v0"
         docs = (await client.get(f"{base}/openapi.json")).json()
         assert set(docs["paths"]["/items"]) == {"get", "post"}
@@ -205,7 +205,7 @@ async def test_rest_datas_rejects_unvalidated_models(
     class Inventory(Facade):
         invalid: InvalidService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Inventory))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match=message):
@@ -224,9 +224,9 @@ async def test_rest_datas_projects_writable_fields_from_dto() -> None:
     class Inventory(Facade):
         items: DTOItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Inventory, configure=configure))
-    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(ItemEntity), TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/inventory/v0/dto-items", json={"name": "Book"}
         )

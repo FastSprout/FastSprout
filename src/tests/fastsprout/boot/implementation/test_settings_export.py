@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.settings_export import configuration
 from fastsprout.core import BaseSchema, FastSproutError, PydanticField
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -53,7 +53,7 @@ class NestedSettings(BaseSettings):
 class TestSettingsExport:
     def test_settings_instance_values_are_not_exported(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(
             Module.from_namespace("catalog", CatalogSettings(label="secret"))
         )
@@ -71,7 +71,7 @@ class TestSettingsExport:
         # given
         first = load_installed_module("example_a")
         second = load_installed_module("example_b")
-        api = Rest()
+        api = REST()
         api.include(second.module, Module(Facade, FactorySettings))
         original = FactorySettings.model_fields["item"]
 
@@ -89,7 +89,7 @@ class TestSettingsExport:
 
     def test_alias_collision_reports_both_owners(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(
             Module.from_namespace("catalog", CatalogSettings),
             Module.from_namespace("other", OtherSettings),
@@ -105,7 +105,7 @@ class TestSettingsExport:
 
     def test_nested_defaults_do_not_execute_and_are_restored(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module.from_namespace("nested", NestedSettings))
         original = NestedSchema.model_fields["value"]
 
@@ -150,7 +150,7 @@ class TestSettingsExport:
             )
             value: str = PydanticField("b", validation_alias="key")
 
-        api = Rest()
+        api = REST()
         api.include(
             Module.from_namespace("upper", UpperSettings),
             Module.from_namespace("lower", LowerSettings),

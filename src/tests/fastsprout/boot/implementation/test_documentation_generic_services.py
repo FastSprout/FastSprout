@@ -7,7 +7,7 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
 
 from .conftest import load_installed_module
@@ -45,7 +45,7 @@ def test_inherited_datas_entity_is_documented_without_starting_service(
         "class LibraryFacade(Facade):\n    books: BooksService\n"
         "module = Module(LibraryFacade)\n"
     )
-    api = Rest()
+    api = REST()
     api.include(
         load_installed_module(service_name).module
         if as_facade
@@ -95,7 +95,7 @@ def test_datas_option_schemas_are_documented_without_starting_service(
         "class LibraryFacade(Facade): books: BooksService\n"
         "module = Module(LibraryFacade)\n"
     )
-    api = Rest()
+    api = REST()
     api.include(load_installed_module("options_doc_service").module)
 
     # when

@@ -14,10 +14,10 @@ from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, FastSproutError
 from fastsprout.data import DataR
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .stream_actions.test_lifecycle import send_then_disconnect
 from .test_crud import ItemEntity, configure
@@ -82,7 +82,7 @@ async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
         items: ItemsService
 
     module = Module(Catalog, configure=configure)
-    api = Rest()
+    api = REST()
     api.include(module)
     async with TestSQLite(ItemEntity):
         async with DataR() as datar:
@@ -102,7 +102,7 @@ async def test_datas_stream_closes_service_dependency(fails: bool) -> None:
         app.add_middleware(
             Middleware, events=events, observations=middleware_events
         )
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             expectation = (
                 pytest.raises(FastSproutError, match="stream failed")
                 if fails
@@ -156,7 +156,7 @@ async def test_datas_stream_closes_on_http_disconnect() -> None:
     class Catalog(Facade):
         items: ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
     app = api.asgi(Boot(api))
     app.add_middleware(

@@ -8,7 +8,7 @@ requirements and take precedence within their scope when rules conflict.
 Paths in these instructions are relative to the repository root.
 
 - `src/fastsprout/AGENTS.md`: library rules, with module rules in `core/`,
-  `actions/`, `data/`, and `events/`.
+  `actions/`, `data/`, and `interfaces/events/`.
 - `src/tests/AGENTS.md`: test structure and reuse.
 
 ## Zen of Python

@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -39,9 +39,9 @@ catalog = Module(CatalogFacade, CatalogSettings(currency="EUR"))
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(catalog)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         for path in ("/prices", "/status"):
             response = await client.get(f"/api/catalog/v0{path}")
             response.raise_for_status()

@@ -7,13 +7,13 @@ import pytest
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     OAuth2PasswordRequestForm,
     OAuth2PasswordRequestFormStrict,
-    Rest,
     rest,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -60,13 +60,13 @@ async def test_core_dependency_resolves_native_form_and_module_settings(
     strict: bool,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, CatalogSettings(label="module")))
     path = "/api/catalog/v0/strict-form" if strict else "/api/catalog/v0/form"
     payload = {"username": "reader", "password": "demo"}
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         invalid = await client.post(path, data=payload)
         response = await client.post(
             path, data={**payload, "grant_type": "password"}
@@ -89,13 +89,13 @@ async def test_native_override_of_nested_form() -> None:
     def replacement() -> OAuth2PasswordRequestForm:
         return OAuth2PasswordRequestForm(username="override", password="demo")
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
     app.dependency_overrides[OAuth2PasswordRequestForm] = replacement
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.post("/api/catalog/v0/form")
 
     # then

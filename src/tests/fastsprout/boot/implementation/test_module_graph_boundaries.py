@@ -12,7 +12,7 @@ from fastsprout.boot.implementation.facade_imports import (
 )
 from fastsprout.boot.implementation.module_graph import module_graph
 from fastsprout.boot.implementation.source_boundaries import source_boundaries
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 
 from .conftest import load_installed_module
 
@@ -41,7 +41,7 @@ def test_graph_flags_unexported_facade_symbols(
         source.read_text()
         + "from example_a import (\n    events as other_events,\n)\n"
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -66,7 +66,7 @@ def test_graph_does_not_guess_unknown_facade_exports(
     consumer = load_installed_module("example_b")
     source = installed_modules / "example_b.py"
     source.write_text(source.read_text() + "from example_a import events\n")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -89,7 +89,7 @@ def test_graph_does_not_guess_without_recorded_source(
     (installed_modules / "example_b.pyi").touch()
     record = installed_modules / "example_b-1.0.dist-info/RECORD"
     record.write_text("example_b.pyi,,\n")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -113,7 +113,7 @@ def test_graph_allows_exported_and_wildcard_facade_imports(
         + "from example_a import Public as exported\n"
         + "from example_a import *\n"
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -140,7 +140,7 @@ def test_graph_flags_import_from_another_modules_private_file(
     ):
         record = installed_modules / f"example_{package}-1.0.dist-info/RECORD"
         record.write_text("".join(f"{name},,\n" for name in files))
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -166,7 +166,7 @@ def test_ambiguous_source_ownership_is_not_reported_as_a_violation(
     for package in ("a", "b"):
         record = installed_modules / f"example_{package}-1.0.dist-info/RECORD"
         record.write_text(f"example_{package}.py,,\nexample_a_shared.py,,\n")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -192,7 +192,7 @@ def test_imports_inside_the_same_distribution_are_allowed(
     ):
         record = installed_modules / f"example_{package}-1.0.dist-info/RECORD"
         record.write_text("".join(f"{name},,\n" for name in files))
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -222,7 +222,7 @@ def test_recorded_package_identifies_its_imported_submodule(
     (installed_modules / "example_b-1.0.dist-info/RECORD").write_text(
         "example_b.py,,\n"
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when

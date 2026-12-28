@@ -48,6 +48,7 @@ __all__ = [
     "actions",
     "is_declared_action",
     "module_major",
+    "native_members",
     "public_actions",
 ]
 

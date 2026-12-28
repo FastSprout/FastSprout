@@ -11,7 +11,7 @@ from starlette.requests import ClientDisconnect
 from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .test_stream_response import disconnect
@@ -71,7 +71,7 @@ async def test_returned_iterator_stays_open_for_background_work(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -122,7 +122,7 @@ async def test_returned_async_iterable_closes_iterator_on_disconnect(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -173,7 +173,7 @@ async def test_returned_closeable_iterable_closes_its_distinct_iterator(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -214,7 +214,7 @@ async def test_returned_iterable_closes_if_response_start_fails() -> None:
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -258,7 +258,7 @@ async def test_returned_iterable_closes_if_iterator_creation_fails(
     class Public(Facade):
         stream: Callable[[], Awaitable[StreamingResponse]] = open_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

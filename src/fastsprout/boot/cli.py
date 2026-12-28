@@ -1,6 +1,5 @@
 """FastSprout's boot command line interface."""
 
-import asyncio
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -11,7 +10,9 @@ import typer
 from packaging.utils import canonicalize_name
 
 from fastsprout.core import FastSproutError, ValidationError
+from fastsprout.interfaces.cli.declaration import arguments
 
+from .implementation import Boot
 from .implementation.documentation_files import (
     check_directories,
     check_files,
@@ -22,7 +23,7 @@ from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
 from .startup import StartupSettings, current_startup, select_mode
 
-__all__ = ["boot", "new"]
+__all__ = ["boot", "launch", "new"]
 
 boot: typer.Typer = typer.Typer(
     name="fastsprout", no_args_is_help=True, add_completion=False
@@ -133,8 +134,16 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
     (generated / "configuration.md").write_text(reference, encoding="utf-8")
 
 
+def launch(application: Boot) -> None:
+    """Run a console entry point and report invalid input after shutdown."""
+    application.launch()
+
+
 @boot_commands.command()
 def run(
+    command: Annotated[
+        list[str] | None, typer.Argument(help="Application command after --")
+    ] = None,
     application: Annotated[
         str | None, typer.Option(help="Python declaration as module:attribute")
     ] = None,
@@ -150,9 +159,11 @@ def run(
         except (FastSproutError, ValidationError) as error:
             raise CommandArgumentError(str(error)) from error
         token = current_startup.set(settings)
+        cli_token = arguments.set(tuple(command or ()))
         try:
-            asyncio.run(selected.run())
+            launch(selected)
         finally:
+            arguments.reset(cli_token)
             current_startup.reset(token)
     finally:
         for index, path in enumerate(sys.path):

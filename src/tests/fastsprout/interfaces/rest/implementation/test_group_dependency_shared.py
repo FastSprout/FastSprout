@@ -8,9 +8,9 @@ from fastapi import Request
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_dependency_field_runs_once_for_python_and_rest() -> None:
@@ -40,7 +40,7 @@ async def test_dependency_field_runs_once_for_python_and_rest() -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -48,7 +48,7 @@ async def test_dependency_field_runs_once_for_python_and_rest() -> None:
         native = await catalog.prices.calculate()
     native_events = events.copy()
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then
@@ -84,12 +84,12 @@ async def test_request_dependency_field_is_available_once() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get(
             "/api/catalog/v0/prices", headers={"x-request-id": "abc"}
         )
@@ -241,13 +241,13 @@ async def test_dependency_field_uses_module_settings() -> None:
         prices: PricesService
 
     module = Module(Catalog, CatalogSettings(rate=42))
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
     async with module as catalog:
         value = await catalog.prices.calculate()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then

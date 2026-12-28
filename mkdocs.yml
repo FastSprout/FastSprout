@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 site_name: FastSprout
-site_description: Typed building blocks for Python backends.
+site_description: Write your business logic once. FastSprout handles the boilerplate.
 site_url: https://fastsprout.dev/dev/
 repo_url: https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout
 repo_name: FastSprout
@@ -116,6 +116,10 @@ nav:
       - Data: guide/data.md
       - Events: guide/events.md
       - Modular: guide/modular.md
+      - Terminal:
+          - CLI: guide/cli.md
+          - TUI: guide/tui.md
+          - Console: guide/console.md
       - REST: guide/rest.md
       - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
@@ -123,14 +127,16 @@ nav:
   - API Reference:
       - Overview: api/index.md
       - Core: api/core.md
-      - Events: api/events.md
       - Data:
           - Data API: api/data.md
           - SQL: api/sql.md
       - Actions: api/actions.md
       - Interfaces:
           - Common: api/interfaces/common.md
+          - CLI: api/interfaces/cli.md
+          - TUI: api/interfaces/tui.md
           - REST: api/interfaces/rest.md
+          - Events: api/interfaces/events.md
       - Modular: api/modular.md
       - Boot: api/boot.md
       - Testing: api/testing.md

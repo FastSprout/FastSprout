@@ -330,6 +330,19 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 ### Requirement: One Boot entry point starts selected modules and interfaces
 Boot SHALL provide a Typer CLI to select an execution mode and start the application's interfaces under one Boot. The application SHALL declare its modules in Python code. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without an application-specific FastAPI entrypoint.
 
+#### Scenario: Launch installed terminal commands
+- **WHEN** a wheel declares one console script pointing to `boot.launch` for a Console group
+- **THEN** the installed command starts the selected interface over the same declared modules without a FastSprout command prefix
+- **AND** invalid CLI input reports an error on stderr and exits with status 2 after cleanup
+- **AND** async callers can still await `boot.run()` on their existing event loop
+
+#### Scenario: Choose a console interface
+- **WHEN** Boot runs a Console group with no arguments and both input and output attached to a terminal
+- **THEN** it starts only TUI, including any configured view
+- **AND** arguments, help or redirected input or output select only CLI
+- **AND** each run resolves its interfaces before module activation and rejects competing terminal owners
+- **AND** standalone CLI and TUI declarations remain supported
+
 #### Scenario: Start a directly declared Boot
 - **WHEN** the application exports a configured `Boot` instance
 - **THEN** the CLI starts it using its import path without requiring a mode name or a mapping
@@ -346,10 +359,10 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **AND** a missing mode produces a configuration error
 
 #### Scenario: Configure the REST server
-- **WHEN** a mode contains `RestBoot(api)`
+- **WHEN** a mode contains `RESTBoot(api)`
 - **THEN** the CLI starts Gunicorn using `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` or explicitly supplied server settings
 - **AND** an optional `before_start` callback runs once before Gunicorn starts
-- **AND** `Rest(configure=...)` can configure native routes and application lifespan in each worker
+- **AND** `REST(configure=...)` can configure native routes and application lifespan in each worker
 
 #### Scenario: Business code receives only module settings
 - **WHEN** Boot loads settings for an execution mode and activates a module

@@ -7,9 +7,9 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Security, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class AccountSettings(BaseSettings):
@@ -65,7 +65,7 @@ async def test_deep_security_preserves_settings_and_overrides() -> None:
     def replacement(settings: AccountSettings = Depends()) -> str:
         return f"override/{settings.label}"
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             AccountFacade, AccountSettings(label="module"), configure=configure
@@ -74,7 +74,7 @@ async def test_deep_security_preserves_settings_and_overrides() -> None:
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/account/v0/account"
         denied = await client.get(path)
         original = await client.get(path, auth=("Ada", "secret"))

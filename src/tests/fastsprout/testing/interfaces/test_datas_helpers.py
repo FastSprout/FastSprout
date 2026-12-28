@@ -10,9 +10,9 @@ from fastsprout.data.entity import Entitieable
 from fastsprout.interfaces.rest import FastAPI
 from fastsprout.testing.core import pytest
 from fastsprout.testing.interfaces import (
-    BaseTestRestDataS,
-    RestClient,
-    TestRest,
+    BaseTestRESTDataS,
+    RESTClient,
+    TestREST,
 )
 from tests.fastsprout.testing.actions.entities import BookEntity
 
@@ -59,7 +59,7 @@ def test_boundaries_rejected_by_other_constraints_are_not_sent() -> None:
 
 @pytest.mark.asyncio
 async def test_empty_request_schema_has_no_invalid_field_cases() -> None:
-    async with RestClient() as client:
+    async with RESTClient() as client:
         with pytest.raises(pytest.skip.Exception, match="No request fields"):
             await helpers.check_invalid_bodies(
                 client, "/books", BookEntity(title="a"), EmptySchema
@@ -75,7 +75,7 @@ async def test_invalid_request_check_detects_a_route_accepting_bad_inputs() -> (
     @app.post("/books")
     async def accept_request() -> None: ...
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         with pytest.raises(AssertionError):
             await helpers.check_invalid_bodies(
                 client, "/books", BookEntity(title="a"), BookEntity
@@ -84,7 +84,7 @@ async def test_invalid_request_check_detects_a_route_accepting_bad_inputs() -> (
 
 @pytest.mark.asyncio
 async def test_non_validated_schema_skips_boundary_checks() -> None:
-    async with RestClient() as client:
+    async with RESTClient() as client:
         with pytest.raises(pytest.skip.Exception, match="does not expose"):
             await helpers.check_boundaries(
                 client,
@@ -97,10 +97,10 @@ async def test_non_validated_schema_skips_boundary_checks() -> None:
 
 @pytest.mark.asyncio
 async def test_string_identifier_has_no_universally_invalid_string() -> None:
-    async with RestClient() as client:
+    async with RESTClient() as client:
         with pytest.raises(
             pytest.skip.Exception, match="accepts arbitrary strings"
         ):
-            await BaseTestRestDataS[StringEntity]().test_get_rest_invalid_id(
+            await BaseTestRESTDataS[StringEntity]().test_get_rest_invalid_id(
                 (client, "/items"), StringEntity(id="key")
             )

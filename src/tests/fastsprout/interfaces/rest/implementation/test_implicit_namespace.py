@@ -10,9 +10,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.fixture(autouse=True)
@@ -28,16 +28,16 @@ def load_actions() -> None:
     importlib.import_module("catalog_implicit.actions")  # pylint: disable=lazy-import
 
 
-def included_api() -> Rest:
+def included_api() -> REST:
     load_actions()
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_implicit"))
     return api
 
 
 async def assert_items() -> None:
     api = included_api()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog-implicit/v3/items")
     assert response.json() == {"quantity": 42}
 
@@ -107,7 +107,7 @@ async def test_shared_namespace_rejects_multiple_distributions(
     api = included_api()
 
     with pytest.raises(FastSproutError, match="Ambiguous distribution"):
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass
 
 
@@ -153,5 +153,5 @@ async def test_namespace_rejects_roots_with_different_owners(
         else "Ambiguous project"
     )
     with pytest.raises(FastSproutError, match=message):
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass

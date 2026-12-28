@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .fixtures import gone, load_module, prepare_metadata
@@ -80,7 +80,7 @@ async def test_bytecode_module_documents_declared_http_error(
     loaded = load_module(compiled, monkeypatch)
     inspect.unwrap(loaded.Public.item).__doc__ = None
     public: type[Facade] = loaded.Public
-    api = Rest()
+    api = REST()
     api.include(Module(public))
     app = api.asgi(Boot(api))
     if override:

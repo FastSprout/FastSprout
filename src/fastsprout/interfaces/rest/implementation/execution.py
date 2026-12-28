@@ -30,7 +30,7 @@ from fastsprout.interfaces.common.implementation.contract import (
 )
 
 from ..crud_schema import CrudBodyError
-from ..exceptions import HTTPException, RestRequestValidationError
+from ..exceptions import HTTPException, RESTRequestValidationError
 from .core_security import prepare_core_security
 from .nested_security import track_core_parameter
 from .path_validation import prepare_parameter
@@ -108,7 +108,7 @@ def crud_endpoint(
         except FastSproutLookupError as error:
             raise HTTPException(404) from error
         except CrudBodyError as error:
-            raise RestRequestValidationError(
+            raise RESTRequestValidationError(
                 [
                     {**item, "loc": ("body", *item["loc"])}
                     for item in error.details

@@ -3,9 +3,9 @@
 from fastsprout.actions import Service, action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import BaseSettings, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -30,11 +30,11 @@ class PricesService(Service):
 
 async def test_rest_exposes_only_selected_service_actions() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, CatalogSettings(price=24)))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         base = "/api/test-selected-actions/v0"
         selected = await client.get(f"{base}/prices/retail")
         hidden = await client.get(f"{base}/prices/internal")

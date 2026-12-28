@@ -11,9 +11,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.fixture(autouse=True)
@@ -85,12 +85,12 @@ async def test_package_actions_use_module_settings_and_prefix(
         vars(outsider),
     )
     monkeypatch.setitem(sys.modules, outsider.__name__, outsider)
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace(package.__name__, package.Settings(quantity=42))
     )
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         items = await client.get("/api/catalog-namespace/v3/items")
         price = await client.get("/api/catalog-namespace/v3/prices")
         outside = await client.get("/api/catalog-namespace/v3/outside")
@@ -113,11 +113,11 @@ async def test_package_does_not_expose_an_independent_child_module(
 ) -> None:
     catalog_package(tmp_path, declaration)
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_namespace"))
     app = api.asgi(Boot(api))
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.status_code == 404
 
@@ -127,7 +127,7 @@ async def test_package_rejects_overlapping_selected_namespaces(
 ) -> None:
     catalog_package(tmp_path)
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace("catalog_namespace"),
         Module.from_namespace("catalog_namespace.actions"),
@@ -149,14 +149,14 @@ async def test_package_does_not_expose_a_selected_facades_action_file(
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     package = load_catalog()
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace("catalog_namespace"),
         Module(package.actions.InternalFacade),
     )
     app = api.asgi(Boot(api))
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.status_code == 404
 
@@ -180,10 +180,10 @@ async def test_package_allows_an_imported_module(
             "from catalog_external_dependency import module as dependency\n"
         )
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_namespace"))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.json() == {"quantity": 1}
 
@@ -204,11 +204,11 @@ async def test_package_does_not_expose_a_locally_declared_external_facade(
             "other = Module(DependencyFacade)\n"
         )
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_namespace"))
     app = api.asgi(Boot(api))
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.status_code == 404
 
@@ -233,10 +233,10 @@ async def test_package_allows_an_imported_module_with_a_separate_facade(
             "from catalog_external_dependency import module as dependency\n"
         )
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_namespace"))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.json() == {"quantity": 1}
 
@@ -258,11 +258,11 @@ async def test_parent_reexport_does_not_expose_a_local_module(
     with (package / "__init__.py").open("a") as source:
         source.write("from .actions import other\n")
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("catalog_namespace.actions"))
     app = api.asgi(Boot(api))
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog-namespace-actions/v3/items")
     assert response.status_code == 404
 
@@ -281,15 +281,15 @@ async def test_package_recognizes_its_own_declaration(
             source.write("other = Module.from_namespace(__name__)\n")
     monkeypatch.syspath_prepend(str(tmp_path))
     package = load_catalog()
-    api = Rest()
+    api = REST()
     api.include(package.module)
     app = api.asgi(Boot(api))
 
     if duplicate:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog-namespace/v3/items")
         assert response.status_code == 404
         return
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog-namespace/v3/items")
     assert response.json() == {"quantity": 1}

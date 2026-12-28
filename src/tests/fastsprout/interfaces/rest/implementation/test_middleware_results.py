@@ -9,9 +9,9 @@ import pytest
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError, Middleware
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceSchema(BaseSchema):
@@ -80,9 +80,9 @@ async def test_nested_middleware_receives_native_results_and_errors(
             await catalog.prices.fail()
         assert events == ["enter", "error", "close"]
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(module)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         assert (await client.get("/api/catalog/v0/prices")).json() == {
             "amount": 12
         }
@@ -111,9 +111,9 @@ async def test_sync_and_stream_middleware_observe_completion_once() -> None:
     class Catalog(Facade):
         counts: CountsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         for path in ("total", "values", "rows"):
             response = await client.get(f"/api/catalog/v0/{path}")
             assert response.status_code == 200

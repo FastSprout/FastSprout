@@ -12,7 +12,7 @@ from starlette.routing import Mount
 from starlette.types import Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .fixtures import (
@@ -50,7 +50,7 @@ async def test_returned_generator_context_matches_fastapi() -> None:
     class Public(Facade):
         stream: Callable[..., Awaitable[StreamingResponse]] = exposed_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -93,7 +93,7 @@ async def test_returned_iterator_context_matches_fastapi(
     class Public(Facade):
         stream: Callable[..., Awaitable[StreamingResponse]] = exposed_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -121,7 +121,7 @@ async def test_concurrent_iterators_keep_their_own_context() -> None:
     class Public(Facade):
         stream: Callable[..., Awaitable[StreamingResponse]] = exposed_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -166,7 +166,7 @@ async def test_custom_stream_response_keeps_body_for_background(
     class Public(Facade):
         stream: Callable[..., Awaitable[StreamingResponse]] = exposed_stream
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     await request(native, "/stream", spec_version)
@@ -194,7 +194,7 @@ async def test_parent_middleware_keeps_app_and_route_during_stream() -> None:
     class Public(Facade):
         item = rest.get("/item/{item}")(stream)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native/{item}")(stream)

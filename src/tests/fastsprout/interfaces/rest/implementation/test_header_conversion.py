@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import UUID, BaseSchema, Field
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -25,7 +25,7 @@ async def test_header_conversion_matches_native_fastapi() -> None:
     class Public(Facade):
         headers: Callable[..., Awaitable[list[str]]] = exposed_headers
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native-headers")(native_headers)
@@ -73,7 +73,7 @@ class TestHeaderSchema:
         class Public(Facade):
             headers = staticmethod(rest.get("/headers")(native_headers))
 
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
         app = api.asgi(Boot(api))
         app.get("/native-headers")(native_headers)

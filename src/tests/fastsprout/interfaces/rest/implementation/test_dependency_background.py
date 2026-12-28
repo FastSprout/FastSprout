@@ -13,9 +13,9 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
+from fastsprout.interfaces.rest import REST, StreamingResponseSchema, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .stream_background.fixtures import trace_stream
 
@@ -62,9 +62,9 @@ async def test_created_tasks_cannot_use_field_after_response() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
         after.set()
         await pending[0]
@@ -187,7 +187,7 @@ async def test_dependency_can_schedule_work_using_action_resource(
         values: Callable[[], Awaitable[int]] = read_values
         stream: Callable[[], AsyncIterator[int]] = stream_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     if global_dependency:
@@ -252,7 +252,7 @@ async def test_dependency_can_schedule_work_using_stream_resource(
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = stream_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

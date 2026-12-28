@@ -8,7 +8,7 @@ from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .fixtures import CatalogVersion
@@ -30,7 +30,7 @@ async def test_partial_action_uses_its_function_description(
     class Public(Facade):
         price = rest.get("/price")(fixed_quote)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -50,7 +50,7 @@ async def test_partial_action_uses_its_function_description(
 
 @pytest.mark.asyncio
 async def test_fastapi_metadata_applies_to_versioned_openapi() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.title = "Catalog"
@@ -87,7 +87,7 @@ async def test_fastapi_metadata_applies_to_versioned_openapi() -> None:
 
 @pytest.mark.asyncio
 async def test_fastapi_docs_settings_apply_to_versioned_api() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.docs_url = "/reference"
@@ -122,7 +122,7 @@ async def test_openapi_url_applies_to_versioned_api(
     openapi_url: str | None,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.openapi_url = openapi_url
@@ -163,7 +163,7 @@ async def test_fastapi_router_defaults_apply_to_versioned_actions(
     def operation_id(route: APIRoute) -> str:
         return f"catalog_{route.name}"
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.default_response_class = PlainTextResponse
@@ -198,7 +198,7 @@ async def test_fastapi_router_and_webhook_configuration_is_preserved() -> None:
     async def notify() -> None:
         pass
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.router.deprecated = True
@@ -243,7 +243,7 @@ async def test_fastapi_content_type_and_schema_visibility(strict: bool) -> None:
             submit_body
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.strict_content_type = strict
@@ -281,7 +281,7 @@ async def test_custom_fastapi_route_class_applies_to_versioned_actions() -> (
 
             return handle
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.router.route_class = CustomRoute

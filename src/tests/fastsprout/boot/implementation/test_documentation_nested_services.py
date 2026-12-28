@@ -7,7 +7,7 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
 
 from .conftest import load_installed_module
@@ -62,7 +62,7 @@ def test_facade_documents_nested_service_types_and_schemas(
         + "Public.__annotations__ = {'orders': OrdersService, 'data': FacadeSchema}\n"
     )
     module = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(module.module)
 
     # when
@@ -102,7 +102,7 @@ def test_namespace_documents_nested_services_once(
         "@rest\nclass OtherService:\n    orders: OrdersService\n"
     )
     monkeypatch.syspath_prepend(str(nested_services))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("nested_doc_root"))
 
     # when

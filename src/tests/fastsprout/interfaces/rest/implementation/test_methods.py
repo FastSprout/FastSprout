@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.exceptions import StarletteDeprecationWarning
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.status import HttpStatus
 from fastsprout.modular import Facade, Module
 
@@ -39,7 +39,7 @@ async def test_head_options_and_trace_methods() -> None:
 
         trace: Callable[..., Awaitable[str]] = exposed_trace
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -77,7 +77,7 @@ async def test_connect_dispatch_matches_native_fastapi(visible: bool) -> None:
             include_in_schema=visible,
         )(reject)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_api_route(
@@ -128,7 +128,7 @@ async def test_fastapi_legacy_status_names_remain_usable(
     class Public(Facade):
         legacy: Callable[..., Awaitable[str]] = exposed_legacy
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

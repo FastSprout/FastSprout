@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import HTTPException, Request, Rest, rest
+from fastsprout.interfaces.rest import REST, HTTPException, Request, rest
 from fastsprout.modular import BaseSettings, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -30,11 +30,11 @@ class ItemsService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace(__name__, CatalogSettings(api_key="secret"))
     )
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         path = "/api/09-route-settings/v0/items"
         denied = await client.get(path)
         allowed = await client.get(path, headers={"x-api-key": "secret"})

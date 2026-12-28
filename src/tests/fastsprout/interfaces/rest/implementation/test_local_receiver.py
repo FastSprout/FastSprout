@@ -4,9 +4,9 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class Settings(BaseSettings):
@@ -30,8 +30,8 @@ async def test_rest_resolves_local_receiver_without_losing_settings() -> None:
     class CatalogFacade(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, Settings(amount=12)))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
         assert response.json() == {"amount": 12}

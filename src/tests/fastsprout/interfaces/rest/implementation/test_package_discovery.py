@@ -12,11 +12,11 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular.implementation.package_discovery import (
     package_namespaces,
 )
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 def load_fixture(name: str) -> ModuleType:
@@ -153,15 +153,15 @@ async def test_facades_in_separate_files_keep_their_own_actions(
     try:
         catalog = load_fixture("separate_owners.catalog").module
         load_fixture("separate_owners.orders")
-        api = Rest()
+        api = REST()
         api.include(catalog)
         if shared_declaration:
             app = api.asgi(Boot(api))
-            async with TestRest(app) as client:
+            async with TestREST(app) as client:
                 response = await client.get("/api/separate-owners/v1/catalog")
             assert response.status_code == 404
             return
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             own = await client.get("/api/separate-owners/v1/catalog")
             other = await client.get("/api/separate-owners/v1/orders")
         assert own.json() == {"owner": "catalog"}
@@ -274,11 +274,11 @@ async def test_installed_module_discovers_loaded_package_actions(
         vars(rogue),
     )
     monkeypatch.setitem(sys.modules, rogue.__name__, rogue)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     try:
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/inventory-example/v1/stock")
             price = await client.get("/api/inventory-example/v1/pricing")
             foreign = await client.get("/api/inventory-example/v1/foreign")
@@ -292,7 +292,7 @@ async def test_installed_module_discovers_loaded_package_actions(
 
         load_fixture("inventory_example.orders")
         app = api.asgi(Boot(api))
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/inventory-example/v1/stock")
         assert response.status_code == 404
     finally:

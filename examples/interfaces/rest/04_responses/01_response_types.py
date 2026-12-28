@@ -10,13 +10,13 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import (
+    REST,
     PlainTextResponseSchema,
     Query,
-    Rest,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class QuoteSchema(BaseSchema):
@@ -36,7 +36,7 @@ async def quote(
     return QuoteSchema(total=36)
 
 
-api = Rest()
+api = REST()
 api.include(Module.from_namespace(__name__))
 app = api.asgi(Boot(api))
 
@@ -44,7 +44,7 @@ app = api.asgi(Boot(api))
 if __name__ == "__main__":
 
     async def main() -> None:
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             data = await client.get("/api/01-response-types/v0/quote")
             data.raise_for_status()
             print(data.json())

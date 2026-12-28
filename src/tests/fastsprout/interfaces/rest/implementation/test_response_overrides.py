@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.status import HttpStatus
 from fastsprout.modular import Facade, Module
 
@@ -49,7 +49,7 @@ async def test_detected_success_exception_keeps_native_response_model(
     class Public(Facade):
         item: Callable[..., Awaitable[Item]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -103,7 +103,7 @@ async def test_custom_response_default_status_keeps_native_model() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[Item]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -133,7 +133,7 @@ async def test_custom_500_response_overrides_string_key_from_application() -> (
     class Public(Facade):
         value: Callable[..., Awaitable[int]] = exposed_value
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses.update({"500": {"description": "Application error"}})
@@ -166,7 +166,7 @@ async def test_response_descriptions_match_fastapi_for_integer_and_string_keys(
     class Public(Facade):
         get = rest.get("/value", responses=route_responses)(value)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses = {
@@ -203,7 +203,7 @@ async def test_specific_inherited_response_precedes_route_wildcard() -> None:
             "/value", responses={"4XX": {"description": "Other client error"}}
         )(value)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     responses: dict[int | str, dict[str, object]] = {

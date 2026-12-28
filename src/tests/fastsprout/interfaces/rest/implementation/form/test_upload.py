@@ -8,10 +8,10 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, TypeAdapter
-from fastsprout.interfaces.rest import File, Rest, rest
+from fastsprout.interfaces.rest import REST, File, rest
 from fastsprout.interfaces.rest import UploadFile as ActionUploadFile
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 type OptionalUpload = UploadFile | None
 type RepeatedUploads = list[UploadFile]
@@ -64,11 +64,11 @@ async def test_action_upload_types_infer_multipart() -> None:
         documents = create
         files = create_file
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         single = await client.post(
             "/api/public/v0/files", files={"file": ("note.txt", b"one")}
         )
@@ -113,7 +113,7 @@ async def test_generated_path_keeps_native_implicit_file_upload() -> None:
     native = FastAPI()
     native.post("/submit")(upload)
     native.post("/submit-many")(upload_many)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -167,7 +167,7 @@ async def test_multipart_form_and_file() -> None:
     class Public(Facade):
         upload: Callable[..., Awaitable[dict[str, str]]] = exposed_upload
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -211,7 +211,7 @@ async def test_multiple_uploaded_files_are_closed_after_response() -> None:
     class Public(Facade):
         upload: Callable[..., Awaitable[dict[str, object]]] = exposed_upload
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

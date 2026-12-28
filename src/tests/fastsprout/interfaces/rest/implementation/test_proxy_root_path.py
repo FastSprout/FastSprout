@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.types import Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -25,7 +25,7 @@ class Public(Facade):
 async def test_versioned_docs_respect_proxy_root_path(
     configure_app: bool,
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     if configure_app:
@@ -70,7 +70,7 @@ async def test_parent_fallback_keeps_the_roots_proxy_path(
             status_code=404,
         )(scope, receive, send)
 
-    api = Rest(prefix="/custom")
+    api = REST(prefix="/custom")
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.default = fallback

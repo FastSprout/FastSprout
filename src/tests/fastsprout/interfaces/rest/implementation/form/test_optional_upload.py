@@ -10,9 +10,9 @@ from starlette.datastructures import UploadFile as NativeUploadFile
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Body, File, Rest, UploadFile, rest
+from fastsprout.interfaces.rest import REST, Body, File, UploadFile, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class DocumentUploadSchema(BaseSchema):
@@ -43,12 +43,12 @@ async def test_optional_upload_schema_uses_multipart(path: str) -> None:
         documents = staticmethod(upload)
         aliased_documents = staticmethod(aliased)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
     direct = await upload(None)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         url = f"/api/public/v0/{path}"
         empty = await client.post(url)
         upload_result = await client.post(
@@ -86,11 +86,11 @@ async def test_required_nullable_upload_and_explicit_json_body() -> None:
         required_document = staticmethod(required)
         explicit_document = staticmethod(explicit)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         empty = await client.post("/api/public/v0/required-document")
         result = await client.post(
             "/api/public/v0/required-document",
@@ -124,11 +124,11 @@ async def test_optional_upload_keeps_an_explicit_default() -> None:
     class Public(Facade):
         document = staticmethod(upload)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         result = await client.post("/api/public/v0/default")
         closed = file.file.closed
     await file.close()
@@ -158,11 +158,11 @@ async def test_invalid_optional_upload_closes_file(
     class Public(Facade):
         document = staticmethod(upload)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         result = await client.post(
             "/api/public/v0/documents", files={"file": ("a.txt", b"hello")}
         )
@@ -186,12 +186,12 @@ async def test_explicit_file_marker_keeps_native_fastapi_behavior() -> None:
     class Public(Facade):
         document = staticmethod(exposed)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
     async with (
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
         AsyncClient(
             transport=ASGITransport(app=native), base_url="http://test"
         ) as ref,
@@ -242,11 +242,11 @@ async def test_mixed_union_keeps_json_body() -> None:
     class Public(Facade):
         document = staticmethod(upload)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         result = await client.post("/api/public/v0/mixed", json="note")
         schema = (await client.get("/api/public/v0/openapi.json")).json()
 

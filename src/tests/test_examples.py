@@ -4,7 +4,11 @@ import pytest
 from markdown import markdown
 
 from fastsprout.testing.core import given, then, when
-from scripts.docs_nav import replace_source_block, run_python_example
+from scripts.docs_nav import (
+    replace_source_block,
+    run_python_example,
+    terminal_example,
+)
 from scripts.rest_example_names import on_page_markdown
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,5 +108,7 @@ class TestRunnableExamples:
         return run_python_example(example, ROOT)
 
     @then("the example finishes successfully and produces output")
-    def test_output(self, output: str) -> None:
+    def test_output(self, example: Path, output: str) -> None:
         assert output.strip()
+        if terminal_example(example, ROOT):
+            assert "Usage:" not in output

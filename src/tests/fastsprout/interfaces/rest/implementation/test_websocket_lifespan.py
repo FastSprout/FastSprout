@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as CoreDepends
 from fastsprout.core import Schema, dataclass
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -54,7 +54,7 @@ def test_versioned_websocket_shares_its_lifespan_dependency_with_http() -> None:
         lookup = rest.get("/lookup")(read)
         socket = rest.websocket("/ws")(chat)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/lookup")(read)
@@ -90,7 +90,7 @@ async def namespace_chat(
 def test_namespace_websocket_uses_its_own_settings() -> None:
     # given
     def app(greeting: str):
-        api = Rest()
+        api = REST()
         api.include(
             Module.from_namespace(__name__, ChatSettings(greeting=greeting))
         )

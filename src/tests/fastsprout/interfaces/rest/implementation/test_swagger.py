@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -45,7 +45,7 @@ def openapi_with_swagger_options(
 async def test_swagger_uses_current_ui_configuration(
     override: bool, reset: bool
 ) -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     native = FastAPI(title="Initial")
@@ -122,7 +122,7 @@ async def test_swagger_uses_current_ui_configuration(
 @pytest.mark.parametrize("mutate", [False, True])
 async def test_openapi_dictionary_edits_are_version_local(mutate: bool) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogVersion))
     app = api.asgi(Boot(api))
     app.swagger_ui_parameters = {"layout": "ParentLayout"}

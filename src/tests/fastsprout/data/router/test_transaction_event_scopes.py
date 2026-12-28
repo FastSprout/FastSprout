@@ -8,7 +8,7 @@ from fastsprout.data.backend.sql.data_backend import SQLDataBackend
 from fastsprout.data.backend.sql.finalizer import PostCommitError
 from fastsprout.data.events import DeleteEvent
 from fastsprout.data.router import DataR
-from fastsprout.events import EventBus
+from fastsprout.interfaces.events import EventBus
 
 from .conftest import ItemEntity
 
@@ -79,3 +79,11 @@ async def test_events_require_an_active_sql_transaction(bus: EventBus) -> None:
             await backend.publish_to_bus(DeleteEvent[int](id=1))
 
     assert not [state async for state in await bus.get(DeleteEvent[int])]
+
+
+@pytest.mark.usefixtures("signpost")
+async def test_backend_without_publisher_does_not_enable_events() -> None:
+    async with DataR() as data:
+        signpost = data.__init_bindings__.add(ItemEntity)
+        assert not SQLDataBackend(signpost).with_events
+        assert SQLDataBackend(signpost, bus=None).bus is None

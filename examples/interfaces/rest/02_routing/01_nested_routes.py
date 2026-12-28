@@ -5,9 +5,9 @@ from typing import Annotated
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Query, Rest, rest
+from fastsprout.interfaces.rest import REST, Query, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ItemQuerySchema(BaseSchema):
@@ -54,10 +54,10 @@ class OrdersService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     app = api.asgi(Boot(api))
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         for path in (
             "/api/01-nested-routes/v0/orders/42/lookup?limit=2",
             "/api/01-nested-routes/v0/orders/item-model/lookup-item?item-id=3",

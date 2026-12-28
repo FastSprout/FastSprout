@@ -6,9 +6,9 @@ from fastapi.exceptions import ResponseValidationError
 from pydantic import PositiveInt
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 type NumberStream[T] = AsyncIterator[T]
 
@@ -32,12 +32,12 @@ async def test_annotated_stream_matches_native_item_validation(
             ..., Annotated[NumberStream[PositiveInt], "numbers"]
         ] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native/{value}")(native)
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         if number > 0:
             response = await client.get(f"/api/public/v0/values/{number}")
             reference = await client.get(f"/native/{number}")

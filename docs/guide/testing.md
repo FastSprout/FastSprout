@@ -65,7 +65,7 @@ example](../learn/examples/testing/5-contracts/5-datas-overrides.md). Generation
 every business rule or database constraint, so provide suitable data when
 those constraints require it.
 
-`BaseTestRestDataS[Entity]` runs the DataS contract and exercises the service
+`BaseTestRESTDataS[Entity]` runs the DataS contract and exercises the service
 through REST. Declare the `service` and test `backend` as for `BaseTestDataS`.
 The suite generates inputs, starts the module, and discovers its REST path.
 It checks enabled CRUD and bulk operations, invalid request fields, and PATCH
@@ -142,7 +142,7 @@ TEST_SERVICE_URL=postgresql+asyncpg://tester:testing@localhost:5432/heroes \
 ```
 
 Broker service tests use `TEST_SERVICE_URL` and the corresponding class in
-`src/tests/fastsprout/events/backend/test_services.py`: `TestKafkaService`,
+`src/tests/fastsprout/interfaces/events/backend/test_services.py`: `TestKafkaService`,
 `TestNATSService`, or `TestRabbitMQService`. Each test uses its own route to
 isolate messages on a shared service. Container factory configuration, startup
 failure, cancellation, and cleanup contracts remain covered by unit tests;
@@ -220,7 +220,7 @@ See the [Kafka example](../learn/examples/testing/3-events/5-kafka.md).
 ## REST
 
 Install `fastsprout[rest,testing]` to test a REST app without Gunicorn or a
-listening port. `TestRest(app)` runs the FastAPI lifespan and yields a native
+listening port. `TestREST(app)` runs the FastAPI lifespan and yields a native
 `httpx.AsyncClient`. It shuts down the module resources after the client closes.
 
 See the [REST pytest example](../learn/examples/testing/4-interfaces/1-rest.md).

@@ -1,0 +1,32 @@
+from collections.abc import Awaitable, Callable
+from typing import assert_type
+from fastsprout.interfaces.events import Event, EventBus, EventState
+from fastsprout.interfaces.events.event import Eventable
+from fastsprout.interfaces.events.middleware import EventsMiddleware, EventsMiddlewareFactoryable
+
+class MessageEvent(Event):
+    value: int
+
+class Recorder:
+    def __init__(self, bus: EventBus, /, label: str) -> None:
+        self.label = label
+    async def __call__(self, event_state: EventState[MessageEvent]) -> None:
+        pass
+
+bus = EventBus()
+wrapped = EventsMiddleware(Recorder, 'test')
+typed: EventsMiddleware[MessageEvent, [str]] = wrapped
+bound: EventsMiddlewareFactoryable[MessageEvent, [str]] = wrapped.bind(bus)
+assert_type(wrapped.resolve(bus), Callable[[EventState[Eventable]], Awaitable[None]])
+EventBus(middleware=[wrapped])
+bus.add_middleware(Recorder, 'test')
+
+
+class UnrelatedEvent(Event):
+    pass
+
+
+async def wrong_state(handler: EventsMiddlewareFactoryable[MessageEvent, [str]], state: EventState[UnrelatedEvent]) -> None:
+    await handler(state)  # error: reportArgumentType; mypy: arg-type
+
+invalid: EventsMiddleware[MessageEvent, [str]] = EventsMiddleware(Recorder, 123)  # error: reportArgumentType; mypy: arg-type

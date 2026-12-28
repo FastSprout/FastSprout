@@ -4,9 +4,9 @@ import asyncio
 from typing import AsyncIterator
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, StreamingResponseSchema, rest
+from fastsprout.interfaces.rest import REST, StreamingResponseSchema, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def chunks() -> AsyncIterator[bytes]:
@@ -20,9 +20,9 @@ async def download() -> StreamingResponseSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         async with client.stream(
             "GET", "/api/03-raw-stream/v0/download"
         ) as response:

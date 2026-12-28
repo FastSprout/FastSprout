@@ -9,9 +9,9 @@ from fastapi.security import OAuth2PasswordBearer, SecurityScopes
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, DependencyInjector, Depends
-from fastsprout.interfaces.rest import Rest, Security, WebSocket, rest
+from fastsprout.interfaces.rest import REST, Security, WebSocket, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -114,11 +114,11 @@ async def native_profile(
 
 @pytest.mark.asyncio
 async def test_late_core_security_matches_fastapi_scopes() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(), configure=configure))
     async with (
-        TestRest(api.asgi(Boot(api))) as client,
-        TestRest(native) as control,
+        TestREST(api.asgi(Boot(api))) as client,
+        TestREST(native) as control,
     ):
         injectors[-1].dependency_overrides[original] = replacement
         native.dependency_overrides[original] = native_replacement
@@ -141,13 +141,13 @@ async def test_late_core_security_matches_fastapi_scopes() -> None:
 
 @pytest.mark.asyncio
 async def test_registered_core_override_and_native_priority() -> None:
-    api = Rest()
+    api = REST()
     api.include(
         Module(CatalogFacade, CatalogSettings(), configure=configure_registered)
     )
     app = api.asgi(Boot(api))
     path = "/api/catalog/v0/profile"
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         initial = await client.get(path)
         injectors[-1].dependency_overrides[original] = lambda: "core"
         core = await client.get(path)
@@ -172,7 +172,7 @@ async def test_registered_core_override_and_native_priority() -> None:
 
 
 def test_late_core_security_inside_websocket() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(), configure=configure))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/catalog/v0/chat") as websocket:
@@ -206,9 +206,9 @@ async def initially_protected(
 
 @pytest.mark.asyncio
 async def test_late_override_replaces_existing_nested_security() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(), configure=configure))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         initial = await client.get(
             "/api/catalog/v0/initial", headers={"Authorization": "Bearer token"}
         )
@@ -238,7 +238,7 @@ def configure_startup_security(injector: DependencyInjector) -> None:
 async def test_nested_core_security_configured_at_startup_is_documented() -> (
     None
 ):
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             CatalogFacade,
@@ -246,7 +246,7 @@ async def test_nested_core_security_configured_at_startup_is_documented() -> (
             configure=configure_startup_security,
         )
     )
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/profile", headers={"Authorization": "Bearer token"}
         )

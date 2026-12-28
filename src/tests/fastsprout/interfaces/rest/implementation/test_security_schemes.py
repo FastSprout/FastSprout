@@ -11,14 +11,14 @@ import fastsprout.interfaces.rest as public_rest
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPAuthorizationCredentials,
     HTTPDigest,
     OpenIdConnect,
-    Rest,
     rest,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class TokenSchema(BaseSchema):
@@ -90,12 +90,12 @@ async def test_security_schemes_match_fastapi(
     class Catalog(Facade):
         account = staticmethod(exposed)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
     async with (
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
         AsyncClient(
             transport=ASGITransport(app=native), base_url="http://test"
         ) as native_client,

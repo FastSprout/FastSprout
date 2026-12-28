@@ -8,7 +8,7 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -34,7 +34,7 @@ class TestDocumentationExport:
         )
         first = load_installed_module("example_a")
         second = load_installed_module("example_b")
-        api = Rest()
+        api = REST()
         api.include(second.module)
 
         # when
@@ -68,7 +68,7 @@ class TestDocumentationExport:
             "[fastsprout.implementations]\na = example_a:module\n"
         )
         selected = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(selected.module)
 
         # when
@@ -86,7 +86,7 @@ class TestDocumentationExport:
         monkeypatch.setattr(
             sys.modules[__name__], "__all__", None, raising=False
         )
-        api = Rest()
+        api = REST()
         api.include(Module(Inline))
 
         # when
@@ -120,7 +120,7 @@ class TestDocumentationExport:
             "        raise AssertionError('action must not run')\n"
         )
         monkeypatch.syspath_prepend(str(tmp_path))
-        api = Rest()
+        api = REST()
         api.include(Module.from_namespace("example_namespace"))
 
         # when
@@ -159,7 +159,7 @@ class TestDocumentationExport:
             + "__all__ = ['Public']\n"
         )
         module = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(module.module)
 
         # when
@@ -200,7 +200,7 @@ class TestDocumentationExport:
             + "__all__ = ['Public']\n"
         )
         module = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(module.module)
 
         # when
@@ -240,7 +240,7 @@ class TestDocumentationExport:
             + "__all__ = ['Public']\n"
         )
         module = load_installed_module("example_a")
-        api = Rest()
+        api = REST()
         api.include(module.module)
 
         # when
@@ -258,7 +258,7 @@ class TestDocumentationExport:
         class LocalFacade(Facade):
             service: LocalServiceable
 
-        api = Rest()
+        api = REST()
         api.include(Module(LocalFacade))
 
         # when

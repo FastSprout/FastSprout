@@ -8,9 +8,9 @@ from fastapi import Depends, HTTPException, Request
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Query, Rest, rest
+from fastsprout.interfaces.rest import REST, Query, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_group_query_and_method_override(
@@ -42,11 +42,11 @@ async def test_group_query_and_method_override(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         schema = (await client.get("/api/catalog/v1/openapi.json")).json()
         query = await client.get("/api/catalog/v1/prices/calculate?quantity=3")
         update = await client.post(
@@ -95,11 +95,11 @@ async def test_service_request_dependency_runs_for_each_action() -> None:
     class Catalog(Facade):
         items: ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         missing_id = await client.get("/api/catalog/v0/items/names")
         missing_token = await client.get(
             "/api/catalog/v0/items/names", headers={"x-request-id": "1"}

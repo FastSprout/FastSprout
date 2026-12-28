@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -33,7 +33,7 @@ async def test_last_fastapi_dependency_is_not_hidden_by_action_dependency() -> (
     class Public(Facade):
         user: Callable[..., Awaitable[str]] = exposed_user
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -57,7 +57,7 @@ async def test_last_query_marker_is_not_hidden_by_action_dependency() -> None:
     class Public(Facade):
         user: Callable[..., Awaitable[str]] = exposed_user
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -85,7 +85,7 @@ async def test_last_action_dependency_overrides_fastapi_marker() -> None:
     class Public(Facade):
         user: Callable[..., Awaitable[str]] = exposed_user
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -109,7 +109,7 @@ async def test_conflicting_default_does_not_hide_fastapi_dependency() -> None:
     class Public(Facade):
         user: Callable[..., Awaitable[str]] = exposed_user
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match="dependency"):
@@ -128,7 +128,7 @@ async def test_conflicting_query_default_is_rejected() -> None:
     class Public(Facade):
         user: Callable[..., Awaitable[str]] = exposed_user
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match="field default"):

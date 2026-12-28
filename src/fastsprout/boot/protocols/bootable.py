@@ -4,7 +4,8 @@ from typing import Protocol
 
 from pydantic_settings import BaseSettings
 
-from fastsprout.interfaces.common import ActionAdapterable
+from fastsprout.interfaces.common import ActionAdapterable, InterfaceGroupable
+from fastsprout.interfaces.common.protocols.moduleable import SelectedModule
 from fastsprout.modular import Facadeable, Moduleable
 
 from .adapterable import Adapterable
@@ -18,8 +19,13 @@ class Bootable(Protocol):
     def __init__(
         self,
         *adapters: Adapterable
-        | ActionAdapterable[Moduleable[Facadeable, BaseSettings]],
+        | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
+        | InterfaceGroupable[SelectedModule],
     ) -> None: ...
+
+    def launch(self) -> None:
+        """Run from a synchronous console entry point."""
+        ...  # pragma: no cover
 
     async def run(self) -> None:
         """Run the composition and clean up after completion or failure."""

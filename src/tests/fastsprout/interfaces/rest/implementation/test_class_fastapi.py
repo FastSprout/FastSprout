@@ -15,9 +15,9 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, Schema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class TextSchema(RootModel[str], Schema):
@@ -72,11 +72,11 @@ async def test_class_streams_isolate_inherited_group_across_modules(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0" if facade is First else "2.0",
     )
-    api = Rest()
+    api = REST()
     api.include(
         Module(First, Settings(value=1)), Module(Second, Settings(value=2))
     )
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         responses = await gather(
             *(
                 client.get(f"/api/{module}/v{version}/catalog/{name}")
@@ -136,7 +136,7 @@ async def test_class_streams_keep_fastapi_dependencies_and_validation() -> None:
     class Public(Facade):
         streams: StreamsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -245,7 +245,7 @@ def disconnect_facade(events: list[str]) -> type[Facade]:
 async def test_descriptor_stream_disconnect_closes_resources(path: str) -> None:
     events: list[str] = []
     chunks: list[bytes] = []
-    api = Rest()
+    api = REST()
     api.include(Module(disconnect_facade(events)))
     app = api.asgi(Boot(api))
 

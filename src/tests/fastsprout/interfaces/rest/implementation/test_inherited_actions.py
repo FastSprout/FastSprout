@@ -10,9 +10,9 @@ from httpx import ASGITransport, AsyncClient
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ItemSchema(BaseSchema):
@@ -51,11 +51,11 @@ async def test_subclass_rest_options_preserve_parent_defaults() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         denied = await client.post("/api/public/v0/catalog")
         allowed = await client.post("/api/public/v0/catalog?allowed=true")
         schema = await client.get("/api/public/v0/openapi.json")
@@ -90,7 +90,7 @@ async def test_sync_service_exposes_inherited_method() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -138,7 +138,7 @@ async def test_service_exposes_inherited_async_method() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -180,7 +180,7 @@ async def test_service_exposes_inherited_async_generator() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

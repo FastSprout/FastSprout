@@ -5,9 +5,9 @@ import asyncio
 from fastsprout.actions import Service, action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import BaseSettings, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -31,9 +31,9 @@ class PricesService(Service):
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, CatalogSettings(price=24)))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         base = "/api/04-selected-methods/v0/prices"
         retail = await client.get(f"{base}/retail")
         retail.raise_for_status()

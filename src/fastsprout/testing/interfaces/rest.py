@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from starlette.types import Receive, Scope, Send
 
-__all__ = ["TestRest"]
+__all__ = ["TestREST"]
 
 
 @asynccontextmanager
@@ -27,4 +27,4 @@ async def rest_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
             yield client
 
 
-TestRest = rest_client
+TestREST = rest_client

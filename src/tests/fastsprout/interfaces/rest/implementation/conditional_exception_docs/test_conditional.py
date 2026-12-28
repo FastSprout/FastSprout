@@ -5,7 +5,7 @@ from fastapi import HTTPException, status
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.exception import (
     declared_http_errors,
 )
@@ -30,7 +30,7 @@ async def test_conditional_statuses_appear_in_openapi_without_calling_action() -
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -120,7 +120,7 @@ async def test_conditional_raise_matches_http_and_openapi() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[None]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

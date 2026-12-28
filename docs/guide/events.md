@@ -1,19 +1,24 @@
 # Publish and subscribe to events
 
-Install the events extra:
+Import event types, decorators, and the bus from `fastsprout.interfaces.events`.
+Projects upgrading from 0.3 should update broker imports to
+`fastsprout.interfaces.events.backend` as well. The installation extras stay the same.
 
 ```bash
 pip install 'fastsprout[events]'
 ```
 
+Name each event class with the `Event` suffix, for example `OrderConfirmedEvent`.
+The `event-class-name` rule also checks subclasses of custom events.
+
 Use `@pub` to publish the event an action returns and `@sub` to register a
 handler. Both decorators use the same `EventBus`. The default broker delivers
 events in memory.
 
-<!-- example-source: docs_src/events/pub_sub.py -->
+<!-- example-source: docs_src/interfaces/events/pub_sub.py -->
 
 ```{.python}
---8<-- "docs_src/events/pub_sub.py"
+--8<-- "docs_src/interfaces/events/pub_sub.py"
 ```
 
 Save the example as `pub_sub.py` and run it:
@@ -28,7 +33,22 @@ python pub_sub.py
 Welcome sent to ada@example.com
 ```
 
-See the [events examples](../learn/examples/index.md#events) for publishers,
+## Publish from a service
+
+Define the event with `fastsprout.core.event.Event` and inject
+`events: EventPublishable = Depends()` into the service. In the module's
+`configure` function, supply the publisher for that activation. The service
+can publish an event and still return its usual response.
+
+The [action publisher example](../learn/examples/interfaces/events/3-bus/4-action-publisher.md)
+uses `pip install 'fastsprout[events,modular]'`. Calling `publish` in an action
+sends the event immediately. For SQL changes, pass the publisher to
+`DataR(bus=...)` instead. Data creates `CreateEvent`, `UpdateEvent`, and
+`DeleteEvent` automatically and publishes them after commit. A rollback
+discards pending events. Omitting `bus` disables publication, including when
+constructing a SQL backend directly.
+
+See the [events examples](../learn/examples/index.md#interfaces) for publishers,
 subscriber groups, scheduling, and middleware.
 
 ## RabbitMQ
@@ -63,8 +83,8 @@ remain available until they finish.
 deliveries. A handler that waits for another event on the same broker also
 occupies a permit, so allow enough permits for nested events or omit the limit.
 
-- [In-memory example](../learn/examples/events/4-brokers/1-in-memory.md)
-- [Async queue example](../learn/examples/events/4-brokers/2-async-queue.md)
+- [In-memory example](../learn/examples/interfaces/events/4-brokers/1-in-memory.md)
+- [Async queue example](../learn/examples/interfaces/events/4-brokers/2-async-queue.md)
 
 ## NATS
 

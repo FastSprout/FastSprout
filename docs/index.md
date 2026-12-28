@@ -5,7 +5,7 @@
   <span>FastSprout</span>
 </div>
 
-<p class="fs-lead">Typed building blocks for Python backends.</p>
+<p class="fs-lead">Write your business logic once. FastSprout handles the boilerplate.</p>
 
 <p class="fs-badges">
 <a href="https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/-/pipelines?ref=development"><img alt="Pipeline" src="https://gitlab.3dcra.eu/opensource/fastsprout/fastsprout/badges/development/pipeline.svg"></a>

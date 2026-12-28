@@ -4,8 +4,8 @@ from pathlib import Path
 from textwrap import dedent
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.interfaces.rest import REST
+from fastsprout.testing.interfaces import TestREST
 
 from .conftest import load_installed_module
 
@@ -33,11 +33,11 @@ async def test_rest_discovers_only_selected_module_actions(
             )
         )
     selected = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(selected.module)
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/example-b/v1/b")
         dependency_response = await client.get("/api/example-a/v1/a")
 

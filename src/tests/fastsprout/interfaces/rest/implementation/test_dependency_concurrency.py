@@ -7,9 +7,9 @@ import pytest
 from fastapi import Depends, Request
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -50,13 +50,13 @@ async def test_native_and_versioned_routes_share_request_dependency_limit() -> (
     async def mark_native_request() -> None:
         native_started.set()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native", dependencies=[Depends(mark_native_request)])(endpoint)
 
     generated = "/api/public/v0/guarded"
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         first = asyncio.create_task(client.get(f"{generated}?block=true"))
         try:
             assert await asyncio.wait_for(entered.get(), 2) == generated

@@ -7,9 +7,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import BackgroundTasks, Request, Rest, rest
+from fastsprout.interfaces.rest import REST, BackgroundTasks, Request, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_dependency_field_lives_through_stream() -> None:
@@ -39,7 +39,7 @@ async def test_dependency_field_lives_through_stream() -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -48,7 +48,7 @@ async def test_dependency_field_lives_through_stream() -> None:
     native_events = events.copy()
     assert native_events == ["before", "audit-value", "after"]
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then
@@ -83,11 +83,11 @@ async def test_sync_rest_action_can_use_async_dependency_field() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then
@@ -156,7 +156,7 @@ async def test_sync_generator_runs_dependency_field() -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -164,7 +164,7 @@ async def test_sync_generator_runs_dependency_field() -> None:
         values = list(catalog.prices.calculate())
     native_events = events.copy()
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then
@@ -199,11 +199,11 @@ async def test_sync_generator_in_rest_can_use_async_dependency() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then
@@ -284,10 +284,10 @@ async def test_stream_background_reads_service_field() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         responses = await asyncio.gather(
             client.get("/api/catalog/v0/prices", headers={"x-value": "a"}),
             client.get("/api/catalog/v0/prices", headers={"x-value": "b"}),

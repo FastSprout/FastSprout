@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -26,7 +26,7 @@ async def test_startup_handler_replaces_status_and_keeps_user_responses() -> (
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -71,7 +71,7 @@ async def test_startup_handler_replaces_dependency_status() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -106,7 +106,7 @@ async def test_startup_can_edit_an_inferred_response_in_place() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -151,7 +151,7 @@ async def test_startup_handler_reuses_wildcard_response_model() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"model": ErrorDetails}
@@ -185,7 +185,7 @@ async def test_startup_keeps_nested_changes_to_inferred_response() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {
@@ -233,7 +233,7 @@ async def test_cyclic_response_metadata_does_not_break_http_startup() -> None:
 
     recursive: dict[str, object] = {"enum": ["missing"]}
     recursive["recursive"] = recursive
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"metadata": recursive}

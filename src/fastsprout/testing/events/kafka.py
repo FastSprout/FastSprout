@@ -4,7 +4,7 @@ from contextlib import AbstractAsyncContextManager
 from faststream.kafka import KafkaBroker as NativeKafkaBroker
 from testcontainers.community.kafka import KafkaContainer
 
-from fastsprout.events.backend.kafka import KafkaBroker
+from fastsprout.interfaces.events.backend.kafka import KafkaBroker
 
 from .context import broker_context
 

@@ -8,7 +8,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -43,7 +43,7 @@ async def test_sync_generator_and_dependency_close_on_disconnect() -> None:
     class Public(Facade):
         values: Callable[..., Iterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -92,7 +92,7 @@ async def test_static_async_generator_and_dependency_close_on_disconnect() -> (
     class Public(Facade):
         values: ValuesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

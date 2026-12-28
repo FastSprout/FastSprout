@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -23,7 +23,7 @@ class Public(Facade):
 async def test_startup_slash_configuration_matches_native_fastapi() -> None:
     native = FastAPI()
     native.add_api_route("/health", lambda: "ok")
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -60,14 +60,14 @@ async def test_custom_serve_inherits_slash_configuration() -> None:
             )
         assert response.status_code == 404
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(Public))
     await Boot(api).run()
 
 
 @pytest.mark.asyncio
 async def test_versioned_app_keeps_distinct_slash_configuration() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -103,7 +103,7 @@ async def test_version_slash_configuration_survives_parent_changes(
     expected: int,
 ) -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -139,7 +139,7 @@ async def test_slash_setting_changes_after_first_request_match_fastapi() -> (
     None
 ):
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()

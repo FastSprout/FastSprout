@@ -6,9 +6,9 @@ from fastapi import BackgroundTasks, Depends, Header
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -52,13 +52,13 @@ async def test_sse_resume_and_cleanup_match_native_fastapi(
         def __init__(self) -> None:
             self.streams = StreamsService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Grouped if grouped else Public))
     app = api.asgi(Boot(api))
     app.get("/native", response_class=EventSourceResponse)(updates)
     headers = {"Last-Event-ID": "41"}
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         native = await client.get("/native", headers=headers)
         expected_lifetime = events.copy()
         events.clear()

@@ -15,12 +15,12 @@ from fastapi.security import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Security, rest
 from fastsprout.interfaces.rest.implementation.providers import (
     shared_dependency,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -128,13 +128,13 @@ def test_native_marker_with_invalid_implicit_provider_is_unchanged() -> None:
 @pytest.mark.asyncio
 async def test_native_override_keeps_module_settings_and_cache() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
     calls.clear()
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/profile"
         denied = await client.get(path)
         original = await client.get(path, auth=("Ada", "secret"))
@@ -186,13 +186,13 @@ async def test_native_security_override_uses_module_settings() -> None:
     ) -> str:
         return f"{settings.label}/{credentials.username}"
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
     app.dependency_overrides[guarded] = override
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         denied = await client.get("/api/catalog/v0/profile")
         response = await client.get(
             "/api/catalog/v0/profile", auth=("Ada", "secret")
@@ -216,12 +216,12 @@ async def test_security_scheme_overrides_use_module_settings() -> None:
     ) -> str:
         return f"{settings.label}/{'/'.join(scopes.scopes)}"
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         basic_denied = await client.get("/api/catalog/v0/profile")
         oauth_denied = await client.get("/api/catalog/v0/oauth")
         app.dependency_overrides[basic] = override_basic
@@ -243,14 +243,14 @@ async def test_security_scheme_overrides_use_module_settings() -> None:
 @pytest.mark.asyncio
 async def test_existing_module_dependency_override_is_cached() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
     app.dependency_overrides[configured_label] = replacement
     calls.clear()
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get(
             "/api/catalog/v0/configured", auth=("Ada", "secret")
         )
@@ -266,11 +266,11 @@ async def test_native_overrides_remain_local_to_each_host() -> None:
     ready = asyncio.Barrier(2)
 
     async def request(label_value: str) -> str:
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label=label_value)))
         app = api.asgi(Boot(api))
         app.dependency_overrides[label] = replacement
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             await ready.wait()
             response = await client.get(
                 "/api/catalog/v0/profile", auth=("Ada", "secret")

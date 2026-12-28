@@ -5,7 +5,7 @@ from aio_pika.connection import make_url
 from faststream.rabbit import RabbitBroker
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
-from fastsprout.events.backend.rabbitmq import RabbitMQBroker
+from fastsprout.interfaces.events.backend.rabbitmq import RabbitMQBroker
 
 from .context import broker_context
 

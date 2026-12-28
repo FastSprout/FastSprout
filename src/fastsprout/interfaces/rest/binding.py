@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from starlette.responses import Response
     from starlette.websockets import WebSocket
 
-    from .declaration import RestDeclaration
+    from .declaration import RESTDeclaration
 
 __all__ = ["UNSET", "RouteBinding", "Unset"]
 
@@ -182,14 +182,14 @@ class RouteBinding(Binding, Generic[WebSocketT]):
 
     @overload
     def __call__(
-        self: RestDeclaration,
+        self: RESTDeclaration,
         /,
         *,
         operations: set[DataSOperation] | frozenset[DataSOperation],
         status_code: HttpStatus | None = None,
         response_class: type[Response] | None = None,
         **options: Unpack[RouteOptions],
-    ) -> RestDeclaration: ...
+    ) -> RESTDeclaration: ...
 
     @overload
     def __call__(

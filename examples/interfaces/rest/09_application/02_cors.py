@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import CORSMiddleware, Rest, rest
+from fastsprout.interfaces.rest import REST, CORSMiddleware, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceSchema(BaseSchema):
@@ -19,11 +19,11 @@ async def price() -> PriceSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     app = api.asgi(Boot(api))
     app.add_middleware(CORSMiddleware, allow_origins=["https://shop.example"])
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get(
             "/api/02-cors/v0/price", headers={"Origin": "https://shop.example"}
         )

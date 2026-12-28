@@ -7,17 +7,17 @@ import pytest
 from fastsprout.boot import Boot
 from fastsprout.core import DependencyInjector, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPAuthorizationCredentials,
     HTTPBearer,
     HTTPException,
     Request,
-    Rest,
     Security,
     WebSocket,
     rest,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class RouteSettings(BaseSettings):
@@ -85,11 +85,11 @@ async def test_http_route_dependencies_use_module_settings(
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, RouteSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/price", params={"fail": str(fail).lower()}
         )
@@ -117,7 +117,7 @@ def test_websocket_route_dependency_uses_module_settings() -> None:
     class Catalog(Facade):
         chat: ChatService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, RouteSettings(label="module")))
 
     # when
@@ -153,7 +153,7 @@ async def test_route_dependency_overrides_follow_the_active_module() -> None:
     class Catalog(Facade):
         value = price
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             Catalog, RouteSettings(label="module"), configure=injectors.append
@@ -162,7 +162,7 @@ async def test_route_dependency_overrides_follow_the_active_module() -> None:
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/price"
         responses = [await client.get(path)]
         app.dependency_overrides[authorize] = native_override
@@ -206,12 +206,12 @@ async def test_route_dependencies_keep_module_settings_isolated() -> None:
     class Second(Facade):
         price = second
 
-    api = Rest()
+    api = REST()
     api.include(Module(First, RouteSettings(label="first")))
     api.include(Module(Second, RouteSettings(label="second")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         responses = await gather(
             client.get("/api/first/v0/price"),
             client.get("/api/second/v0/price"),
@@ -246,11 +246,11 @@ async def test_route_dependency_keeps_native_security_and_openapi() -> None:
     class Catalog(Facade):
         value = price
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, RouteSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         denied = await client.get("/api/catalog/v0/price")
         forbidden = await client.get(
             "/api/catalog/v0/price", headers={"Authorization": "Bearer invalid"}

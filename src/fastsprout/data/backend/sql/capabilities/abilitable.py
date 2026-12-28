@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
 from fastsprout.core import Undefined, UndefinedType
+from fastsprout.core.event import EventPublishable
 from fastsprout.core.exceptions import FastSproutTypeError
 from fastsprout.data.backend.protocols import DataAbilitable
 from fastsprout.data.backend.sql.data_backend import SQLDataBackend
@@ -12,7 +13,6 @@ from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.backend.sql.query import SQLQuery
 from fastsprout.data.capabilities.query import BaseQuery
 from fastsprout.data.entity import Signpostable
-from fastsprout.events import EventBus
 
 from .creatable import SQLCreatable
 from .deletable import SQLDeletable
@@ -49,7 +49,7 @@ class SQLAbilitable[E: SQLRecord](
         signpost: Signpostable[AbstractAsyncContextManager[AsyncSession]],
         *,
         entity: type[E] | UndefinedType = Undefined,
-        bus: EventBus | UndefinedType | None = Undefined,
+        bus: EventPublishable | None = None,
     ) -> None:
         # Protocol initializers interrupt the cooperative constructor chain.
         SQLDataBackend.__init__(self, signpost, bus=bus)

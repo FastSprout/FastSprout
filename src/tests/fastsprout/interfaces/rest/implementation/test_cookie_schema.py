@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Field
-from fastsprout.interfaces.rest import Body, Cookie, File, Path, Rest, rest
+from fastsprout.interfaces.rest import REST, Body, Cookie, File, Path, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -50,7 +50,7 @@ async def test_cookie_schema_matches_native_fastapi(
     class Public(Facade):
         cookies = staticmethod(rest.get("/cookies")(read))
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.get("/native")(read)

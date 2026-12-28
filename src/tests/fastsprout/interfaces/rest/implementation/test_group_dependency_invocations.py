@@ -5,9 +5,9 @@ from collections.abc import AsyncIterator, Iterator
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Request, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_nested_sync_actions_run_dependency_for_each_action() -> None:
@@ -40,7 +40,7 @@ async def test_nested_sync_actions_run_dependency_for_each_action() -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -48,7 +48,7 @@ async def test_nested_sync_actions_run_dependency_for_each_action() -> None:
         value = catalog.prices.outer()
     native_events = events.copy()
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices/outer")
 
     # then
@@ -109,11 +109,11 @@ async def test_nested_action_uses_request_dependency() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-request-id": "abc"}
         )
@@ -147,7 +147,7 @@ async def test_sync_generator_shares_field_and_parameter_dependency() -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
@@ -155,7 +155,7 @@ async def test_sync_generator_shares_field_and_parameter_dependency() -> None:
         values = list(catalog.prices.calculate())
     native_events = events.copy()
     events.clear()
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/prices")
 
     # then

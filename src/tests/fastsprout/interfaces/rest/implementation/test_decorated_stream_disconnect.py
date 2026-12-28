@@ -9,7 +9,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -61,7 +61,7 @@ async def test_decorated_generator_closes_on_disconnect() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     chunks: list[bytes] = []

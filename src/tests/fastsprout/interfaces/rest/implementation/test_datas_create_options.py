@@ -5,10 +5,10 @@ from pydantic import Field as PydanticField
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, ReadDTO
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import configure
 from .test_datas_declaration import ProductEntity, RenameProductSchema
@@ -30,12 +30,12 @@ async def test_create_schema_applies_to_single_and_bulk_routes() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(base, json={"name": "Book", "price": 12})
@@ -79,13 +79,13 @@ async def test_read_schema_applies_to_crud_routes() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -113,13 +113,13 @@ async def test_update_schema_applies_to_single_and_bulk_routes() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
