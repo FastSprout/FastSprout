@@ -9,18 +9,21 @@ import typer
 
 from fastsprout.boot.protocols import Adapterable
 from fastsprout.boot.protocols.compositionable import ModuleGraphable
-from fastsprout.core import DependencyInjector, FastSproutError
+from fastsprout.core import FastSproutError
 from fastsprout.core.depends.bindings import dependency_bindings
 from fastsprout.core.depends.providers import ModuleProvider, separate_providers
 from fastsprout.core.depends.scope import separate_invocations
-from fastsprout.interfaces.common import ActionAdapterable, BoundAction
+from fastsprout.interfaces.common import (
+    ActionAdapterable,
+    BoundAction,
+    InterfaceGroupable,
+)
 from fastsprout.interfaces.common.implementation.selection import check_terminal
-from fastsprout.interfaces.common.implementation.views import ViewActions
+from fastsprout.interfaces.common.protocols.messaging import Subscriptionable
 from fastsprout.interfaces.common.protocols.moduleable import (
     NamespaceModuleable,
     SelectedModule,
 )
-from fastsprout.interfaces.common.protocols.viewable import ViewAdapterable
 from fastsprout.interfaces.common.terminal import CLIUsageError
 from fastsprout.modular import Facadeable
 from fastsprout.modular.implementation.activation import (
@@ -28,10 +31,7 @@ from fastsprout.modular.implementation.activation import (
     module_scope,
     open_facade,
 )
-from fastsprout.modular.implementation.exposure import (
-    native_members,
-    public_actions,
-)
+from fastsprout.modular.implementation.exposure import public_actions
 from fastsprout.modular.implementation.namespace import (
     facade_namespace_actions,
     namespace_actions,
@@ -73,7 +73,7 @@ async def activate(
     graph: ModuleGraphable,
     selected: bool,
 ) -> None:
-    injector = DependencyInjector()
+    injector = host.injector()
     for facade in undeclared:
         injector.dependency_providers[facade] = undeclared_provider(
             module.facade, facade
@@ -108,44 +108,20 @@ async def run_adapter(
     host: Host,
 ) -> None:
     if isinstance(adapter, ActionAdapterable):
-        await adapter.run_actions(bound_actions(adapter, host))
+        await adapter.run_actions(host.bound_actions(adapter))
     else:
         await adapter(host)
-
-
-def bound_actions(
-    adapter: ActionAdapter,
-    host: Host,
-) -> tuple[BoundAction, ...]:
-    viewing = isinstance(adapter, ViewAdapterable) and adapter.view is not None
-    by_facade = host.public if viewing else host.actions
-    actions = tuple(
-        action
-        for module in adapter.modules
-        for action in (
-            host.namespaces[module.namespace]
-            if isinstance(module, NamespaceModuleable)
-            else by_facade[module.facade]
-        )
-    )
-    if not viewing:
-        return actions
-    facades = {
-        m.facade: host.get(m.facade)
-        for m in adapter.modules
-        if not isinstance(m, NamespaceModuleable)
-    }
-    return ViewActions(actions, facades, native_members)
 
 
 async def run_adapters(
     adapters: Sequence[Adapterable | ActionAdapter],
     host: Host,
 ) -> None:
+    foreground = [a for a in adapters if not isinstance(a, Subscriptionable)]
     async with asyncio.TaskGroup() as group:
         pending = {
             group.create_task(run_adapter(adapter, host))
-            for adapter in adapters
+            for adapter in foreground or adapters
         }
         while pending:
             done, pending = await asyncio.wait(
@@ -186,7 +162,7 @@ async def activate_namespaces(
     facade_namespaces: frozenset[str],
 ) -> None:
     for name, module in selected_namespaces(selected).items():
-        injector = DependencyInjector()
+        injector = host.injector()
         async with module_scope(
             module.settings,
             module.configure,
@@ -207,16 +183,20 @@ async def activate_namespaces(
 async def activate_modules(
     adapters: Sequence[Adapterable | ActionAdapter],
     internal: Sequence[Declaration],
+    shared: tuple[SelectedModule, ...],
 ) -> AsyncIterator[Host]:
-    host = Host()
+    subscriptions = tuple(
+        a for a in adapters if isinstance(a, Subscriptionable)
+    )
+    host = Host(shared, subscriptions)
     selected = tuple(
-        module for adapter in adapters for module in adapter.modules
+        module for adapter in adapters for module in (adapter.modules or shared)
     )
     action_modules = tuple(
         module
         for adapter in adapters
         if isinstance(adapter, ActionAdapterable)
-        for module in adapter.modules
+        for module in (adapter.modules or shared)
     )
     roots = tuple(m for m in selected if not isinstance(m, NamespaceModuleable))
     graph: ModuleGraphable = ModuleGraph(roots, internal)
@@ -246,7 +226,9 @@ async def activate_modules(
                 dependency_bindings(None),
                 separate_providers(),
             ):
-                yield host
+                async with AsyncExitStack() as subscriptions_stack:
+                    await host.subscribe(subscriptions_stack)
+                    yield host
         finally:
             host.active = False
 
@@ -257,10 +239,23 @@ class Boot:
     def __init__(
         self,
         *adapters: Interface,
-        modules: Sequence[Declaration] = (),
+        modules: Sequence[SelectedModule] = (),
+        internal: Sequence[Declaration] = (),
     ) -> None:
         check_terminal(adapters)
-        self.modules: tuple[Declaration, ...] = tuple(modules)
+        self.modules: tuple[SelectedModule, ...] = ()
+        self.internal: tuple[Declaration, ...] = tuple(internal)
+        if adapters and all(
+            isinstance(item, InterfaceGroupable) for item in adapters
+        ):
+            self.modules = tuple(modules)
+        else:
+            for module in modules:
+                if isinstance(module, NamespaceModuleable):
+                    raise FastSproutError(
+                        "Use an interface group for shared namespaces"
+                    )
+                self.internal += (module,)
         self.adapters: Sequence[Interface] = adapters
 
     def launch(self) -> None:
@@ -274,17 +269,32 @@ class Boot:
 
     async def run(self) -> None:
         selected = select_interfaces(self.adapters)
-        async with activate_modules(selected, self.modules) as host:
+        async with activate_modules(
+            selected, self.internal, self.modules
+        ) as host:
             await run_adapters(selected, host)
 
     @asynccontextmanager
     async def action_scope(
         self, adapter: ActionAdapter, /
     ) -> AsyncIterator[tuple[BoundAction, ...]]:
-        """Keep a single adapter's modules active in an external server's lifespan."""
-        if len(self.adapters) != 1 or self.adapters[0] is not adapter:
+        """Keep sibling interfaces and the worker in one module scope."""
+        selected = select_interfaces(self.adapters)
+        if not any(item is adapter for item in selected):
             raise FastSproutError(
                 "An external server needs its own Boot(adapter)"
             )
-        async with activate_modules((adapter,), self.modules) as host:
-            yield bound_actions(adapter, host)
+        async with activate_modules(
+            selected, self.internal, self.modules
+        ) as host:
+            actions = host.bound_actions(adapter)
+            others = tuple(item for item in selected if item is not adapter)
+            if not others:
+                yield actions
+                return
+            async with asyncio.TaskGroup() as group:
+                task = group.create_task(run_adapters(others, host))
+                try:
+                    yield actions
+                finally:
+                    task.cancel()

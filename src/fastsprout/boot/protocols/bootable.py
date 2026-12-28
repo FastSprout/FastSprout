@@ -1,5 +1,6 @@
 """Compose adapters and own their shared module lifetime."""
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from pydantic_settings import BaseSettings
@@ -21,6 +22,8 @@ class Bootable(Protocol):
         *adapters: Adapterable
         | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
         | InterfaceGroupable[SelectedModule],
+        modules: Sequence[SelectedModule] = (),
+        internal: Sequence[Moduleable[Facadeable, BaseSettings]] = (),
     ) -> None: ...
 
     def launch(self) -> None:

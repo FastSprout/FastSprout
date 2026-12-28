@@ -23,6 +23,7 @@ __all__ = [
     "EventResult",
     "EventState",
     "EventStatesGroup",
+    "Events",
     "ScheduleEvent",
     "pub",
     "sub",
@@ -38,12 +39,15 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:
+    from .adapter import Events
     from .bus import EventBus
     from .decorators import pub, sub
 else:
 
     def __getattr__(name: str) -> object:
-        if name == "EventBus":
+        if name == "Events":
+            module = ".adapter"
+        elif name == "EventBus":
             module = ".bus"
         elif name in ("pub", "sub"):
             module = ".decorators"

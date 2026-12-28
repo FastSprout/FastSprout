@@ -7,9 +7,16 @@ from fastsprout.core import FastSproutError
 
 from ..protocols.console import CommandLineable, Screenable
 from ..protocols.helpable import Helpable
+from ..protocols.messaging import Consumerable, Subscriptionable
 from ..protocols.moduleable import SelectedModule
 
-__all__ = ["Console", "ModuleSelection", "TerminalSelection", "check_terminal"]
+__all__ = [
+    "Console",
+    "Messaging",
+    "ModuleSelection",
+    "TerminalSelection",
+    "check_terminal",
+]
 
 
 class ModuleSelection:
@@ -24,6 +31,19 @@ class ModuleSelection:
 
     def include(self, *modules: SelectedModule) -> None:
         self.selected += modules
+
+
+class Messaging(ModuleSelection):
+    """Create fresh broker connections and subscriptions for each Boot run."""
+
+    def __init__(self, events: Consumerable) -> None:
+        super().__init__()
+        self.events = events
+
+    def select_interfaces(self) -> tuple[Subscriptionable]:
+        session = self.events.session()
+        session.include(*self.modules)
+        return (session,)
 
 
 class TerminalSelection(ModuleSelection):

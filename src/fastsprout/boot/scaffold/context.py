@@ -55,6 +55,7 @@ def module_context(
     destination: Path,
     *,
     docs: bool,
+    standalone: bool = False,
     fastsprout_source: Path | None,
     python: str | None,
     layers: Sequence[Layer],
@@ -64,7 +65,9 @@ def module_context(
 ) -> dict[str, TemplateValue]:
     framework = FrameworkMetadata.load(fastsprout_source)
     target = PythonTarget.resolve(python, framework)
-    selected = resolve_layers(layers)
+    selected = resolve_layers(
+        (*layers, Layer.ACTIONS) if standalone else layers
+    )
     module_values = dependency_context(package, distribution, modules)
     bound = f">={framework.version},<{Version(framework.version).major + 1}"
     extras = [
@@ -113,6 +116,7 @@ def module_context(
         "modules": module_values,
         "sources": sources,
         "docs": docs,
+        "standalone": standalone,
     }
 
 

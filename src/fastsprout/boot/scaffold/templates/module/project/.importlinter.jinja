@@ -10,7 +10,8 @@ name = {{ class_name }} dependency direction
 type = layers
 containers = {{ package_name }}
 layers =
-    module
+{% if standalone %}    boot
+{% endif %}    module
 {% if has_actions %}    actions{% if has_data %} | data{% endif %}
 {% endif %}    facade
     contracts | settings{% if has_events %} | events{% endif %}
@@ -20,7 +21,8 @@ layers =
 name = {{ class_name }} internals are private
 type = protected
 protected_modules =
-    {{ package_name }}.module
+{% if standalone %}    {{ package_name }}.boot
+{% endif %}    {{ package_name }}.module
 {% if has_actions %}    {{ package_name }}.actions
 {% endif %}{% if has_data %}    {{ package_name }}.data
 {% endif %}{% if has_events %}    {{ package_name }}.events

@@ -1,7 +1,7 @@
 """Obtain an upstream price and apply the quote acceptance policy."""
 
-from fastsprout.actions import action
-from fastsprout.core import Context, Depends
+from fastsprout.core import Context, Depends, uuid4
+from fastsprout.interfaces.cli import cli
 from service_a.facade import InvocationID, PriceRequest, ServiceAFacade
 
 from ..contracts.quote_schemas import Quote, QuoteRequest
@@ -12,10 +12,10 @@ __all__ = ["prepare_quote"]
 
 configuration: ServiceBSettings = Depends()
 pricing_module_dependency: ServiceAFacade = Depends()
-invocation_context: InvocationID = Context()
+invocation_context: InvocationID = Context(lambda: InvocationID(str(uuid4())))
 
 
-@action
+@cli
 async def prepare_quote(
     request: QuoteRequest,
     pricing_module: ServiceAFacade = pricing_module_dependency,

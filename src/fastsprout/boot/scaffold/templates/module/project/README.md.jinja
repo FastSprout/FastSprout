@@ -26,7 +26,17 @@ on the active facade. The native action receives the settings through DI.
 {% else %}The facade namespace exports `calculate_total(3, settings.unit_price, settings.max_quantity)`
 for callers that only need the pricing rule.
 {% endif %}
-Base installation exposes the facade and contracts. Install `[runtime]` for
+{% if standalone %}## Run the package
+
+```bash
+uv run --locked --extra standalone {{ distribution_name }} calculate-price --quantity 3
+```
+
+Run `{{ distribution_name }}` without arguments in a terminal to open the TUI.
+The command loads `{{ package_name }}.boot:boot`. A monolith imports
+`{{ package_name }}.module:module` and chooses its own interfaces.
+
+{% endif %}Base installation exposes the facade and contracts. Install `[runtime]` for
 implementation dependencies. Other modules consume only public facade exports,
 including typing imports. Import-linter checks package boundaries and Pylint
 checks facade exports and detectable action re-exports.

@@ -9,6 +9,7 @@ name = ServiceA dependency direction
 type = layers
 containers = service_a
 layers =
+    boot
     module
     actions
     facade
@@ -19,6 +20,7 @@ layers =
 name = ServiceA internals are private
 type = protected
 protected_modules =
+    service_a.boot
     service_a.module
     service_a.actions
     service_a.contracts

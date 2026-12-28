@@ -18,6 +18,11 @@ dependencies = {{ dependencies | to_json }}
 
 [project.optional-dependencies]
 runtime = {{ runtime_dependencies | to_json }}
+{% if standalone %}standalone = ["{{ distribution_name }}[runtime]", "fastsprout[tui]{{ fastsprout_bound }}"]
+
+[project.scripts]
+{{ distribution_name | to_json }} = "{{ package_name }}.boot:boot.launch"
+{% endif %}
 
 [dependency-groups]
 dev = [
@@ -27,7 +32,7 @@ dev = [
     "fastsprout[dev]{{ fastsprout_bound }}",
     "ruff>=0.12.1,<1",
 ]
-tests = ["fastsprout[testing]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
+tests = ["fastsprout[testing{% if standalone %},tui{% endif %}]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
 build = ["twine>=7,<8"]
 {% if docs %}docs = ["fastsprout[docs]{{ fastsprout_bound }}"]
 {% endif %}

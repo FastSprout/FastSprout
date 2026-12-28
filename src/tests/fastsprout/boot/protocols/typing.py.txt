@@ -97,7 +97,14 @@ class WrongSelectionAdapter:
 
 
 class IndependentBoot:
-    def __init__(self, *adapters: Adapterable | ActionAdapterable[Moduleable[Facadeable, BaseSettings]] | InterfaceGroupable[SelectedModule]) -> None:
+    def __init__(
+        self,
+        *adapters: Adapterable
+        | ActionAdapterable[Moduleable[Facadeable, BaseSettings]]
+        | InterfaceGroupable[SelectedModule],
+        modules: Sequence[SelectedModule] = (),
+        internal: Sequence[Moduleable[Facadeable, BaseSettings]] = (),
+    ) -> None:
         self.adapters = adapters
 
     def launch(self) -> None:
@@ -147,6 +154,7 @@ missing_selection: Adapterable = interface  # error: reportAssignmentType; mypy:
 
 def compose(constructor: type[Bootable], selected: Adapterable) -> Bootable:
     assert_type(constructor(selected), Bootable)
+    assert_type(constructor(selected, internal=(first,)), Bootable)
     assert_type(constructor(selected, IndependentAdapter()), Bootable)
     adapters = (selected, IndependentAdapter())
     assert_type(constructor(*adapters), Bootable)

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from asyncio import Lock
+from asyncio import Lock, Task
 from collections.abc import Awaitable, Callable, Iterator
 from uuid import UUID
 
@@ -151,6 +151,16 @@ class TransportBroker(InMemoryBroker, ABC):
             while self.subscriptions:
                 await self.subscriptions[0]()
                 self.subscriptions.pop(0)
+
+    def pending(self) -> list[Task[object]]:
+        """Only deliveries received here can finish before disconnect."""
+        return [
+            task
+            for key, batch in self.tasks.items()
+            if key not in self.starts
+            for task in batch
+            if not task.done()
+        ]
 
     async def publish[E: Eventable](self, state: EventState[E]) -> None:
         try:

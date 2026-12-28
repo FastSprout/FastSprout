@@ -1,6 +1,7 @@
 """Preserve destination and report errors before or during generation."""
 
 import ast
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,11 @@ def test_generated_code_uses_public_imports(
     )
 
     # then
+    project = tomllib.loads((destination / "pyproject.toml").read_text())[
+        "project"
+    ]
+    assert "scripts" not in project
+    assert "standalone" not in project["optional-dependencies"]
     for path in (destination / "src").rglob("*.py"):
         tree = ast.parse(path.read_text())
         imports = {

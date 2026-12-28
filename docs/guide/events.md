@@ -33,11 +33,56 @@ python pub_sub.py
 Welcome sent to ada@example.com
 ```
 
+## Handle an event from a REST request
+
+Save this example as `messaging.py` next to a `pyproject.toml` with
+`[project]` version `0.1.0`. The module name and major version determine the URL.
+
+```{.python}
+--8<-- "examples/boot/messaging.py"
+```
+
+```bash
+pip install 'fastsprout[rest,events]'
+fastsprout boot run --application messaging:boot
+```
+
+In another terminal, submit an order.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/messaging/v0/submit \
+  -H 'Content-Type: application/json' -d '{"quantity":3}'
+```
+
+The worker prints `Ordered 3 items`. Each activation gets its own bus.
+Boot registers subscribers before accepting requests and waits for active
+handlers before releasing the module. To use a broker, pass a factory
+that creates a fresh `EventBus` to `Events`. An explicit `@sub(..., bus=bus)`
+stays on that bus and you manage its lifetime.
+
+## Finish a receipt before CLI exit
+
+Save this as `dispatch.py`. The command publishes an order and returns.
+The first queue confirms the order by publishing a receipt. Boot keeps both
+queues open until the second queue prints the receipt.
+
+```{.python}
+--8<-- "examples/boot/dispatch.py"
+```
+
+```bash
+pip install 'fastsprout[events,tui]'
+python dispatch.py submit --order-id 42
+```
+
+Look for `Receipt for order 42` before the shell prompt returns. The command
+uses two local queues, so you can run it without a broker server.
+
 ## Publish from a service
 
 Define the event with `fastsprout.core.event.Event` and inject
-`events: EventPublishable = Depends()` into the service. In the module's
-`configure` function, supply the publisher for that activation. The service
+`events: EventPublishable = Depends()` into the service. `Messaging` supplies the publisher.
+Without it, supply one in the module's `configure` function. The service
 can publish an event and still return its usual response.
 
 The [action publisher example](../learn/examples/interfaces/events/3-bus/4-action-publisher.md)

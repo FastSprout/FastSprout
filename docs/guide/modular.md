@@ -98,6 +98,45 @@ The example packages use local `uv` sources for development. Install published
 packages from your package index. Include a provider's `runtime` extra if it
 lists dependencies the implementation needs.
 
+## Give a module its own command
+
+To generate a package with its own command, use `--standalone`. The
+generator adds a pricing action, the `standalone` extra and a console script
+named after the distribution. Without the flag, the package has no local
+Boot or command.
+
+```bash
+fastsprout boot new inventory --standalone
+cd inventory
+uv run --locked --extra standalone inventory calculate-price --quantity 3
+```
+
+Keep the module declaration in `module.py`. Add an optional `boot.py` next
+to it when the package should run on its own. Both example packages use
+the same file, with a relative import of their own module.
+
+```{.python}
+--8<-- "examples/modular/module_service_b/src/service_b/boot.py"
+```
+
+The `[project.scripts]` entry in each package points to `boot.launch`.
+With the example wheels and their `standalone` extras installed, run either
+command from any directory.
+
+```bash
+service-a pricing --quantity 3
+service-b prepare-quote --quantity 3 --budget 100
+```
+
+With the default unit price, both commands return a total of 37.50. B
+loads A through its package requirement. A runs in B's process and its
+commands stay private. Run either command without arguments in an interactive
+terminal to open its TUI.
+
+A monolith imports the module declarations directly. Loading a module never
+starts its console or imports its optional `boot.py`. The enclosing
+application chooses which interfaces to run.
+
 ## Consume another module
 
 B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequest`

@@ -276,7 +276,7 @@ Start with distribution and public-facade views. JSON is a candidate, not an acc
 
 ## Unified startup and project documentation
 
-The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `RESTBoot(api)` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `REST(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
+The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `Boot(Network(api), modules=(catalog,))` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `REST(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
 
 Modules already accept a settings class or an explicit instance. Activation constructs the class and validates required values. Tests can pass an explicit instance. Actions, Service and DataS receive those settings through module-scoped dependency injection.
 
@@ -288,13 +288,18 @@ The skill directs LLMs to the current project's generated references, module-aut
 
 ### Group interfaces by the resources they share
 
-`Console(CLI(), TUI(Dashboard))` owns one terminal. The application calls
-`include(*modules)` once and exports `boot = Boot(console)`. The process
+`Console(CLI(), TUI(Dashboard))` owns one terminal. The application
+exports `boot = Boot(console, modules=(catalog,))`. The process
 selects one interface at launch so help, completion and pipelines work
 without entering a full-screen application.
 
-The planned `Network(REST(), MCP(), GRPC(), Web())` shares ASGI routing
-where supported. Native gRPC can listen on its own port without requiring
-a second public group. `Messaging(Events())` will own broker subscriptions.
+`Boot(console, network, modules=(catalog, orders))` activates both modules
+once per worker. Each group implements `InterfaceGroupable`. A group that
+owns a process starts its workers before activation. A worker that also
+runs sibling groups must be the only worker. Boot closes those groups
+before releasing the modules. Private dependencies go in `internal=`. Network mounts REST, HTTP MCP and Web applications by
+prefix through `HTTPMountable`. A native gRPC adapter implements `Listenable`
+to own a separate port within the same lifespan. Native listeners require
+one Gunicorn worker. `Messaging(Events())` owns broker subscriptions. Each activation creates a bus and provides it to the selected modules through dependency injection.
 MCP over stdio belongs to Console and must have exclusive access to stdio.
 Boot owns module activation and cleanup across groups in each process.

@@ -24,6 +24,9 @@ def interface_documentation(boot: Boot, graph: ModuleGraph) -> str:
         return ""
     lines = ["## Selected interfaces\n"]
     for adapter in boot.adapters:
-        names = ", ".join(f"`{module_name(m, graph)}`" for m in adapter.modules)
+        names = ", ".join(
+            f"`{module_name(m, graph)}`"
+            for m in (adapter.modules or boot.modules)
+        )
         lines.append(f"- `{type(adapter).__name__}`: {names or 'no modules'}")
     return "\n".join(lines) + "\n"

@@ -52,9 +52,9 @@ shows how to run the same app with Gunicorn.
 
 ## Configure an internal dependency
 
-If Orders depends on Catalog through its package metadata, select Orders with
-`api.include(orders)`. Pass a configured Catalog declaration to
-`Boot(api, modules=(catalog,))` to use its settings for this host. Catalog's
+If Orders depends on Catalog through its package metadata, use
+`Boot(network, modules=(orders,), internal=(catalog,))` to provide Catalog's
+settings while exposing only Orders. Catalog's
 routes stay private. Omit the declaration to load the installed default.
 Boot rejects unused declarations before starting the modules.
 
@@ -78,8 +78,9 @@ Save this declaration as `server.py` in a project with a `[project]` version
 in `pyproject.toml`.
 
 ```python
-from fastsprout.boot.server import RESTBoot
+from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
+from fastsprout.interfaces.common import Network
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 
@@ -94,8 +95,8 @@ async def greeting() -> GreetingSchema:
 
 
 api = REST()
-api.include(Module.from_namespace(__name__))
-boot = RESTBoot(api)
+network = Network(api)
+boot = Boot(network, modules=(Module.from_namespace(__name__),))
 ```
 
 Start the application from the project directory.
@@ -112,7 +113,33 @@ remain on the module declaration.
 To add native routes or configure the FastAPI lifespan, pass a callback to
 `REST(configure=...)`. The callback receives the application in each worker.
 For work that must run once before workers start, pass a synchronous callback
-to `RESTBoot(api, before_start=...)`.
+to `Network(api, before_start=...)`.
+
+## Share a worker with Network
+
+Use `Network` when several interfaces need the same running modules. For
+example, to serve the greeting above under both `/api` and `/preview`,
+replace the network declaration in `server.py`.
+
+```python
+network = Network(api, REST(prefix="/preview"))
+```
+
+Run `fastsprout boot run --application server:boot` as before. Both prefixes
+expose the same actions. Each worker opens the module once. The module name
+and major version still follow the prefix. Native routes added with
+`configure` also live under that interface's prefix.
+
+Each HTTP interface supplies a `prefix` and a `build_asgi(actions)` method
+that returns a Starlette application with relative routes. A site at `/`
+handles requests left over after the other mounts. Duplicate or nested
+non-root prefixes fail at startup.
+
+A native listener supplies a `port` and an async context manager
+`listen(actions)`. Use one Gunicorn worker for this setup. Each listener
+needs its own port, separate from HTTP. If a listener fails to start,
+Network closes the earlier listeners and HTTP applications before Boot
+releases the modules.
 
 ## Run an example
 

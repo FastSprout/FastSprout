@@ -27,5 +27,4 @@ async def stock(request: StockRequestSchema) -> StockSchema:
 
 
 console = Console(CLI(), TUI())
-console.include(Module.from_namespace(__name__))
-boot = Boot(console)
+boot = Boot(console, modules=(Module.from_namespace(__name__),))

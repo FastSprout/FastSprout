@@ -1,6 +1,12 @@
 # Boot API
 
-Use `fastsprout.boot` to run adapters over active modules.
+Pass interface groups and their shared modules to `Boot`. For example,
+`Boot(console, network, modules=(catalog, orders))` activates both modules
+once. A group with its own selection uses that selection instead. Use
+`internal=(billing,)` to configure a private dependency.
+
+For compatibility, a standalone adapter still selects public modules through
+`include()` and treats `modules=` as private dependencies.
 See the [runnable example](../learn/examples/modular/index.md).
 
 Use `boot.launch()` for a synchronous [console script](../guide/console.md).

@@ -330,11 +330,42 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 ### Requirement: One Boot entry point starts selected modules and interfaces
 Boot SHALL provide a Typer CLI to select an execution mode and start the application's interfaces under one Boot. The application SHALL declare its modules in Python code. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without an application-specific FastAPI entrypoint.
 
+#### Scenario: Run one installed module independently
+- **WHEN** a module author supplies a package-local `boot.py` and a console script
+- **THEN** the command starts that Boot with the selected module and its installed dependencies
+- **AND** importing the module from a monolith or resolving it as a dependency neither imports nor starts its local Boot
+- **AND** packages without a local Boot remain valid
+
 #### Scenario: Launch installed terminal commands
 - **WHEN** a wheel declares one console script pointing to `boot.launch` for a Console group
 - **THEN** the installed command starts the selected interface over the same declared modules without a FastSprout command prefix
 - **AND** invalid CLI input reports an error on stderr and exits with status 2 after cleanup
 - **AND** async callers can still await `boot.run()` on their existing event loop
+
+#### Scenario: Share a module selection between groups
+- **WHEN** a project declares `Boot(console, network, modules=(catalog, orders))`
+- **THEN** each group selects its interfaces through `InterfaceGroupable`
+- **AND** both groups receive actions from the same activation without modifying reusable interface declarations
+- **AND** dependencies passed through `internal` remain private
+- **AND** a shared worker stops sibling interfaces before releasing its modules
+
+#### Scenario: Share a Network worker
+- **WHEN** Boot starts a Network with HTTP applications and native listeners
+- **THEN** each worker shares one activation of the selected modules across all interfaces
+- **AND** specific HTTP prefixes take precedence over a root application
+- **AND** startup failure and normal shutdown close listeners and applications in reverse order before releasing modules
+
+#### Scenario: Run Messaging with Network
+- **WHEN** Boot selects a module for both Messaging and Network
+- **THEN** both groups SHALL share the module activation and its event bus
+- **AND** Boot SHALL register handlers before starting brokers and accepting requests
+- **AND** a failed start SHALL close brokers already opened
+- **AND** shutdown SHALL wait for in-flight handlers before closing brokers and releasing modules
+
+#### Scenario: Reject conflicting Network bindings
+- **WHEN** two HTTP prefixes overlap outside the root fallback or two listeners claim the same port
+- **THEN** Network rejects the configuration before activating modules
+- **AND** Gunicorn rejects multiple workers or a conflicting HTTP port when a native listener is present
 
 #### Scenario: Choose a console interface
 - **WHEN** Boot runs a Console group with no arguments and both input and output attached to a terminal
@@ -359,7 +390,7 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **AND** a missing mode produces a configuration error
 
 #### Scenario: Configure the REST server
-- **WHEN** a mode contains `RESTBoot(api)`
+- **WHEN** a mode contains `Boot(Network(api), modules=(catalog,))`
 - **THEN** the CLI starts Gunicorn using `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` or explicitly supplied server settings
 - **AND** an optional `before_start` callback runs once before Gunicorn starts
 - **AND** `REST(configure=...)` can configure native routes and application lifespan in each worker

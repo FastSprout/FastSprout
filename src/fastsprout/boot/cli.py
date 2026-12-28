@@ -21,6 +21,7 @@ from .implementation.documentation_files import (
 from .implementation.project_inspection import inspect_project
 from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
+from .server import start_workers, worker_group
 from .startup import StartupSettings, current_startup, select_mode
 
 __all__ = ["boot", "launch", "new"]
@@ -136,6 +137,11 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
 
 def launch(application: Boot) -> None:
     """Run a console entry point and report invalid input after shutdown."""
+    startup = current_startup.get()
+    group = worker_group(application)
+    if startup is not None and group is not None:
+        start_workers(group, startup, shared=len(application.adapters) > 1)
+        return
     application.launch()
 
 
@@ -183,6 +189,9 @@ def new(
     ] = None,
     docs: Annotated[
         bool, typer.Option("--docs", help="Include optional docs tooling")
+    ] = False,
+    standalone: Annotated[
+        bool, typer.Option("--standalone", help="Add a CLI and TUI command")
     ] = False,
     fastsprout_source: Annotated[
         Path | None, typer.Option(help="Use a local FastSprout checkout")
@@ -246,6 +255,7 @@ def new(
             destination or Path(package),
             distribution=distribution,
             docs=docs,
+            standalone=standalone,
             fastsprout_source=fastsprout_source,
             python=python,
             layers=layer if layer is not None else (Layer.CORE, Layer.ACTIONS),

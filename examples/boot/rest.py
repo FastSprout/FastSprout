@@ -1,7 +1,8 @@
 """Run REST with `fastsprout boot run --application examples.boot.rest:boot`."""
 
-from fastsprout.boot.server import RESTBoot
+from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
+from fastsprout.interfaces.common import Network
 from fastsprout.interfaces.rest import REST, FastAPI, rest
 from fastsprout.modular import Module
 
@@ -24,5 +25,5 @@ def configure(app: FastAPI) -> None:
 
 
 api = REST(configure=configure)
-api.include(Module.from_namespace(__name__))
-boot = RESTBoot(api)
+network = Network(api)
+boot = Boot(network, modules=(Module.from_namespace(__name__),))

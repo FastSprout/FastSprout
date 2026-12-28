@@ -11,22 +11,30 @@ from fastsprout.boot.scaffold import Layer, generate_module
 
 
 @pytest.mark.parametrize(
-    "layers",
+    ("layers", "standalone"),
     [
-        (),
-        (Layer.ACTIONS,),
-        (Layer.DATA,),
-        (Layer.DATA_SQL,),
-        (Layer.EVENTS,),
-        (Layer.DATA_SQL, Layer.EVENTS),
+        ((), False),
+        ((), True),
+        ((Layer.ACTIONS,), False),
+        ((Layer.DATA,), False),
+        ((Layer.DATA_SQL,), False),
+        ((Layer.EVENTS,), False),
+        ((Layer.DATA_SQL, Layer.EVENTS), False),
     ],
 )
 def test_generated_project_requires_full_coverage(
-    tmp_path: Path, layers: tuple[Layer, ...]
+    tmp_path: Path, layers: tuple[Layer, ...], standalone: bool
 ) -> None:
     # given
     project = tmp_path / "module"
-    generate_module("example", project, layers=layers, lock=False, git=False)
+    generate_module(
+        "example",
+        project,
+        layers=layers,
+        standalone=standalone,
+        lock=False,
+        git=False,
+    )
     env = {**os.environ, "PYTHONPATH": str(project / "src")}
     command = [sys.executable, "-m", "pytest", "-q"]
 

@@ -750,8 +750,10 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 7.28 Expose Boot.launch() as a synchronous console script and preserve CLI usage errors and async cleanup.
 - [x] 7.29 Package a shared CLI and TUI application in one wheel with one command. Document uvx and uv tool install and verify both installed modes.
 - [x] 7.30 Resolve interface groups before activation. Test Console with interactive input, CLI arguments, help, pipes and competing terminal owners.
-- [ ] 7.31 Implement Network for REST, MCP over HTTP, Web and gRPC. Share compatible ASGI routes and manage the native gRPC listener in the same group. Verify port and route conflicts, worker ownership and cleanup on failure.
-- [ ] 7.32 Implement Messaging for Events with broker connections owned by the group. Verify subscription startup, shared module activation with Network and shutdown of in-flight handlers.
+- [x] 7.31 Implement Network for REST, MCP over HTTP, Web and gRPC. Share compatible ASGI routes and manage the native gRPC listener in the same group. Verify port and route conflicts, worker ownership and cleanup on failure.
+- [x] 7.31a Give the example packages optional local Boot declarations. Run each wheel through CLI and TUI, verify that B loads A without starting A's Boot, and run the same modules under the monolith.
+- [x] 7.31b Generate an optional package-local Boot with `fastsprout boot new --standalone`. Verify the installed command, action selection, import boundaries and the default passive package.
+- [x] 7.32 Implement Messaging for Events with broker connections owned by the group. Verify subscription startup, shared module activation with Network and shutdown of in-flight handlers.
 
 ## 8. Boot configuration and operations — deferred
 

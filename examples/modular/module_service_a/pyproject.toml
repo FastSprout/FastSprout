@@ -15,6 +15,10 @@ dependencies = ["fastsprout[modular]>=0.2.0,<1"]
 
 [project.optional-dependencies]
 runtime = []
+standalone = ["fastsprout[tui]>=0.3.0,<1"]
+
+[project.scripts]
+service-a = "service_a.boot:boot.launch"
 # --8<-- [end:package]
 
 [dependency-groups]
@@ -25,7 +29,7 @@ dev = [
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",
 ]
-tests = ["fastsprout[testing]>=0.2.0,<1", "pytest-cov>=7.1,<8"]
+tests = ["fastsprout[testing,tui]>=0.2.0,<1", "pytest-cov>=7.1,<8"]
 build = ["twine>=7,<8"]
 
 [build-system]
