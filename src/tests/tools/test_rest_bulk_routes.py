@@ -269,3 +269,28 @@ def test_bulk_route_lint_respects_inherited_and_aliased_selection(
 
     # then
     assert diagnostics == [("reserved-bulk-route", 14)]
+
+
+def test_bulk_route_lint_respects_group_selection(package: Path) -> None:
+    path = package / "group_routes.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.common import all_in\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "@all_in.datas('network', operations={'bulk_create'})\n"
+        "class BooksService(DataS[BookEntity]):\n"
+        "    @rest.post('/books/bulk')\n"
+        "    async def duplicate(self): pass\n"
+        "@all_in.datas(operations={'bulk_create'})\n"
+        "@rest.datas(operations={'get'})\n"
+        "class OrdersService(DataS[BookEntity]):\n"
+        "    @rest.post('/orders/bulk')\n"
+        "    async def custom(self): pass\n"
+        "@all_in.datas(operations={'bulk_create'}, exclude={'rest'})\n"
+        "class UsersService(DataS[BookEntity]):\n"
+        "    @rest.post('/users/bulk')\n"
+        "    async def custom(self): pass\n"
+    )
+    assert lint(path, "--disable=all", "--enable=reserved-bulk-route") == [
+        ("reserved-bulk-route", 7)
+    ]

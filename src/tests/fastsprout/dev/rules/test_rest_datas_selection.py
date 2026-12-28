@@ -90,3 +90,40 @@ def test_selection_rejects_plain_services_across_interfaces(
     ) == [
         ("invalid-rest-selection-target", i * 3 + 2) for i in range(len(names))
     ]
+
+
+def test_group_operations(package: Path) -> None:
+    source = package / "groups.py"
+    source.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.common import all_in\n"
+        "from fastsprout.interfaces.rest import rest\n"
+        "@all_in.datas('network', operations={'list'}, exclude={'mcp'})\n"
+        "@all_in.datas('console', operations={'get'})\n"
+        "@rest.datas(operations={'get'})\n"
+        "class BooksService(DataS[BookEntity]): pass\n"
+        "@all_in.datas(operations={'list'})\n"
+        "@all_in.datas('network', operations={'get'})\n"
+        "class DuplicateService(DataS[BookEntity]): pass\n"
+        "@all_in.datas('console', exclude={'rest'}, operations={'get'})\n"
+        "class InvalidService(DataS[BookEntity]): pass\n"
+        "@all_in.datas('messaging', operations={'get'})\n"
+        "class EventsService(DataS[BookEntity]): pass\n"
+        "@all_in.datas(operations={'bad'})\n"
+        "class PlainService: pass\n"
+        "@all_in.datas(group, operations={'get'})\n"
+        "class DynamicService(DataS[BookEntity]): pass\n"
+        "@all_in.datas(exclude={name}, operations={'get'})\n"
+        "class DynamicExcludeService(DataS[BookEntity]): pass\n"
+    )
+    assert lint(
+        source,
+        "--disable=all",
+        "--enable=invalid-rest-selection-target,rest-datas-declaration,invalid-datas-operations",
+    ) == [
+        ("rest-datas-declaration", 10),
+        ("rest-datas-declaration", 12),
+        ("rest-datas-declaration", 14),
+        ("invalid-rest-selection-target", 15),
+        ("invalid-datas-operations", 15),
+    ]

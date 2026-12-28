@@ -3,6 +3,7 @@ from typing import assert_type
 from fastsprout.actions import DataS, Join, Page
 from fastsprout.core import UUID, BaseSchema, Depends, Field, ReadDTO
 from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.interfaces.common import all_in
 from fastsprout.interfaces.rest import rest
 from fastsprout.interfaces.cli import cli
 from fastsprout.interfaces.tui import tui
@@ -77,6 +78,8 @@ class ConfiguredItemsService(DataS[ItemEntity]):
 assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 
 
+@all_in.datas("network", operations={"list"}, exclude={"web"})
+@all_in.datas("console", operations={"get"})
 @rest.datas(operations={"get", "list"})
 @cli.datas(operations={"get", "list"})
 @tui.datas(operations={"get", "list"})
@@ -127,3 +130,7 @@ tui.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: 
 grpc.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
 web.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
 mcp.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+
+all_in.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+all_in.datas("messaging", operations={"list"})  # error: reportArgumentType; mypy: arg-type
+all_in.datas(operations={"bad"})  # error: reportArgumentType; mypy: arg-type

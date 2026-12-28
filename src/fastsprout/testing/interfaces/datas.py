@@ -47,7 +47,9 @@ class BaseTestRESTDataS[E: Entitieable](BaseTestDataS[E]):
         operation = operation_for_test(name)
         if operation is not None and operation not in data_service.operations:
             pytest.skip(f"DataS operation {operation!r} is disabled")
-        selected = selected_operations(bindings(type(data_service)), rest)
+        selected = selected_operations(
+            bindings(type(data_service)), "rest", rest
+        )
         if (
             operation is not None
             and selected is not None

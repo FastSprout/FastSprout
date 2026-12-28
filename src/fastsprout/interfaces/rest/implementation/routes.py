@@ -196,7 +196,7 @@ def route_binding(action: BoundAction) -> RouteBinding | None:
 
 def route_for(action: BoundAction, prefix: str) -> RouteSpec | None:
     binding = route_binding(action)
-    if binding is None or selected_action(action, rest) is False:
+    if binding is None or selected_action(action, "rest", rest) is False:
         return None
     if CRUD_ACTION in action.bindings:
         binding = crud_route(action)

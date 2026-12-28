@@ -73,25 +73,30 @@ For example, the CLI command `books get --id <uuid>`, the TUI command
 `catalog.books.get`, gRPC generates `catalog.v1.BooksService/Get`, and
 Web builds a form for the identifier.
 
-Select operations independently on REST, Web, gRPC, CLI, MCP and TUI.
-For example, let HTTP clients read books and let operators add them from
-the terminal.
+Use `@all_in.datas()` to select operations for a group. Here, Web and gRPC
+can look up one book. REST can also list books. CLI and TUI can create
+books. MCP gets no operations from this declaration.
 
 ```python
-from fastsprout.interfaces.cli import cli
+from fastsprout.interfaces.common import all_in
 from fastsprout.interfaces.rest import rest
 
 
-@rest.datas(operations={"list", "get"})
-@cli.datas(operations={"list", "get", "create"})
+@all_in.datas("network", operations={"get"}, exclude={"mcp"})
+@all_in.datas("console", operations={"get", "list", "create"})
+@rest.datas(operations={"get", "list"})
 class BooksService(DataS[BookEntity]):
     config = DataS.options(chunk_size=500)
 ```
 
+Omit the group name to select both groups, as in
+`@all_in.datas(operations={"list"})`. Each interface can belong to one group
+selection per service. An explicit `@rest.datas(...)` replaces the group's
+selection for REST. Events require explicit subscriptions.
+
 Each selection can only narrow the operations enabled by the service.
 Use `@rest` or `@cli` without arguments to expose all enabled operations.
 An empty set hides CRUD operations and keeps custom actions available.
-Generated CRUD operations do not subscribe to events.
 
 ## Network
 

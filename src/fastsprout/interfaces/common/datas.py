@@ -18,6 +18,7 @@ from .declaration import (
     declare_action,
 )
 from .implementation.datas.actions import CRUD_BINDING
+from .types import InterfaceName
 
 __all__ = [
     "DataSInterface",
@@ -30,7 +31,7 @@ __all__ = [
 class DataSSelection(Binding):
     def __init__(
         self,
-        interface: Binding,
+        interface: Binding | frozenset[InterfaceName],
         operations: set[DataSOperation] | frozenset[DataSOperation],
     ) -> None:
         if not isinstance(operations, (set, frozenset)):
@@ -52,9 +53,22 @@ class DataSSelection(Binding):
             raise FastSproutError(
                 "Selected operations require a DataS service subclass"
             )
+        if isinstance(self.interface, frozenset):
+            self.check_groups(target, self.interface)
         if CRUD_BINDING not in bindings(target):
             attach_binding(target, CRUD_BINDING)
         return declare_action(target, self)
+
+    @staticmethod
+    def check_groups(target: type, names: frozenset[InterfaceName]) -> None:
+        for other in bindings(target):
+            if isinstance(other, DataSSelection) and isinstance(
+                other.interface, frozenset
+            ):
+                if overlap := names & other.interface:
+                    raise FastSproutError(
+                        f"Duplicate DataS selections for {sorted(overlap)}"
+                    )
 
 
 class DataSInterface(Binding):
@@ -66,20 +80,25 @@ class DataSInterface(Binding):
 
 
 def selected_operations(
-    declarations: Iterable[Binding], interface: Binding
+    declarations: Iterable[Binding],
+    name: InterfaceName,
+    interface: Binding | None,
 ) -> frozenset[DataSOperation] | None:
-    return next(
-        (
-            item.operations
-            for item in declarations
-            if isinstance(item, DataSSelection) and item.interface is interface
-        ),
-        None,
-    )
+    grouped = None
+    for item in declarations:
+        if not isinstance(item, DataSSelection):
+            continue
+        if item.interface is interface:
+            return item.operations
+        if isinstance(item.interface, frozenset) and name in item.interface:
+            grouped = item.operations
+    return grouped
 
 
-def selected_action(action: BoundAction, interface: Binding) -> bool | None:
-    operations = selected_operations(action.group_bindings, interface)
+def selected_action(
+    action: BoundAction, name: InterfaceName, interface: Binding | None
+) -> bool | None:
+    operations = selected_operations(action.group_bindings, name, interface)
     if operations is None:
         return None
     if (

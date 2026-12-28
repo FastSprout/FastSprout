@@ -187,7 +187,7 @@ def select_operation(item: object, view: View, vim: bool) -> Iterator[Widget]:
 def include_operation(
     view: View, group: Recordable, name: str, vim: bool
 ) -> Iterator[Widget]:
-    selected = selected_operations(bindings(type(group)), tui)
+    selected = selected_operations(bindings(type(group)), "tui", tui)
     if selected is not None and name not in selected:
         raise FastSproutError(
             f"TUI operation {name} is disabled on {type(group).__name__}"

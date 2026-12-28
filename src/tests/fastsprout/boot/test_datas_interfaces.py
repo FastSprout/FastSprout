@@ -178,3 +178,29 @@ def test_cli_selection_does_not_expose_tui() -> None:
     class InventoryService(DataS[ShelfBookEntity]): ...
 
     assert not discover(actions(InventoryService()))
+
+
+def test_group_selections_and_explicit_override() -> None:
+    @all_in.datas("network", operations={"list"}, exclude={"mcp"})
+    @all_in.datas("console", operations={"create"})
+    @rest.datas(operations={"get"})
+    class InventoryService(DataS[ShelfBookEntity]): ...
+
+    selected = tuple(actions(InventoryService()))
+    assert {a.name for a in selected if includes(a, "rest", rest)} == {"get"}
+    assert {a.name for a in selected if includes(a, "web", web)} == {"list"}
+    assert {a.name for a in selected if includes(a, "cli", cli)} == {"create"}
+    assert not any(includes(a, "mcp", mcp) for a in selected)
+    assert set(discover(selected)) == {"/inventory create"}
+
+
+def test_default_datas_groups() -> None:
+    @all_in.datas(operations={"list"})
+    class InventoryService(DataS[ShelfBookEntity]): ...
+
+    selected = tuple(actions(InventoryService()))
+    assert {a.name for a in selected if includes(a, "rest", rest)} == {"list"}
+    assert set(discover(selected)) == {"/inventory list"}
+    assert not any(includes(a, "events") for a in selected)
+    with pytest.raises(FastSproutError, match="Duplicate DataS selections"):
+        all_in.datas("console", operations={"get"})(InventoryService)

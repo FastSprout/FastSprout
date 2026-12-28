@@ -29,7 +29,7 @@ class Grid(Vertical):
     def __init__(self, service: Recordable, vim: bool) -> None:
         super().__init__()
         self.service: Recordable = service
-        selected = selected_operations(bindings(type(service)), tui)
+        selected = selected_operations(bindings(type(service)), "tui", tui)
         self.operations: frozenset[str] = (
             service.operations
             if selected is None

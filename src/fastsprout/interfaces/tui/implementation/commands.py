@@ -93,7 +93,7 @@ class Command:
 
 def visible(action: BoundAction, actions: Iterable[BoundAction]) -> bool:
     if isinstance(actions, ViewActions):
-        return selected_action(action, tui) is not False
+        return selected_action(action, "tui", tui) is not False
     return includes(action, "tui", tui, cli_binding)
 
 

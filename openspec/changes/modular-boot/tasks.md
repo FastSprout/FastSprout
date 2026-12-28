@@ -506,6 +506,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
     - [x] Generate enabled DataS operations once in Common for `@all_in`. Verify REST filtering, terminal and Web calls on shared data, MCP tools, compiled gRPC methods, and no implicit event subscriptions.
+    - [x] Support `@all_in.datas()` on DataS subclasses with group selection, exclusions, explicit overrides, overlap diagnostics, typing tests and an example.
     - [x] Restrict `.datas(operations=...)` to DataS subclasses on REST, Web, gRPC, CLI, MCP and TUI. Remove positional entities and general decorator operation selection. Verify independent selections, type checks, Pylint and runtime validation.
     - [x] Select REST DataS operations with `@rest.datas(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
     - [x] Report statically identifiable non-DataS REST selection targets in Pylint, including aliases and inherited classes; keep unknown targets unresolved.

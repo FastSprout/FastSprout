@@ -117,7 +117,7 @@ def rest_selection(node: nodes.ClassDef) -> set[str] | None:
     for cls in (node, *inherited_bases(node)):
         if cls.decorators is None:
             continue
-        for decorator in cls.decorators.nodes:
+        for decorator in reversed(cls.decorators.nodes):
             if (value := rest_selection_value(decorator)) is not None:
                 return literal_operations(value)
     return set(ROUTES)
@@ -126,6 +126,7 @@ def rest_selection(node: nodes.ClassDef) -> set[str] | None:
 def rest_options(node: nodes.ClassDef) -> set[str] | None:
     if node.decorators is None or not any(
         interface_name(*decorator_path(item)) == "rest"
+        or rest_selection_value(item) is not None
         for item in node.decorators.nodes
     ):
         return None

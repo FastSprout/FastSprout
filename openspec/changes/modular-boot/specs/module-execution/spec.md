@@ -264,6 +264,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** Pyright, mypy, Pylint and runtime validation SHALL reject selections on ordinary services
 - **AND** the service SHALL specify the entity via DataS inheritance and shared settings via DataS.options, without a positional entity on the decorator
 
+#### Scenario: Select DataS operations by interface group
+- **WHEN** a DataS service declares `@all_in.datas("network", operations={"list"}, exclude={"mcp"})` and `@all_in.datas("console", operations={"create"})`
+- **THEN** REST, Web and gRPC expose list, CLI and TUI expose create, and MCP receives no operations from these declarations
+- **AND** an explicit interface selection overrides the group for that interface within the enabled service operations
+- **AND** omitting group names selects both network and console without creating event subscriptions
+- **AND** Pylint SHALL reject statically known overlapping group selections and runtime SHALL reject overlaps before registration
+
 #### Scenario: REST selects DataS operations independently
 - **WHEN** a DataS service declares `@rest.datas(operations={"get", "list"})`
 - **THEN** REST exposes only those enabled DataS operations, including overrides

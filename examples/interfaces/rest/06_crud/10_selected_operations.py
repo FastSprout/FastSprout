@@ -7,6 +7,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import UUID, Field, ReadField
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
+from fastsprout.interfaces.common import all_in
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.data import TestSQLite
@@ -18,6 +19,8 @@ class BookEntity(SQLEntity[UUID]):
     title: Field[str]
 
 
+@all_in.datas("network", operations={"get"}, exclude={"mcp"})
+@all_in.datas("console", operations={"get", "list", "create"})
 @rest.datas(operations={"get", "list"})
 class BooksService(DataS[BookEntity]): ...
 

@@ -26,6 +26,7 @@ from .interface_decorators import (
     needs_action,
     rest_mode,
 )
+from .rest_selection import group_targets
 from .returned_stream import ReturnedStreamChecker
 from .sync_dependency_calls import SyncDependencyCallChecker
 
@@ -165,16 +166,22 @@ class InterfaceOrderChecker(BaseChecker):
         self, node: nodes.ClassDef, decorators: list[nodes.NodeNG]
     ) -> None:
         seen: set[str] = set()
+        grouped: set[str] = set()
         for decorator in decorators:
             call = configured_decorator(decorator)
             path, reexport = decorator_path(
                 call if call is not None else decorator
             )
             name = interface_name(path, reexport)
-            if name is None:
-                continue
             keys = {item.arg for item in call.keywords} if call else set()
-            if path[-1] == "datas":
+            if path[-1:] == ("datas",) and name == "all_in" and call:
+                targets = group_targets(call)
+                invalid = keys - {"exclude"} != {"operations"} or (
+                    targets is not None
+                    and (not targets or bool(grouped & targets))
+                )
+                grouped.update(targets or ())
+            elif name and path[-1] == "datas":
                 invalid = (
                     name in seen
                     or call is None
@@ -183,7 +190,7 @@ class InterfaceOrderChecker(BaseChecker):
                 )
                 seen.add(name)
             else:
-                invalid = "operations" in keys
+                invalid = name is not None and "operations" in keys
             if invalid:
                 self.add_message(
                     "rest-datas-declaration", node=node, args=(node.name,)

@@ -1,9 +1,14 @@
 """Check where interface DataS operation selections are applied."""
 
+from collections.abc import Iterable
+
 import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
+
+from fastsprout.core import FastSproutError
+from fastsprout.interfaces.common.groups import datas_names
 
 from .interface_decorators import (
     configured_decorator,
@@ -16,9 +21,38 @@ from .interface_decorators import (
 
 __all__ = [
     "RESTSelectionTargetChecker",
+    "group_targets",
     "is_selection",
     "rest_selection_value",
 ]
+
+
+def literal_names(items: Iterable[object]) -> set[str] | None:
+    result: set[str] = set()
+    for item in items:
+        if not isinstance(item, nodes.Const) or not isinstance(item.value, str):
+            return None
+        result.add(item.value)
+    return result
+
+
+def group_targets(call: nodes.Call) -> frozenset[str] | None:
+    """Defer dynamic selections to binding."""
+    groups = literal_names(call.args)
+    excluded = next(
+        (kw.value for kw in call.keywords if kw.arg == "exclude"), None
+    )
+    if groups is None or (
+        excluded is not None and not isinstance(excluded, nodes.Set)
+    ):
+        return None
+    exclude = literal_names(excluded.elts) if excluded else set()
+    if exclude is None:
+        return None
+    try:
+        return datas_names(tuple(groups), exclude)
+    except FastSproutError:
+        return frozenset()
 
 
 def rest_selection_value(decorator: nodes.NodeNG) -> nodes.NodeNG | None:
@@ -26,7 +60,11 @@ def rest_selection_value(decorator: nodes.NodeNG) -> nodes.NodeNG | None:
     if call is None:
         return None
     path, reexport = decorator_path(call)
-    if interface_name(path, reexport) != "rest" or path[-1:] != ("datas",):
+    name = interface_name(path, reexport)
+    if path[-1:] != ("datas",) or (
+        name != "rest"
+        and (name != "all_in" or "rest" not in (group_targets(call) or ()))
+    ):
         return None
     return next(
         (

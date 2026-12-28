@@ -55,3 +55,11 @@ def test_dynamic_invalid_groups(group: object) -> None:
 def test_invalid_exclusion() -> None:
     with pytest.raises(FastSproutError, match="outside selection"):
         all_in("network", exclude={"cli"})
+
+
+def test_invalid_datas_group() -> None:
+    decorate: Callable[..., object] = all_in.datas
+    with pytest.raises(FastSproutError, match="explicit subscriptions"):
+        decorate("messaging", operations={"list"})
+    with pytest.raises(FastSproutError, match="excludes every interface"):
+        all_in.datas("console", exclude={"cli", "tui"}, operations={"get"})
