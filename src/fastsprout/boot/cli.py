@@ -12,6 +12,7 @@ from packaging.utils import canonicalize_name
 from fastsprout.core import FastSproutError, ValidationError
 from fastsprout.interfaces.cli.declaration import arguments
 
+from .generation import CommandArgumentError, export_startup, generate_commands
 from .implementation import Boot
 from .implementation.documentation_files import (
     check_directories,
@@ -35,12 +36,9 @@ boot_commands: typer.Typer = typer.Typer(
 modular_commands: typer.Typer = typer.Typer(
     help="Modular layer: typed module facades."
 )
+boot_commands.add_typer(generate_commands, name="generate")
 boot.add_typer(boot_commands, name="boot")
 boot.add_typer(modular_commands, name="modular")
-
-
-class CommandArgumentError(typer.BadParameter, FastSproutError):
-    """Show a framework validation error as a Typer usage error."""
 
 
 @boot_commands.command("settings")
@@ -55,20 +53,6 @@ def export_settings(
     try:
         write_settings(settings, Path.cwd())
     except FastSproutError as error:
-        raise CommandArgumentError(str(error)) from error
-
-
-def export_startup(
-    application: str | None, mode: str | None
-) -> StartupSettings:
-    options: dict[str, str] = {}
-    if application is not None:
-        options["application"] = application
-    if mode is not None:
-        options["mode"] = mode
-    try:
-        return StartupSettings(**options)
-    except ValidationError as error:
         raise CommandArgumentError(str(error)) from error
 
 

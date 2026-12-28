@@ -1,5 +1,6 @@
 """Compose ASGI mounts and native listeners within one worker."""
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import (
     AbstractAsyncContextManager,
@@ -52,8 +53,14 @@ class Network(ModuleSelection):
             self.register(interface)
         if "" in self.mounts:
             self.mounts[""] = self.mounts.pop("")
-        if not self.mounts:
-            raise FastSproutError("Network requires an HTTP application")
+        if not interfaces:
+            raise FastSproutError(
+                "Network requires an HTTP application or native listener"
+            )
+
+    @property
+    def requires_workers(self) -> bool:
+        return bool(self.mounts)
 
     def register(self, interface: HTTPMountable | Listenable) -> None:
         if isinstance(interface, ActionAdapterable) and interface.modules:
@@ -139,12 +146,25 @@ class Network(ModuleSelection):
         return self.application(lambda: boot.action_scope(self))
 
     async def run_actions(self, actions: Iterable[BoundAction], /) -> None:
-        if self.serve is None:
-            raise FastSproutError(
-                "Start Network with fastsprout boot run or supply serve"
-            )
         bound = tuple(actions)
-        await self.serve(self.application(lambda: nullcontext(bound)))
+        if self.mounts:
+            if self.serve is None:
+                raise FastSproutError(
+                    "Start Network with fastsprout boot run or supply serve"
+                )
+            await self.serve(self.application(lambda: nullcontext(bound)))
+            return
+        if self.before_start is not None:
+            self.before_start()
+        async with AsyncExitStack() as stack:
+            await self.start_listeners(stack, bound)
+            await asyncio.Future[None]()
+
+    async def start_listeners(
+        self, stack: AsyncExitStack, actions: tuple[BoundAction, ...]
+    ) -> None:
+        for listener in self.listeners.values():
+            await stack.enter_async_context(listener.listen(actions))
 
     def application(
         self,
@@ -170,8 +190,7 @@ class Network(ModuleSelection):
                             f"Duplicate ASGI lifespan state at {path!r}"
                         )
                     state.update(values)
-                for listener in self.listeners.values():
-                    await stack.enter_async_context(listener.listen(actions))
+                await self.start_listeners(stack, actions)
                 yield state
 
         return Starlette(lifespan=lifespan)

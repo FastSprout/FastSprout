@@ -59,6 +59,23 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.interfaces.cli": frozenset(
         {"pydantic", "pydantic_core", "rich", "typer"}
     ),
+    "fastsprout.interfaces.grpc.implementation": frozenset(
+        {
+            "grpc",
+            "google",
+            "grpc_reflection",
+            "grpc_tools",
+            "pydantic",
+            "pydantic_core",
+        }
+    ),
+    "fastsprout.interfaces.web.implementation": frozenset(
+        {"nicegui", "fastapi", "starlette"}
+    ),
+    "tests.fastsprout.interfaces.grpc": frozenset(
+        {"grpc", "google", "grpc_reflection"}
+    ),
+    "tests.fastsprout.interfaces.web": frozenset({"httpx", "nicegui"}),
     "fastsprout.interfaces.mcp.implementation": frozenset({"mcp", "starlette"}),
     "fastsprout.interfaces.events": frozenset({"croniter", "pydantic"}),
     "fastsprout.interfaces.events.backend.implementation": frozenset(

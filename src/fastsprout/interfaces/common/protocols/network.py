@@ -42,6 +42,9 @@ class Listenable(Protocol):
 class WorkerGroupable(InterfaceGroupable[SelectedModule], Protocol):
     """Expose one worker application and check its configured listeners."""
 
+    @property
+    def requires_workers(self) -> bool: ...
+
     def start_workers(
         self,
         factory: str,

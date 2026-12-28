@@ -72,6 +72,15 @@ modular = ["pydantic-settings>=2,<3", "packaging>=24"]
 dev = ["fastsprout[modular]", "pylint>=4.0.5,<5"]
 cli = ["fastsprout[boot]", "rich>=13.8"]
 tui = ["fastsprout[cli]", "textual>=8.2,<9", "textual-image>=0.14.4,<0.15"]
+grpc = [
+    "fastsprout[boot]",
+    "grpcio>=1.70,<2",
+    "grpcio-reflection>=1.70,<2",
+    "grpcio-tools>=1.70,<2",
+    "mypy-protobuf>=4,<6",
+    "starlette>=0.46",
+]
+web = ["fastsprout[boot]", "nicegui>=3.19,<4", "gunicorn>=24,<27"]
 mcp = ["fastsprout[boot]", "mcp>=1.30,<2", "gunicorn>=24,<27"]
 rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
 
@@ -93,7 +102,9 @@ docs = [
 
 [dependency-groups]
 dev = [
-    "fastsprout[mcp,testing,tui]",
+    "fastsprout[grpc,mcp,testing,tui,web]",
+    "types-grpcio>=1.70",
+    "types-grpcio-reflection>=1",
     "basedpyright>=1.39.3",
     "import-linter[ui]>=2.3",
     "ipython>=9.4.0",
@@ -112,7 +123,7 @@ dev = [
     "graphifyy>=0.9.93",
 ]
 docs = [
-    "fastsprout[mcp,tui]",
+    "fastsprout[grpc,mcp,tui,web]",
     "aiosqlite>=0.22.1",
     "beautifulsoup4>=4.13,<5",
     "markdownify>=1.2,<2",
@@ -168,6 +179,10 @@ follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
 module = ["astroid", "astroid.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["grpc_tools", "grpc_tools.*"]
 follow_untyped_imports = true
 
 [tool.pyright]

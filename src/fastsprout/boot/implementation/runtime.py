@@ -41,7 +41,7 @@ from .discovery import ModuleGraph
 from .host import Host
 from .selection import ActionAdapter, Declaration, Interface, select_interfaces
 
-__all__ = ["Boot", "selected_namespaces"]
+__all__ = ["Boot", "activate_modules", "selected_namespaces"]
 
 
 def provider[F](facade: F) -> Callable[[], F]:

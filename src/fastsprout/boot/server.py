@@ -22,7 +22,9 @@ __all__ = ["create_app", "start_workers", "worker_group"]
 
 def worker_group(boot: Boot) -> WorkerGroupable | None:
     groups = [
-        item for item in boot.adapters if isinstance(item, WorkerGroupable)
+        item
+        for item in boot.adapters
+        if isinstance(item, WorkerGroupable) and item.requires_workers
     ]
     if not groups:
         return None
