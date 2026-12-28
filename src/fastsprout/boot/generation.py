@@ -12,6 +12,7 @@ import fastsprout.interfaces.grpc as grpc_interface
 from fastsprout.core import FastSproutError, ValidationError
 
 from .implementation.grpc import generate_grpc
+from .scaffold.generator import generate_service
 from .startup import StartupSettings, select_mode
 
 __all__ = ["CommandArgumentError", "export_startup", "generate_commands"]
@@ -21,6 +22,25 @@ generate_commands: typer.Typer = typer.Typer(no_args_is_help=True)
 
 class CommandArgumentError(typer.BadParameter, FastSproutError):
     """Show a framework validation error as a Typer usage error."""
+
+
+@generate_commands.command("service")
+def import_service(
+    source: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    output: Path | None = None,
+) -> None:
+    """Create a service package from OpenAPI JSON or proto3 RPCs."""
+    destination = output or Path("generated") / source.stem.replace("-", "_")
+    try:
+        generate_service(source, destination)
+    except (
+        FastSproutError,
+        OSError,
+        ValueError,
+        subprocess.CalledProcessError,
+    ) as error:
+        raise CommandArgumentError(str(error)) from error
+    typer.echo(f"Created {destination}")
 
 
 @generate_commands.command("schema")

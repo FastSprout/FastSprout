@@ -56,7 +56,7 @@ def module_context(
     *,
     docs: bool,
     standalone: bool = False,
-    rest: bool = False,
+    interface: str | None = None,
     fastsprout_source: Path | None,
     python: str | None,
     layers: Sequence[Layer],
@@ -77,8 +77,8 @@ def module_context(
         if layer is not Layer.MODULAR and layer.value in framework.extras
     ]
     runtime = [str(Requirement(value)) for value in runtime_dependencies]
-    if rest:
-        extras.append("rest")
+    if interface:
+        extras.append(interface)
     if extras:
         runtime.append(f"fastsprout[{','.join(extras)}]{bound}")
     sources = [

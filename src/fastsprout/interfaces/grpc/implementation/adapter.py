@@ -50,7 +50,7 @@ def register(
     names = [reflection.SERVICE_NAME]
     for contract in packages.values():
         for name, methods in contract.services.items():
-            full = f"{contract.package}.{name}"
+            full = f"{contract.package}.{name}" if contract.package else name
             names.append(full)
             descriptor = pool.FindServiceByName(full)
             services[full] = {

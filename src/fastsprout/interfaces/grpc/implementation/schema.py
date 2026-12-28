@@ -16,7 +16,7 @@ from fastsprout.core import FastSproutError
 from fastsprout.interfaces.common.implementation.endpoint import Endpoint
 from fastsprout.interfaces.common.implementation.inputs import option_type
 
-from .. import ProtoField
+from .. import RPC, ProtoField
 
 __all__ = ["Contract", "contracts"]
 
@@ -48,13 +48,15 @@ class Contract:
         self.enums: dict[str, type[IntEnum]] = {}
         self.messages: dict[str, list[str]] = {}
 
-    def add(self, endpoint: Endpoint) -> None:
+    def add(self, endpoint: Endpoint, rpc: RPC | None = None) -> None:
         action = endpoint.action
         group = "".join(part.name for part in action.groups)
         service = identifier(
-            group or to_pascal(self.package.split(".")[0]) + "Service"
+            rpc.service
+            if rpc
+            else group or to_pascal(self.package.split(".")[0]) + "Service"
         )
-        method = identifier(to_pascal(action.name))
+        method = identifier(rpc.method if rpc else to_pascal(action.name))
         methods = self.services.setdefault(service, {})
         if method in methods:
             raise FastSproutError(
@@ -147,7 +149,12 @@ class Contract:
                     f"  rpc {method}({request}) returns ({stream}{result});"
                 )
             services.extend(["}", ""])
-        lines = ['syntax = "proto3";', "", f"package {self.package};", ""]
+        lines = [
+            'syntax = "proto3";',
+            "",
+            f"package {self.package};" if self.package else "",
+            "",
+        ]
         for name, enum in sorted(self.enums.items()):
             lines.append(f"enum {name} {{")
             lines.extend(f"  {item.name} = {item.value};" for item in enum)
@@ -161,12 +168,26 @@ def contracts(selected: tuple[Endpoint, ...]) -> dict[str, Contract]:
     result: dict[str, Contract] = {}
     for endpoint in selected:
         action = endpoint.action
-        major = action.read_module_major() if action.read_module_major else None
-        name = endpoint.path[0].replace("-", "_")
-        if name[:1].isdigit():
-            name = "_" + name
-        package = f"{identifier(name)}.v{major or 0}"
+        rpc = next(
+            (item for item in action.bindings if isinstance(item, RPC)), None
+        )
+        package = (
+            rpc_package(endpoint)
+            if rpc is None
+            else ".".join(identifier(part) for part in rpc.package.split("."))
+            if rpc.package
+            else ""
+        )
         if package not in result:
             result[package] = Contract(package)
-        result[package].add(endpoint)
+        result[package].add(endpoint, rpc)
     return result
+
+
+def rpc_package(endpoint: Endpoint) -> str:
+    action = endpoint.action
+    major = action.read_module_major() if action.read_module_major else None
+    name = endpoint.path[0].replace("-", "_")
+    if name[:1].isdigit():
+        name = "_" + name
+    return f"{identifier(name)}.v{major or 0}"

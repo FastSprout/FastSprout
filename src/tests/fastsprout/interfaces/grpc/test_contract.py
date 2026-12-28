@@ -8,9 +8,14 @@ import pytest
 import fastsprout.interfaces.grpc.implementation.compiler as compiler
 import fastsprout.interfaces.grpc.implementation.schema as schema
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.common import BoundAction
-from fastsprout.interfaces.common.implementation.endpoint import Endpoint
+from fastsprout.interfaces.common import BoundAction, all_in
+from fastsprout.interfaces.common.implementation.endpoint import (
+    Endpoint,
+    endpoints,
+)
+from fastsprout.interfaces.grpc import grpc
 from fastsprout.interfaces.grpc.implementation.schema import Contract, contracts
+from fastsprout.modular.implementation.exposure import actions
 
 
 class ItemSchema(BaseSchema):
@@ -76,3 +81,20 @@ def test_compiler_errors(tmp_path: Path) -> None:
     source.write_text("invalid")
     with pytest.raises(FastSproutError, match="Cannot compile"):
         compiler.compile_contract(source)
+
+
+def test_imported_rpc_address_survives_python_renaming() -> None:
+    @all_in
+    class InventoryService:
+        @grpc.method("warehouse.v1", "Inventory", "GetSKU")
+        async def get_sku(self, request: ItemSchema) -> ItemSchema:
+            return request
+
+    selected = tuple(
+        endpoints(tuple(actions(InventoryService())), grpc, "grpc")
+    )
+    generated = contracts(selected)
+    assert list(generated) == ["warehouse.v1"]
+    source = generated["warehouse.v1"].source()
+    assert "service Inventory {" in source
+    assert "rpc GetSKU(ItemSchema) returns (ItemSchema);" in source

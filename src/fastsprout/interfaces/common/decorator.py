@@ -49,4 +49,7 @@ class ActionBinding(Binding):
 
     def __call__(self, target: object, /) -> object:
         """Expose an action or a service in the selected interface."""
+        return self.bind(target)
+
+    def bind(self, target: object) -> object:
         return prepare_action(target, self)

@@ -12,9 +12,10 @@ from google.protobuf.descriptor_pb2 import FieldDescriptorProto as Field
 
 from fastsprout.core import BaseSchema, FastSproutError
 
+from .. import ProtoMethod
 from .compiler import compile_files
 
-__all__ = ["generate_schemas"]
+__all__ = ["generate_schemas", "generate_service"]
 
 
 def python_name(name: str) -> str:
@@ -67,7 +68,13 @@ class Models:
             self.enums[f"{parent}.{enum.name}"] = enum
 
     def resolve(self) -> None:
-        used = {"BaseSchema", "Annotated", "ClassVar", "IntEnum", "ProtoField"}
+        used = {
+            "BaseSchema",
+            "Annotated",
+            "ClassVar",
+            "ProtoEnum",
+            "ProtoField",
+        }
         for key in (*self.enums, *self.messages):
             name = python_name(key.rsplit(".", 1)[1])
             if key in self.messages and not name.endswith("Schema"):
@@ -121,7 +128,7 @@ class Models:
                 raise FastSproutError(f"Field {attr} shadows BaseSchema")
             annotation, default, wire = self.field(field)
             lines.append(
-                f"    {attr}: Annotated[{annotation}, ProtoField({field.number}, {wire!r})] = {default}"
+                f"    {attr}: Annotated[{annotation!r}, ProtoField({field.number}, {wire!r})] = {default}"
             )
         if len(lines) == 1:
             lines.append("    pass")
@@ -130,16 +137,15 @@ class Models:
     def source(self) -> str:
         self.resolve()
         lines = [
-            "from __future__ import annotations",
-            "from enum import IntEnum",
             "from typing import Annotated, ClassVar",
             "from fastsprout.core import BaseSchema",
-            "from fastsprout.interfaces.grpc import ProtoField",
+            "from fastsprout.interfaces.grpc import ProtoEnum, ProtoField",
+            f"__all__ = {list(self.names.values())!r}",
         ]
         for key, enum in self.enums.items():
             if len({v.number for v in enum.value}) != len(enum.value):
                 raise FastSproutError(f"Unsupported enum aliases in {key}")
-            lines.extend(["", f"class {self.names[key]}(IntEnum):"])
+            lines.extend(["", f"class {self.names[key]}(ProtoEnum):"])
             lines.extend(
                 f"    {python_name(v.name)} = {v.number}" for v in enum.value
             )
@@ -154,7 +160,38 @@ class Models:
 
 def generate_schemas(source: Path) -> str:
     """Read the entry file and its imports without executing any generated code."""
+    return read_models(source)[0].source()
+
+
+def read_models(source: Path) -> tuple[Models, FileDescriptorProto]:
+    files = compile_files(source, imports=True)
     models = Models()
-    for file in compile_files(source, imports=True):
+    for file in files:
         models.collect(file)
-    return models.source()
+    return models, files[-1]
+
+
+def generate_service(source: Path) -> tuple[str, list[ProtoMethod]]:
+    """Read RPCs from the root file, with schemas from its whole import graph."""
+    models, root = read_models(source)
+    schemas = models.source()
+    methods = []
+    for service in root.service:
+        for method in service.method:
+            if method.client_streaming:
+                raise FastSproutError(
+                    f"Client streaming is unsupported: {service.name}.{method.name}"
+                )
+            methods.append(
+                ProtoMethod(
+                    root.package,
+                    service.name,
+                    method.name,
+                    models.names[method.input_type],
+                    models.names[method.output_type],
+                    method.server_streaming,
+                )
+            )
+    if not methods:
+        raise FastSproutError(f"No RPC methods in {source.name}")
+    return schemas, methods

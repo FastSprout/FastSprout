@@ -165,6 +165,10 @@ def run(
 @boot_commands.command()
 def new(
     package: Annotated[str, typer.Argument(help="Python import package name")],
+    proto: Annotated[
+        Path | None,
+        typer.Option(help="Generate services from a local proto3 contract"),
+    ] = None,
     openapi: Annotated[
         Path | None,
         typer.Option(help="Generate REST actions from local OpenAPI 3 JSON"),
@@ -242,6 +246,7 @@ def new(
             package,
             destination or Path(package),
             openapi=openapi,
+            proto=proto,
             distribution=distribution,
             docs=docs,
             standalone=standalone,

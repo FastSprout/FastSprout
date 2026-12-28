@@ -102,7 +102,9 @@ def check_contract(previous: Path, current: FileDescriptorProto) -> None:
 
 
 def write_source(folder: Path, contract: Contract) -> Path:
-    source = folder / (contract.package.replace(".", "_") + ".proto")
+    source = folder / (
+        (contract.package.replace(".", "_") or "service") + ".proto"
+    )
     source.write_text(contract.source(), encoding="utf-8")
     return source
 
