@@ -22,3 +22,5 @@ class ArticlesService(DataS[ArticleEntity]):
 class TestArticles(BaseTestDataS[ArticleEntity]):
     service = ArticlesService
     backend = TestSQLite
+    sample = ArticleEntity(title="Draft")
+    updated_sample = ArticleEntity(id=sample.id, title="Published", score=9)
