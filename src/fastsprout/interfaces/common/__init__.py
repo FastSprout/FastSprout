@@ -14,7 +14,6 @@ from .declaration import (
     declare_action,
     operation,
 )
-from .groups import all_in
 from .protocols import (
     ActionAdapterable,
     ActionScopeable,
@@ -48,6 +47,7 @@ __all__ = [
 
 
 if TYPE_CHECKING:
+    from .groups import all_in
     from .implementation.network import Network
     from .implementation.selection import Console, Messaging, ModuleSelection
     from .implementation.server import NetworkSettings
@@ -55,17 +55,19 @@ else:
 
     def __getattr__(name: str) -> object:
         if name in {
+            "all_in",
             "Console",
             "Messaging",
             "ModuleSelection",
             "Network",
             "NetworkSettings",
         }:
-            component = {"Network": "network", "NetworkSettings": "server"}.get(
-                name, "selection"
-            )
-            # Selection imports Modular, which already uses Common declarations.
+            component = {
+                "all_in": ".groups",
+                "Network": ".implementation.network",
+                "NetworkSettings": ".implementation.server",
+            }.get(name, ".implementation.selection")
+            # Event and facade contracts need declarations without DataS or Boot.
             # pylint: disable-next=lazy-import
-            selection = import_module(f".implementation.{component}", __name__)
-            return getattr(selection, name)
+            return getattr(import_module(component, __name__), name)
         return object.__getattribute__(modules[__name__], name)

@@ -112,6 +112,9 @@ def test_bad_service(tmp_path: Path, declaration: str, reason: str) -> None:
 def test_bad_options(tmp_path: Path) -> None:
     source = tmp_path / "inventory.proto"
     target = tmp_path / "stock"
+    source.write_text(CONTRACT)
+    with pytest.raises(FastSproutError, match="own boot mode"):
+        generate_module("stock", target, proto=source, standalone=True)
     with pytest.raises(FastSproutError, match="either"):
         generate_module("stock", target, proto=source, openapi=source)
     with pytest.raises(FastSproutError, match="Expected"):

@@ -2,7 +2,7 @@
 
 from fastsprout.core import FastSproutError
 
-from .decorator import ServiceBinding
+from .datas import ServiceBinding
 
 __all__ = ["CLIUsageError", "TerminalBinding", "cli_binding"]
 

@@ -6,7 +6,8 @@ from sys import modules
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..common.binding import attach_binding
-from ..common.decorator import ActionBinding, ServiceBinding
+from ..common.datas import ServiceBinding
+from ..common.decorator import ActionBinding
 
 
 class ProtoField(NamedTuple):

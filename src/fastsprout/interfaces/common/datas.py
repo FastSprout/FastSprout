@@ -17,12 +17,14 @@ from .declaration import (
     bindings,
     declare_action,
 )
+from .decorator import ActionBinding
 from .implementation.datas.actions import CRUD_BINDING
 from .types import InterfaceName
 
 __all__ = [
     "DataSInterface",
     "DataSSelection",
+    "ServiceBinding",
     "selected_action",
     "selected_operations",
 ]
@@ -77,6 +79,19 @@ class DataSInterface(Binding):
     ) -> DataSSelection:
         """Expose only the selected DataS operations on this interface."""
         return DataSSelection(self, operations)
+
+
+class ServiceBinding(ActionBinding, DataSInterface):
+    """Expose native actions or selected DataS operations."""
+
+    def bind(self, target: object) -> object:
+        if (
+            isinstance(target, type)
+            and issubclass(target, DataS)
+            and CRUD_BINDING not in bindings(target)
+        ):
+            attach_binding(target, CRUD_BINDING)
+        return super().bind(target)
 
 
 def selected_operations(

@@ -4,7 +4,7 @@ from importlib import import_module
 from sys import modules
 from typing import TYPE_CHECKING
 
-from ..common.decorator import ServiceBinding
+from ..common.datas import ServiceBinding
 
 mcp: ServiceBinding = ServiceBinding()
 

@@ -6,7 +6,7 @@ from typing import Literal, overload
 from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core import FastSproutError
 
-from .datas import DataSSelection, selected_action
+from .datas import DataSSelection, ServiceBinding, selected_action
 from .declaration import Binding, BoundAction
 from .decorator import ActionBinding
 from .types import InterfaceGroup, InterfaceName
@@ -20,7 +20,7 @@ GROUPS: dict[InterfaceGroup, frozenset[InterfaceName]] = {
 }
 
 
-class Interfaces(ActionBinding):
+class Interfaces(ServiceBinding):
     def __init__(
         self,
         groups: tuple[str, ...],
