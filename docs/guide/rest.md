@@ -50,6 +50,35 @@ modules at startup and closes them at shutdown. REST receives only the bound
 actions and their metadata. The [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
 shows how to run the same app with Gunicorn.
 
+## Send and receive files
+
+Import `Path` from `fastsprout.core`. It is Python's `pathlib.Path`. A Python
+caller passes a local file. An HTTP client sends a multipart field named
+`document` and receives the file as an attachment.
+
+```python
+from fastsprout.core import Path
+from fastsprout.interfaces.rest import rest
+
+
+@rest.post()
+async def download(document: Path) -> Path:
+    return document
+```
+
+REST gives each upload a temporary directory and keeps the file available
+until the response and its background tasks finish. To keep the file, copy it
+before returning. A text field containing a server path fails validation.
+A download uses the file name and leaves the server directory private.
+Only return files the caller may read.
+
+Use [DataF to read chunks](../learn/examples/interfaces/rest/3-requests/4-upload.md)
+or declare a [schema with a title and a file](../learn/examples/interfaces/rest/3-requests/5-optional-upload.md).
+Use `list[Path]` for repeated files. To rename a multipart field, see the
+[File alias example](../learn/examples/interfaces/rest/3-requests/8-file.md).
+The [download example](../learn/examples/interfaces/rest/4-responses/3-download.md)
+shows the request and response headers.
+
 ## Configure an internal dependency
 
 If Orders depends on Catalog through its package metadata, use
@@ -375,7 +404,8 @@ Use `fastsprout.core.Depends` for dependencies, including those that need the
 HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
 `Body`, `Cookie`, `File`, and `Path` are available from the same package for
-native FastAPI parameter declarations. See the
+native FastAPI parameter declarations. Use `fastsprout.interfaces.rest.Path`
+for URL parameters and `fastsprout.core.Path` for files. See the
 [cookies example](../learn/examples/interfaces/rest/3-requests/6-cookies.md).
 Security schemes such as `HTTPBasic`, `OAuth2PasswordBearer`, and
 `APIKeyHeader` are also available from `fastsprout.interfaces.rest`.

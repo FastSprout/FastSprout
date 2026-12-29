@@ -45,8 +45,6 @@ __all__ = [
     "Serveable",
     "ServerSentEventSchema",
     "StreamingResponseSchema",
-    "UploadFile",
-    "ValidedUploadFile",
     "WebSocket",
     "WebSocketException",
     "rest",
@@ -96,8 +94,6 @@ if TYPE_CHECKING:
         ResponseSchema,
         ServerSentEventSchema,
         StreamingResponseSchema,
-        UploadFile,
-        ValidedUploadFile,
     )
 else:
     exports = {
@@ -151,8 +147,6 @@ else:
                 "ResponseSchema",
                 "ServerSentEventSchema",
                 "StreamingResponseSchema",
-                "UploadFile",
-                "ValidedUploadFile",
             ),
             ".schemas",
         ),

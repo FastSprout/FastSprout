@@ -21,7 +21,7 @@ from ..protocols import (
     TransactionalBackendable,
 )
 
-__all__ = ["FileTransaction", "transfer"]
+__all__ = ["FileTransaction", "copy_content", "transfer"]
 
 
 async def transfer(
@@ -35,13 +35,17 @@ async def transfer(
         storage.reader(source) as reader,
         output.writer(target) as writer,
     ):
-        count = 0
-        async for chunk in reader:
-            if await writer.write(chunk) != len(chunk):
-                raise FastSproutRuntimeError("Incomplete destination write")
-            count += len(chunk)
-        if reader.size is not None and count != reader.size:
-            raise FastSproutRuntimeError("Incomplete source read")
+        await copy_content(reader, writer)
+
+
+async def copy_content(reader: FileReadable, writer: FileWritable) -> None:
+    count = 0
+    async for chunk in reader:
+        if await writer.write(chunk) != len(chunk):
+            raise FastSproutRuntimeError("Incomplete destination write")
+        count += len(chunk)
+    if reader.size is not None and count != reader.size:
+        raise FastSproutRuntimeError("Incomplete source read")
 
 
 class FileTransaction:

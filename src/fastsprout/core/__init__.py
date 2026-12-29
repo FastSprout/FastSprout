@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -80,6 +81,7 @@ __all__ = [
     "IdentificatorType",
     "InternalField",
     "Middleware",
+    "Path",
     "PositiveInt",
     "PublicIDType",
     "PydanticField",

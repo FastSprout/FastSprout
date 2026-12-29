@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Coroutine, Iterable, Sequence
+from pathlib import Path
 from types import CodeType
 from typing import (
     ClassVar,
@@ -15,6 +16,8 @@ from fastsprout.core.types.schema import Schema
 
 __all__ = [
     "ActionGroupable",
+    "ActionPayload",
+    "ActionResult",
     "ActionReturn",
     "ActionTarget",
     "Actionable",
@@ -90,24 +93,22 @@ class DeclaredActionable[**P, R](CallableActionable[P, R], Protocol):
     ) -> CallableActionable[P, R]: ...
 
 
+type ActionPayload = Schema | Path
+type ActionResult = ActionPayload | Iterable[Schema] | None
 type ActionReturn = (
-    Coroutine[object, object, Schema | Iterable[Schema] | None]
+    Coroutine[object, object, ActionResult]
     | AsyncIterator[Schema]
-    | Iterable[Schema]
-    | Schema
-    | None
+    | ActionResult
 )
-type ActionTarget[I: Schema] = (
-    Actionable[I, Schema]
-    | NullableActionable[I, Schema | None]
+type ActionTarget[I: ActionPayload] = (
+    Actionable[I, ActionPayload]
+    | NullableActionable[I, ActionPayload | None]
     | IterableActionable[I, Schema]
     | IteratorActionable[I, Schema]
-    | TriggerActionable[Schema]
+    | TriggerActionable[ActionPayload]
     | IterableTriggerActionable[Schema]
     | IteratorTriggerActionable[Schema]
-    | CallableActionable[
-        [], Coroutine[object, object, Schema | Iterable[Schema] | None]
-    ]
+    | CallableActionable[[], Coroutine[object, object, ActionResult]]
     | MethodActionable[Never, [I], ActionReturn]
     | MethodActionable[Never, [], ActionReturn]
     | classmethod[Never, [I], ActionReturn]
@@ -118,7 +119,7 @@ type ActionTarget[I: Schema] = (
 
 
 @runtime_checkable
-class Actionable[I: Schema, O: Schema](Protocol):
+class Actionable[I: ActionPayload, O: ActionPayload](Protocol):
     """Atomic unit of work in fastsprout.
 
     Actions take a single typed payload and return a typed result.
@@ -130,7 +131,7 @@ class Actionable[I: Schema, O: Schema](Protocol):
 
 
 @runtime_checkable
-class NullableActionable[I: Schema, O: Schema | None](Protocol):
+class NullableActionable[I: ActionPayload, O: ActionPayload | None](Protocol):
     """Atomic unit of work in fastsprout.
 
     Actions take a single typed payload and return a typed result or nullable value.
@@ -142,7 +143,7 @@ class NullableActionable[I: Schema, O: Schema | None](Protocol):
 
 
 @runtime_checkable
-class IterableActionable[I: Schema, O: Schema](Protocol):
+class IterableActionable[I: ActionPayload, O: Schema](Protocol):
     """Atomic unit of work in fastsprout.
 
     Actions take a single typed payload and return a typed result.
@@ -154,7 +155,7 @@ class IterableActionable[I: Schema, O: Schema](Protocol):
 
 
 @runtime_checkable
-class IteratorActionable[I: Schema, O: Schema](Protocol):
+class IteratorActionable[I: ActionPayload, O: Schema](Protocol):
     """Atomic unit of work in fastsprout.
 
     Actions take a single typed payload and return a typed result.
@@ -166,7 +167,7 @@ class IteratorActionable[I: Schema, O: Schema](Protocol):
 
 
 @runtime_checkable
-class SequenceActionable[I: Schema, O: Schema](Protocol):
+class SequenceActionable[I: ActionPayload, O: Schema](Protocol):
     """Atomic unit of work in fastsprout.
 
     Actions take a single typed payload and return a typed result.
@@ -178,7 +179,7 @@ class SequenceActionable[I: Schema, O: Schema](Protocol):
 
 
 @runtime_checkable
-class TriggerActionable[O: Schema](Protocol):
+class TriggerActionable[O: ActionPayload](Protocol):
     """Action triggered without payload (cron jobs, no-input commands)."""
 
     async def __call__(self, /) -> O: ...

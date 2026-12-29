@@ -16,6 +16,7 @@ from typing import (
 from typing_extensions import TypeVar
 
 from fastsprout.core.action import (
+    ActionPayload,
     ActionReturn,
     CallableActionable,
     DeclaredActionable,
@@ -106,7 +107,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> DeclaredActionable[[WebSocket], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[I, BackgroundTasks], R], /
     ) -> DeclaredActionable[[I, BackgroundTasks], R]: ...
 
@@ -119,7 +120,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     def __call__[T](self, target: type[T], /) -> type[T]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: classmethod[Owner, [I], R], /
     ) -> CallableActionable[[I], R]: ...
 
@@ -129,17 +130,17 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> CallableActionable[[], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[type[Owner], I], R], /
     ) -> DeclaredActionable[[type[Owner], I], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[I], R], /
     ) -> DeclaredActionable[[I], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[Owner, I], R], /
     ) -> Callable[[Owner, I], R]: ...
 
@@ -154,7 +155,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> DeclaredActionable[[], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: staticmethod[[I], R], /
     ) -> staticmethod[[I], R]: ...
 
@@ -164,12 +165,12 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> staticmethod[[], R]: ...
 
     @overload
-    def __call__[I: Schema, O: Schema](
+    def __call__[I: ActionPayload, O: Schema](
         self, target: IteratorActionable[I, O], /
     ) -> IteratorActionable[I, O]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: CallableActionable[[I], R], /
     ) -> CallableActionable[[I], R]: ...
 

@@ -4,12 +4,12 @@ from collections.abc import Callable
 from typing import overload
 
 from fastsprout.core.action import (
+    ActionPayload,
     ActionReturn,
     DeclaredActionable,
     FunctionActionable,
     MethodActionable,
 )
-from fastsprout.core.types.schema import Schema
 
 from .declaration import Binding, prepare_action
 
@@ -28,7 +28,7 @@ class ActionBinding(Binding):
     ) -> DeclaredActionable[P, R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[I], R], /
     ) -> DeclaredActionable[[I], R]: ...
 
@@ -38,7 +38,7 @@ class ActionBinding(Binding):
     ) -> DeclaredActionable[[], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: MethodActionable[Owner, [I], R], /
     ) -> Callable[[Owner, I], R]: ...
 

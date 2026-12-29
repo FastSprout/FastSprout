@@ -358,10 +358,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a FastAPI `Path` alias is used in generated routes and accepted in explicit routes
 - **AND** generic sequence aliases in explicit `Query` declarations accept repeated query values, including nullable aliases
 - **AND** generic aliases of uploaded files retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files
-- **AND** an unmarked `BaseSchema` request with top-level `UploadFile` fields is decoded and documented as multipart, while explicit request markers retain precedence
+- **AND** an unmarked `BaseSchema` request with top-level `Path` or `list[Path]` fields is decoded and documented as multipart
 - **AND** an unmarked upload schema with a default of `None` accepts its multipart fields, returns `None` when the body is absent, and documents the optional multipart body
 - **AND** inferred multipart schemas retain `Annotated` field metadata and validators for required and optional uploads
-- **AND** an action accepts a single multipart file directly through FastSprout's dedicated `UploadFile` type, which implements the schema contract
+- **AND** an action uses `fastsprout.core.Path` (the standard `pathlib.Path`) for a file and keeps its signature when called directly
+- **AND** REST accepts file parts, rejects client-supplied server paths, and keeps `UploadFile` internal
+- **AND** each file has an isolated temporary directory and remains available through the response and background tasks, including cleanup on failure or disconnect
+- **AND** a `Path` return type produces a binary attachment with the basename and OpenAPI describes the file response
 - **AND** explicit HTTP and WebSocket path parameters may be declared by FastAPI dependencies, including nested and route-level dependencies
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas

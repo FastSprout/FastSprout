@@ -8,7 +8,6 @@ from collections.abc import (
     Awaitable,
     Callable,
     Coroutine,
-    Iterable,
     Mapping,
     Sequence,
 )
@@ -16,7 +15,12 @@ from functools import partial
 from types import MethodType
 from typing import get_type_hints, overload
 
-from fastsprout.core.action import FunctionActionable, MethodActionable
+from fastsprout.core.action import (
+    ActionPayload,
+    ActionResult,
+    FunctionActionable,
+    MethodActionable,
+)
 from fastsprout.core.depends import DependsClass
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
@@ -48,7 +52,7 @@ __all__ = ["ActionGroupDependency", "action", "decorate_action_group"]
 __all__.append("group_action")
 
 
-def group_action[I: Schema, O: Schema, **P, R](
+def group_action[I: ActionPayload, O: ActionPayload, **P, R](
     member: Action[I, O] | FunctionAction[P, R],
 ) -> Callable[[I], Awaitable[O]] | FunctionAction[P, R]:
     if isinstance(member, MethodAction):
@@ -211,7 +215,7 @@ class ActionDecorator:
     ) -> type[T]: ...
 
     @overload
-    def __call__[R: Schema | Iterable[Schema] | None](
+    def __call__[R: ActionResult](
         self,
         target: FunctionActionable[[], Coroutine[object, object, R]],
         *,
@@ -219,7 +223,7 @@ class ActionDecorator:
     ) -> FunctionAction[[], R]: ...
 
     @overload
-    def __call__[I: Schema, R: Schema | Iterable[Schema] | None](
+    def __call__[I: ActionPayload, R: ActionResult](
         self,
         target: FunctionActionable[[I], Coroutine[object, object, R]],
         *,
@@ -227,7 +231,7 @@ class ActionDecorator:
     ) -> FunctionAction[[I], R]: ...
 
     @overload
-    def __call__[Owner, R: Schema | Iterable[Schema] | None](
+    def __call__[Owner, R: ActionResult](
         self,
         target: MethodActionable[Owner, [], Coroutine[object, object, R]],
         *,
@@ -235,7 +239,7 @@ class ActionDecorator:
     ) -> MethodAction[Owner, [], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: Schema | Iterable[Schema] | None](
+    def __call__[Owner, I: ActionPayload, R: ActionResult](
         self,
         target: FunctionActionable[[Owner, I], Coroutine[object, object, R]],
         *,

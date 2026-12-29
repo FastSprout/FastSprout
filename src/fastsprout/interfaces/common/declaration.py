@@ -14,7 +14,11 @@ from fastsprout.actions.action.function_action import (
     GroupFunctionAction,
     MethodAction,
 )
-from fastsprout.core.action import ActionTarget, CallableActionable
+from fastsprout.core.action import (
+    ActionPayload,
+    ActionTarget,
+    CallableActionable,
+)
 from fastsprout.core.depends.invocation import (
     SyncFunctionAction,
     stream_dependencies,
@@ -29,7 +33,6 @@ from fastsprout.core.depends.stream.action import (
     is_original_stream,
 )
 from fastsprout.core.depends.stream.worker import STREAM_SOURCE
-from fastsprout.core.types.schema import Schema
 
 from .binding import (
     BINDINGS,
@@ -119,7 +122,7 @@ def declare[T](target: type[T], binding: Binding) -> type[T]: ...
 
 
 @overload
-def declare[I: Schema](
+def declare[I: ActionPayload](
     target: ActionTarget[I], binding: Binding
 ) -> ActionTarget[I]: ...
 
@@ -252,7 +255,7 @@ def declare_action[T](target: type[T], binding: Binding) -> type[T]: ...
 
 
 @overload
-def declare_action[I: Schema](
+def declare_action[I: ActionPayload](
     target: ActionTarget[I], binding: Binding
 ) -> ActionTarget[I]: ...
 
@@ -284,7 +287,7 @@ class OperationDeclaration:
     def __call__[T](self, target: type[T], /) -> type[T]: ...
 
     @overload
-    def __call__[I: Schema](
+    def __call__[I: ActionPayload](
         self, target: ActionTarget[I], /
     ) -> ActionTarget[I]: ...
 

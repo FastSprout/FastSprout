@@ -3,7 +3,7 @@
 import os
 import shutil
 import stat
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -19,7 +19,8 @@ from fastsprout.core.exceptions import (
 from ..consts import FILE_PREFIX
 from ..exceptions import DataFileNotFoundError
 from ..protocols import FileReadable, FileStoreable, FileWritable, StrOrPath
-from .operations import FileReader, path_text
+from .operations import FileReader, path_text, relative_path
+from .transaction import copy_content
 
 __all__ = ["LocalFiles"]
 
@@ -57,6 +58,19 @@ class LocalFiles:
 
     def __init__(self, root: StrOrPath) -> None:
         self.root: AsyncPath = AsyncPath(Path(path_text(root)).resolve())
+
+    @staticmethod
+    @asynccontextmanager
+    async def temporary_file(
+        name: str, read: Callable[[int], Awaitable[bytes]], size: int | None
+    ) -> AsyncIterator[Path]:
+        """Keep a streamed file in its own directory for the caller's scope."""
+        async with TemporaryDirectory() as directory:
+            async with LocalFiles(directory).writer(
+                relative_path(name)
+            ) as writer:
+                await copy_content(FileReader(read, size), writer)
+            yield Path(directory) / name
 
     async def locate(self, path: str) -> AsyncPath:
         destination = await (self.root / path).resolve()

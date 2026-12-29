@@ -439,7 +439,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Against the rebuilt wheel with FastAPI 0.141.1, mypy and BasedPyright passed the generator, status, and synchronous-action typing fixtures for each Python target (3.12–3.14). BasedPyright reported 100% type completeness for the REST public API on each target.
   - [x] Verify FastAPI function- and request-scoped dependencies, middleware, background tasks, and request-scoped stream cleanup.
   - [x] Verify multipart requests with multiple uploaded files and form values, including file cleanup after the response.
-    Generated routes also infer multipart from aliased `UploadFile | None` and `list[UploadFile]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
+    Generated routes also infer multipart from aliased `Path | None` and `list[Path]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
   - [x] Decode an optional unmarked `BaseSchema` containing upload fields as multipart. An absent body uses the declared default, supplied fields produce the schema, and OpenAPI, validation, file cleanup, and explicit FastAPI markers remain correct.
     Verified required and optional bodies, aliased unions, direct calls, explicit defaults and markers, and mixed unions on Python 3.12 with FastAPI 0.141.1 and Python 3.13–3.14 with FastAPI 0.168.3. The example runs from an installed wheel without a repository checkout.
   - [x] Preserve merged `Annotated` field metadata and validators when inferring multipart for required and optional upload schemas.
@@ -564,7 +564,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Compare form schema aliases, repeated values, validation errors and OpenAPI with native FastAPI. The installed wheel passed on Python 3.12–3.14 with FastAPI 0.141.0 and 0.168.3.
     - [x] Resolve native OAuth2 forms nested in Core dependencies with module settings and document the form body in OpenAPI.
     - [x] Add runnable REST examples and generated documentation for request markers and the public API key, OAuth2, OpenID Connect, and HTTP Digest security helpers.
-    - [x] Show both `UploadFile` and `ValidedUploadFile` in executable upload examples.
+    - [x] Show `fastsprout.core.Path` for uploads, DataF chunk reads, optional documents, aliases, and attachment downloads.
     - [x] Show explicit `@rest.put` and `@rest.delete` actions in a runnable example.
     - [x] Distinguish demo OAuth2 tokens from identity-provider validation in examples and generated docs.
     - [x] Explain the purpose of REST and its relationship to Actions, Modular, Boot, and Common in the REST guide.

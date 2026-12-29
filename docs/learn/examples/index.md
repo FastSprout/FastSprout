@@ -239,6 +239,7 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **4. Responses**
     - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
     - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
+    - [3. Download](interfaces/rest/4-responses/3-download.md)
   - **5. Dependencies**
     - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
     - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)

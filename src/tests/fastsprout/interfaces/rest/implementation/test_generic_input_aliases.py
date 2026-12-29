@@ -3,12 +3,13 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Body, File, Query, Request, UploadFile
+from fastapi import Body, File, Query, Request
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 import fastsprout.interfaces.rest.implementation.path_validation as path_validation
 from fastsprout.boot import Boot
+from fastsprout.core import Path
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
@@ -34,35 +35,35 @@ async def total(values: Items[int]) -> int:
 
 
 @rest.post()
-async def upload(file: Identity[UploadFile]) -> int:
-    return len(await file.read())
+async def upload(file: Identity[Path]) -> int:
+    return file.stat().st_size
 
 
 @rest.post()
-async def uploads(files: Items[UploadFile]) -> int:
-    return sum([len(await file.read()) for file in files])
+async def uploads(files: Items[Path]) -> int:
+    return sum([file.stat().st_size for file in files])
 
 
 @rest.post()
-async def optional_upload(file: Identity[UploadFile] | None = None) -> int:
-    return len(await file.read()) if file else 0
+async def optional_upload(file: Identity[Path] | None = None) -> int:
+    return file.stat().st_size if file else 0
 
 
 @rest.post()
-async def explicit_uploads(files: Annotated[Items[UploadFile], File()]) -> int:
-    return sum([len(await file.read()) for file in files])
+async def explicit_uploads(files: Annotated[Items[Path], File()]) -> int:
+    return sum([file.stat().st_size for file in files])
 
 
 @rest.post()
-async def nested_uploads(files: list[Identity[UploadFile]]) -> int:
-    return sum([len(await file.read()) for file in files])
+async def nested_uploads(files: list[Identity[Path]]) -> int:
+    return sum([file.stat().st_size for file in files])
 
 
 @rest.post()
 async def nested_explicit_uploads(
-    files: Annotated[list[Identity[UploadFile]], File(alias="attachments")],
+    files: Annotated[list[Identity[Path]], File(alias="attachments")],
 ) -> int:
-    return sum([len(await file.read()) for file in files])
+    return sum([file.stat().st_size for file in files])
 
 
 @rest.query

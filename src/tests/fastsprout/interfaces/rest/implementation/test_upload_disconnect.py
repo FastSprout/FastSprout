@@ -10,6 +10,7 @@ from starlette.responses import StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from fastsprout.boot import Boot
+from fastsprout.core import Path
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
@@ -30,32 +31,42 @@ async def resource(events: list[str]) -> AsyncIterator[None]:
         events.append("close")
 
 
+async def chunks(file: UploadFile | Path) -> AsyncIterator[bytes]:
+    yield file.read_bytes() if isinstance(file, Path) else await file.read()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("native", [False, True])
 async def test_upload_file_is_closed_on_stream_disconnect(native: bool) -> None:
-    files: list[UploadFile] = []
+    files: list[UploadFile | Path] = []
     events: list[str] = []
 
-    async def upload(
+    dependency = Depends(partial(resource, events))
+
+    async def native_upload(
         file: Annotated[UploadFile, File()],
-        resource_value: Annotated[None, Depends(partial(resource, events))],
+        resource_value: Annotated[None, dependency],
     ) -> StreamingResponse:
         assert resource_value is None
         files.append(file)
+        return StreamingResponse(chunks(file))
 
-        async def chunks() -> AsyncIterator[bytes]:
-            yield await file.read()
-
-        return StreamingResponse(chunks())
+    @rest.post("/upload")
+    async def path_upload(
+        file: Path, resource_value: Annotated[None, dependency]
+    ) -> StreamingResponse:
+        assert resource_value is None
+        files.append(file)
+        return StreamingResponse(chunks(file))
 
     class Public(Facade):
-        receive_file = rest.post("/upload")(upload)
+        receive_file = path_upload
 
     api = REST()
     api.include(Module(Public))
     app = FastAPI() if native else api.asgi(Boot(api))
     if native:
-        app.post("/upload")(upload)
+        app.post("/upload")(native_upload)
     path = "/upload" if native else "/api/public/v0/upload"
 
     async def transport(scope: Scope, receive: Receive, send: Send) -> None:
@@ -72,5 +83,9 @@ async def test_upload_file_is_closed_on_stream_disconnect(native: bool) -> None:
             await client.post(path, files={"file": ("note.txt", b"hello")})
 
     assert len(files) == 1
-    assert files[0].file.closed
+    assert (
+        not files[0].exists()
+        if isinstance(files[0], Path)
+        else files[0].file.closed
+    )
     assert events == ["disconnect", "close"]

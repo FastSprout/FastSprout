@@ -8,10 +8,8 @@ from typing import get_type_hints
 
 from fastapi.params import Depends, Query, Security
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import StreamingResponse
 
 from fastsprout.core import BaseSchema
-from fastsprout.core.depends.fields import defer_field_owner
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
@@ -45,30 +43,13 @@ from .providers import (
     wrap_provider,
 )
 from .request_inputs import uses_request_inputs
-from .stream import retain_body
 
 __all__ = [
     "adapt_request_provider",
     "crud_endpoint",
     "invoke_action",
     "prepare_route_parameter",
-    "response_endpoint",
 ]
-
-
-def response_endpoint(
-    call: Callable[..., Awaitable[object]], native: Callable[..., object]
-) -> Callable[..., Awaitable[object]]:
-    @wraps(call)
-    async def dispatch(**values: object) -> object:
-        with defer_field_owner(native):
-            result = await call(**values)
-        if isinstance(result, StreamingResponse):
-            retain_body(result)
-        return result
-
-    publish_signature(dispatch, signature(call))
-    return dispatch
 
 
 def threaded_action(
