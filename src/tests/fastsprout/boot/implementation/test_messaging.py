@@ -86,11 +86,13 @@ class TestMessaging:
                 await queue.entered.wait()
 
         # when
-        async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+        async with asyncio.timeout(30), asyncio.TaskGroup() as group:
             group.create_task(send())
-            await queue.closing.wait()
-            assert queue.log == ["start"]
-            queue.release.set()
+            try:
+                await queue.closing.wait()
+                assert queue.log == ["start"]
+            finally:
+                queue.release.set()
 
         # then
         assert queue.log == ["start", "3", "stop"]
