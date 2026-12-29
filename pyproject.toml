@@ -125,7 +125,7 @@ dev = [
     "graphifyy>=0.9.93",
 ]
 docs = [
-    "fastsprout[grpc,mcp,tui,web]",
+    "fastsprout[grpc,mcp,s3,tui,web]",
     "aiosqlite>=0.22.1",
     "beautifulsoup4>=4.13,<5",
     "markdownify>=1.2,<2",

@@ -1263,7 +1263,7 @@ dev = [
 docs = [
     { name = "aiosqlite" },
     { name = "beautifulsoup4" },
-    { name = "fastsprout", extra = ["grpc", "mcp", "tui", "web"] },
+    { name = "fastsprout", extra = ["grpc", "mcp", "s3", "tui", "web"] },
     { name = "markdownify" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
@@ -1365,7 +1365,7 @@ dev = [
 docs = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
     { name = "beautifulsoup4", specifier = ">=4.13,<5" },
-    { name = "fastsprout", extras = ["grpc", "mcp", "tui", "web"] },
+    { name = "fastsprout", extras = ["grpc", "mcp", "s3", "tui", "web"] },
     { name = "markdownify", specifier = ">=1.2,<2" },
     { name = "mkdocs-material", specifier = ">=9.7,<10" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.6,<2" },
