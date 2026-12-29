@@ -3,10 +3,10 @@
 from fastsprout.core import BaseSchema, Decimal, Schema, dataclass
 from service_a.facade import InvocationID, Price
 
-__all__ = ["Quote", "QuoteRequest"]
+__all__ = ["Quote", "QuoteRequestSchema"]
 
 
-class QuoteRequest(BaseSchema, frozen=True):
+class QuoteRequestSchema(BaseSchema, frozen=True):
     quantity: int
     budget: Decimal
 

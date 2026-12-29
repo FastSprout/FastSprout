@@ -5,7 +5,7 @@ from fastsprout.core import Context, Depends, uuid4
 from fastsprout.interfaces.cli import cli
 
 from ..contracts.invocation_schemas import InvocationID
-from ..contracts.pricing_schemas import Price, PriceRequest
+from ..contracts.pricing_schemas import Price, PriceRequestSchema
 from ..domain.pricing import calculate_total
 from ..settings import ServiceASettings
 
@@ -20,7 +20,7 @@ class PricingService:
     @action
     async def calculate(
         self,
-        request: PriceRequest,
+        request: PriceRequestSchema,
         settings: ServiceASettings = configuration,
         invocation_id: InvocationID = invocation_context,
     ) -> Price:

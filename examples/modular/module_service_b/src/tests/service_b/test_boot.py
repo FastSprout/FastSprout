@@ -9,7 +9,7 @@ from fastsprout.testing.core import pytest
 from service_a.facade import ServiceAFacade
 
 from service_b.boot import boot
-from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade
+from service_b.facade import InvocationID, QuoteRequestSchema, ServiceBFacade
 from tests.service_b.conftest import QuoteInvocationSchema, RunServiceB
 
 
@@ -31,7 +31,7 @@ async def test_two_adapters_share_modules_but_not_request_context(
     ) -> None:
         await both_running.wait()
         result = await call.facade.prepare_quote(
-            QuoteRequest(quantity=3, budget=Decimal("40"))
+            QuoteRequestSchema(quantity=3, budget=Decimal("40"))
         )
         assert result.price.total == Decimal("21.75")
         assert (

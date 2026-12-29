@@ -139,7 +139,7 @@ application chooses which interfaces to run.
 
 ## Consume another module
 
-B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequest`
+B requests `ServiceAFacade` through `Depends()`. It sends a `PriceRequestSchema`
 to A and checks the returned price using B's own settings.
 
 ```{.python}

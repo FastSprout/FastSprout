@@ -4,10 +4,10 @@ from fastsprout.core import BaseSchema, Decimal, Schema, dataclass
 
 from .invocation_schemas import InvocationID
 
-__all__ = ["Price", "PriceRequest"]
+__all__ = ["Price", "PriceRequestSchema"]
 
 
-class PriceRequest(BaseSchema, frozen=True):
+class PriceRequestSchema(BaseSchema, frozen=True):
     quantity: int
 
 

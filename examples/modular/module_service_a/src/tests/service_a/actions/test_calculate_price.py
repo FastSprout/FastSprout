@@ -9,7 +9,7 @@ from service_a.facade import (
     InvalidQuantity,
     InvocationID,
     Price,
-    PriceRequest,
+    PriceRequestSchema,
     ServiceASettings,
 )
 from service_a.module import module
@@ -21,7 +21,7 @@ async def calculate_price(
     invocation_id: InvocationID = Context(lambda: InvocationID("pricing")),
 ) -> Price:
     settings = ServiceASettings(unit_price=Decimal("7.25"), max_quantity=5)
-    request = PriceRequest(quantity=quantity)
+    request = PriceRequestSchema(quantity=quantity)
     async with Module(
         module.facade, settings, configure=module.configure
     ) as facade:
@@ -52,7 +52,9 @@ async def test_declared_module_loads_settings_at_startup(
         invocation_id: InvocationID = Context(lambda: InvocationID("env")),
     ) -> Price:
         async with module as facade:
-            price = await facade.pricing.calculate(PriceRequest(quantity=3))
+            price = await facade.pricing.calculate(
+                PriceRequestSchema(quantity=3)
+            )
         assert price.invocation_id is invocation_id
         return price
 

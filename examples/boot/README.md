@@ -120,7 +120,7 @@ async def run(adapter: Adapterable) -> None:
 ```
 
 Inside `__call__`, the adapter uses `host.get(OrdersFacade)` and calls
-`await facade.calculate_price(PriceRequest(quantity=3))`. Each Boot run creates
+`await facade.calculate_price(PriceRequestSchema(quantity=3))`. Each Boot run creates
 a host and closes the modules when its adapters finish.
 
 Installed modules expose lightweight facade entry points in `fastsprout.modules`

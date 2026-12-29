@@ -9,14 +9,14 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import Context, Decimal, FastSproutError, inject_depends
 from fastsprout.testing.core import pytest
-from service_a.facade import PriceRequest, ServiceAFacade
+from service_a.facade import PriceRequestSchema, ServiceAFacade
 
 from service_b.facade import (
     InvocationID,
     QuotePreparedEvent,
     QuoteRejected,
     QuoteRejectionReason,
-    QuoteRequest,
+    QuoteRequestSchema,
     ServiceBFacade,
     ServiceBSettings,
 )
@@ -56,7 +56,7 @@ async def test_quote_has_own_settings_and_context(
             await rejecting_host_closed.wait()
             assert "first" not in closed
         result = await call.facade.prepare_quote(
-            request=QuoteRequest(quantity=3, budget=Decimal("40"))
+            request=QuoteRequestSchema(quantity=3, budget=Decimal("40"))
         )
         assert result.price.total == Decimal("21.75")
         assert result.price.quantity == 3
@@ -103,7 +103,7 @@ async def test_quote_has_own_settings_and_context(
     assert sorted(closed) == ["first", "rejected", "second"]
     with pytest.raises(FastSproutError, match="Module activation is closed"):
         await run.facade.prepare_quote(
-            QuoteRequest(quantity=1, budget=Decimal("40"))
+            QuoteRequestSchema(quantity=1, budget=Decimal("40"))
         )
 
 
@@ -125,8 +125,8 @@ async def test_restart_reloads_installed_provider_without_reviving_old_quote(
         )
 
     totals: list[Decimal] = []
-    request = QuoteRequest(quantity=3, budget=Decimal("40"))
-    price_request = PriceRequest(quantity=request.quantity)
+    request = QuoteRequestSchema(quantity=3, budget=Decimal("40"))
+    price_request = PriceRequestSchema(quantity=request.quantity)
     prior: ServiceBFacade | None = None
     prior_provider: ServiceAFacade | None = None
 
@@ -184,7 +184,7 @@ async def test_cancelled_quote_clears_request_context(
     # given
     ready = asyncio.Event()
     closed: list[tuple[InvocationID, BaseException | None]] = []
-    request = QuoteRequest(quantity=3, budget=Decimal("40"))
+    request = QuoteRequestSchema(quantity=3, budget=Decimal("40"))
 
     async def request_scope(
         call: QuoteInvocationSchema,
@@ -273,7 +273,7 @@ async def test_quote_rejected(
     ) -> None:
         with pytest.raises(QuoteRejected):
             await facade.prepare_quote(
-                QuoteRequest(quantity=3, budget=Decimal(budget))
+                QuoteRequestSchema(quantity=3, budget=Decimal(budget))
             )
 
     await local_provider(
