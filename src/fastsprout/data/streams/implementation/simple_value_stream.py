@@ -16,6 +16,7 @@ from fastsprout.data.types import (
     GetterCallable,
     MapperCallable,
     PredicateCallable,
+    StreamValue,
     Valuable,
 )
 from fastsprout.data.utils.callable import resolve_any_callable
@@ -26,7 +27,7 @@ from .base_common_stream import BaseCommonStream
 __all__ = ["SimpleAsyncValueStream"]
 
 
-class SimpleAsyncValueStream[T: Valuable](
+class SimpleAsyncValueStream[T: StreamValue](
     BaseCommonStream[T], AsyncValueStreamable[T]
 ):
     @hidden_lazy_await
@@ -170,7 +171,7 @@ class SimpleAsyncValueStream[T: Valuable](
     ) -> T | R | None: ...
 
     @lazy_await
-    async def sum(self) -> Valuable | None:
+    async def sum(self: AsyncIterable[Valuable]) -> Valuable | None:
         buffer: Valuable | None = None
         async with stream_source(self) as source:
             async for item in source:

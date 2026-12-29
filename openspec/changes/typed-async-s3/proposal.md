@@ -2,30 +2,24 @@
 
 ## Why
 
-Deferred until after 0.4.0. FastSprout modules need a simple, typed way to upload and download
-files from S3 without buffering entire files or managing SDK lifetimes in each
-action.
+Target 0.4.0. FastSprout actions need one typed async API for binary files.
+Changing storage from a local directory to S3 should require a configuration
+change in the owning module.
 
 ## What Changes
 
-- Provide optional async S3 access for storing and reading objects, including
-  streamed transfers and typed file metadata.
-- Use an existing async SDK and its published types. Keep bucket and endpoint
-  configuration with the module and reuse its resource scope.
-- Include a runnable example and a round trip test against an isolated
-  S3-compatible service. Defer listing, presigned URLs, and a filesystem API.
+- Add `DataF` and `DataFable` to Data with async read and write contexts.
+- Provide direct local and S3 factories, file operations, directory navigation, scoped temporary directories and automatic transactions.
+- Transfer files and selected directory entries across local roots and buckets.
+- Recover interrupted commits from a shared undo record and reject conflicting writers.
+- Provide local and optional S3 backends with the same relative path, binary
+  stream, missing file and write completion semantics.
+- Sign short-lived GET and PUT URLs on S3 views using SDK credentials.
+- Resolve module settings and open S3 clients for each action. Verify both backends and
+  document how to swap them.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `async-s3-storage`: Type-safe async upload and download against AWS S3 and
-  configurable S3-compatible endpoints.
-
-### Modified Capabilities
-
-## Impact
-
-Adds an optional SDK dependency, module resource integration, and storage usage
-documentation. Core, Boot, DataR and HTTP action contracts need no new storage
-responsibilities.
+- `async-file-storage` — Typed async file I/O with local and S3 backends.

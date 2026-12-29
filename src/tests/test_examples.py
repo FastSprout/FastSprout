@@ -9,9 +9,15 @@ from scripts.docs_nav import (
     run_python_example,
     terminal_example,
 )
+from scripts.example_navigation import example_parts
 from scripts.rest_example_names import on_page_markdown
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_s3_chapter_keeps_its_number() -> None:
+    source = Path("examples/data/04_s3/07_multipart_upload.py")
+    assert example_parts(source) == ((4, "S3"), (7, "Multipart Upload"))
 
 
 @pytest.mark.parametrize(

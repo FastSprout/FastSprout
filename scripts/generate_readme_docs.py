@@ -1,5 +1,4 @@
 import ast
-from itertools import groupby
 from pathlib import Path
 
 from docs_nav import (
@@ -9,10 +8,9 @@ from docs_nav import (
     source_fence,
 )
 from example_navigation import (
+    example_index,
     example_parts,
-    example_sections,
-    index_links,
-    shared_name,
+    layer_index,
     slug,
 )
 
@@ -73,6 +71,19 @@ Run from the repository root:
 
 ```bash
 uv run --extra data-sql --extra events python {example}
+```
+
+Run the DataF examples locally. For the S3 chapter, set `FILES_BUCKET` to
+an existing test bucket. Examples 1 through 9 use local storage if you
+leave it unset. Examples 10 through 12 require credentials. For transfers
+between buckets, set `FILES_ARCHIVE_BUCKET` to a second test bucket.
+Examples 1 through 12 share [common.py](04_s3/common.py). Example 13
+reads `CATALOG_STORAGE__BUCKET` and `ORDERS_STORAGE__BUCKET` independently.
+
+```bash
+uv run python examples/data/03_dataf/01_standard.py
+uv run --extra modular python examples/data/03_dataf/12_service_settings.py
+uv run --extra modular --extra s3 python examples/data/04_s3/01_standard.py
 ```
 """,
     "interfaces/cli": """Run a command with Pydantic validation and shell completion.
@@ -167,6 +178,37 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
     fence = source_fence(example)
+    setup = example_setup(layer, example, page, ROOT)
+    shared = []
+    if example == EXAMPLES_DIR / "data/04_s3/13_module_buckets.py":
+        setup = [
+            f"Save the source as `{example.name}` and [configure AWS credentials](../../../../guide/s3.md#credentials).",
+            "The recorded output shows what to set when no buckets are configured.",
+            "",
+            "```bash",
+            "pip install 'fastsprout[modular,s3]'",
+            "export CATALOG_STORAGE__BUCKET=catalog-reports",
+            "export ORDERS_STORAGE__BUCKET=orders-reports",
+            f"python {example.name}",
+            "```",
+            "",
+        ]
+    elif example.parent == EXAMPLES_DIR / "data/04_s3":
+        setup = [
+            f"Save the two files below as `{example.name}` and `common.py` in the same directory.",
+            "Set `FILES_BUCKET` and [configure AWS credentials](../../../../guide/s3.md#credentials) to use S3.",
+            "The recorded output comes from a run without a bucket.",
+            "",
+            "```bash",
+            "pip install 'fastsprout[modular,s3]'",
+            f"python {example.name}",
+            "```",
+            "",
+        ]
+        shared = [
+            "## Shared setup\n\n`common.py`\n",
+            '```{.python}\n--8<-- "examples/data/04_s3/common.py"\n```\n',
+        ]
     content = [
         f"# {number}. {title}",
         "",
@@ -174,13 +216,14 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         "",
         description(example),
         "",
-        *example_setup(layer, example, page, ROOT),
+        *setup,
         "## Source",
         "",
         f"{fence}{{.python}}",
         f'--8<-- "{source}"',
         fence,
         "",
+        *shared,
         "## Result",
         "",
         "```text",
@@ -191,12 +234,6 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     return page, "\n".join(content)
 
 
-learn = [
-    "# Examples",
-    "",
-    "Find an example by layer. Each page shows the code and its recorded output.",
-    "",
-]
 generated: dict[str, set[Path]] = {}
 readmes: dict[Path, str] = {}
 pages: dict[Path, str] = {}
@@ -215,36 +252,11 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
     if not examples:
         continue
     if layer != "actions":
-        first_example = examples[0].relative_to(ROOT).as_posix()
-        layer_readme = [
-            f"# {layer.rsplit('/', 1)[-1].upper()} Examples",
-            "",
-            layer_description.format(example=first_example).rstrip(),
-            "",
-        ]
-        for number, grouped in groupby(
-            examples, key=lambda path: example_parts(path)[0][0]
-        ):
-            variants = list(grouped)
-            title = shared_name(
-                [example_parts(path)[0][1] for path in variants]
-            )
-            layer_readme.extend(
-                (
-                    f"## {number}. {title or 'Examples'}",
-                    "",
-                    "| File | Shows |",
-                    "| --- | --- |",
-                )
-            )
-            for path in variants:
-                relative = path.relative_to(EXAMPLES_DIR / layer).as_posix()
-                layer_readme.append(
-                    f"| [{relative}]({relative}) | {description(path).splitlines()[0]} |"
-                )
-            layer_readme.append("")
-        readmes[EXAMPLES_DIR / layer / "README.md"] = (
-            "\n".join(layer_readme).rstrip() + "\n"
+        readmes[EXAMPLES_DIR / layer / "README.md"] = layer_index(
+            ROOT,
+            layer,
+            layer_description,
+            {path: description(path).splitlines()[0] for path in examples},
         )
 
     for example in examples:
@@ -271,24 +283,9 @@ for path, content in pages.items():
     path.write_text(content, encoding="utf-8")
 
 generated_layers = (layer for layer in LAYER_DESCRIPTION if generated[layer])
-for label, items in example_sections(ROOT / "docs", generated_layers).items():
-    learn.extend((f"## {label}", ""))
-    learn.extend(index_links(items))
-    learn.append("")
-
-if (LEARN_DIR / "modular/index.md").is_file():
-    learn.extend(
-        (
-            "## Modular and Boot",
-            "",
-            "- [Run two modules with Boot](modular/index.md)",
-            "",
-        )
-    )
-
 LEARN_DIR.mkdir(parents=True, exist_ok=True)
 (LEARN_DIR / "index.md").write_text(
-    "\n".join(learn).rstrip() + "\n", encoding="utf-8"
+    example_index(ROOT / "docs", generated_layers), encoding="utf-8"
 )
 
 for page in sorted((ROOT / "docs").rglob("*.md")):

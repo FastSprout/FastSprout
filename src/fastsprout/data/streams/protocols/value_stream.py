@@ -11,6 +11,7 @@ from fastsprout.data.types import (
     GetterCallable,
     MapperCallable,
     PredicateCallable,
+    StreamValue,
     Valuable,
 )
 
@@ -20,7 +21,7 @@ __all__ = ["AsyncValueStreamable"]
 
 
 @runtime_checkable
-class AsyncValueStreamable[T: Valuable](AsyncCommonStreamable[T], Protocol):
+class AsyncValueStreamable[T: StreamValue](AsyncCommonStreamable[T], Protocol):
     def concat(
         self, *others: "AsyncValueStreamable[T] | AnyIterable[T]"
     ) -> "AsyncValueStreamable[T]": ...

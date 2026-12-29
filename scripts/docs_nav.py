@@ -151,22 +151,46 @@ def example_setup(
     return setup
 
 
-def run_python_example(source: Path, root: Path) -> str:
+def execute_example(
+    source: Path, root: Path, testing: bool
+) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     source_path = str(root / "src")
     if previous_path := environment.get("PYTHONPATH"):
         source_path += os.pathsep + previous_path
     environment["PYTHONPATH"] = source_path
+    file_example = source.parent in {
+        root / "examples/data/03_dataf",
+        root / "examples/data/04_s3",
+    }
+    if file_example:
+        environment["FILES_BUCKET"] = ""
+        environment = {
+            key: value
+            for key, value in environment.items()
+            if not key.upper().startswith(("CATALOG_STORAGE", "ORDERS_STORAGE"))
+        }
+
+    def execute(cwd: str | Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            example_command(source, root),
+            cwd=cwd,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=120 if testing else 30,
+            check=False,
+        )
+
+    if file_example:
+        with TemporaryDirectory() as directory:
+            return execute(directory)
+    return execute(root)
+
+
+def run_python_example(source: Path, root: Path) -> str:
     testing = source.is_relative_to(root / "examples/testing")
-    run = subprocess.run(
-        example_command(source, root),
-        cwd=root,
-        env=environment,
-        capture_output=True,
-        text=True,
-        timeout=120 if testing else 30,
-        check=False,
-    )
+    run = execute_example(source, root, testing)
     if run.returncode not in ((0, 5) if testing else (0,)):
         raise RuntimeError(
             f"{source.relative_to(root)} failed with exit code {run.returncode}:\n"

@@ -113,7 +113,9 @@ nav:
       - Core:
           - Dependencies: guide/dependencies.md
       - Actions: guide/actions.md
-      - Data: guide/data.md
+      - Data:
+          - Overview: guide/data.md
+          - S3: guide/s3.md
       - Events: guide/events.md
       - Modular: guide/modular.md
       - Terminal:

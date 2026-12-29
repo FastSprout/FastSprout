@@ -1,8 +1,9 @@
+from pathlib import PurePath
 from typing import Protocol, Self
 
 from fastsprout.core.types import ables
 
-__all__ = ["HashableAndValuable", "Valuable"]
+__all__ = ["HashableAndValuable", "StreamValue", "Valuable"]
 
 
 class Valuable(
@@ -19,6 +20,9 @@ class Valuable(
     def __gt__(self, other: Self, /) -> ables.Boolable: ...
 
     def __ge__(self, other: Self, /) -> ables.Boolable: ...
+
+
+type StreamValue = Valuable | PurePath
 
 
 class HashableAndValuable(ables.Hashable, Valuable, Protocol): ...

@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Application Frameworks",
     "Typing :: Typed",
 ]
-dependencies = ["pydantic>=2.13.5", "typing-extensions>=4.14"]
+dependencies = ["anyio>=4.11,<5", "pydantic>=2.13.5", "typing-extensions>=4.14"]
 
 
 [project.scripts]
@@ -38,6 +38,8 @@ fastsprout-settings = "fastsprout.modular.documentation:SettingsExportPlugin"
 
 [project.optional-dependencies]
 data-sql = ["sqlmodel==0.0.44", 'sqlalchemy[asyncio]']
+s3 = ["aiobotocore==3.10.0", "pydantic-settings>=2,<3", "types-aiobotocore[s3]==3.10.0"]
+
 events = ["fastsprout[boot]", "bubus>=1.5.6", "croniter>=6.2.4"]
 testing = ["httpx>=0.28,<1", "hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
 standard = ["fastsprout[data-sql,events]"]
@@ -102,7 +104,7 @@ docs = [
 
 [dependency-groups]
 dev = [
-    "fastsprout[grpc,mcp,testing,tui,web]",
+    "fastsprout[grpc,mcp,s3,testing,tui,web]",
     "types-grpcio>=1.70",
     "types-grpcio-reflection>=1",
     "basedpyright>=1.39.3",

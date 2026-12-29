@@ -5,7 +5,7 @@ from .callable import (
     PredicateCallable,
     ReducerCallable,
 )
-from .valuable import HashableAndValuable, Valuable
+from .valuable import HashableAndValuable, StreamValue, Valuable
 
 __all__ = [
     "ConsumerCallable",
@@ -14,5 +14,6 @@ __all__ = [
     "MapperCallable",
     "PredicateCallable",
     "ReducerCallable",
+    "StreamValue",
     "Valuable",
 ]

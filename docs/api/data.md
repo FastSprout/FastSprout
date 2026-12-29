@@ -15,3 +15,32 @@ Use `DataS` for CRUD operations with application-facing schemas. See the
         - Relationship
         - SimpleAsyncEntityStream
         - SimpleAsyncValueStream
+
+## Async files
+
+See the [file operations](../guide/data.md#async-files-with-dataf) and
+[S3 credentials and signed links](../guide/s3.md).
+
+::: fastsprout.data.files.DataF
+    options:
+      members:
+        - local
+        - s3
+        - cd
+        - listdir
+        - listdirp
+        - walk
+        - tempdir
+        - recover
+
+::: fastsprout.data.files.s3.S3Settings
+    options:
+      members:
+        - bucket
+        - region
+        - endpoint
+
+::: fastsprout.data.files.S3DataF
+    options:
+      members:
+        - presign

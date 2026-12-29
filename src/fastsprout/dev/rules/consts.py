@@ -48,6 +48,13 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.core.fields": frozenset({"sqlalchemy"}),
     "fastsprout.core.depends.marker": frozenset({"fastapi"}),
     "fastsprout.data": frozenset({"annotated_types"}),
+    "tests.fastsprout.data.files": frozenset({"aiobotocore"}),
+    "fastsprout.data.files.implementation.local": frozenset({"anyio"}),
+    "fastsprout.data.files.implementation.batch": frozenset({"anyio"}),
+    "fastsprout.data.files.s3.settings": frozenset({"pydantic_settings"}),
+    "fastsprout.data.files.s3": frozenset(
+        {"aiobotocore", "anyio", "botocore", "types_aiobotocore_s3"}
+    ),
     "fastsprout.data.relationship": frozenset({"pydantic_core", "sqlmodel"}),
     "fastsprout.data.backend.sql": frozenset(
         {"pydantic_core", "sqlalchemy", "sqlmodel"}

@@ -401,6 +401,7 @@ name = "fastsprout"
 version = "0.4.0"
 source = { editable = "../../../" }
 dependencies = [
+    { name = "anyio" },
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
@@ -438,7 +439,9 @@ tui = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiobotocore", marker = "extra == 's3'", specifier = "==3.10.0" },
     { name = "aiosqlite", marker = "extra == 'testing-data'", specifier = ">=0.22.1" },
+    { name = "anyio", specifier = ">=4.11,<5" },
     { name = "asyncmy", marker = "extra == 'testing-data'", specifier = ">=0.2.10" },
     { name = "asyncpg", marker = "extra == 'testing-data'", specifier = ">=0.30" },
     { name = "bubus", marker = "extra == 'events'", specifier = ">=1.5.6" },
@@ -482,6 +485,7 @@ requires-dist = [
     { name = "prek", marker = "extra == 'boot'", specifier = ">=0.5.3,<1" },
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pydantic-settings", marker = "extra == 'modular'", specifier = ">=2,<3" },
+    { name = "pydantic-settings", marker = "extra == 's3'", specifier = ">=2,<3" },
     { name = "pydantic-settings-export", extras = ["email", "regions"], marker = "extra == 'docs'", specifier = ">=1.2,<2" },
     { name = "pylint", marker = "extra == 'dev'", specifier = ">=4.0.5,<5" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=9.0.3" },
@@ -498,17 +502,18 @@ requires-dist = [
     { name = "textual-image", marker = "extra == 'tui'", specifier = ">=0.14.4,<0.15" },
     { name = "typeguard", marker = "extra == 'testing'", specifier = ">=4.4,<5" },
     { name = "typer", marker = "extra == 'boot'", specifier = ">=0.27,<1" },
+    { name = "types-aiobotocore", extras = ["s3"], marker = "extra == 's3'", specifier = "==3.10.0" },
     { name = "typing-extensions", specifier = ">=4.14" },
     { name = "uv", marker = "extra == 'boot'", specifier = ">=0.7,<1" },
 ]
-provides-extras = ["data-sql", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "dev", "cli", "tui", "grpc", "web", "mcp", "rest", "boot", "docs"]
+provides-extras = ["data-sql", "s3", "events", "testing", "standard", "testing-data", "events-rabbit", "testing-events", "events-nats", "events-kafka", "modular", "dev", "cli", "tui", "grpc", "web", "mcp", "rest", "boot", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
     { name = "basedpyright", specifier = ">=1.39.3" },
     { name = "bubus", specifier = ">=1.5.6" },
-    { name = "fastsprout", extras = ["grpc", "mcp", "testing", "tui", "web"] },
+    { name = "fastsprout", extras = ["grpc", "mcp", "s3", "testing", "tui", "web"] },
     { name = "faststream", extras = ["kafka"], specifier = ">=0.7.5" },
     { name = "graphifyy", specifier = ">=0.9.93" },
     { name = "import-linter", extras = ["ui"], specifier = ">=2.3" },
