@@ -11,7 +11,8 @@ from functools import partial
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
-from fastsprout.core import FastSproutError, Undefined, UndefinedType
+from fastsprout.core import FastSproutError
+from fastsprout.core.event import Eventable, EventPublishable
 from fastsprout.data.backend.implementation.data_backend import BaseDataBackend
 from fastsprout.data.backend.sql.finalizer import SQLFinalizable
 from fastsprout.data.capabilities.query import And, BaseQuery, Expression
@@ -22,8 +23,6 @@ from fastsprout.data.streams.implementation import (
     JoinedStream,
     SimpleAsyncValueStream,
 )
-from fastsprout.events import EventBus
-from fastsprout.events.event import Eventable
 
 __all__ = ["SQLDataBackend", "prepare_query"]
 
@@ -60,7 +59,7 @@ class SQLDataBackend(
         /,
         signpost: Signpostable[AbstractAsyncContextManager[AsyncSession]],
         *,
-        bus: EventBus | UndefinedType | None = Undefined,
+        bus: EventPublishable | None = None,
     ) -> None:
         super().__init__(signpost, bus=bus)
         self.waited_events: ContextVar[

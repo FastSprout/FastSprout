@@ -48,6 +48,7 @@ __all__ = [
     "actions",
     "is_declared_action",
     "module_major",
+    "native_members",
     "public_actions",
 ]
 
@@ -76,11 +77,9 @@ def source_roots(facade: type[Facadeable] | ModuleType) -> Iterable[Path]:
     try:
         return (Path(getfile(facade)).resolve().parent,)
     except (OSError, TypeError):
-        paths = (
-            vars(facade).get("__path__")
-            if isinstance(facade, ModuleType)
-            else None
-        )
+        if not isinstance(facade, ModuleType):
+            return ()
+        paths = vars(facade).get("__path__")
         if not isinstance(paths, Iterable):
             return ()
         return (Path(path).resolve() for path in paths if isinstance(path, str))
@@ -290,10 +289,12 @@ def public_actions(
         return module_major(declared_facade, distribution)
 
     facade_name = declared_facade.__name__
-    name = (
-        distribution.name
-        if distribution is not None
-        else facade_name.removesuffix("Facade") or facade_name
-    )
+    name = facade_name.removesuffix("Facade") or facade_name
+    if distribution is not None:
+        name = distribution.name
     for action in actions(facade):
-        yield action._replace(read_module_major=major, module_name=name)
+        yield action._replace(
+            read_module_major=major,
+            module_name=name,
+            module_key=declared_facade,
+        )

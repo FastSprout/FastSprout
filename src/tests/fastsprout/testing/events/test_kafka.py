@@ -6,17 +6,17 @@ from aiokafka import AIOKafkaConsumer, TopicPartition
 from aiokafka.structs import ConsumerRecord
 from testcontainers.community.kafka import KafkaContainer
 
-from fastsprout.events import EventBus
-from fastsprout.events.backend.implementation.transport_broker import (
+from fastsprout.interfaces.events import EventBus
+from fastsprout.interfaces.events.backend.implementation.transport_broker import (
     EventMessage,
     TransportBroker,
     event_route,
 )
 from fastsprout.testing.core import then, when
 from fastsprout.testing.events.kafka import TestKafka
-from tests.fastsprout.events.backend.base_test_broker import (
+from tests.fastsprout.interfaces.events.backend.base_test_broker import (
     BaseTestBroker,
-    Message,
+    MessageEvent,
 )
 
 
@@ -29,10 +29,10 @@ class TestKafkaContext(BaseTestBroker):
     @when("a native Kafka consumer reads and commits a published message")
     async def native_delivery(
         self,
-    ) -> tuple[Message, ConsumerRecord[bytes, bytes], int | None]:
+    ) -> tuple[MessageEvent, ConsumerRecord[bytes, bytes], int | None]:
         container = KafkaContainer("confluentinc/cp-kafka:7.6.0").with_kraft()
-        event = Message(value=7)
-        topic = event_route(Message)
+        event = MessageEvent(value=7)
+        topic = event_route(MessageEvent)
         async with TestKafka(container=container) as broker:
             state = await EventBus(broker).publish(event)
             await state.wait()
@@ -57,7 +57,7 @@ class TestKafkaContext(BaseTestBroker):
     def test_native_consumer(
         self,
         native_delivery: tuple[
-            Message, ConsumerRecord[bytes, bytes], int | None
+            MessageEvent, ConsumerRecord[bytes, bytes], int | None
         ],
     ) -> None:
         event, record, committed = native_delivery

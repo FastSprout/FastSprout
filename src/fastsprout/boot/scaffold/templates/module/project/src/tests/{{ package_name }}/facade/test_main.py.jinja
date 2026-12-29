@@ -1,8 +1,16 @@
 """The public API is inspectable without activating module services."""
 
 from fastsprout.testing.core import then, when
+{% if not has_actions or has_data or has_events %}from fastsprout.core import Decimal{% if has_data and not has_sql %}, uuid4{% endif %}
+{% endif %}{% if not has_actions %}import pytest
+{% endif %}
 
 from {{ package_name }}.facade import {{ class_name }}Facade
+{% if not has_actions %}from {{ package_name }}.domain.pricing import InvalidQuantity, calculate_total
+from {{ package_name }}.module import module
+{% endif %}{% if has_data %}from {{ package_name }}.data.entities import PriceRecordEntity
+{% endif %}{% if has_events %}from {{ package_name }}.events.quoted import PriceQuotedEvent
+{% endif %}
 
 
 class TestPublicFacade:
@@ -13,3 +21,42 @@ class TestPublicFacade:
     @then("help exposes the public module API")
     def test_help(self, text: str) -> None:
         assert "Public API of {{ class_name }}." in text
+{% if not has_actions %}
+
+def test_module_and_pricing() -> None:
+    # given
+    unit_price = Decimal("5.75")
+
+    # when
+    total = calculate_total(3, unit_price, 4)
+
+    # then
+    assert module.facade is {{ class_name }}Facade
+    assert total == Decimal("17.25")
+    with pytest.raises(InvalidQuantity):
+        calculate_total(0, unit_price, 4)
+{% endif %}{% if has_data %}
+
+def test_price_record_entity() -> None:
+    # given
+    price = Decimal("5.75")
+
+    # when
+    record = PriceRecordEntity({% if not has_sql %}id=uuid4(), {% endif %}quantity=1, total=price)
+
+    # then
+    assert record.quantity == 1
+    assert record.total == price
+{% endif %}{% if has_events %}
+
+def test_price_quoted_event() -> None:
+    # given
+    price = Decimal("5.75")
+
+    # when
+    event = PriceQuotedEvent(quantity=1, total=price)
+
+    # then
+    assert event.quantity == 1
+    assert event.total == price
+{% endif %}

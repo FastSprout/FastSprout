@@ -1,178 +1,19 @@
-"""Add generated example pages to the Examples navigation."""
+"""Build downloadable examples and render documentation pages."""
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
-from collections.abc import Iterable
 from html import escape
 from io import BytesIO
-from itertools import groupby, takewhile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from mkdocs.structure.files import File
-
-TITLE_WORDS = {
-    "api": "API",
-    "crud": "CRUD",
-    "datar": "DataR",
-    "dto": "DTO",
-    "orm": "ORM",
-    "pyd": "Pydantic",
-    "rest": "REST",
-    "sql": "SQL",
-    "sqlite": "SQLite",
-    "postgresql": "PostgreSQL",
-    "mysql": "MySQL",
-    "mariadb": "MariaDB",
-    "rabbitmq": "RabbitMQ",
-    "nats": "NATS",
-}
-
-type Navigation = list[dict[str, str | Navigation]]
-
-
-def example_parts(path: Path) -> tuple[tuple[int, str], ...]:
-    """Read numbered chapters from parent directories and the filename."""
-    chapters = [
-        name for name in path.parts[:-1] if re.fullmatch(r"\d+_[a-z_]+", name)
-    ]
-    return tuple(
-        part for name in (*chapters, path.stem) for part in numbered_parts(name)
-    )
-
-
-def numbered_parts(name: str) -> tuple[tuple[int, str], ...]:
-    parts: list[tuple[int, str]] = []
-    number: int | None = None
-    words: list[str] = []
-    for token in name.replace("-", "_").split("_"):
-        if token.isdecimal():
-            if number is not None:
-                parts.append((number, title_words(words)))
-            number, words = int(token), []
-        else:
-            words.append(token)
-    if number is None or not words:
-        raise ValueError(f"Example needs a numbered name: {name}")
-    parts.append((number, title_words(words)))
-    return tuple(parts)
-
-
-def title_words(words: list[str]) -> str:
-    return " ".join(TITLE_WORDS.get(word, word.title()) for word in words)
-
-
-def common_words(words: list[list[str]]) -> list[str]:
-    return [
-        parts[0]
-        for parts in takewhile(
-            lambda parts: len(set(parts)) == 1,
-            zip(*words, strict=False),
-        )
-    ]
-
-
-def shared_name(titles: list[str]) -> str:
-    words = [title.split() for title in titles]
-    prefix = common_words(words)
-    if prefix:
-        return " ".join(prefix)
-    suffix = common_words([list(reversed(item)) for item in words])
-    return " ".join(reversed(suffix))
-
-
-def relative_name(title: str, common: str) -> str:
-    if title == common:
-        return "Overview"
-    if title.startswith(f"{common} "):
-        return title[len(common) + 1 :]
-    if title.endswith(f" {common}"):
-        return title[: -len(common) - 1]
-    return title
-
-
-def page_title(page: Path) -> str:
-    return page.read_text(encoding="utf-8").splitlines()[0][2:]
-
-
-def example_pages(docs_dir: Path, layer: str) -> Navigation:
-    layer_dir = docs_dir / "learn" / "examples" / layer
-    pages = sorted(
-        (
-            page
-            for page in layer_dir.rglob("*.md")
-            if "<!-- example-source:" in page.read_text(encoding="utf-8")
-        ),
-        key=lambda page: tuple(
-            (int(part.partition("-")[0]), part)
-            for part in page.relative_to(layer_dir).parts
-        ),
-    )
-    return example_nav(pages, layer_dir, layer)
-
-
-def example_sections(
-    docs_dir: Path, layers: Iterable[str]
-) -> dict[str, Navigation]:
-    sections: dict[str, Navigation] = {}
-    for layer in layers:
-        pages = example_pages(docs_dir, layer)
-        if not pages:
-            continue
-        group, _, name = layer.partition("/")
-        section = sections.setdefault(title_words([group]), [])
-        if name:
-            section.append({title_words([name]): pages})
-        else:
-            section.extend(pages)
-    return sections
-
-
-def example_nav(
-    pages: list[Path], layer_dir: Path, layer: str, depth: int = 0
-) -> Navigation:
-    items: Navigation = []
-    for name, grouped in groupby(
-        pages, key=lambda page: page.relative_to(layer_dir).parts[depth]
-    ):
-        descendants = list(grouped)
-        if name.endswith(".md"):
-            page = descendants[0]
-            relative = page.relative_to(layer_dir).as_posix()
-            items.append(
-                {page_title(page): f"learn/examples/{layer}/{relative}"}
-            )
-        else:
-            number, title = example_parts(Path(name))[0]
-            items.append(
-                {
-                    f"{number}. {title}": example_nav(
-                        descendants, layer_dir, layer, depth + 1
-                    )
-                }
-            )
-    return items
-
-
-def on_config(config):
-    examples: Navigation = [{"Overview": "learn/examples/index.md"}]
-    docs_dir = Path(config["docs_dir"])
-    layers = ("core", "actions", "data", "events", "interfaces/rest", "testing")
-    examples.extend(
-        {label: pages}
-        for label, pages in example_sections(docs_dir, layers).items()
-    )
-    examples.append({"Modular and Boot": "learn/examples/modular/index.md"})
-    for item in config["nav"]:
-        if "Examples" in item:
-            item["Examples"] = examples
-            break
-    return config
 
 
 def on_files(files, config):
@@ -250,25 +91,106 @@ def example_command(source: Path, root: Path) -> list[str]:
             "-o",
             "verbosity_test_cases=1",
         ]
-    return [sys.executable, str(source)]
+    command = terminal_example(source, root)
+    return [sys.executable, str(source), *shlex.split(command)[2:]]
 
 
-def run_python_example(source: Path, root: Path) -> str:
+def terminal_example(source: Path, root: Path) -> str:
+    if not source.is_relative_to(root / "examples/interfaces"):
+        return ""
+    match = re.search(
+        r"^Run: (python [\w-]+\.py .+)$",
+        source.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    return match[1] if match else ""
+
+
+def network_setup(extra: str) -> list[str]:
+    if extra == "mcp":
+        return [
+            "Install `fastsprout[mcp,testing]` and run the file with Python.",
+            "",
+        ]
+    return [
+        "Save the source as `prices.py`. Run the action directly or start the server.",
+        "",
+        "```bash",
+        f"pip install 'fastsprout[{extra}]'",
+        "python prices.py",
+        *(
+            ["fastsprout boot generate grpc --application prices:boot"]
+            if extra == "grpc"
+            else []
+        ),
+        "fastsprout boot run --application prices:boot",
+        "```",
+        "",
+        "Open `http://127.0.0.1:8000/web/`."
+        if extra == "web"
+        else "Inspect `generated/grpc/prices_v0.proto` or run `grpcurl -plaintext 127.0.0.1:50051 list`.",
+        "",
+    ]
+
+
+def example_setup(
+    layer: str, example: Path, page: Path, root: Path
+) -> list[str]:
+    setup = []
+    if layer in {"interfaces/grpc", "interfaces/web", "interfaces/mcp"}:
+        return network_setup(layer.split("/")[-1])
+    if layer == "interfaces/rest":
+        guide = Path(os.path.relpath(root / "docs/guide/rest.md", page.parent))
+        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
+    if command := terminal_example(example, root):
+        filename = command.split()[1]
+        setup = [f"Save the source as `{filename}`.", "", "```bash"]
+        if layer == "interfaces/cli":
+            setup.append("pip install 'fastsprout[cli]'")
+        setup.extend([command, "```", ""])
+    return setup
+
+
+def execute_example(
+    source: Path, root: Path, testing: bool
+) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     source_path = str(root / "src")
     if previous_path := environment.get("PYTHONPATH"):
         source_path += os.pathsep + previous_path
     environment["PYTHONPATH"] = source_path
+    file_example = source.parent in {
+        root / "examples/data/03_dataf",
+        root / "examples/data/04_s3",
+    }
+    if file_example:
+        environment["FILES_BUCKET"] = ""
+        environment = {
+            key: value
+            for key, value in environment.items()
+            if not key.upper().startswith(("CATALOG_STORAGE", "ORDERS_STORAGE"))
+        }
+
+    def execute(cwd: str | Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            example_command(source, root),
+            cwd=cwd,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=120 if testing else 30,
+            check=False,
+        )
+
+    if file_example:
+        with TemporaryDirectory() as directory:
+            return execute(directory)
+    return execute(root)
+
+
+def run_python_example(source: Path, root: Path) -> str:
     testing = source.is_relative_to(root / "examples/testing")
-    run = subprocess.run(
-        example_command(source, root),
-        cwd=root,
-        env=environment,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    run = execute_example(source, root, testing)
     if run.returncode not in ((0, 5) if testing else (0,)):
         raise RuntimeError(
             f"{source.relative_to(root)} failed with exit code {run.returncode}:\n"

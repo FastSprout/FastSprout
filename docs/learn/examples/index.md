@@ -127,29 +127,95 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [5. Query Joins](data/2-stream/5-query-joins.md)
   - [6. Sqlalchemy Query](data/2-stream/6-sqlalchemy-query.md)
   - [7. Mixed Join Stages](data/2-stream/7-mixed-join-stages.md)
-
-## Events
-
-- **1. Decorators**
-  - [1. Pub Pusher](events/1-decorators/1-pub-pusher.md)
-  - [2. Sub Handler](events/1-decorators/2-sub-handler.md)
-  - [3. Pub Sub Handler](events/1-decorators/3-pub-sub-handler.md)
-- **2. Advance Decorators**
-  - **1. Events Group**
-    - [1. As Completed](events/2-advance-decorators/1-events-group/1-as-completed.md)
-    - [2. Simple List](events/2-advance-decorators/1-events-group/2-simple-list.md)
-    - [3. Event Group In Bus](events/2-advance-decorators/1-events-group/3-event-group-in-bus.md)
-  - [1. Schedule Event](events/2-advance-decorators/1-schedule-event.md)
-- **3. Bus**
-  - [1. Middleware](events/3-bus/1-middleware.md)
-  - [2. Custom Event Bus](events/3-bus/2-custom-event-bus.md)
-  - [3. Result Schema](events/3-bus/3-result-schema.md)
-- **4. Brokers**
-  - [1. In Memory](events/4-brokers/1-in-memory.md)
-  - [2. Async Queue](events/4-brokers/2-async-queue.md)
+- **3. DataF**
+  - [1. Standard](data/3-dataf/1-standard.md)
+  - [2. Paths](data/3-dataf/2-paths.md)
+  - [3. Binary Stream](data/3-dataf/3-binary-stream.md)
+  - [4. Directories](data/3-dataf/4-directories.md)
+  - [5. Directory Listing](data/3-dataf/5-directory-listing.md)
+  - [6. Walk](data/3-dataf/6-walk.md)
+  - [7. Copy Move Remove](data/3-dataf/7-copy-move-remove.md)
+  - [8. Stream Actions](data/3-dataf/8-stream-actions.md)
+  - [9. Temporary Directory](data/3-dataf/9-temporary-directory.md)
+  - [10. Transaction](data/3-dataf/10-transaction.md)
+  - [11. Rollback](data/3-dataf/11-rollback.md)
+  - [12. Service Settings](data/3-dataf/12-service-settings.md)
+- **4. S3**
+  - [1. Standard](data/4-s3/1-standard.md)
+  - [2. Upload](data/4-s3/2-upload.md)
+  - [3. Download](data/4-s3/3-download.md)
+  - [4. Object Reader](data/4-s3/4-object-reader.md)
+  - [5. Prefixes](data/4-s3/5-prefixes.md)
+  - [6. Archive Objects](data/4-s3/6-archive-objects.md)
+  - [7. Multipart Upload](data/4-s3/7-multipart-upload.md)
+  - [8. Interrupted Upload](data/4-s3/8-interrupted-upload.md)
+  - [9. Temporary Prefix](data/4-s3/9-temporary-prefix.md)
+  - [10. Module Settings](data/4-s3/10-module-settings.md)
+  - [11. Presigned URLs](data/4-s3/11-presigned-urls.md)
+  - [12. Between Buckets](data/4-s3/12-between-buckets.md)
+  - [13. Module Buckets](data/4-s3/13-module-buckets.md)
 
 ## Interfaces
 
+- **CLI**
+  - **1. Commands**
+    - [1. Quote](interfaces/cli/1-commands/1-quote.md)
+    - [2. Service](interfaces/cli/1-commands/2-service.md)
+    - [3. Health](interfaces/cli/1-commands/3-health.md)
+  - **2. Inputs**
+    - [1. Flags](interfaces/cli/2-inputs/1-flags.md)
+    - [2. Nested Values](interfaces/cli/2-inputs/2-nested-values.md)
+    - [3. Repeated Options](interfaces/cli/2-inputs/3-repeated-options.md)
+    - [4. Identifiers](interfaces/cli/2-inputs/4-identifiers.md)
+  - **3. Dependencies**
+    - [1. Provider](interfaces/cli/3-dependencies/1-provider.md)
+    - [2. Settings](interfaces/cli/3-dependencies/2-settings.md)
+  - **4. Output**
+    - [1. Stream](interfaces/cli/4-output/1-stream.md)
+    - [2. Table](interfaces/cli/4-output/2-table.md)
+- **TUI**
+  - **1. Commands**
+    - [1. Stock](interfaces/tui/1-commands/1-stock.md)
+    - [2. Image](interfaces/tui/1-commands/2-image.md)
+    - [3. Progress](interfaces/tui/1-commands/3-progress.md)
+    - [4. Form](interfaces/tui/1-commands/4-form.md)
+  - **2. Views**
+    - [1. Dashboard](interfaces/tui/2-views/1-dashboard.md)
+    - [2. Library](interfaces/tui/2-views/2-library.md)
+  - **3. Applications**
+    - [1. Pod Browser](interfaces/tui/3-applications/1-pod-browser.md)
+    - [2. Code Review](interfaces/tui/3-applications/2-code-review.md)
+    - [3. Task Queue](interfaces/tui/3-applications/3-task-queue.md)
+- **Events**
+  - **1. Decorators**
+    - [1. Pub Pusher](interfaces/events/1-decorators/1-pub-pusher.md)
+    - [2. Sub Handler](interfaces/events/1-decorators/2-sub-handler.md)
+    - [3. Pub Sub Handler](interfaces/events/1-decorators/3-pub-sub-handler.md)
+  - **2. Advance Decorators**
+    - **1. Events Group**
+      - [1. As Completed](interfaces/events/2-advance-decorators/1-events-group/1-as-completed.md)
+      - [2. Simple List](interfaces/events/2-advance-decorators/1-events-group/2-simple-list.md)
+      - [3. Event Group In Bus](interfaces/events/2-advance-decorators/1-events-group/3-event-group-in-bus.md)
+    - [1. Schedule Event](interfaces/events/2-advance-decorators/1-schedule-event.md)
+  - **3. Bus**
+    - [1. Middleware](interfaces/events/3-bus/1-middleware.md)
+    - [2. Custom Event Bus](interfaces/events/3-bus/2-custom-event-bus.md)
+    - [3. Result Schema](interfaces/events/3-bus/3-result-schema.md)
+    - [4. Action Publisher](interfaces/events/3-bus/4-action-publisher.md)
+    - [5. Action Input](interfaces/events/3-bus/5-action-input.md)
+  - **4. Brokers**
+    - [1. In Memory](interfaces/events/4-brokers/1-in-memory.md)
+    - [2. Async Queue](interfaces/events/4-brokers/2-async-queue.md)
+- **gRPC**
+  - **1. Methods**
+    - [1. Price](interfaces/grpc/1-methods/1-price.md)
+    - [2. Service](interfaces/grpc/1-methods/2-service.md)
+- **Web**
+  - **1. Forms**
+    - [1. Price](interfaces/web/1-forms/1-price.md)
+- **MCP**
+  - **1. Tools**
+    - [1. Service](interfaces/mcp/1-tools/1-service.md)
 - **REST**
   - **1. Decorators**
     - [1. Action](interfaces/rest/1-decorators/1-action.md)
@@ -173,6 +239,7 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **4. Responses**
     - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
     - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
+    - [3. Download](interfaces/rest/4-responses/3-download.md)
   - **5. Dependencies**
     - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
     - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)
@@ -244,6 +311,16 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [5. Kafka](testing/3-events/5-kafka.md)
 - **4. Interfaces**
   - [1. REST](testing/4-interfaces/1-rest.md)
+- **5. Contracts**
+  - [1. Datas](testing/5-contracts/1-datas.md)
+  - [2. REST](testing/5-contracts/2-rest.md)
+  - [3. REST Patch](testing/5-contracts/3-rest-patch.md)
+  - [4. Datas Bulk](testing/5-contracts/4-datas-bulk.md)
+  - [5. Datas Overrides](testing/5-contracts/5-datas-overrides.md)
+  - [6. Service](testing/5-contracts/6-service.md)
+  - [7. Service Groups](testing/5-contracts/7-service-groups.md)
+  - [8. Service Inputs](testing/5-contracts/8-service-inputs.md)
+  - [9. Datas Selected](testing/5-contracts/9-datas-selected.md)
 
 ## Modular and Boot
 

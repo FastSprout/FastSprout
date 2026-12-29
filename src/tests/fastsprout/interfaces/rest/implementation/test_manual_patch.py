@@ -8,7 +8,7 @@ from pydantic import BaseModel, RootModel
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -42,7 +42,7 @@ async def test_standalone_patch_does_not_invoke_reader_or_writer() -> None:
 
         patch: Callable[..., Awaitable[int]] = exposed_patch
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -71,7 +71,7 @@ async def test_standalone_patch_preserves_native_root_payload() -> None:
     class Public(Facade):
         patch: Callable[..., Awaitable[Labels]] = exposed_patch
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -106,7 +106,7 @@ async def test_get_and_put_do_not_create_patch() -> None:
 
         item: Callable[..., Awaitable[Item]] = replace
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -138,7 +138,7 @@ async def test_put_and_patch_on_one_action_are_rejected() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[Item]] = combined
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

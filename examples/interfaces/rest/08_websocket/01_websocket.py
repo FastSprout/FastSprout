@@ -1,7 +1,7 @@
 """Receive a message over WebSocket and send a reply."""
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, WebSocket, WebSocketException, rest
+from fastsprout.interfaces.rest import REST, WebSocket, WebSocketException, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestClient
 
@@ -17,7 +17,7 @@ async def chat(websocket: WebSocket) -> None:
 
 
 def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/01-websocket/v0/chat") as websocket:

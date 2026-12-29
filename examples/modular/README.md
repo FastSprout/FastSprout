@@ -19,6 +19,21 @@ uv run --no-sync basedpyright src
 uv run --no-sync pytest
 ```
 
+## Run one module
+
+From `examples/modular`, run either package with its own optional Boot declaration.
+
+```bash
+uv run --directory module_service_a --locked --extra standalone service-a pricing --quantity 3
+uv run --directory module_service_b --locked --extra standalone service-b prepare-quote --quantity 3 --budget 100
+```
+
+Both commands return a total of 37.50 with default settings. B requires A's
+installed package. Boot loads A in the same process and exposes only B's
+commands. Omit the arguments after the command name to open the TUI.
+
+## Run the monolith
+
 Run the monolith from the Service B directory:
 
 ```bash

@@ -1,0 +1,1 @@
+"""Reusable testing contract examples."""

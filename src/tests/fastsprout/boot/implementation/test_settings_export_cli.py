@@ -100,9 +100,9 @@ class TestSettingsExportCLI:
             "assert 'B_SUFFIX' not in os.environ\n"
             "assert 'PYTHONPATH' not in os.environ\n"
             "from fastsprout.boot import Boot\n"
-            "from fastsprout.interfaces.rest import Rest\n"
+            "from fastsprout.interfaces.rest import REST\n"
             "from example_b import module\n"
-            "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+            "api = REST()\napi.include(module)\napp = Boot(api)\n"
         )
         (installed_modules / ".env").write_text("B_SUFFIX=dotenv-secret\n")
         monkeypatch.setenv("B_SUFFIX", "environment-secret")
@@ -138,11 +138,11 @@ class TestSettingsExportCLI:
         (installed_modules / "collision_app.py").write_text(
             "from pydantic_settings import BaseSettings\n"
             "from fastsprout.boot import Boot\n"
-            "from fastsprout.interfaces.rest import Rest\n"
+            "from fastsprout.interfaces.rest import REST\n"
             "from fastsprout.modular import Module\n"
             "class First(BaseSettings):\n    shared: int = 1\n"
             "class Second(BaseSettings):\n    shared: int = 2\n"
-            "api = Rest()\n"
+            "api = REST()\n"
             "api.include(Module.from_namespace('first', First), Module.from_namespace('second', Second))\n"
             "modes = {'broken': Boot(api)}\n"
         )

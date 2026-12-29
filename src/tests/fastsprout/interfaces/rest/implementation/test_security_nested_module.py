@@ -7,12 +7,12 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, dataclass
-from fastsprout.interfaces.rest import Request, Rest, Security, rest
+from fastsprout.interfaces.rest import REST, Request, Security, rest
 from fastsprout.interfaces.rest.implementation.execution import (
     adapt_request_provider,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -142,7 +142,7 @@ class CatalogFacade(Facade): ...
 @pytest.mark.asyncio
 async def test_nested_settings_keep_native_security_and_overrides() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
     policy_calls.clear()
@@ -151,7 +151,7 @@ async def test_nested_settings_keep_native_security_and_overrides() -> None:
         return f"override/{settings.label}"
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/profile"
         denied = await client.get(path)
         first = await client.get(path, auth=("Ada", "secret"))
@@ -247,7 +247,7 @@ def test_unresolved_provider_annotation_is_left_to_fastapi() -> None:
 @pytest.mark.asyncio
 async def test_callable_dependency_uses_module_settings() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade, CatalogSettings(label="module")))
     app = api.asgi(Boot(api))
 
@@ -255,7 +255,7 @@ async def test_callable_dependency_uses_module_settings() -> None:
         return f"override/{settings.label}"
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/callable"
         first = await client.get(path, auth=("Ada", "secret"))
         request = await client.get("/api/catalog/v0/request-policy")

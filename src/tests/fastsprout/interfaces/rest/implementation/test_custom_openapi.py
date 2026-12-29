@@ -9,7 +9,7 @@ from fastapi.openapi.utils import get_openapi
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.openapi import (
     RootFastAPI,
     versioned_openapi,
@@ -116,7 +116,7 @@ def test_custom_openapi_scopes_are_isolated_between_threads() -> None:
 @pytest.mark.asyncio
 async def test_custom_openapi_applies_to_versioned_actions() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     original = app.openapi
@@ -144,7 +144,7 @@ async def test_custom_openapi_applies_to_versioned_actions() -> None:
 
 @pytest.mark.asyncio
 async def test_custom_openapi_uses_version_routes_and_separate_cache() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -202,7 +202,7 @@ async def test_custom_openapi_keeps_versions_separate(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0" if facade is First else "2.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(First), Module(Second))
     app = api.asgi(Boot(api))
 
@@ -240,7 +240,7 @@ async def test_custom_openapi_keeps_versions_separate(
 
 @pytest.mark.asyncio
 async def test_custom_openapi_failure_restores_parent_context() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     parent_version = app.version
@@ -264,7 +264,7 @@ async def test_custom_openapi_failure_restores_parent_context() -> None:
 
 @pytest.mark.asyncio
 async def test_custom_openapi_task_does_not_inherit_version_context() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     original = app.openapi

@@ -25,7 +25,7 @@ package metadata. See the [quote tests](src/tests/service_b/actions/test_prepare
 for the working flow and its settings and context checks.
 
 Use `QuoteRejected.reason` in a caller that handles quote rejections by reason.
-A caller can construct `QuotePrepared.from_quote(quote)` from an accepted quote and
+A caller can construct `QuotePreparedEvent.from_quote(quote)` from an accepted quote and
 publish it through its configured event bus.
 
 Base installation exposes the facade and contracts. Install `[runtime]` for
@@ -38,6 +38,16 @@ including typing imports; import-linter enforces these boundaries.
 
 The host installs each selected provider’s `[runtime]` extra explicitly. A
 consumer depends on public contracts without choosing the provider implementation.
+
+## Run this package on its own
+
+```bash
+uv run --locked --extra standalone service-b prepare-quote --quantity 3 --budget 100
+```
+
+With no arguments in an interactive terminal, `service-b` opens the TUI.
+The command loads `service_b.boot:boot`. A monolith imports
+`service_b.module:module` and chooses its own interfaces.
 
 ## Hooks and CI
 

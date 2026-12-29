@@ -14,13 +14,13 @@ containers =
     fastsprout
     tests.fastsprout
 layers =
+    dev
     testing
     boot
     modular
     interfaces
     actions
     data
-    events
     core
 
 ; === FastSprout-interfaces-level layers ===
@@ -31,7 +31,7 @@ containers =
     fastsprout
     tests.fastsprout
 layers =
-    interfaces.rest
+    interfaces.rest | interfaces.grpc | interfaces.web | interfaces.mcp | interfaces.events | interfaces.cli | interfaces.tui
     interfaces.common
 
 [importlinter:contract:FastSprout-testing-core-architecture]
@@ -44,11 +44,9 @@ forbidden_modules =
     fastsprout.interfaces
     fastsprout.actions
     fastsprout.data
-    fastsprout.events
     tests.fastsprout.interfaces
     tests.fastsprout.actions
     tests.fastsprout.data
-    tests.fastsprout.events
 
 
 [importlinter:contract:FastSprout-testing-layers-architecture]
@@ -59,7 +57,7 @@ containers =
     tests.fastsprout.testing
 layers =
     interfaces
-    data | events
+    actions | data | events
     container
     core
 
@@ -148,8 +146,8 @@ layers =
 name = FastSprout Events Layers Architecture
 type = layers
 containers =
-    fastsprout.events
-    tests.fastsprout.events
+    fastsprout.interfaces.events
+    tests.fastsprout.interfaces.events
 layers =
     decorators
     bus
@@ -171,6 +169,7 @@ layers =
     context
     depends
     dto
+    event
     action | schema
     fields
     types
@@ -197,6 +196,5 @@ containers =
     fastsprout.boot
     tests.fastsprout.boot
 layers =
-    lint
     implementation
     protocols

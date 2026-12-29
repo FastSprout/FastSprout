@@ -7,9 +7,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Form, Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Form, Request, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class RequestPayload(TypedDict, total=False):
@@ -64,11 +64,11 @@ async def test_nested_request_field_reads_original_body(form: bool) -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         payload: dict[bool, RequestPayload] = {
             True: {"data": {"name": "x"}},
             False: {"json": {"name": "x"}},
@@ -111,11 +111,11 @@ async def test_nested_request_field_uses_module_settings() -> None:
     class Catalog(Facade):
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, CatalogSettings(value="configured")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/prices/outer", headers={"x-token": "a"}
         )

@@ -8,9 +8,10 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.common import Network
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .conftest import load_installed_module
 
@@ -64,19 +65,19 @@ async def test_rest_uses_dependency_without_exposing_its_routes(
             """)
     )
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         quote = await client.get("/api/example-b/v1/quote")
         hidden = await client.get("/api/example-a/v1/prices")
         paths = (await client.get("/api/example-b/v1/openapi.json")).json()[
             "paths"
         ]
-    catalog_api = Rest()
+    catalog_api = REST()
     catalog_api.include(load_installed_module("example_a").module)
-    async with TestRest(catalog_api.asgi(Boot(catalog_api))) as client:
+    async with TestREST(catalog_api.asgi(Boot(catalog_api))) as client:
         visible = await client.get("/api/example-a/v1/prices")
 
     # then
@@ -88,12 +89,23 @@ async def test_rest_uses_dependency_without_exposing_its_routes(
     assert visible.json() == {"amount": 12}
 
     catalog = load_installed_module("example_a")
+    network = Network(REST())
+    boot = Boot(
+        network,
+        modules=(consumer.module,),
+        internal=(Module(catalog.Public, catalog.Settings(amount=7)),),
+    )
+    async with TestREST(network.asgi(boot)) as client:
+        assert (await client.get("/api/example-b/v1/quote")).json() == {
+            "amount": 7
+        }
+        assert (await client.get("/api/example-a/v1/prices")).status_code == 404
 
     async def configured_quote(amount: int) -> int:
-        rest = Rest()
+        rest = REST()
         rest.include(consumer.module)
         dependency = Module(catalog.Public, catalog.Settings(amount=amount))
-        async with TestRest(
+        async with TestREST(
             rest.asgi(Boot(rest, modules=(dependency,)))
         ) as client:
             response = await client.get("/api/example-b/v1/quote")

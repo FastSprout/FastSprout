@@ -4,13 +4,13 @@ from pathlib import Path
 
 from fastsprout.boot import Boot
 from fastsprout.boot.implementation.documentation_export import documentation
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
 
 
-class CustomRest(Rest): ...
+class CustomREST(REST): ...
 
 
 def test_interfaces_show_only_their_explicitly_selected_modules(
@@ -19,33 +19,33 @@ def test_interfaces_show_only_their_explicitly_selected_modules(
     # given
     provider = load_installed_module("example_a")
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
-    other = Rest()
+    other = REST()
     other.include(Module.from_namespace("example_a"))
 
     # when
-    reference = documentation(Boot(api, other, CustomRest()))
+    reference = documentation(Boot(api, other, CustomREST()))
     without_services = documentation(
-        Boot(api, other, CustomRest()), services=False
+        Boot(api, other, CustomREST()), services=False
     )
 
     # then
     section = reference.split("## Selected interfaces\n", 1)[1]
-    assert "`Rest`: `example-b`" in section
-    assert "`Rest`: `example_a`" in section
-    assert "`Rest`: `example-a`" not in section
+    assert "`REST`: `example-b`" in section
+    assert "`REST`: `example_a`" in section
+    assert "`REST`: `example-a`" not in section
     assert (
         section.count(
-            "::: fastsprout.interfaces.rest.implementation.adapter.Rest\n"
+            "::: fastsprout.interfaces.rest.implementation.adapter.REST\n"
         )
         == 1
     )
     assert (
-        "::: fastsprout.interfaces.rest.implementation.adapter.Rest\n"
+        "::: fastsprout.interfaces.rest.implementation.adapter.REST\n"
         in without_services
     )
-    assert f"::: {CustomRest.__module__}.CustomRest\n" in section
+    assert f"::: {CustomREST.__module__}.CustomREST\n" in section
     assert provider.events == consumer.events == []
 
 
@@ -57,19 +57,19 @@ def test_inline_module_and_empty_interface() -> None:
     # given
     class LocalFacade(Facade): ...
 
-    class LocalRest(Rest): ...
+    class LocalREST(REST): ...
 
-    api = Rest()
+    api = REST()
     api.include(Module(LocalFacade))
 
     # when
-    reference = documentation(Boot(api, Rest(), LocalRest()))
+    reference = documentation(Boot(api, REST(), LocalREST()))
 
     # then
     assert (
-        f"`Rest`: `{LocalFacade.__module__}.{LocalFacade.__qualname__}`"
+        f"`REST`: `{LocalFacade.__module__}.{LocalFacade.__qualname__}`"
         in reference
     )
-    assert "`Rest`: no modules" in reference
-    assert "`LocalRest`: no modules" in reference
-    assert "::: " + LocalRest.__qualname__ not in reference
+    assert "`REST`: no modules" in reference
+    assert "`LocalREST`: no modules" in reference
+    assert "::: " + LocalREST.__qualname__ not in reference

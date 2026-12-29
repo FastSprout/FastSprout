@@ -6,11 +6,10 @@ from functools import partial, update_wrapper, wraps
 from inspect import Parameter, isawaitable, signature
 from typing import get_type_hints
 
-from fastapi.params import Depends, Security
+from fastapi.params import Depends, Query, Security
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import StreamingResponse
 
-from fastsprout.core.depends.fields import defer_field_owner
+from fastsprout.core import BaseSchema
 from fastsprout.core.depends.invocation import (
     is_dependency_stream,
     is_sync_action,
@@ -29,8 +28,8 @@ from fastsprout.interfaces.common.implementation.contract import (
     publish_signature,
 )
 
-from ..crud_schema import CrudBodyError
-from ..exceptions import HTTPException, RestRequestValidationError
+from ...common.implementation.crud import CrudBodyError
+from ..exceptions import HTTPException, RESTRequestValidationError
 from .core_security import prepare_core_security
 from .nested_security import track_core_parameter
 from .path_validation import prepare_parameter
@@ -44,30 +43,13 @@ from .providers import (
     wrap_provider,
 )
 from .request_inputs import uses_request_inputs
-from .stream import retain_body
 
 __all__ = [
     "adapt_request_provider",
     "crud_endpoint",
     "invoke_action",
     "prepare_route_parameter",
-    "response_endpoint",
 ]
-
-
-def response_endpoint(
-    call: Callable[..., Awaitable[object]], native: Callable[..., object]
-) -> Callable[..., Awaitable[object]]:
-    @wraps(call)
-    async def dispatch(**values: object) -> object:
-        with defer_field_owner(native):
-            result = await call(**values)
-        if isinstance(result, StreamingResponse):
-            retain_body(result)
-        return result
-
-    publish_signature(dispatch, signature(call))
-    return dispatch
 
 
 def threaded_action(
@@ -108,13 +90,20 @@ def crud_endpoint(
         except FastSproutLookupError as error:
             raise HTTPException(404) from error
         except CrudBodyError as error:
-            raise RestRequestValidationError(
+            raise RESTRequestValidationError(
                 [
                     {**item, "loc": ("body", *item["loc"])}
                     for item in error.details
                 ]
             ) from error
 
+    native = signature(call)
+    if "filters" in native.parameters:
+        parameters = dict(native.parameters)
+        parameters["filters"] = parameters["filters"].replace(default=Query())
+        publish_signature(
+            dispatch, native.replace(parameters=list(parameters.values()))
+        )
     return dispatch
 
 
@@ -205,7 +194,7 @@ def adapt_provider_signature(
     except (TypeError, NameError, ValueError):
         return provider
     parameters = []
-    changed = False
+    changed = isinstance(provider, type) and issubclass(provider, BaseSchema)
     for parameter in native_signature.parameters.values():
         parameter = parameter.replace(
             annotation=hints.get(parameter.name, parameter.annotation)
@@ -237,6 +226,17 @@ def native_request_dependency(
     cache: dict[ProviderKey, Callable[..., object]] | None,
 ) -> Parameter:
     marker, annotation = dependency_marker(parameter, parameter.annotation)
+    if (
+        marker is None
+        and isinstance(annotation, type)
+        and issubclass(annotation, BaseSchema)
+        and uses_request_inputs(annotation, ())
+    ):
+        return parameter.replace(
+            default=Depends(
+                adapt_request_provider(annotation, owner, cache=cache)
+            )
+        )
     if not isinstance(marker, FastSproutDepends):
         return parameter
     provider = marker.dependency or annotation

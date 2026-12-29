@@ -1,5 +1,13 @@
 # Repository agent instructions
 
+## First principle
+
+Measure FastSprout by how much repetitive code application developers can
+leave out. Keep business rules in the application, independent of the framework
+and the interface that invokes them. FastSprout owns integration, bookkeeping
+and lifecycle. Before adding an API, show which repeated work it removes and
+verify that a second interface can reuse the same business logic unchanged.
+
 ## Context management
 
 - For multi-step tasks, keep the current state in `.codex_state.md` at the
@@ -20,6 +28,10 @@
 
 ## Framework purpose and ergonomics
 
+- Derive repeated registries and classifications from their existing source of
+  truth when they encode the same information. Do not maintain parallel lists
+  that must be updated together; keep explicit mappings for independent meaning.
+  Test naming conventions for collisions and user-defined declarations.
 - A module needs a facade only when it exposes capabilities to other modules.
   Exposing an action through REST or another interface must not require adding
   it to a facade or make it public to other modules. Do not introduce facade
@@ -38,15 +50,13 @@
 - Name service classes with a `Service` suffix, for example `ItemsService`.
   Pylint checks this with `service-class-name`. Common derives kebab-case
   segments without the suffix, so REST uses `/item-model` for `ItemModelService`.
-- FastSprout exists to make application development easier. The framework owns
-  its bookkeeping, lifecycle, and integration details.
 - Do not require people, AI-generated code, or generators to add boilerplate
   solely to accommodate framework internals. For example, action groups must
   not need manual `__weakref__` declarations for module lifecycle tracking.
-- Use the dedicated FastSprout type for a single value when one exists. For a
-  REST upload, import `UploadFile` from `fastsprout.interfaces.rest` and declare
-  `file: UploadFile` directly. Use a custom `BaseSchema` for a request with
-  multiple fields.
+- Use `from fastsprout.core import Path` for file inputs and downloads.
+  Declare a single upload as `file: Path`. Use a `BaseSchema` when a request
+  also needs other fields. Keep `UploadFile` inside the REST implementation.
+  Use DataF for chunked file access.
 - Assess designs from the caller's perspective, including ordinary Python
   classes, typing, object identity, and compatibility. Explain unavoidable
   restrictions or observable changes before asking for a design decision.

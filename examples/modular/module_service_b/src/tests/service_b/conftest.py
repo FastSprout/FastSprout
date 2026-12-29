@@ -3,18 +3,13 @@
 from typing import Awaitable, Callable, Sequence
 
 from fastsprout.boot import Boot, Hostable
-from fastsprout.core import Schema, dataclass
 from fastsprout.modular import BaseSettings, Facadeable, Module, Moduleable
 from fastsprout.testing.core import pytest
 
 from service_b.facade import ServiceBFacade, ServiceBSettings
 from service_b.module import module
 
-
-@dataclass
-class QuoteInvocationSchema(Schema):
-    facade: ServiceBFacade
-    label: str
+from .schemas import QuoteInvocationSchema as QuoteInvocationSchema
 
 
 class RunServiceB:

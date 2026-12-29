@@ -7,13 +7,13 @@ import astroid
 import pytest
 from astroid.exceptions import AstroidError
 
-import fastsprout.boot.lint.interface_decorators as interface_decorators
-from fastsprout.boot.lint.interfaces import InterfaceOrderChecker
+import fastsprout.dev.rules.interface_decorators as interface_decorators
+from fastsprout.dev.rules.interfaces import InterfaceOrderChecker
 
 from .test_pylint import lint
 
 
-def test_rest_datas_accepts_an_unrelated_base(package: Path) -> None:
+def test_rest_datas_rejects_positional_entities(package: Path) -> None:
     # given
     path = package / "ordinary_base.py"
     path.write_text(
@@ -27,7 +27,7 @@ def test_rest_datas_accepts_an_unrelated_base(package: Path) -> None:
     diagnostics = lint(path, "--disable=all", "--enable=rest-datas-declaration")
 
     # then
-    assert diagnostics == []
+    assert diagnostics == [("rest-datas-declaration", 4)]
 
 
 def test_rest_datas_cannot_be_declared_twice(package: Path) -> None:
@@ -36,8 +36,8 @@ def test_rest_datas_cannot_be_declared_twice(package: Path) -> None:
     path.write_text(
         "from fastsprout.interfaces.rest import rest as api\n"
         "alias = api.datas\n"
-        "@api.datas(BookEntity, chunk_size=4)\n"
-        "@alias(BookEntity, chunk_size=8)\n"
+        "@api.datas(operations={'get'})\n"
+        "@alias(operations={'list'})\n"
         "class BooksService: pass\n"
     )
 
@@ -48,7 +48,7 @@ def test_rest_datas_cannot_be_declared_twice(package: Path) -> None:
     assert diagnostics == [("rest-datas-declaration", 5)]
 
 
-def test_rest_datas_rejects_conflicting_inherited_settings(
+def test_rest_datas_rejects_service_options(
     package: Path,
 ) -> None:
     # given
@@ -58,11 +58,11 @@ def test_rest_datas_rejects_conflicting_inherited_settings(
         "class Defaults:\n"
         "    chunk_size = 4\n"
         "class Indirect(Defaults): pass\n"
-        "@rest.datas(BookEntity, chunk_size=8)\n"
+        "@rest.datas(operations={'get'}, chunk_size=8)\n"
         "class BooksService(Indirect): pass\n"
-        "@rest.datas(BookEntity, chunk_size=4)\n"
+        "@rest.datas(operations={'list'})\n"
         "class BaseService: pass\n"
-        "@rest.datas(BookEntity, chunk_size=8)\n"
+        "@rest.datas(operations={'get'})\n"
         "class ChildService(BaseService): pass\n"
     )
 
@@ -78,7 +78,7 @@ def test_rest_datas_checks_configured_decorator_aliases(package: Path) -> None:
     path = package / "configured_datas.py"
     path.write_text(
         "from fastsprout.interfaces.rest import rest\n"
-        "configured = rest.datas(BookEntity, chunk_size=4)\n"
+        "configured = rest.datas(operations={'get'})\n"
         "alias = configured\n"
         "@alias\n"
         "class ConflictService:\n"
@@ -105,7 +105,6 @@ def test_rest_datas_checks_configured_decorator_aliases(package: Path) -> None:
 
     # then
     assert diagnostics == [
-        ("rest-datas-declaration", 5),
         ("rest-datas-declaration", 9),
         ("rest-datas-declaration", 14),
     ]
@@ -225,3 +224,16 @@ def test_decorated_service_is_recognized_when_ancestors_cannot_be_inferred(
 
     # then
     assert recognized
+
+
+def test_only_service_options_allow_implicit_operations(package: Path) -> None:
+    path = package / "operations.py"
+    path.write_text(
+        "from fastsprout.actions import DataS\n"
+        "from fastsprout.interfaces.cli import cli\n"
+        "DataS.options(operations=None)\n"
+        "cli.datas(operations=None)\n"
+    )
+    assert lint(path, "--disable=all", "--enable=invalid-datas-operations") == [
+        ("invalid-datas-operations", 4)
+    ]

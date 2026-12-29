@@ -4,6 +4,7 @@ from types import TracebackType
 from typing import Self, cast, overload
 
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.event import EventPublishable
 from fastsprout.data.backend.protocols import (
     Backendable,
     DataAbilitable,
@@ -19,7 +20,6 @@ from fastsprout.data.streams.protocols import (
     AsyncEntityStreamable,
     AsyncJoinedStreamable,
 )
-from fastsprout.events import EventBus
 
 from .bindinger import Bindinger, ResourceManager
 from .dependencies import AbilityDependencies, guard_ability
@@ -90,12 +90,12 @@ class DataR(Routerable):
     def __init__(
         self,
         *,
-        bus: EventBus | None = None,
+        bus: EventPublishable | None = None,
         dependencies: Sequence[DependsClass] | None = None,
     ) -> None:
         self.bindings: Bindinger | None = None
         self.closing: bool = False
-        self.bus: EventBus | None = bus
+        self.bus: EventPublishable | None = bus
         if dependencies is not None:
             self.dependencies = dependencies
 

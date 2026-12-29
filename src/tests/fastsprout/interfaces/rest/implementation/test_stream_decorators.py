@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -68,7 +68,7 @@ async def test_rest_preserves_decorator_wrapping_async_generator_action() -> (
         def __init__(self) -> None:
             self.values = values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -104,7 +104,7 @@ async def test_rest_preserves_decorators_on_static_async_generators() -> None:
     class Public(Facade):
         streams: StreamsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

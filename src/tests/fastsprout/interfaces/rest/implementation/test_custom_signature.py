@@ -11,7 +11,7 @@ from pydantic import RootModel
 
 from fastsprout.boot import Boot
 from fastsprout.core import Schema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -44,7 +44,7 @@ async def test_custom_signature_security_matches_fastapi() -> None:
     class Public(Facade):
         read = rest.get("/secure")(secured)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -103,7 +103,7 @@ async def test_custom_signature_security_on_service_method(
         def __init__(self) -> None:
             self.service = Service()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -142,7 +142,7 @@ async def test_custom_signature_does_not_evaluate_replaced_annotations() -> (
     class Public(Facade):
         read = rest.get("/value")(secured)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -172,7 +172,7 @@ async def test_custom_signature_return_type_matches_fastapi() -> None:
     class Public(Facade):
         read = rest.get("/value")(renamed)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()

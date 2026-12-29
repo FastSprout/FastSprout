@@ -11,20 +11,25 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-dependencies = ["fastsprout[modular]>=0.2.0,<1"]
+dependencies = ["fastsprout[modular]>=0.4.0,<1"]
 
 [project.optional-dependencies]
 runtime = []
+standalone = ["fastsprout[tui]>=0.4.0,<1"]
+
+[project.scripts]
+service-a = "service_a.boot:boot.launch"
 # --8<-- [end:package]
 
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.3,<2",
+    "fastsprout[dev]>=0.4.0,<1",
     "import-linter>=2.3,<3",
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",
 ]
-tests = ["fastsprout[testing]>=0.2.0,<1", "pytest-cov>=7.1,<8"]
+tests = ["fastsprout[testing,tui]>=0.4.0,<1", "pytest-cov>=7.1,<8"]
 build = ["twine>=7,<8"]
 
 [build-system]
@@ -47,14 +52,24 @@ fastsprout = { path = "../../..", editable = true }
 include = ["src"]
 typeCheckingMode = "standard"
 
+[tool.pylint.main]
+load-plugins = ["fastsprout.dev.rules"]
+
+[tool.pylint.messages_control]
+disable = ["all"]
+enable = ["constant-file", "type-file", "schema-file", "entity-file", "event-class-name", "service-file", "related-file-prefix"]
+
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
-addopts = "--strict-config --strict-markers"
+addopts = "--strict-config --strict-markers --cov=service_a --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["service_a"]
+
+[tool.coverage.report]
+fail_under = 100
 
 [tool.ruff]
 line-length = 80

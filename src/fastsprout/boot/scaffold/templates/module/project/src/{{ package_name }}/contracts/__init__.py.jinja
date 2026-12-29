@@ -1,5 +1,5 @@
 """Module contracts shared through the public facade."""
 
-from .pricing import Price, PriceRequest
+from .schemas import Price, PriceRequest{% if standalone %}Schema as PriceRequest{% endif %}
 
 __all__ = ["Price", "PriceRequest"]

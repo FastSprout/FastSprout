@@ -8,9 +8,9 @@ from pydantic import AliasChoices, AliasPath, Field
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.parametrize(
@@ -37,10 +37,10 @@ async def test_query_schema_rejects_a_collision_with_a_validation_alias(
     class Catalog(Facade):
         find = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     with pytest.raises(FastSproutError, match="price-limit"):
-        async with TestRest(api.asgi(Boot(api))):
+        async with TestREST(api.asgi(Boot(api))):
             pass
 
 
@@ -58,9 +58,9 @@ async def test_query_schema_keeps_a_distinct_validation_alias() -> None:
     class Catalog(Facade):
         find = find_items
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/catalog/v0/find?price-limit=3&category=books"
         )

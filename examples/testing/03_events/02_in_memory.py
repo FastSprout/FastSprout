@@ -7,12 +7,12 @@ the assertion, including when the test fails. No Docker server is required.
 
 from typing import AsyncIterator
 
-from fastsprout.events import Event, EventBus, EventResult, sub
-from fastsprout.events.backend.in_memory import InMemoryBroker
+from fastsprout.interfaces.events import Event, EventBus, EventResult, sub
+from fastsprout.interfaces.events.backend.in_memory import InMemoryBroker
 from fastsprout.testing.core import given, then, when
 
 
-class OrderCreated(Event):
+class OrderCreatedEvent(Event):
     order_id: int
 
 
@@ -28,24 +28,24 @@ async def broker() -> AsyncIterator[InMemoryBroker]:
 @when("two subscribers handle an order event")
 async def handled_orders(
     broker: InMemoryBroker,
-) -> EventResult[OrderCreated, OrderCreated]:
+) -> EventResult[OrderCreatedEvent, OrderCreatedEvent]:
     bus = EventBus(broker)
 
-    @sub(OrderCreated, bus=bus)
-    async def first(event: OrderCreated) -> OrderCreated:
+    @sub(OrderCreatedEvent, bus=bus)
+    async def first(event: OrderCreatedEvent) -> OrderCreatedEvent:
         return event
 
-    @sub(OrderCreated, bus=bus)
-    async def second(event: OrderCreated) -> OrderCreated:
-        return OrderCreated(order_id=event.order_id + 1)
+    @sub(OrderCreatedEvent, bus=bus)
+    async def second(event: OrderCreatedEvent) -> OrderCreatedEvent:
+        return OrderCreatedEvent(order_id=event.order_id + 1)
 
-    state = await bus.publish(OrderCreated(order_id=42))
-    return await state.wait(OrderCreated)
+    state = await bus.publish(OrderCreatedEvent(order_id=42))
+    return await state.wait(OrderCreatedEvent)
 
 
 @then("both subscriber results are available")
 def test_subscriber_results(
-    handled_orders: EventResult[OrderCreated, OrderCreated],
+    handled_orders: EventResult[OrderCreatedEvent, OrderCreatedEvent],
 ) -> None:
     done, pending = handled_orders
     assert sorted(event.order_id for event in done) == [42, 43]

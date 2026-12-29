@@ -18,7 +18,7 @@ uv build
 `ServiceASettings` reads `SERVICE_A_UNIT_PRICE` and
 `SERVICE_A_MAX_QUANTITY`. Import it and the pricing schemas from `facade`.
 
-`actions/pricing.py` groups pricing operations. `module.py` supplies that
+`actions/pricing_service.py` groups pricing operations. `module.py` supplies that
 group to the facade through DI.
 `Module(ServiceAFacade, settings, configure=configure)` accepts explicit
 settings for local use and testing.
@@ -30,6 +30,16 @@ including typing imports; import-linter enforces these boundaries.
 Import `calculate_total` from `service_a.facade` to calculate a total using an
 explicit unit price and quantity limit. The facade's `pricing.calculate`
 operation applies A's configured pricing policy.
+
+## Run this package on its own
+
+```bash
+uv run --locked --extra standalone service-a pricing --quantity 3
+```
+
+With no arguments in an interactive terminal, `service-a` opens the TUI.
+The command loads `service_a.boot:boot`. A monolith imports
+`service_a.module:module` and chooses its own interfaces.
 
 ## Hooks and CI
 

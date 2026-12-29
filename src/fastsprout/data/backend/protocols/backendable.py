@@ -2,9 +2,8 @@ from abc import abstractmethod
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol, runtime_checkable
 
+from fastsprout.core.event import Eventable, EventPublishable
 from fastsprout.data.entity import Signpostable
-from fastsprout.events import EventBus
-from fastsprout.events.event import Eventable
 
 from .finalizable import Finalizable
 
@@ -14,7 +13,11 @@ __all__ = ["Backendable"]
 @runtime_checkable
 class Backendable[T, F: Finalizable](Protocol):
     def __init__(
-        self, /, signpost: Signpostable[T], *, bus: EventBus | None = None
+        self,
+        /,
+        signpost: Signpostable[T],
+        *,
+        bus: EventPublishable | None = None,
     ) -> None: ...
 
     @abstractmethod

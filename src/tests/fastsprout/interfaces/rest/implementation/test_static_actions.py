@@ -8,9 +8,9 @@ from pydantic_settings import BaseSettings
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ValueSchema(BaseSchema):
@@ -27,7 +27,7 @@ def test_static_facade_field_exposes_existing_action() -> None:
             rest.query(get_total)
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(FacadeWithAction))
     with TestClient(api.asgi(Boot(api))) as client:
         assert client.get("/api/facade-with-action/v0/total").json() == 17
@@ -61,7 +61,7 @@ async def test_service_exposes_static_methods() -> None:
         def __init__(self) -> None:
             self.catalog = LocalCatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -124,7 +124,7 @@ class Public(Facade):
 @pytest.mark.asyncio
 async def test_static_action_allows_either_decorator_order() -> None:
     # given
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -199,7 +199,7 @@ async def test_facade_exposes_static_actions_in_both_orders() -> None:
     class Public(Facade):
         catalog: CatalogService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -266,11 +266,11 @@ async def test_static_action_is_exposed_as_a_rest_query(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v1/prices/3")
 
     # then

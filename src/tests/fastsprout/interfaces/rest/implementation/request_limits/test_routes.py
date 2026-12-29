@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -26,7 +26,7 @@ async def test_unsupported_route_limit_reports_framework_error() -> None:
     class Public(Facade):
         submit: Callable[..., Awaitable[None]] = exposed_submit
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match="max_body_size"):
@@ -46,7 +46,7 @@ async def test_route_body_limit_matches_fastapi() -> None:
     class Public(Facade):
         submit = rest.post("/submit", max_body_size=8)(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -84,7 +84,7 @@ async def test_route_body_limit_overrides_application_limit(
     class Public(Facade):
         submit = rest.post("/submit", max_body_size=route_limit)(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(
         Boot(api),
@@ -133,7 +133,7 @@ async def test_route_form_limits_match_fastapi() -> None:
     class Public(Facade):
         submit = rest.post("/submit", form_limits={"max_fields": 1})(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -171,7 +171,7 @@ async def test_route_form_limits_override_application_limit(
     class Public(Facade):
         submit = rest.post("/submit", form_limits={"max_fields": 2})(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(
         Boot(api),

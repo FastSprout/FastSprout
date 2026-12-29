@@ -55,6 +55,10 @@ def group_members(owner: type[object]) -> Iterator[tuple[str, object]]:
     }
     for name, member in members.items():
         if not name.startswith("_") and not (
-            is_crud and member is getattr_static(datas, name, None)
+            is_crud
+            and (
+                name == "apply_filters"
+                or member is getattr_static(datas, name, None)
+            )
         ):
             yield name, member

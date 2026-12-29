@@ -27,8 +27,8 @@ from fastsprout.interfaces.common.implementation.contract import (
 )
 
 from ..exceptions import (
-    RestRequestValidationError,
-    RestWebSocketRequestValidationError,
+    RESTRequestValidationError,
+    RESTWebSocketRequestValidationError,
 )
 from .execution import adapt_request_provider
 
@@ -175,9 +175,9 @@ async def resolve_native_field(
     )
     if solved.errors:
         error = (
-            RestWebSocketRequestValidationError
+            RESTWebSocketRequestValidationError
             if isinstance(connection, WebSocket)
-            else RestRequestValidationError
+            else RESTRequestValidationError
         )
         raise error(solved.errors)
     return solved.values["value"]

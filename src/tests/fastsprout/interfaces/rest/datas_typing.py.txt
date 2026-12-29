@@ -3,7 +3,13 @@ from typing import assert_type
 from fastsprout.actions import DataS, Join, Page
 from fastsprout.core import UUID, BaseSchema, Depends, Field, ReadDTO
 from fastsprout.data.backend.sql import SQLEntity
+from fastsprout.interfaces.common import all_in
 from fastsprout.interfaces.rest import rest
+from fastsprout.interfaces.cli import cli
+from fastsprout.interfaces.tui import tui
+from fastsprout.interfaces.grpc import grpc
+from fastsprout.interfaces.web import web
+from fastsprout.interfaces.mcp import mcp
 
 
 class OwnerEntity(SQLEntity[UUID]): ...
@@ -40,18 +46,18 @@ class ItemReadPageSchema(Page[ItemReadDTO]): ...
 def require_access() -> None: ...
 
 
-@rest.datas(
-    ItemEntity,
-    patch_schema=PriceSchema,
-    operations=frozenset({"get"}),
-    chunk_size=10,
-    joins=(
-        Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
-        Join(ItemEntity.counter_id, CounterEntity, name="counter"),
-    ),
-    dependencies=(Depends(require_access),),
-)
-class ItemsService: ...
+@rest
+class ItemsService(DataS[ItemEntity]):
+    config = DataS.options(
+        patch_schema=PriceSchema,
+        operations=frozenset({"get"}),
+        chunk_size=10,
+        joins=(
+            Join(ItemEntity.owner_id, OwnerEntity, name="owner"),
+            Join(ItemEntity.counter_id, CounterEntity, name="counter"),
+        ),
+        dependencies=(Depends(require_access),),
+    )
 
 
 assert_type(ItemsService(), ItemsService)
@@ -72,7 +78,14 @@ class ConfiguredItemsService(DataS[ItemEntity]):
 assert_type(ConfiguredItemsService(), ConfiguredItemsService)
 
 
-@rest(operations={"get", "list"})
+@all_in.datas("network", operations={"list"}, exclude={"web"})
+@all_in.datas("console", operations={"get"})
+@rest.datas(operations={"get", "list"})
+@cli.datas(operations={"get", "list"})
+@tui.datas(operations={"get", "list"})
+@grpc.datas(operations={"get", "list"})
+@web.datas(operations={"get", "list"})
+@mcp.datas(operations={"get", "list"})
 class SelectedItemsService(DataS[ItemEntity]): ...
 
 
@@ -102,14 +115,22 @@ class IncorrectPageService(DataS[ItemEntity]):
     config = DataS.options(page=IncorrectPageSchema)  # error: reportAssignmentType; mypy: arg-type
 
 
-rest.datas(ItemEntity, chunk_size="invalid")  # error: reportArgumentType; mypy: arg-type
-rest(operations={"invalid"})  # error: reportArgumentType; mypy: arg-type
-rest(operations=["get"])  # error: reportArgumentType; mypy: call-overload
-rest.datas(ItemEntity, operations=frozenset({"invalid"}))  # error: reportArgumentType; mypy: arg-type
-rest.datas(ItemEntity, patch_schema=str)  # error: reportArgumentType; mypy: arg-type
-rest.datas(ItemEntity, dependencies=("invalid",))  # error: reportArgumentType; mypy: arg-type
-rest.datas(ItemEntity, joins=(42,))  # error: reportArgumentType; mypy: arg-type
-rest.datas(str)  # error: reportArgumentType; mypy: type-var
-rest.datas(ItemEntity, unexpected=True)  # error: reportCallIssue; mypy: call-arg
-rest.datas(ItemEntity, joins=(Join(ItemEntity.owner_id, CounterEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc
-rest.datas(OwnerEntity, joins=(Join(ItemEntity.owner_id, OwnerEntity, name="wrong"),))  # error: reportArgumentType; mypy: misc
+rest.datas(operations={"invalid"})  # error: reportArgumentType; mypy: arg-type
+rest.datas(operations=["get"])  # error: reportArgumentType; mypy: arg-type
+rest(operations={"get"})  # error: reportCallIssue; mypy: call-overload
+rest.datas(ItemEntity, operations={"get"})  # error: reportCallIssue; mypy: misc, arg-type
+
+
+class PlainService: ...
+
+
+rest.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+cli.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+tui.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+grpc.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+web.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+mcp.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+
+all_in.datas(operations={"get"})(PlainService)  # error: reportArgumentType; mypy: type-var
+all_in.datas("messaging", operations={"list"})  # error: reportArgumentType; mypy: arg-type
+all_in.datas(operations={"bad"})  # error: reportArgumentType; mypy: arg-type

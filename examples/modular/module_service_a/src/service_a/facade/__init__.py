@@ -4,8 +4,8 @@ from typing import Protocol
 
 from fastsprout.modular import Facade
 
-from ..contracts.invocation import InvocationID
-from ..contracts.pricing import Price, PriceRequest
+from ..contracts.invocation_schemas import InvocationID
+from ..contracts.pricing_schemas import Price, PriceRequestSchema
 from ..domain.pricing import MIN_QUANTITY, InvalidQuantity, calculate_total
 from ..settings import ServiceASettings
 
@@ -14,7 +14,7 @@ __all__ = [
     "InvalidQuantity",
     "InvocationID",
     "Price",
-    "PriceRequest",
+    "PriceRequestSchema",
     "Pricingable",
     "ServiceAFacade",
     "ServiceASettings",
@@ -25,13 +25,13 @@ __all__ = [
 class Pricingable(Protocol):
     """Public operations of the pricing group."""
 
-    async def calculate(self, request: PriceRequest) -> Price: ...
+    async def calculate(self, request: PriceRequestSchema) -> Price: ...
 
 
 class ServiceAFacade(Facade):
     """Public API of ServiceA.
 
-    Import PriceRequest, Price, InvalidQuantity, InvocationID and
+    Import PriceRequestSchema, Price, InvalidQuantity, InvocationID and
     ServiceASettings from service_a.facade.
     """
 

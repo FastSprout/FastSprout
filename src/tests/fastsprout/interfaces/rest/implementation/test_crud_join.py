@@ -1,5 +1,7 @@
 """Join declared resources in CRUD responses."""
 
+from typing import cast
+
 import pytest
 
 from fastsprout.actions import DataS, Join, Page
@@ -16,11 +18,14 @@ from fastsprout.core import (
 from fastsprout.data import DataR, Relationship, provide_datar
 from fastsprout.data.backend.sql import SQLEntity
 from fastsprout.data.backend.sql.helpers import PrimaryKey
-from fastsprout.interfaces.rest import Rest, rest
-from fastsprout.interfaces.rest.crud_schema import CrudRead, related_entity
+from fastsprout.interfaces.common.implementation.datas.read import (
+    CrudRead,
+    related_entity,
+)
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PublisherEntity(SQLEntity[UUID]):
@@ -44,20 +49,18 @@ class PublicationPageSchema(Page[PublicationEntity]):
     source: str = "catalog"
 
 
-@rest.datas(
-    PublicationEntity,
-    patch_schema=PublicationPatchSchema,
-    page=PublicationPageSchema,
-)
-class PublicationsService:
+@rest
+class PublicationsService(DataS[PublicationEntity]):
     config = DataS.options(
+        patch_schema=PublicationPatchSchema,
+        page=PublicationPageSchema,
         joins=(
             Join(
                 PublicationEntity.publisher_id,
                 PublisherEntity,
                 name="publisher",
             ),
-        )
+        ),
     )
 
 
@@ -99,7 +102,7 @@ def test_datas_join_options_are_inherited_and_can_be_cleared() -> None:
     [
         (
             Join(PublicationEntity.publisher_id, PublisherEntity, name="title"),
-            "Invalid REST CRUD join 'title'",
+            "Invalid DataS CRUD join 'title'",
         ),
         (
             Join(
@@ -117,13 +120,16 @@ async def test_crud_join_rejects_invalid_declarations(
     join: Join[PublicationEntity, UUID] | Join[PublisherEntity, UUID],
     message: str,
 ) -> None:
-    @rest.datas(PublicationEntity, joins=(join,))
-    class ConflictingService: ...
+    @rest
+    class ConflictingService(DataS[PublicationEntity]):
+        config = DataS.options(
+            joins=(cast(Join[PublicationEntity, UUID], join),)
+        )
 
     class Catalog(Facade):
         publications: ConflictingService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match=message):
@@ -136,9 +142,11 @@ async def test_crud_join_requires_a_data_router() -> None:
         Join(PublicationEntity.publisher_id, PublisherEntity, name="publisher"),
     )
     reader = CrudRead(PublicationEntity, joins)
-    with pytest.raises(FastSproutError, match="REST CRUD join requires DataR"):
+    with pytest.raises(FastSproutError, match="DataS CRUD join requires DataR"):
         await reader.serialize(
-            PublicationEntity(title="Book"), PublicationEntity, None
+            PublicationEntity(title="Book", publisher_id=None),
+            PublicationEntity,
+            None,
         )
 
 
@@ -169,7 +177,7 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
     class Catalog(Facade):
         books: BooksService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
@@ -178,7 +186,7 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
             publisher = await DataS(PublisherEntity).create(
                 PublisherEntity(name="Press"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.post(
                 "/api/catalog/v0/books",
                 json={"title": "Book", "publisher_id": str(publisher.id)},
@@ -200,14 +208,14 @@ async def test_rest_datas_subclass_uses_configured_joins() -> None:
 async def test_crud_join_projects_related_fields_and_keeps_unmatched_rows() -> (
     None
 ):
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, configure=configure))
     async with TestSQLite(PublisherEntity, PublicationEntity):
         async with DataR() as datar:
             publisher = await DataS(PublisherEntity).create(
                 PublisherEntity(name="Press"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             base = "/api/test-crud-join/v0"
             path = f"{base}/publications"
             created = await client.post(

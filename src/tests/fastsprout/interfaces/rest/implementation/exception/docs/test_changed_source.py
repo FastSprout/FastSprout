@@ -8,9 +8,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import HTTPException, Rest, rest
+from fastsprout.interfaces.rest import REST, HTTPException, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class TestChangedSource:
@@ -52,11 +52,11 @@ class TestChangedSource:
         class Public(Facade):
             prices: object = service()
 
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/public/v0/prices")
             schema = await client.get("/api/public/v0/openapi.json")
 
@@ -98,11 +98,11 @@ class TestChangedSource:
         class Public(Facade):
             prices: object = service()
 
-        api = Rest()
+        api = REST()
         api.include(Module(Public))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/public/v0/prices?fail=true")
             schema = (await client.get("/api/public/v0/openapi.json")).json()
 

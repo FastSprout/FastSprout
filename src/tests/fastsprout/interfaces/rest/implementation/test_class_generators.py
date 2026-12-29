@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -63,7 +63,7 @@ async def test_sync_class_generators_use_module_and_subclass() -> None:
     with pytest.raises(FastSproutError, match="closed"):
         next(stream)
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -143,7 +143,7 @@ async def test_sync_class_generator_http_closes_async_dependency() -> None:
     class Public(Facade):
         values: ValuesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -195,7 +195,7 @@ async def test_async_class_generators_use_module_and_subclass() -> None:
     with pytest.raises(FastSproutError, match="closed"):
         await anext(stream)
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -256,7 +256,7 @@ async def test_service_class_generator_cleanup_and_ownership() -> None:
 
     assert events == ["generator closed", "dependency closed"]
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (

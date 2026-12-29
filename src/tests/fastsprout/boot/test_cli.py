@@ -68,6 +68,7 @@ class TestModuleCommand:
             tmp_path / "inventory/src/inventory/facade/__init__.py"
         ).is_file()
         assert (tmp_path / "inventory/.git/hooks/pre-commit").is_file()
+        assert not (tmp_path / "inventory/src/inventory/boot.py").exists()
 
     def test_generation_error(self, tmp_path: Path) -> None:
         # given
@@ -106,6 +107,9 @@ class TestModuleCommand:
                 "--distribution",
                 "acme-inventory",
                 "--docs",
+                "--standalone",
+                "--layer",
+                "core",
                 "--no-lock",
                 "--fastsprout-source",
                 str(source),
@@ -120,6 +124,10 @@ class TestModuleCommand:
             destination
             / metadata["tool"]["uv"]["sources"]["fastsprout"]["path"]
         ).resolve() == source
+        assert metadata["project"]["scripts"] == {
+            "acme-inventory": "inventory.boot:boot.launch"
+        }
+        assert (destination / "src/inventory/boot.py").is_file()
         assert "docs" in metadata["dependency-groups"]
         assert (destination / "mkdocs.yml").is_file()
         assert not (destination / "docs/configuration.md").exists()

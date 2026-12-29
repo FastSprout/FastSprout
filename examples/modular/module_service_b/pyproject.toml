@@ -6,13 +6,17 @@ description = "Service B module for FastSprout"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "fastsprout[modular]>=0.2.0,<1",
+    "fastsprout[modular]>=0.4.0,<1",
     "fastsprout-example-service-a>=0.1.0,<1",
 ]
 
 
 [project.optional-dependencies]
 runtime = []
+standalone = ["fastsprout[tui]>=0.4.0,<1"]
+
+[project.scripts]
+service-b = "service_b.boot:boot.launch"
 # --8<-- [end:package]
 
 [tool.uv.sources]
@@ -23,6 +27,7 @@ fastsprout-example-service-a = { path = "../module_service_a", editable = true }
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.3,<2",
+    "fastsprout[dev]>=0.4.0,<1",
     "import-linter[ui]>=2.3,<3",
     "ipython>=9.4.0,<10",
     "prek>=0.5.3,<10",
@@ -30,13 +35,13 @@ dev = [
 ]
 build = ["twine>=7,<8"]
 docs = [
-    "fastsprout[docs]>=0.2.0,<1",
+    "fastsprout[docs]>=0.4.0,<1",
     "mkdocs-material>=9.7,<10",
     "mkdocstrings[python]>=1.0.6,<2",
     "pydantic-settings-export[email,regions]>=1.1.3",
 ]
 tests = [
-    "fastsprout[testing]",
+    "fastsprout[testing,tui]",
     "pytest>=9.0.3,<10",
     "pytest-cov>=7.1.0,<8",
     "pytest-asyncio>=1.4.0,<2",
@@ -71,14 +76,24 @@ to_upper_case = true
 include = ["src"]
 typeCheckingMode = "standard"
 
+[tool.pylint.main]
+load-plugins = ["fastsprout.dev.rules"]
+
+[tool.pylint.messages_control]
+disable = ["all"]
+enable = ["constant-file", "type-file", "schema-file", "entity-file", "event-class-name", "service-file", "related-file-prefix"]
+
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
-addopts = "--strict-config --strict-markers"
+addopts = "--strict-config --strict-markers --cov=service_b --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["service_b"]
+
+[tool.coverage.report]
+fail_under = 100
 
 [tool.ruff]
 line-length = 80

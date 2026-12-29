@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 
-from fastsprout.events import EventBus
-from fastsprout.events.backend.in_memory import InMemoryBroker
+from fastsprout.interfaces.events import EventBus
+from fastsprout.interfaces.events.backend.in_memory import InMemoryBroker
 from fastsprout.testing.core import given
 
 

@@ -35,6 +35,6 @@ None. No main OpenSpec capabilities have been recorded yet. These deltas disting
 
 - Planning: `openspec/changes/modular-boot/` becomes the requirements and progress record; `openspec/config.yaml` points to it.
 - Contract code scope: `src/fastsprout/boot/protocols/`, public exports, mirrored typing tests, and the existing import-linter boundary, verified separately through boot-contracts.
-- Deferred code scope: ready adapters, middleware, remote provider selection and compatibility, optional graph tooling, and a measured post-1.0 core.
+- Deferred code scope: ready adapters, middleware, remote provider selection and compatibility, and optional graph tooling.
 - Dependencies: this migration adds none. Future dependencies must be justified by their specific increment.
-- Existing tasks: Boot #72 and subtasks #198-#211 stay associated with epic #65; this is not a second epic.
+- Existing tasks: Boot #72 and subtasks #198-#210 stay associated with epic #65; this is not a second epic.

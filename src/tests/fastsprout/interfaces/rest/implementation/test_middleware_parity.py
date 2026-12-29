@@ -10,7 +10,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 ORIGIN = "https://client.example.test"
@@ -108,7 +108,7 @@ def test_parent_cors_and_gzip_match_native_fastapi(
     native.get("/failure")(failure)
     native.add_exception_handler(Exception, handle_failure)
     native.middleware("http")(record_parent_path)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(middleware=middleware()))
     app.add_exception_handler(Exception, handle_failure)

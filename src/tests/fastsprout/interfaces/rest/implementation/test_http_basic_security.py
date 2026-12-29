@@ -9,13 +9,13 @@ from httpx import ASGITransport, AsyncClient
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPBasic,
     HTTPBasicCredentials,
-    Rest,
     rest,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ProfileSchema(BaseSchema):
@@ -46,13 +46,13 @@ async def test_http_basic_matches_fastapi(auto_error: bool) -> None:
     class CatalogFacade(Facade):
         account = staticmethod(exposed)
 
-    api = Rest()
+    api = REST()
     api.include(Module(CatalogFacade))
     app = api.asgi(Boot(api))
 
     # when
     async with (
-        TestRest(app) as client,
+        TestREST(app) as client,
         AsyncClient(
             transport=ASGITransport(app=native), base_url="http://test"
         ) as native_client,

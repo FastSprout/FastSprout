@@ -10,7 +10,7 @@ from starlette.routing import Mount
 
 import fastsprout.interfaces.rest.implementation.refresh_docs as refresh_docs
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -39,7 +39,7 @@ async def test_custom_response_metadata_is_not_compared_during_startup() -> (
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"x-custom": Metadata()}
@@ -76,7 +76,7 @@ async def test_deep_response_metadata_does_not_break_http_startup() -> None:
     nested: dict[str, object] = {}
     for _ in range(1200):
         nested = {"nested": nested}
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"x-custom": nested}
@@ -102,7 +102,7 @@ async def test_custom_metadata_keys_are_not_rehashed_during_startup() -> None:
         item: Callable[..., Awaitable[str]] = exposed_item
 
     nested = {HashOnce(): "custom"}
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"x-custom": nested}
@@ -144,7 +144,7 @@ async def test_nested_tuple_edits_are_preserved_after_handler_change() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"x-data": ({"value": "old"},)}
@@ -184,7 +184,7 @@ async def test_custom_keys_do_not_keep_an_obsolete_inferred_response() -> None:
         item: Callable[..., Awaitable[str]] = exposed_item
 
     nested = {HashOnce(): "custom"}
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.responses["4XX"] = {"x-custom": nested}

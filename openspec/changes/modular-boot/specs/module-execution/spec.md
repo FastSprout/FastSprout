@@ -120,6 +120,20 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
 
+#### Scenario: A client discovers MCP tools
+- **WHEN** a client initializes a Streamable HTTP session on a Network mount or a stdio session through Console
+- **THEN** the SDK SHALL expose selected `@mcp` actions and services with module-qualified names, public inputs and descriptions
+- **AND** Boot SHALL supply dependencies from the active module and keep them out of the tool schema
+- **AND** the client SHALL receive structured results or tool errors
+- **AND** duplicate names and streaming results SHALL fail registration
+
+#### Scenario: Messaging delivers an event to a schema action
+- **WHEN** a selected action declares `@event(OrderEvent)` and the broker delivers a matching event
+- **THEN** Messaging SHALL preserve an accepted event instance or validate the payload against the action request schema
+- **AND** a trigger without a request SHALL receive no positional payload
+- **AND** the bound action SHALL run with its module dependencies and report results and errors through the existing event state
+- **AND** importing a passive declaration SHALL NOT subscribe it to a process-wide bus
+
 #### Scenario: An included module depends on another module
 - **WHEN** an included module's REST action uses an installed dependency's facade
 - **THEN** Boot activates the dependency and the action uses it
@@ -243,8 +257,22 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
+#### Scenario: Only DataS subclasses support operation selection
+- **WHEN** a service uses `@rest.datas(operations=...)`, `@web.datas(...)`, `@grpc.datas(...)`, `@cli.datas(...)`, `@mcp.datas(...)` or `@tui.datas(...)`
+- **THEN** the decorator SHALL preserve the concrete DataS subclass and narrow its enabled operations only on that interface
+- **AND** ordinary interface decorators SHALL reject `operations`
+- **AND** Pyright, mypy, Pylint and runtime validation SHALL reject selections on ordinary services
+- **AND** the service SHALL specify the entity via DataS inheritance and shared settings via DataS.options, without a positional entity on the decorator
+
+#### Scenario: Select DataS operations by interface group
+- **WHEN** a DataS service declares `@all_in.datas("network", operations={"list"}, exclude={"mcp"})` and `@all_in.datas("console", operations={"create"})`
+- **THEN** REST, Web and gRPC expose list, CLI and TUI expose create, and MCP receives no operations from these declarations
+- **AND** an explicit interface selection overrides the group for that interface within the enabled service operations
+- **AND** omitting group names selects both network and console without creating event subscriptions
+- **AND** Pylint SHALL reject statically known overlapping group selections and runtime SHALL reject overlaps before registration
+
 #### Scenario: REST selects DataS operations independently
-- **WHEN** a DataS service declares `@rest(operations={"get", "list"})`
+- **WHEN** a DataS service declares `@rest.datas(operations={"get", "list"})`
 - **THEN** REST exposes only those enabled DataS operations, including overrides
 - **AND** other custom actions remain available through their REST declarations
 - **AND** the service's native operations and settings remain unchanged
@@ -330,10 +358,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a FastAPI `Path` alias is used in generated routes and accepted in explicit routes
 - **AND** generic sequence aliases in explicit `Query` declarations accept repeated query values, including nullable aliases
 - **AND** generic aliases of uploaded files retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files
-- **AND** an unmarked `BaseSchema` request with top-level `UploadFile` fields is decoded and documented as multipart, while explicit request markers retain precedence
+- **AND** an unmarked `BaseSchema` request with top-level `Path` or `list[Path]` fields is decoded and documented as multipart
 - **AND** an unmarked upload schema with a default of `None` accepts its multipart fields, returns `None` when the body is absent, and documents the optional multipart body
 - **AND** inferred multipart schemas retain `Annotated` field metadata and validators for required and optional uploads
-- **AND** an action accepts a single multipart file directly through FastSprout's dedicated `UploadFile` type, which implements the schema contract
+- **AND** an action uses `fastsprout.core.Path` (the standard `pathlib.Path`) for a file and keeps its signature when called directly
+- **AND** REST accepts file parts, rejects client-supplied server paths, and keeps `UploadFile` internal
+- **AND** each file has an isolated temporary directory and remains available through the response and background tasks, including cleanup on failure or disconnect
+- **AND** a `Path` return type produces a binary attachment with the basename and OpenAPI describes the file response
 - **AND** explicit HTTP and WebSocket path parameters may be declared by FastAPI dependencies, including nested and route-level dependencies
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas
@@ -373,7 +404,7 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a configured OpenAPI URL applies to each versioned schema and its documentation pages
 - **AND** versioned applications work with supported FastAPI versions that do not provide the legacy `extra` attribute
 - **AND** exception handlers configured or replaced before serving apply to versioned actions
-- **AND** a synchronous or asynchronous handler registered with `Rest.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
+- **AND** a synchronous or asynchronous handler registered with `REST.exception_handler` receives the typed exception and returns a response on both Boot and ASGI startup paths
 - **AND** synchronous handlers run in a worker thread without blocking the event loop
 - **AND** removing a default exception handler before serving retains FastAPI and Starlette's fallback behavior
 - **AND** OpenAPI detects statically declared response statuses from the active server error handler, respecting FastAPI's handler registration order, specific handlers, and debug mode
@@ -603,6 +634,118 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **WHEN** MCP, CLI, TUI, and events adapters include catalog and run alongside web
 - **THEN** they register their declared tools, commands, basic input/result forms, and subscriptions from the same public actions
 - **AND** no per-interface copies of the business implementation or duplicate input/output schemas are required
+
+### Requirement: Terminal screens compose native actions
+
+The TUI SHALL accept typed action references, reusable components and Textual widgets in the same layout. Authors SHALL be able to select a screen and keymap independently.
+
+#### Scenario: Compose facades in a view
+- **WHEN** Boot runs a TUI view that selects one or more facades from included modules
+- **THEN** it resolves their public groups and actions from the active modules without requiring service constructors or forwarding handlers
+- **AND** the view defines the application layout while Common supplies the command paths
+- **AND** the TUI entry point accepts a view and rejects a standalone service as the application root
+
+#### Scenario: Reuse the same action group across interfaces
+- **WHEN** a view includes a nested ActionGroup containing actions and a DataS group
+- **THEN** the TUI composes the group recursively and specializes DataS with CRUD controls
+- **AND** switching between CLI and TUI preserves the business implementation, schemas, dependencies and module context
+- **AND** list, detail and mutation components from the same DataS instance share selection and refresh automatically
+
+#### Scenario: Run a CLI action interactively
+- **WHEN** a user types `/stock forecast --quantity 3 --region South` in the default prompt
+- **THEN** the TUI uses the same command path, completion, help, defaults and validation as CLI without requiring a second decorator
+- **AND** it shows the result in history without opening a form for complete input
+- **AND** missing required fields can be supplied interactively without losing valid input
+
+#### Scenario: Compose an action directly
+- **WHEN** a screen yields a function action or a service method from an included module
+- **THEN** FastSprout binds it in its module context without a string identifier, forwarding method, facade export or view registration
+- **AND** the component displays a no-input action's result, generates a validated form for a request schema, renders a list of records as a table and updates a stream incrementally
+- **AND** mounting a screen never submits a mutation automatically
+- **AND** closing the screen cancels its streams and releases dependencies
+
+#### Scenario: Choose a presentation
+- **WHEN** a view customizes the presentation of an action with a native widget
+- **THEN** static checks identify incompatible inputs, result fields and component contracts without repeating the action signature
+- **AND** changing the layout, styles or renderer leaves direct Python calls unchanged
+
+#### Scenario: Display an image
+- **WHEN** a view yields an image widget
+- **THEN** it uses the terminal's supported graphics protocol or a character fallback
+- **WHEN** an action returns or streams an image result
+- **THEN** the history shows its description and a scrollable color preview
+- **AND** invalid image data reports an error without closing the session
+- **AND** ordinary strings remain text and never trigger file or network reads
+
+### Requirement: DataS drives the terminal CRUD view
+
+The TUI SHALL derive available controls, schemas and bulk operations from the selected DataS service and its enabled operations.
+
+#### Scenario: Compose a whole service or individual operations
+- **WHEN** a screen yields a DataS service
+- **THEN** it provides a table with supported search, schema filters, sorting, pagination, row selection and bulk actions
+- **AND** create, edit and delete use the service's configured operation contracts and refresh the view after success
+- **AND** a screen can instead yield individual operations such as list, create and patch with the same validation and dependencies
+- **AND** disabled or excluded operations cannot run through controls, prompts or shortcuts and are absent from help
+
+### Requirement: Optional Vim keymap for terminal screens
+
+The TUI SHALL support an opt-in Vim keymap and typed application shortcuts bound to action references.
+
+#### Scenario: Declare shortcuts with string literals
+- **WHEN** a view declares `BINDINGS` with key, action reference and label tuples
+- **THEN** the key position SHALL use a single shared `Literal` type covering supported keys, chords and sequences
+- **AND** mypy and Pyright SHALL accept `"f5"`, `"ctrl+s"` and `"dd"` and reject `"ctrl+unknown"` without requiring a type annotation or cast at the call site
+- **AND** the framework SHALL NOT duplicate the allowed values in an enum, constants or a separate runtime list
+- **AND** the footer and help SHALL show the active shortcuts after local overrides
+
+#### Scenario: Navigate and change records
+- **WHEN** Vim normal mode is active in a CRUD table
+- **THEN** j/k move by row, h/l by column, gg/G jump to the first or last record and Ctrl+d/Ctrl+u scroll half a page
+- **AND** / searches records, n/N move between matches, : opens commands and ? shows available bindings
+- **AND** i edits, a adds, v selects records for bulk operations and dd requests confirmation before deleting the targeted records
+- **AND** the status line shows the active mode and record position
+
+#### Scenario: Edit text and customize keys
+- **WHEN** a text field has focus
+- **THEN** printable keys including dd enter text without triggering table actions and Escape returns to normal mode
+- **AND** custom bindings appear in help and obey selection, confirmation and operation restrictions
+
+### Requirement: Terminal components react to local state
+
+The TUI SHALL use native Textual reactivity to connect typed action components without a global selection or a second state engine.
+
+#### Scenario: Selection changes while a read is pending
+- **WHEN** a user moves from row A to row B before the details for A arrive
+- **THEN** only B's result or error appears in the linked panel
+- **AND** clearing the selection clears the panel without calling the read action
+- **AND** another instance of the same table keeps its own selection
+
+#### Scenario: Save a record and refresh dependent views
+- **WHEN** a create, update or delete action succeeds
+- **THEN** the linked table refreshes with its current filters and sort order and retains the selected key if it still exists
+- **AND** dependent details refresh or clear when the record disappears
+- **AND** a failed save preserves form values and does not trigger a successful refresh
+
+#### Scenario: Recover from a failed read
+- **WHEN** a read is pending, returns no rows or fails
+- **THEN** the view distinguishes loading, empty and error states and offers retry for a failed read
+- **AND** validation errors identify their fields and the view never retries a write automatically
+
+#### Scenario: Navigate between screens
+- **WHEN** a user opens a detail screen and navigates back
+- **THEN** the previous screen restores focus, selection, filters and scroll position
+- **AND** unmounted components release subscriptions and tasks and ignore late results
+
+#### Scenario: Resolve keyboard shortcuts by scope
+- **WHEN** a focused widget, screen and application bind the same ordinary key
+- **THEN** the most local active binding wins and help shows the effective shortcut
+- **AND** conflicting bindings in the same scope identify the key and both targets before interaction
+
+#### Scenario: Customize and test a screen
+- **WHEN** an application supplies a Textual theme, styles or custom widgets
+- **THEN** the screen retains the same action contracts, validation and lifecycle
+- **AND** BaseTestTUI can drive the screen headlessly with Textual Pilot and verify interaction, results and cleanup
 
 ### Requirement: Adapter exposure can select capabilities
 An adapter SHALL be able to expose a whole action group, a selected subset of its actions, or an individual use case. A capability SHALL support multiple interfaces. Pure public utilities SHALL remain ordinary local imports without mandatory remote execution wrappers.

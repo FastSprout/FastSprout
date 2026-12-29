@@ -11,7 +11,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 2. OpenSpec migration
 
-- [x] 2.1 Record the five capability deltas, design decisions, task traceability, and deferred milestones; verified strict OpenSpec validation and complete coverage of former task groups #72 and #198-#211.
+- [x] 2.1 Record the five capability deltas, design decisions, task traceability, and deferred milestones; verified strict OpenSpec validation and complete coverage of former task groups #72 and #198-#210.
 - [x] 2.2 Retire the separate root checklist and replace its config references with OpenSpec artifacts; verified the file is absent and no repository planning references still depend on it.
 - [x] 2.3 Separate the epic roadmap from the boot-contracts code/spec increment under the same epic; verify that deferred planning stays outside the index and the contract source blobs remain unchanged.
 
@@ -265,6 +265,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [x] 6.2c Keep README-based documentation generation aligned with the published logo and examples links.
 - [x] 6.2d Regenerate the documentation home page after the source links move to GitLab.
 - [x] 6.2e Package `TestRest` with the REST and shared testing extras, and verify lifespan state and cleanup with an ordinary FastAPI application.
+  The current public name is `TestREST`.
   GitLab documentation checks and Pages install the REST extra for the API reference and REST examples.
 - [ ] 6.3 Update standard entry-point discovery for the accepted API and explicit provider selection; verify discovery has no activation side effects and a selected remote provider blocks local implementation imports.
   - [x] Verify discovery orders installed module dependencies without configuring modules or opening their resources. Remote provider selection remains deferred.
@@ -438,7 +439,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Against the rebuilt wheel with FastAPI 0.141.1, mypy and BasedPyright passed the generator, status, and synchronous-action typing fixtures for each Python target (3.12–3.14). BasedPyright reported 100% type completeness for the REST public API on each target.
   - [x] Verify FastAPI function- and request-scoped dependencies, middleware, background tasks, and request-scoped stream cleanup.
   - [x] Verify multipart requests with multiple uploaded files and form values, including file cleanup after the response.
-    Generated routes also infer multipart from aliased `UploadFile | None` and `list[UploadFile]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
+    Generated routes also infer multipart from aliased `Path | None` and `list[Path]` annotations without `File()`. Verified successful uploads, missing-file validation and multipart OpenAPI against native FastAPI.
   - [x] Decode an optional unmarked `BaseSchema` containing upload fields as multipart. An absent body uses the declared default, supplied fields produce the schema, and OpenAPI, validation, file cleanup, and explicit FastAPI markers remain correct.
     Verified required and optional bodies, aliased unions, direct calls, explicit defaults and markers, and mixed unions on Python 3.12 with FastAPI 0.141.1 and Python 3.13–3.14 with FastAPI 0.168.3. The example runs from an installed wheel without a repository checkout.
   - [x] Preserve merged `Annotated` field metadata and validators when inferring multipart for required and optional upload schemas.
@@ -468,7 +469,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Apply a custom FastAPI OpenAPI URL to versioned schemas and documentation pages.
   - [x] Keep PATCH explicit; do not generate PATCH from GET or PUT.
   - [x] Report missing HTTP or WebSocket routes after REST registration as framework errors, including when the route list is empty or already contains other routes.
-  - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest.datas`. A configured PATCH schema calls `DataS.patch` directly.
+  - [x] Generate REST CRUD routes from enabled DataS operations and configured schemas through `@rest` on DataS subclasses. A configured PATCH schema calls `DataS.patch` directly.
   - [x] Skip CRUD schema validation when no CRUD routes are enabled, while keeping custom actions available.
   - [x] Check that Pylint accepts inherited DataS actions and requires a decorator on each newly declared public action.
   - [x] Make generated item PUT replace any supplied writable fields and preserve omitted fields without extra configuration; retain validation, OpenAPI and custom update behavior.
@@ -504,22 +505,25 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Expose inherited DataS actions with `@rest` and update examples, lint rules, and static checks to use the service declaration. Verified REST registration, decorator lint rules, examples, and both type checkers.
     - [x] Show joined CRUD using a DataS subclass in the example and REST guide.
   - [ ] Expose DataS actions through each interface as it is implemented. Verify shared DataS settings, independent operation selection per interface, and explicit event-to-operation bindings.
-    - [x] Select REST DataS operations with `@rest(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
+    - [x] Generate enabled DataS operations once in Common for `@all_in`. Verify REST filtering, terminal and Web calls on shared data, MCP tools, compiled gRPC methods, and no implicit event subscriptions.
+    - [x] Support `@all_in.datas()` on DataS subclasses with group selection, exclusions, explicit overrides, overlap diagnostics, typing tests and an example.
+    - [x] Restrict `.datas(operations=...)` to DataS subclasses on REST, Web, gRPC, CLI, MCP and TUI. Remove positional entities and general decorator operation selection. Verify independent selections, type checks, Pylint and runtime validation.
+    - [x] Select REST DataS operations with `@rest.datas(operations=...)` without changing native service operations; preserve custom actions, respect disabled operations, and validate the declaration.
     - [x] Report statically identifiable non-DataS REST selection targets in Pylint, including aliases and inherited classes; keep unknown targets unresolved.
   - [x] Cover valid and invalid DataS options and interface declarations in Pyright, mypy, and Pylint. Check option argument types with the DataS signature and declaration structure with Pylint.
     - [x] Report statically known invalid chunk sizes in `DataS.options(...)` and DataS constructors through Pylint, including aliases and inherited services; enable the rule in generated projects.
-    - [x] Apply the same chunk-size check to `@rest.datas(...)` and aliases of configured decorators.
+    - [x] Check chunk sizes on aliases of DataS.options and reject shared settings passed to interface selectors.
     - [x] Check chunk sizes declared on DataS service classes and inherited services, including invalid `None`.
-    - [x] Report statically invalid DataS operation names and collection types in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS dependency collections and missing Depends markers in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS page models in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS read, create, update, and patch schemas in options, constructors, REST decorators, and service class declarations; enable the rule in generated projects.
-    - [x] Report statically invalid DataS join collections and entries in options, REST decorators, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS operation names and collection types in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS dependency collections and missing Depends markers in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS page models in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS read, create, update, and patch schemas in options, constructors, and service class declarations; enable the rule in generated projects.
+    - [x] Report statically invalid DataS join collections and entries in options and service class declarations; enable the rule in generated projects.
   - [x] Ship the existing interface Pylint rules in the wheel and enable them in generated projects. Verify valid and invalid REST declarations through generated configuration and an installed wheel without requiring FastAPI for the plugin itself.
   - [x] Report repeated `@rest.datas` declarations on the same service through Pylint, including aliased decorators, without adding a runtime error.
   - [x] Verify nested HTTP and WebSocket service authorization stays active when an action declares empty or `None` dependencies.
-  - [x] Report conflicting DataS options inherited from a base class and repeated in the decorator; permit option overrides between decorated services.
-  - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and settings in the service body.
+  - [x] Reject DataS configuration on interface selectors and allow a subclass to narrow its inherited selection.
+  - [x] Check configured `@rest.datas` aliases, including alias chains, for repeated declarations and unsupported selector arguments.
   - [x] Recheck interface lint changes: the full non-integration suite passed 4,682 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. Repository-wide Pylint and BasedPyright passed on Python 3.12–3.14; the latter reported nine warnings for deliberate non-`self` receivers in tests.
   - [x] Recheck inherited settings and configured alias lint changes: the full non-integration suite passed 4,684 tests with 100% statement coverage on Python 3.12; 47 were skipped and the slotted-group case remains an expected failure. The installed wheel reports both errors on Python 3.12–3.14.
   - [x] Verify custom CRUD methods on `DataS[Entity]` subclasses are typed by Pyright and mypy without plugins, assertions, or repeated default schema arguments; include `self.patch` with a custom patch schema.
@@ -560,7 +564,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     - [x] Compare form schema aliases, repeated values, validation errors and OpenAPI with native FastAPI. The installed wheel passed on Python 3.12–3.14 with FastAPI 0.141.0 and 0.168.3.
     - [x] Resolve native OAuth2 forms nested in Core dependencies with module settings and document the form body in OpenAPI.
     - [x] Add runnable REST examples and generated documentation for request markers and the public API key, OAuth2, OpenID Connect, and HTTP Digest security helpers.
-    - [x] Show both `UploadFile` and `ValidedUploadFile` in executable upload examples.
+    - [x] Show `fastsprout.core.Path` for uploads, DataF chunk reads, optional documents, aliases, and attachment downloads.
     - [x] Show explicit `@rest.put` and `@rest.delete` actions in a runnable example.
     - [x] Distinguish demo OAuth2 tokens from identity-provider validation in examples and generated docs.
     - [x] Explain the purpose of REST and its relationship to Actions, Modular, Boot, and Common in the REST guide.
@@ -578,7 +582,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     Uploaded files remain open during streamed responses and their background tasks, and close after both successful and failing background tasks, matching native FastAPI. On an ASGI client disconnect, files close and native yield dependencies receive the disconnect before cleanup.
   - [ ] Follow-up outside the review goal: compare remaining native FastAPI app and router configuration for versioned APIs, including lifespan, middleware, exception handlers, dependencies, and OpenAPI customizations.
     An APIRouter with FastAPI's native frontend registration can be included in an API version. Comparisons verify that a generated action wins over a static file at the same path, and that frontend dependencies, HEAD, HTML navigation fallback, and missing asset responses follow the installed FastAPI version.
-    A router included directly in a version during parent startup now runs its own lifespan. Its state is visible in that version and does not replace state on the parent. Version cleanup runs before parent cleanup, and a failed version startup removes the mounted routes. A root router added after `Rest.asgi()` also starts before the versions and closes after them, whether added to the app or its router.
+    A router included directly in a version during parent startup now runs its own lifespan. Its state is visible in that version and does not replace state on the parent. Version cleanup runs before parent cleanup, and a failed version startup removes the mounted routes. A root router added after `REST.asgi()` also starts before the versions and closes after them, whether added to the app or its router.
     A configured FastAPI router prefix is included in generated HTTP and WebSocket paths within the version mount. If that prefix already declares the inferred action key, it appears only once. Compared both forms with native FastAPI, including OpenAPI path parameters.
     An ASGI factory receives the REST-compatible FastAPI constructor without a duplicate option list. Constructor lifespan state reaches versioned actions, native and versioned OpenAPI caches remain independent, and FastAPI 0.166 telemetry runs under the root configuration without reappearing in a version when disabled.
     Versioned apps use FastAPI's native lifespan dependency solver when present. Its request state stays local to the mounted version, and its resources close before the module shuts down. Versioned SSE tests verify startup, reuse across requests, and cleanup, including under a custom server that runs the supplied ASGI lifespan.
@@ -628,7 +632,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
   - [x] Support and test per-action WebSocket names and dependencies alongside HTTP route configuration, including inherited and overridden service dependencies.
   - [ ] Follow-up outside the review goal: track additional version-specific FastAPI differences as individual tasks with executable comparisons.
     An earlier local experiment combined coverage artifacts across Python versions and tested FastAPI 0.166.0 on Python 3.14. The combined GitLab gate was removed; it is not the current CI configuration.
-    The same wheel started two Gunicorn ASGI workers over a Unix socket, served versioned HTTP and OpenAPI with a root router added after `Rest.asgi()`, and shut both workers down cleanly. The locked local repository run had 4,086 passed, 41 skipped, 59 deselected and four expected failures. The 100% repository coverage gate failed at 99.72%; the combined evidence across both FastAPI versions reached 99.98% and does not replace the per-run gate. Two subsequent focused regressions verify that a closed stream does not close its resource again or suppress a response error, and that binding a class-method action directly to a subclass instance retains the subclass. Both passed on the locked and upper-end configurations, bringing combined repository statement coverage to 11,705/11,705.
+    The same wheel started two Gunicorn ASGI workers over a Unix socket, served versioned HTTP and OpenAPI with a root router added after `REST.asgi()`, and shut both workers down cleanly. The locked local repository run had 4,086 passed, 41 skipped, 59 deselected and four expected failures. The 100% repository coverage gate failed at 99.72%; the combined evidence across both FastAPI versions reached 99.98% and does not replace the per-run gate. Two subsequent focused regressions verify that a closed stream does not close its resource again or suppress a response error, and that binding a class-method action directly to a subclass instance retains the subclass. Both passed on the locked and upper-end configurations, bringing combined repository statement coverage to 11,705/11,705.
     Constructor signature checks now cover FastAPI and APIRouter as well as native HTTP and WebSocket registration. The checks detect newly exposed options that still need a decision on root ownership or inheritance by a version. Behavioral tests are still required for parity.
     Full-repository BasedPyright passes. The runtime fixtures still test typed Pydantic extras, recursive and forward references, and cyclic aliases. No diagnostics were suppressed.
     A stable single-process Python 3.13 local suite passed 3,777 tests with 30 skipped, 59 deselected and eight expected failures. Docker, external integrations and slow tests were excluded. Repository coverage was 99.71%, below the 100% checker threshold.
@@ -676,7 +680,7 @@ This is the progress record for epic #65. The verified local monolith uses adapt
     A fresh FastSprout wheel passed 79 copied collision, validation, handler, and startup tests outside the checkout on Python 3.14.10/FastAPI 0.166.0; the test module supplied its own project version.
   - [x] Verify native WebSocket subprotocol negotiation, binary messages, and close codes through a versioned action.
   - [x] Apply native FastAPI exception handlers at runtime and include statically resolvable statuses in OpenAPI. Document unhandled 500 responses without exposing internal errors.
-    `Rest.exception_handler` accepts synchronous and asynchronous handlers with their original types. Synchronous handlers run in a worker thread; statically known statuses remain visible in OpenAPI.
+    `REST.exception_handler` accepts synchronous and asynchronous handlers with their original types. Synchronous handlers run in a worker thread; statically known statuses remain visible in OpenAPI.
     A fixed-status HTTP exception keeps its documented status when a subclass inherits the constructor unchanged, for both `raise Error` and `raise Error()`. Inference is skipped if the subclass changes where the constructor's `super()` resolves.
     For a simple forwarding constructor, static analysis binds explicit positional and keyword arguments and reads omitted values from the loaded defaults. It does not evaluate default expressions, expanded arguments, or conditional status transformations in the constructor.
     A native exception handler can translate a status with a literal mapping's `get` and preserve the original status as its fallback. OpenAPI reflects the actual response without running the handler or assuming the outcome of an arbitrary call in the fallback.
@@ -721,10 +725,44 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 - [ ] 7.3 Define serializable context fields and reconstruction for request/response and events; verify runtime resources/caches stay local and no unsupported context values cross the boundary.
 - [ ] 7.4 Define public schema/event/enum/error/service compatibility and deployed-provider checks; verify incompatible contracts fail explicitly and local pip versions are not treated as proof of remote compatibility.
 - [ ] 7.5 Run the same complete installed module artifact in a monolith and two real processes before 1.0.0; verify B -> A business results, public errors, cancellation, context propagation, and compatibility using configuration changes only.
-- [ ] 7.6 Implement the ready MCP adapter with automatic tool registration and shared runtime ownership, including HTTP operation and mounting with web; verify real tool calls reuse public actions without forwarding tools or a second module activation.
-- [ ] 7.7 Implement the ready Typer CLI adapter with automatic command registration; verify typed arguments, async invocation on the active runtime, the agreed exit-result contract, and cleanup without forwarding commands or nested event loops.
-- [ ] 7.8 Implement the ready TUI adapter's basic input forms and result views from action contracts; verify interactive invocation, input validation, group selection, and cleanup without mandatory hand-written forwarding forms.
-- [ ] 7.9 Implement the ready events adapter with automatic subscription registration using existing event capabilities; verify payload mapping to native actions, invocation context, outputs/errors, and cleanup without forwarding event handlers.
+- [x] 7.6 Implement the ready MCP adapter with automatic tool registration and shared runtime ownership, including HTTP operation and mounting with web; verify real tool calls reuse public actions without forwarding tools or a second module activation.
+- [x] 7.7 Implement the ready Typer CLI adapter with automatic command registration; verify typed arguments, async invocation on the active runtime, the agreed exit-result contract, and cleanup without forwarding commands or nested event loops.
+- [x] 7.8 Implement the ready TUI adapter's basic input forms and result views from action contracts; verify interactive invocation, input validation, group selection, and cleanup without mandatory hand-written forwarding forms.
+- [x] 7.9 Implement the ready events adapter with automatic subscription registration using existing event capabilities; verify payload mapping to native actions, invocation context, outputs/errors, and cleanup without forwarding event handlers.
+
+- [x] 7.10 Reuse CLI paths, completion, help and parsing in the default TUI prompt. Test complete commands, missing input, history and terminal ownership.
+- [x] 7.11 Compose native function and method references with Textual widgets and reusable panels. Test DI, forms, tables, streams, cancellation and safe mounting.
+- [x] 7.12 Infer default presentations from action contracts and support native Textual widgets in custom views.
+- [x] 7.13 Generate a DataS view and individual CRUD controls. Test filters, sorting, pagination, selection, bulk changes, confirmation and disabled operations.
+- [x] 7.14 Add optional Vim modes, navigation, search, help and typed key overrides. Use one Literal type for shortcut keys. Verify unannotated BINDINGS overrides with mypy and Pyright, and test footer keycaps, text entry, focus and destructive shortcuts with Textual Pilot.
+- [x] 7.15 Publish runnable examples and generated docs for the prompt, composed actions, custom presentations, DataS and Vim bindings.
+
+- [x] 7.16 Connect typed table selection to detail actions through Textual reactivity. Test empty selection, independent instances, stale reads and incompatible key types.
+- [x] 7.17 Refresh linked views after successful mutations. Test preserved filters, sort order, selection and deletion of the selected record.
+- [x] 7.18 Show loading, empty, validation and error states. Test read retry and prevent automatic write retries.
+- [x] 7.19 Use the Textual screen stack for navigation. Verify focus and state restoration, mount and unmount cleanup and late results.
+- [x] 7.20 Verify Textual themes, styles and custom widgets in a runnable split-view example.
+- [x] 7.21 Resolve widget, screen and application bindings. Test conflicts, effective help and text input in Vim mode.
+- [x] 7.22 Provide a reusable BaseTestTUI in Testing with Textual Pilot. Exercise default and custom screens, selection, saves, errors, navigation and cleanup.
+
+- [x] 7.23 Start TUI from a View composing one or more facades. Verify typed references to public groups and actions in mypy and Pyright, module-owned instances and rejection of a standalone service root.
+- [x] 7.24 Compose nested ActionGroups recursively. Reuse Common command paths and test collisions independently of the visual layout.
+- [x] 7.25 Specialize ActionGroup for DataS. Bind list, detail and mutation components automatically within the same group instance. Test two modules using the same service class.
+- [x] 7.26 Run one business service through CLI and TUI with identical schemas, validation and dependencies. Show the code a second interface reuses in a runnable example without duplicate forms, registrations or forwarding methods.
+- [x] 7.27 Display images in TUI layouts and command history. Verify terminal fallback, accessible descriptions, streamed results and invalid input. Include a runnable example.
+- [x] 7.28 Expose Boot.launch() as a synchronous console script and preserve CLI usage errors and async cleanup.
+- [x] 7.29 Package a shared CLI and TUI application in one wheel with one command. Document uvx and uv tool install and verify both installed modes.
+- [x] 7.30 Resolve interface groups before activation. Test Console with interactive input, CLI arguments, help, pipes and competing terminal owners.
+- [x] 7.31 Implement Network for REST, MCP over HTTP, Web and gRPC. Share compatible ASGI routes and manage the native gRPC listener in the same group. Verify port and route conflicts, worker ownership and cleanup on failure.
+- [x] 7.31a Give the example packages optional local Boot declarations. Run each wheel through CLI and TUI, verify that B loads A without starting A's Boot, and run the same modules under the monolith.
+- [x] 7.31b Generate an optional package-local Boot with `fastsprout boot new --standalone`. Verify the installed command, action selection, import boundaries and the default passive package.
+- [x] 7.31c Serve unary JSON calls with GRPC alone or alongside NiceGUI Web. Verify form submission, schema validation, shared settings, port conflicts and shutdown.
+- [x] 7.31d Generate versioned Protobuf and typed Python clients from selected actions. Serve unary methods and generator responses with reflection, retain JSON routes and reject incompatible field or RPC changes with --check.
+- [x] 7.31e Import proto3 messages and local imports into typed BaseSchema classes, retaining field numbers and wire types. Reject unsupported oneof declarations and existing outputs.
+- [x] 7.31f Generate an installable REST server module from a local OpenAPI 3 JSON contract with typed requests, response schemas and explicit HTTP 501 stubs. Validate the contract before creating files.
+- [x] 7.31g Select interfaces on services with `@all_in`, typed group literals and exclusions. Preserve explicit bindings and request models across interfaces in generated OpenAPI services.
+- [x] 7.31h Generate service packages from local OpenAPI 3 JSON or proto3 RPC definitions. Reuse those services in new modules and verify unary and server-streaming RPCs with an original client.
+- [x] 7.32 Implement Messaging for Events with broker connections owned by the group. Verify subscription startup, shared module activation with Network and shutdown of in-flight handlers.
 
 ## 8. Boot configuration and operations — deferred
 
@@ -786,7 +824,6 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 - Review each explicitly selected increment and its exact staged checks before committing; commits, pushes, publication, and archival remain separate user instructions.
 - Archive only when the tracked accepted scope is complete; do not describe historical prototypes or local-only checks as completed runtime/remote acceptance.
-- After 1.0.0, continue [core task #211](https://openproject.3dcra.eu/work_packages/211): benchmark stable Python execution, select Go/Rust and an integration boundary from measured bottlenecks, implement critical paths, and demonstrate improvements while preserving the Python API, typing, async/lazy/stream semantics, dependency/context lifetimes, and ordinary supported-platform wheels.
 
 ## 12. LLM-oriented code graphs — proposed for 0.4.0
 
@@ -893,5 +930,61 @@ This is the progress record for epic #65. The verified local monolith uses adapt
 
 ## 14. Development rules — proposed for 0.4.0
 
-- [ ] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
-- [ ] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.1 Move the FastSprout development rules into a dedicated `dev.rules` layer, including the `Service`, `Schema`, and `able` naming rules and the requirement for an explicit action or interface decorator on public action-group methods.
+  - [x] Package the existing naming rules in the `fastsprout.dev.rules` Pylint plugin and verify them from an installed wheel without adding Pylint to runtime dependencies.
+  - [x] Expose the existing module, service and REST checks through the development plugin.
+  - [x] Move the remaining repository Pylint checks into the development plugin and allow project packages and installed FastSprout module dependencies in its import rule.
+  - [x] Check the Schema suffix through inherited schema bases while preserving Entity, DTO, Event and Page naming.
+- [x] 14.2 Preserve the existing checks and diagnostics when migrating the rules. Verify their use on framework code, examples, and external projects, including CI and editor integration, without introducing development-tool dependencies into application runtime.
+- [x] 14.3 Enforce 100% test coverage and public API type completeness for generated projects and modular examples using the existing coverage and type-checking tools.
+- [x] 14.4 Detect constants and type definitions outside their dedicated files, distinguishing type variables from constants. Apply the rules to generated projects and the modular example.
+  - [x] Check constants, `Final`, type variables, explicit aliases, and capitalized implicit aliases in generated projects; verify diagnostics from installed wheels on Python 3.12–3.14.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.5 Detect schemas, entities, and services outside their dedicated files. Apply the rules to generated projects and the modular example.
+  - [x] Check declaration locations in generated projects, including dataclass schemas, while preserving distinct DTO, Event, and Page types.
+  - [x] Enable the checks and resolve applicable declarations in the modular example.
+- [x] 14.6 Detect related files sharing a responsibility prefix and report a useful package grouping without conflating unrelated names.
+  - [x] Report three or more files sharing a prefix, including test modules, in generated projects.
+  - [x] Enable the check and review related modules in the modular example.
+
+## 15. Reusable testing suites — proposed for 0.4.0
+
+- [ ] 15.1 Provide reusable, typed DataS contract tests for project-defined services and valid domain data, covering enabled operations without duplicating test cases.
+  - [x] Exercise create, get, exists, count, list, update, patch, upsert, and delete against an isolated service; verify a broken count fails the shared test.
+  - [x] Enter a project-selected backend for each test using the service and synthetic entity samples without project-defined setup fixtures.
+  - [x] Infer the entity from the test class type parameter and generate synthetic samples, with optional sample or fixture overrides.
+  - [x] Check service, backend, and sample types with Pyright and mypy, and report missing test configuration with the development linter.
+  - [x] Exercise bulk create, update, patch, upsert, and delete in the same default suite with distinct entity fixtures.
+  - [x] Check filtered `find_all` queries and run only enabled operations, including services that cannot generate update samples.
+  - [x] Derive built-in DataS test selection from operation names without skipping user-defined tests.
+  - [x] Check generated field, synchronous, and asynchronous predicates against matching and non-matching entities on SQLite and an in-memory backend.
+  - [x] Check equality and inclusive comparisons against generated values and declared numeric field bounds.
+  - [x] Check equality filters for generated string and UUID entity fields, including matching and non-matching records when samples differ.
+  - [ ] Cover the remaining query operations and schema projections with static typing.
+  - [ ] Discover custom filters used by DataS services, generate typed inputs and matching/non-matching entities where possible, and verify query results directly through DataS; allow domain-specific sample overrides without mandatory registration or an interface adapter.
+  - [x] Discover the DataS filter schema and generate inputs from its declared types and constraints; use the same schema for REST query parameters.
+  - [x] Report statically invalid DataS `filter_schema` assignments with `invalid-datas-filter-schema`, including inherited services and annotated assignments.
+  - [ ] Generate reproducible random values to check equality and inclusive bounds at, below, and above each boundary through DataS and REST.
+  - [ ] Exercise declared min_length and max_length constraints with valid and invalid data, including aliases and supported collection types.
+  - [x] Exercise gt, ge, lt, and le with valid samples, boundaries, and invalid generated values, including optional fields and aliases.
+  - [x] Check that the automatic constraint cases cover every validation constraint declared by Field.
+  - [x] Check missing identifiers for DataS get, delete, update, and patch.
+  - [ ] Check missing required values, nullability, invalid types, and empty collections where the schema defines their behavior.
+    Pydantic-validated entities check missing fields, nullability, incompatible inputs, and declared empty-length boundaries. Dataclass entities without runtime validation skip those checks; review custom validators and remaining collection cases before completing this task.
+  - [ ] Support ordinary annotations such as `value: int = Field(ge=0)` in both Pyright and mypy while preserving existing `Field[int]` declarations and type safety. These declarations validate at runtime but the current Field descriptor is rejected as an `int`, `str`, or `UUID` assignment by Pyright.
+  - [ ] Report statically identifiable missing Field constraint checks in the development linter, recognizing automatic and inherited tests.
+  - [x] Report explicitly disabled inherited DataS field constraint checks in the development linter.
+  - [x] Generate Decimal samples with inclusive ge/le bounds without failing on Hypothesis NaN comparisons.
+  - [x] Generate optional Decimal samples with exclusive gt/lt bounds.
+  - [ ] Support Decimal generation with additional constraints such as precision and multiples.
+  - [ ] Demonstrate custom field filters and synchronous and asynchronous predicates with runnable examples, including a broken filter result detected by the shared tests.
+- [x] 15.1a Provide reusable tests for a general Service and its actions, independent of REST, route paths, and other interface adapters.
+  - [x] Document minimal runnable examples and distinguish contract checks from business assertions.
+- [ ] 15.2 Provide reusable REST contract tests for exposed services, using the existing HTTP test client and project-supplied valid inputs.
+  - [x] Exercise standard create, get, list, update, and delete routes; provide PATCH checks when a patch schema is configured and verify an unchanged update fails.
+  - [ ] Cover bulk routes, custom request/read schemas, and services with selected operations.
+    The shared REST suite discovers the service route, exercises enabled bulk routes and configured PATCH, and accepts generated entity samples. Entity, Pydantic request schema, and WriteDTO creation are covered; custom read projections and domain-specific request models still need broader coverage.
+  - [ ] Check missing and malformed identifiers, default and generated filters, and valid, invalid, and boundary request values without requiring manual router setup.
+    Create requests are checked against generated invalid inputs and valid boundaries, and GET checks missing and malformed identifiers. Boundary checks skip when the schema does not expose a model validator or other constraints prevent generating an isolated case. Generated filter requests cover defaults, entity values and valid numeric and length boundaries. Required custom fields without a matching entity field still need domain samples.
+  - [ ] Check custom DataS filters exposed through REST using generated, typed request parameters and matching/non-matching data; permit overrides for domain rules.
+- [x] 15.3 Demonstrate both suites in runnable examples, document extension and fixture isolation, and verify inherited tests execute and catch broken behavior.

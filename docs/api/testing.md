@@ -1,5 +1,13 @@
 # Testing API
 
+## Service contracts
+
+::: fastsprout.testing.actions.service.BaseTestService
+
+::: fastsprout.testing.actions.datas.BaseTestDataS
+
+::: fastsprout.testing.interfaces.datas.BaseTestRESTDataS
+
 ::: fastsprout.testing.core
     options:
       show_root_heading: false
@@ -45,8 +53,8 @@
 
 ## Interfaces
 
-Import `TestRest` from `fastsprout.testing.interfaces`.
+Import `TestREST` from `fastsprout.testing.interfaces`.
 
 ::: fastsprout.testing.interfaces.rest.rest_client
     options:
-      heading: TestRest
+      heading: TestREST

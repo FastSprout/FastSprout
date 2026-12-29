@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.routing import Mount
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -20,7 +20,7 @@ async def test_versioned_router_preserves_configured_body_limit() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     vars(app.router)["max_body_size"] = 128
@@ -51,7 +51,7 @@ async def test_versioned_route_inherits_fastapi_form_limits() -> None:
     class Public(Facade):
         submit = rest.post("/submit")(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     vars(app.router)["form_limits"] = {"max_fields": 1}
@@ -88,7 +88,7 @@ async def test_versioned_route_inherits_fastapi_body_limit(scope: str) -> None:
     class Public(Facade):
         submit = rest.post("/submit")(accept)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()

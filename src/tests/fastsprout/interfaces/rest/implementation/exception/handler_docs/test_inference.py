@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 import fastsprout.interfaces.rest.implementation.handler_docs as handler_docs
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.handler_docs import (
     handler_errors,
 )
@@ -32,7 +32,7 @@ async def test_documents_native_handler_without_executing_it() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -137,7 +137,7 @@ async def test_documents_exception_from_fastapi_dependency() -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

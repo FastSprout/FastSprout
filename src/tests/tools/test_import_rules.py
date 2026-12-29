@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.pylint.imports import allowed_import
+from fastsprout.dev.rules.imports import allowed_import
 
 from .test_pylint import lint
 
@@ -26,12 +26,12 @@ from .test_pylint import lint
             [("disallowed-import", 1)],
         ),
         (
-            "from fastsprout.core import PositiveInt\n"
-            "from fastsprout.interfaces.rest import UploadFile\n",
+            "from fastsprout.core import Path, PositiveInt\n",
             [],
         ),
         ("import fastsprout_other\n", [("disallowed-import", 1)]),
         ("from . import common\n", [("disallowed-import", 1)]),
+        ("from ... import common\n", [("disallowed-import", 1)]),
     ],
 )
 def test_only_supported_modules_are_allowed(
@@ -51,6 +51,21 @@ def test_relative_import_in_fastsprout(tmp_path: Path) -> None:
     assert lint(path, "--disable=all", "--enable=disallowed-import") == []
 
 
+def test_relative_import_in_application_package(tmp_path: Path) -> None:
+    # given
+    package = tmp_path / "catalog"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    source = package / "sample.py"
+    source.write_text("from . import common\n")
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=disallowed-import")
+
+    # then
+    assert messages == []
+
+
 def test_sibling_example_import_is_allowed(tmp_path: Path) -> None:
     (tmp_path / "common.py").write_text("value = 1\n")
     path = tmp_path / "sample.py"
@@ -59,6 +74,37 @@ def test_sibling_example_import_is_allowed(tmp_path: Path) -> None:
     assert lint(path, "--disable=all", "--enable=disallowed-import") == [
         ("disallowed-import", 2)
     ]
+
+
+def test_project_and_installed_module_imports_are_allowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'catalog'\n")
+    package = tmp_path / "src" / "catalog" / "facade"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    tests = tmp_path / "src" / "tests"
+    tests.mkdir()
+    source = tests / "sample.py"
+    source.write_text(
+        "from catalog.facade import Catalog\n"
+        "from billing.facade import Billing\n"
+        "from fastapi import Request\n"
+    )
+    metadata = tmp_path / "installed" / "billing-0.1.0.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "METADATA").write_text("Name: billing\nVersion: 0.1.0\n")
+    (metadata / "entry_points.txt").write_text(
+        "[fastsprout.modules]\nbilling = billing.facade:Billing\n"
+    )
+    monkeypatch.syspath_prepend(str(metadata.parent))
+
+    # when
+    messages = lint(source, "--disable=all", "--enable=disallowed-import")
+
+    # then
+    assert messages == [("disallowed-import", 3)]
 
 
 def test_native_rest_dependency_is_allowed_only_in_its_layer(
@@ -181,8 +227,9 @@ def test_type_import_is_allowed_at_module_level(tmp_path: Path) -> None:
 
 
 def test_pylint_implementation_imports_its_dependencies(tmp_path: Path) -> None:
-    package = tmp_path / "tools" / "pylint"
+    package = tmp_path / "fastsprout" / "dev" / "rules"
     package.mkdir(parents=True)
+    (package.parent.parent / "__init__.py").touch()
     (package.parent / "__init__.py").touch()
     (package / "__init__.py").touch()
     path = package / "checker.py"

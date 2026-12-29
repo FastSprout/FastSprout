@@ -11,6 +11,7 @@ from typing import (
 )
 
 from fastsprout.core.depends import DependsClass
+from fastsprout.core.event import EventPublishable
 from fastsprout.data.backend.protocols import DataAbilitable, Finalizable
 from fastsprout.data.capabilities import BaseQuery
 from fastsprout.data.capabilities.query import JoinedQueryable
@@ -19,7 +20,6 @@ from fastsprout.data.streams.protocols import (
     AsyncEntityStreamable,
     AsyncJoinedStreamable,
 )
-from fastsprout.events import EventBus
 
 if TYPE_CHECKING:
     from fastsprout.data.router.implementation.routed_join import RoutedJoin
@@ -32,7 +32,7 @@ class Routerable(Finalizable, Protocol):
     def __init__(
         self,
         *,
-        bus: EventBus | None = None,
+        bus: EventPublishable | None = None,
         dependencies: Sequence[DependsClass] = (),
     ) -> None: ...
 

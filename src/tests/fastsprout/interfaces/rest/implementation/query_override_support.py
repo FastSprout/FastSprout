@@ -11,7 +11,7 @@ from pydantic import Field
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 __all__ = [
@@ -71,7 +71,7 @@ async def pause() -> None:
 
 
 def app_for(facade: type[Facade]) -> FastAPI:
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
     app = api.asgi(Boot(api))
     app.dependency_overrides[unused] = unused

@@ -10,14 +10,14 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     Query,
     Request,
-    Rest,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class WarehouseRequestSchema(BaseSchema):
@@ -47,9 +47,9 @@ class WarehousesService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         forbidden = await client.get(
             "/api/01-errors-and-dependencies/v0/warehouses?warehouse_id=1",
             headers={"X-Region": "us"},

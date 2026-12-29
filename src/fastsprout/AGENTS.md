@@ -17,7 +17,7 @@ Reserve the `Base` prefix for base classes; protocol names must not use it.
 
 Before introducing or reorganizing a layer, inspect the closest existing
 component and follow its structure. Use `actions/service/datas`, `data/router`,
-`data/backend`, and `events/backend` as references for components that expose
+`data/backend`, and `interfaces/events/backend` as references for components that expose
 contracts and implementations:
 
 ```text

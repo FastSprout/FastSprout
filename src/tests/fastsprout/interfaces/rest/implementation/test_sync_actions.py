@@ -12,9 +12,9 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 @pytest.mark.asyncio
@@ -38,7 +38,7 @@ async def test_sync_action_runs_in_worker_with_both_dependency_types() -> None:
     class Public(Facade):
         calculate: Callable[..., int] = exposed_calculate
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -95,7 +95,7 @@ async def test_sync_service_method_is_exposed_without_method_decorator() -> (
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -136,7 +136,7 @@ async def test_sync_action_dependency_uses_request_arguments_and_closes_after_ba
     class Public(Facade):
         item: Callable[..., int] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -185,12 +185,12 @@ async def test_standalone_sync_action_allows_other_requests_while_running() -> (
 
         health: Callable[..., Awaitable[bool]] = exposed_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.dependency_overrides[native] = lambda: 7
 
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         pending = asyncio.create_task(client.get("/api/public/v0/items"))
         try:
             await asyncio.wait_for(entered.wait(), 3)
@@ -283,7 +283,7 @@ async def test_standalone_sync_action_uses_its_module_settings() -> None:
     class Public(Facade):
         value: Callable[..., int] = staticmethod(get_value)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public, Settings(value=7)))
     app = api.asgi(Boot(api))
 

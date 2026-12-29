@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import assert_type
 
-from fastsprout.interfaces.common import ModuleSelectionable
+from fastsprout.interfaces.common import ModuleSelectionable, all_in
 
 
 class IntegerSelection:
@@ -18,3 +18,20 @@ assert_type(selection.modules, Sequence[int])
 selection.include(1, 2)
 selection.include("invalid")  # error: reportArgumentType; mypy: arg-type
 wrong: ModuleSelectionable[str] = IntegerSelection()  # error: reportAssignmentType; mypy: assignment
+
+
+
+@all_in
+class CatalogService:
+    pass
+
+
+@all_in("console", "network", exclude={"grpc"})
+class StockService:
+    pass
+
+
+assert_type(CatalogService(), CatalogService)
+assert_type(StockService(), StockService)
+all_in("netwrok")  # error: reportCallIssue, reportArgumentType; mypy: call-overload
+all_in("network", exclude={"gprc"})  # error: reportArgumentType; mypy: call-overload

@@ -4,7 +4,7 @@ from httpx import ASGITransport, AsyncClient
 from starlette.types import ExceptionHandler
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.handler_docs import (
     handler_errors,
 )
@@ -73,7 +73,7 @@ async def test_native_http_handler_matches_documented_status(
     class Public(Facade):
         readiness = rest.get("/ready")(unavailable)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.add_exception_handler(HTTPException, handler)

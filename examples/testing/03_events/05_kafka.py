@@ -9,13 +9,13 @@ for handlers registered in another process.
 
 from typing import AsyncIterator
 
-from fastsprout.events import Event, EventBus, sub
-from fastsprout.events.backend.kafka import KafkaBroker
+from fastsprout.interfaces.events import Event, EventBus, sub
+from fastsprout.interfaces.events.backend.kafka import KafkaBroker
 from fastsprout.testing.core import given, pytest, then, when
 from fastsprout.testing.events import TestKafka
 
 
-class OrderCreated(Event):
+class OrderCreatedEvent(Event):
     order_id: int
 
 
@@ -30,11 +30,11 @@ async def received_orders(broker: KafkaBroker) -> list[int]:
     bus = EventBus(broker)
     received: list[int] = []
 
-    @sub(OrderCreated, bus=bus)
-    async def handle(event: OrderCreated) -> None:
+    @sub(OrderCreatedEvent, bus=bus)
+    async def handle(event: OrderCreatedEvent) -> None:
         received.append(event.order_id)
 
-    state = await bus.publish(OrderCreated(order_id=42))
+    state = await bus.publish(OrderCreatedEvent(order_id=42))
     await state.wait()
     return received
 

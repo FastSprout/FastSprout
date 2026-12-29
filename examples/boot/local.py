@@ -3,7 +3,7 @@
 import asyncio
 from typing import Sequence
 
-from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade
+from service_b.facade import InvocationID, QuoteRequestSchema, ServiceBFacade
 from service_b.module import module
 
 from fastsprout.boot import Boot, Hostable
@@ -17,7 +17,7 @@ async def show_quote(
     invocation_id: InvocationID = Context(lambda: InvocationID("quote-1")),
 ) -> None:
     quote = await facade.prepare_quote(
-        QuoteRequest(quantity=3, budget=Decimal("100"))
+        QuoteRequestSchema(quantity=3, budget=Decimal("100"))
     )
     assert quote.price.invocation_id is quote.invocation_id is invocation_id
     print(

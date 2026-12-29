@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import HTTPException, Query, Rest, rest
+from fastsprout.interfaces.rest import REST, HTTPException, Query, rest
 from fastsprout.interfaces.rest.declaration import RouteOptions
 from fastsprout.modular import Facade, Module
 
@@ -90,7 +90,7 @@ async def test_method_dependencies_keep_service_authorization(
     class Public(Facade):
         catalog: CatalogService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     # when
@@ -124,7 +124,7 @@ async def test_none_route_options_match_native_fastapi() -> None:
     class Public(Facade):
         read = rest.get("/item", **options)(item)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -171,7 +171,7 @@ async def test_route_metadata_matches_native_fastapi() -> None:
     class Public(Facade):
         read = rest.get("/items/{key}", **options)(item)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     native = FastAPI()
@@ -244,6 +244,6 @@ async def test_route_configuration_inherits_and_overrides() -> None:
             )
             assert response.json() == {"amount": 24}
 
-    api = Rest(serve=serve)
+    api = REST(serve=serve)
     api.include(Module(PricesFacade))
     await Boot(api).run()

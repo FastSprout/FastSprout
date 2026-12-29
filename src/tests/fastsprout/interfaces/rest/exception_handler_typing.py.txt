@@ -1,14 +1,14 @@
 from typing import assert_type
 
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import JSONResponse, Rest
+from fastsprout.interfaces.rest import JSONResponse, REST
 
 
 class UnavailableError(FastSproutError):
     pass
 
 
-api = Rest()
+api = REST()
 
 
 @api.exception_handler(UnavailableError)

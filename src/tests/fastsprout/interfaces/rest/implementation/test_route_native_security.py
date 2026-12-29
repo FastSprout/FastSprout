@@ -6,9 +6,9 @@ from fastapi.security import OAuth2PasswordBearer, SecurityScopes
 
 from fastsprout.boot import Boot
 from fastsprout.core import DependencyInjector, Depends
-from fastsprout.interfaces.rest import Rest, Security, WebSocket, rest
+from fastsprout.interfaces.rest import REST, Security, WebSocket, rest
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestClient, TestRest
+from fastsprout.testing.interfaces import TestClient, TestREST
 
 
 class SecuritySettings(BaseSettings):
@@ -54,7 +54,7 @@ async def test_route_security_uses_module_settings_and_preserves_scopes() -> (
         prices: PricesService
         direct_price = direct
 
-    api = Rest()
+    api = REST()
     api.include(
         Module(
             Catalog,
@@ -65,7 +65,7 @@ async def test_route_security_uses_module_settings_and_preserves_scopes() -> (
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         path = "/api/catalog/v0/price"
         headers = {"Authorization": "Bearer token"}
         denied = await client.get(path)
@@ -114,12 +114,12 @@ async def test_route_security_scheme_override_uses_module_settings() -> None:
     class Catalog(Facade):
         value = price
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, SecuritySettings(label="module")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         app.dependency_overrides[oauth] = replacement
         response = await client.get("/api/catalog/v0/price")
 
@@ -146,12 +146,12 @@ async def test_late_native_security_override_uses_module_settings() -> None:
     class Catalog(Facade):
         value = price
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, SecuritySettings(label="module")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         original = await client.get("/api/catalog/v0/price")
         app.dependency_overrides[authorize] = replacement
         replaced = await client.get("/api/catalog/v0/price")
@@ -176,7 +176,7 @@ def test_websocket_route_security_uses_module_settings() -> None:
     class Catalog(Facade):
         socket = chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, SecuritySettings(label="module")))
 
     # when

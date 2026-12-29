@@ -50,7 +50,7 @@ The accepted public composition is `adapter.include(*modules)`, `Boot(*adapters)
 ```python
 modules = (catalog_module, orders_module)
 
-api = Rest()
+api = REST()
 api.include(*modules)
 app = api.asgi(Boot(api))
 ```
@@ -161,13 +161,80 @@ The CLI remains in Boot, using Typer and the `boot` object. Generation must deli
 
 Documentation and graphs remain opt-in and independent of runtime startup. Settings references come from pydantic-settings-export. Graphs distinguish package declarations from observed use and share import data rather than introducing another parser.
 
-Remote execution is accepted only after the same module artifact runs in two real processes with public context/errors and compatibility checks. Go/Rust core work remains after 1.0.0 and starts with measurements; it does not block the Python monolith.
+Remote execution is accepted only after the same module artifact runs in two real processes with public context/errors and compatibility checks.
+
+### Compose terminal screens from actions
+
+The default Textual screen provides a command prompt below a scrollable history.
+It reuses CLI command paths, completions, schemas and `__help__`. A CLI action
+needs no second decorator to appear in this interactive mode. Keep explicit
+`@tui` declarations for terminal-only actions. Boot owns one terminal at a time.
+
+A view composes one or more facades from included modules. It can select
+whole facades or individual public groups. ActionGroup is the unit of recursive
+composition. DataS specializes that group with built-in CRUD controls.
+A single service is a component inside the view. Boot activates the modules
+once and resolves references against their active instances.
+
+Proposed API:
+
+```python
+class Dashboard(View):
+    def compose(self) -> ComposeResult:
+        yield InventoryFacade
+        yield SalesFacade
+
+
+terminal = TUI(Dashboard, vim=True)
+terminal.include(inventory_module, sales_module)
+boot = Boot(terminal)
+```
+
+A custom layout can select specific groups and actions. Use `self.get(FacadeType)` to read typed fields from an active facade.
+Bind keys to service methods by reference.
+
+```python
+class Inventory(View):
+    BINDINGS = [
+        ("a", ProductsService.create, "Add"),
+        ("i", ProductsService.patch, "Edit"),
+        ("dd", ProductsService.delete, "Delete"),
+        ("f5", ProductsService.list, "Refresh"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        with Horizontal():
+            yield self.get(InventoryFacade).products
+            yield self.get(SalesFacade).orders
+```
+
+Use one shared `Literal` type for shortcut keys. Derive runtime validation
+from that type. The footer and help display the effective bindings.
+
+### Connect terminal components with Textual state
+
+Reuse Common's action hierarchy for command paths. A view controls presentation
+independently of command nesting. Native widgets, themes and bindings remain
+available alongside generated components. Keep business actions free of UI code.
+
+Use Textual reactive attributes, messages and the screen stack. Within a view,
+link list, detail and mutation components from the same DataS instance.
+Selection changes load the selected record. Clearing selection clears details.
+Refresh related views after successful writes. Keep state local to the group
+instance so two modules using the same service class cannot share selection.
+Cancel obsolete reads and discard late results when selection changes.
+
+**Deferred: context-based permissions.** A future TUI release will use the
+current FastSprout `Context` to determine which actions appear in controls,
+commands, shortcuts and help. Each invocation must check permissions against
+the active context, even if the screen opened under a different context.
+This work is outside the current TUI scope.
 
 ## Risks / Trade-offs
 
 - A long epic backlog can be mistaken for permission to implement everything. Mitigation: task groups identify deferred phases; select one explicitly requested increment before code changes.
 - Prototype or superseded contract test results can be mistaken for accepted behavior. Mitigation: distinguish verified declaration/composition protocols from pending runtime tasks and verify each increment independently of prototypes.
-- Retiring the old checklist could lose unresolved requirements. Mitigation: map all former task groups to capability specs and phased tasks, including connection configuration, actual remote CI, optional tooling, and post-1.0 work.
+- Retiring the old checklist could lose unresolved requirements. Mitigation: map all former task groups to capability specs and phased tasks, including connection configuration, actual remote CI, and optional tooling.
 - Broad typing or generated stubs can conceal an invalid public API. Mitigation: native precise contracts, structural fixtures, and positive/negative checks in both type checkers.
 - Python 3.14 defers class annotations: reading only `vars(cls)` can miss public fields, while standard annotation inspection can execute annotation expressions even in string or forward-reference formats. An ownership implementation must account for type-only contracts and this observable behavior; the weak-registry experiment does not resolve that tradeoff.
 - DataS installs guarded operations on each instance during construction. A stream ownership experiment that only changes class descriptors misses these instance-bound operations; it also needs to preserve existing disabled-operation behavior and lazy resource cleanup.
@@ -186,21 +253,20 @@ No production deployment occurs in this migration. Planning rollback restores th
 
 ## Task Traceability
 
-All entries remain under [epic #65](https://openproject.3dcra.eu/work_packages/65). Links retain the former task references without asserting their remote status.
+Plan archived the modular epic FST-65 and its related issues. The links below point to the original OpenProject work packages. Track progress in [the OpenSpec checklist](tasks.md).
 
 | Existing task | OpenSpec destination |
 | --- | --- |
-| [Boot #72](https://openproject.3dcra.eu/work_packages/72), [settings/lifecycle #200](https://openproject.3dcra.eu/work_packages/200) | `boot` and activation/connection tasks |
-| [Packaging #198](https://openproject.3dcra.eu/work_packages/198) | `modular` package resolution and runtime selection |
-| [Facade #199](https://openproject.3dcra.eu/work_packages/199) | `modular` public API and `module-inspection` help |
-| [Adapters #201](https://openproject.3dcra.eu/work_packages/201) | `boot` entry contract and `module-execution` interface exposure |
-| [Middleware #202](https://openproject.3dcra.eu/work_packages/202), [context #203](https://openproject.3dcra.eu/work_packages/203) | `module-execution` |
-| [Imports #204](https://openproject.3dcra.eu/work_packages/204) | `modular` public boundaries and graph input |
-| [Compatibility #205](https://openproject.3dcra.eu/work_packages/205) | `modular` and two-process execution tasks |
-| [Examples #206](https://openproject.3dcra.eu/work_packages/206) | Standalone A/B acceptance across capability specs |
-| [Graph #207](https://openproject.3dcra.eu/work_packages/207), [docs #208](https://openproject.3dcra.eu/work_packages/208) | `module-inspection` |
-| [CI #209](https://openproject.3dcra.eu/work_packages/209), [generator #210](https://openproject.3dcra.eu/work_packages/210) | `module-tooling`; automatic Git/hooks included |
-| [Core #211](https://openproject.3dcra.eu/work_packages/211) | Deferred post-1.0 measurement and compatibility milestone |
+| [Boot #72](https://openproject.3dcra.eu/work_packages/72), [settings/lifecycle FST-200](https://openproject.3dcra.eu/work_packages/200) | `boot` and activation/connection tasks |
+| [Packaging FST-198](https://openproject.3dcra.eu/work_packages/198) | `modular` package resolution and runtime selection |
+| [Facade FST-199](https://openproject.3dcra.eu/work_packages/199) | `modular` public API and `module-inspection` help |
+| [Adapters FST-201](https://openproject.3dcra.eu/work_packages/201) | `boot` entry contract and `module-execution` interface exposure |
+| [Middleware FST-202](https://openproject.3dcra.eu/work_packages/202), [context FST-203](https://openproject.3dcra.eu/work_packages/203) | `module-execution` |
+| [Imports FST-204](https://openproject.3dcra.eu/work_packages/204) | `modular` public boundaries and graph input |
+| [Compatibility FST-205](https://openproject.3dcra.eu/work_packages/205) | `modular` and two-process execution tasks |
+| [Examples FST-206](https://openproject.3dcra.eu/work_packages/206) | Standalone A/B acceptance across capability specs |
+| [Graph FST-207](https://openproject.3dcra.eu/work_packages/207), [docs FST-208](https://openproject.3dcra.eu/work_packages/208) | `module-inspection` |
+| [CI FST-209](https://openproject.3dcra.eu/work_packages/209), [generator FST-210](https://openproject.3dcra.eu/work_packages/210) | `module-tooling`; automatic Git/hooks included |
 
 ## LLM-oriented code graph — proposed for 0.4.0
 
@@ -210,7 +276,7 @@ Start with distribution and public-facade views. JSON is a candidate, not an acc
 
 ## Unified startup and project documentation
 
-The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `RestBoot(api)` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `Rest(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
+The application declares its modules in Python code. `fastsprout boot` selects the execution mode; users do not enumerate modules on the command line. Boot loads the application declaration, composes the module dependency graph and runs its selected interfaces under one Boot. Mode parameters are defined with pydantic-settings and consumed by Boot and the relevant interface. Business settings remain module-owned and available to that module's services and actions; business code does not depend on mode settings. REST starts its server without the application author writing an ASGI wrapper. Module declarations and business logic do not depend on Boot's command line or deployment mode. A worker is a separate process with its own activation and lifespan. The application can export a configured `Boot` instance and start it with `fastsprout boot run --application package.config:boot`, without a mode name or mapping. For named configurations, an existing mapping remains supported: `fastsprout boot run --application package.config:modes --mode name` selects an entry. Both options can instead be supplied by `FASTSPROUT_BOOT_APPLICATION` and `FASTSPROUT_BOOT_MODE`. A direct declaration rejects a supplied mode, and a mapping requires one. The selected Boot retains its existing shared activation and shutdown behavior. REST configurations use `Boot(Network(api), modules=(catalog,))` as a direct declaration or in the mapping. It runs the optional `before_start` callback once and replaces the CLI process with Gunicorn. Each worker creates its application and module scope from the selected declaration. `REST(configure=...)` configures native FastAPI routes and lifespan per worker. `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` configure the server independently of module settings.
 
 Modules already accept a settings class or an explicit instance. Activation constructs the class and validates required values. Tests can pass an explicit instance. Actions, Service and DataS receive those settings through module-scoped dependency injection.
 
@@ -219,3 +285,27 @@ The same module and public facade are intended for a local monolith and a separa
 Optional project documentation combines generated API and configuration references with authored Markdown from the project and installed module packages. Generated files belong under `docs/generated/`; authored module content remains separate and survives regeneration. Public services and actions are documented by default when generating docs, with an opt-out. Reuse pydantic-settings-export for a combined environment example and settings reference, including selected modules' activated dependencies, without copying runtime environment or secrets. Dependency graphs remain independently optional.
 
 The skill directs LLMs to the current project's generated references, module-authored guides, public facades, settings and dependencies. Project inventories come from generated documentation. The command syntax, service documentation opt-out, Markdown discovery and packaging mechanism remain open.
+
+### Group interfaces by the resources they share
+
+`Console(CLI(), TUI(Dashboard))` owns one terminal. The application
+exports `boot = Boot(console, modules=(catalog,))`. The process
+selects one interface at launch so help, completion and pipelines work
+without entering a full-screen application.
+
+`Boot(console, network, modules=(catalog, orders))` activates both modules
+once per worker. Each group implements `InterfaceGroupable`. A group that
+owns a process starts its workers before activation. A worker that also
+runs sibling groups must be the only worker. Boot closes those groups
+before releasing the modules. Private dependencies go in `internal=`. Network mounts REST, HTTP MCP and Web applications by
+prefix through `HTTPMountable`. A native gRPC adapter implements `Listenable`
+to own a separate port within the same lifespan. Native listeners require
+one Gunicorn worker. `Messaging(Events())` owns broker subscriptions. Each activation creates a bus and provides it to the selected modules through dependency injection.
+`Network(MCP())` mounts Streamable HTTP at `/mcp/`. `Console(MCP())` gives
+the same tool registry exclusive access to stdio. Tools use the module name
+and action hierarchy. A mount can narrow the network selection with
+`include()`. The module key is attached once during discovery so all
+interfaces receive the same bound action. Messaging maps a passive
+`@event(EventType)` declaration to the public request signature and returns
+handler results and errors through the broker's existing event state.
+Boot owns module activation and cleanup across groups in each process.

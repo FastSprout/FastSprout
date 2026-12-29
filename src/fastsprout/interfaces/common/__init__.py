@@ -14,7 +14,13 @@ from .declaration import (
     declare_action,
     operation,
 )
-from .protocols import ActionAdapterable, ActionScopeable, ModuleSelectionable
+from .protocols import (
+    ActionAdapterable,
+    ActionScopeable,
+    InterfaceGroupable,
+    ModuleSelectionable,
+)
+from .types import InterfaceGroup, InterfaceName
 
 __all__ = [
     "ActionAdapterable",
@@ -22,9 +28,17 @@ __all__ = [
     "ActionScopeable",
     "Binding",
     "BoundAction",
+    "Console",
+    "InterfaceGroup",
+    "InterfaceGroupable",
+    "InterfaceName",
+    "Messaging",
     "ModuleSelection",
     "ModuleSelectionable",
+    "Network",
+    "NetworkSettings",
     "Operation",
+    "all_in",
     "bindings",
     "declare",
     "declare_action",
@@ -33,14 +47,27 @@ __all__ = [
 
 
 if TYPE_CHECKING:
-    from .implementation.selection import ModuleSelection
+    from .groups import all_in
+    from .implementation.network import Network
+    from .implementation.selection import Console, Messaging, ModuleSelection
+    from .implementation.server import NetworkSettings
 else:
 
     def __getattr__(name: str) -> object:
-        if name == "ModuleSelection":
-            # Selection imports Modular, which already uses Common declarations.
+        if name in {
+            "all_in",
+            "Console",
+            "Messaging",
+            "ModuleSelection",
+            "Network",
+            "NetworkSettings",
+        }:
+            component = {
+                "all_in": ".groups",
+                "Network": ".implementation.network",
+                "NetworkSettings": ".implementation.server",
+            }.get(name, ".implementation.selection")
+            # Event and facade contracts need declarations without DataS or Boot.
             # pylint: disable-next=lazy-import
-            return import_module(
-                ".implementation.selection", __name__
-            ).ModuleSelection
+            return getattr(import_module(component, __name__), name)
         return object.__getattribute__(modules[__name__], name)

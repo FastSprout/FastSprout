@@ -33,16 +33,16 @@ def test_native_router_is_allowed_at_root_only(package: Path) -> None:
     ]
 
 
-def test_rest_datas_settings_belong_in_decorator(package: Path) -> None:
+def test_rest_datas_selection_requires_operations(package: Path) -> None:
     path = package / "datas_declarations.py"
     path.write_text(
         "from fastsprout.actions import DataS as Base\n"
         "from fastsprout.interfaces.rest import rest as api\n"
-        "@api.datas(BookEntity)\n"
-        "class BooksService: pass\n"
+        "@api.datas(operations={'get'})\n"
+        "class BooksService(Base[BookEntity]): pass\n"
         "@api.datas(BookEntity)\n"
         "class InheritedService(Base[BookEntity]): pass\n"
-        "@api.datas(BookEntity)\n"
+        "@api(operations={'get'})\n"
         "class DuplicateService:\n"
         "    patch_schema = BookPatchSchema\n"
         "@api.datas\n"

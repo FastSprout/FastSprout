@@ -11,7 +11,7 @@ from fastsprout.boot import Boot
 from fastsprout.core import DependencyInjector
 from fastsprout.core.exceptions import FastSproutError
 from fastsprout.interfaces.common import BoundAction, ModuleSelection
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -53,7 +53,7 @@ other_module = Module(OtherVersion)
 orders_module = Module(OrdersVersion)
 
 
-class TestRestVersioning:
+class TestRESTVersioning:
     @pytest.mark.asyncio
     async def test_non_rest_actions_do_not_require_a_version(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -78,7 +78,7 @@ class TestRestVersioning:
 
         capture = Capture()
         capture.include(Module(OtherVersion))
-        api = Rest()
+        api = REST()
         api.include(Module(Local))
         app = api.asgi(Boot(api))
 
@@ -126,7 +126,7 @@ class TestRestVersioning:
             assert declared.status_code == 200 and declared.json() is False
             assert custom.status_code == 404
 
-        api = Rest(serve=serve)
+        api = REST(serve=serve)
         module = Module(CatalogVersion, configure=configure)
         api.include(module)
 
@@ -188,7 +188,7 @@ class TestRestVersioning:
             assert set(orders["paths"]) == {"/health"}
             assert set(v2["paths"]) == {"/health"}
 
-        api = Rest(serve=serve)
+        api = REST(serve=serve)
         api.include(
             Module(CatalogVersion),
             Module(OrdersVersion),
@@ -238,7 +238,7 @@ class TestRestVersioning:
             nonlocal served
             served = True
 
-        api = Rest(serve=serve)
+        api = REST(serve=serve)
         api.include(Module(OtherVersion))
 
         # when

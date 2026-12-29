@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -55,7 +55,7 @@ def test_narrow_route_precedes_fallback_like_fastapi() -> None:
     public = Public()
     native.get("/catalog/{category}/{item_id:int}")(public.item)
     native.get("/{remaining:path}")(public.fallback)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     with (
@@ -78,7 +78,7 @@ def test_narrow_converter_precedes_wider_converter() -> None:
     native.get("/priority/{value}")(public.generic)
     native.get("/numbers/{value:int}")(public.number)
     native.get("/numbers/{value:float}")(public.floating)
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
 
     with (

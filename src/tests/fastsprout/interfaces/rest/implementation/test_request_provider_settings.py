@@ -8,9 +8,9 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     BackgroundTasks,
     Request,
-    Rest,
     Security,
     rest,
 )
@@ -19,7 +19,7 @@ from fastsprout.interfaces.rest.implementation.execution import (
     prepare_route_parameter,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -135,11 +135,11 @@ class TestRequestProviderSettings:
     @pytest.mark.asyncio
     async def test_path_provider_uses_module_settings(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/catalog/v0/products/7")
 
         # then
@@ -151,7 +151,7 @@ class TestRequestProviderSettings:
         self, override: bool
     ) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
         app = api.asgi(Boot(api))
 
@@ -164,7 +164,7 @@ class TestRequestProviderSettings:
             app.dependency_overrides[request_settings] = replacement
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog/v0/value")
 
         # then
@@ -183,12 +183,12 @@ class TestRequestProviderSettings:
             calls.append(5)
             return 5
 
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
         app = api.asgi(Boot(api))
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             initial = await client.get("/api/catalog/v0/rates")
             app.dependency_overrides[rate] = replacement
             response = await client.get("/api/catalog/v0/rates")
@@ -204,13 +204,13 @@ class TestRequestProviderSettings:
     @pytest.mark.asyncio
     async def test_callable_override_without_function_annotations(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings()))
         app = api.asgi(Boot(api))
         app.dependency_overrides[request_settings] = CallableReplacement()
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog/v0/value")
 
         # then
@@ -222,13 +222,13 @@ class TestRequestProviderSettings:
         def replacement() -> CatalogSettings:
             return CatalogSettings(label="overridden")
 
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
         app = api.asgi(Boot(api))
         app.dependency_overrides[CatalogSettings] = replacement
 
         # when
-        async with TestRest(app) as client:
+        async with TestREST(app) as client:
             response = await client.get("/api/catalog/v0/value")
 
         # then
@@ -247,11 +247,11 @@ class TestRequestProviderSettings:
     @pytest.mark.asyncio
     async def test_nested_native_security_remains_active(self) -> None:
         # given
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             rejected = await client.get("/api/catalog/v0/identity")
             accepted = await client.get(
                 "/api/catalog/v0/identity", auth=("Ada", "secret")
@@ -286,11 +286,11 @@ class TestRequestProviderSettings:
     async def test_resource_lives_until_stream_finishes(self) -> None:
         # given
         events.clear()
-        api = Rest()
+        api = REST()
         api.include(Module(CatalogFacade, CatalogSettings(label="module")))
 
         # when
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get("/api/catalog/v0/stream")
 
         # then

@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings
 from fastsprout.actions import Action
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, Schema, dataclass
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 PRIVATE_ACTION = "_action"
@@ -35,7 +35,7 @@ class Public(Facade):
 
 @pytest.mark.asyncio
 async def test_class_action_in_group_uses_its_native_contract() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -78,7 +78,7 @@ async def test_structural_facade_property_action_uses_module_settings() -> None:
         def __help__(cls) -> str:
             return "Catalog"
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, Settings(factor=3)))
     app = api.asgi(Boot(api))
 

@@ -15,7 +15,7 @@ from .metadata import PackageMetadata
 from .project import Layer, ModuleDependency, resolve_layers
 from .python import FrameworkMetadata, PythonTarget
 
-__all__ = ["module_context", "source_path"]
+__all__ = ["TemplateValue", "module_context", "source_path"]
 
 type TemplateValue = str | bool | list[str] | list[dict[str, str]]
 
@@ -55,6 +55,8 @@ def module_context(
     destination: Path,
     *,
     docs: bool,
+    standalone: bool = False,
+    interface: str | None = None,
     fastsprout_source: Path | None,
     python: str | None,
     layers: Sequence[Layer],
@@ -64,7 +66,9 @@ def module_context(
 ) -> dict[str, TemplateValue]:
     framework = FrameworkMetadata.load(fastsprout_source)
     target = PythonTarget.resolve(python, framework)
-    selected = resolve_layers(layers)
+    selected = resolve_layers(
+        (*layers, Layer.ACTIONS) if standalone else layers
+    )
     module_values = dependency_context(package, distribution, modules)
     bound = f">={framework.version},<{Version(framework.version).major + 1}"
     extras = [
@@ -73,6 +77,8 @@ def module_context(
         if layer is not Layer.MODULAR and layer.value in framework.extras
     ]
     runtime = [str(Requirement(value)) for value in runtime_dependencies]
+    if interface:
+        extras.append(interface)
     if extras:
         runtime.append(f"fastsprout[{','.join(extras)}]{bound}")
     sources = [
@@ -113,6 +119,7 @@ def module_context(
         "modules": module_values,
         "sources": sources,
         "docs": docs,
+        "standalone": standalone,
     }
 
 

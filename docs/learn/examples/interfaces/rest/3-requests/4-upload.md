@@ -2,7 +2,7 @@
 
 <!-- example-source: examples/interfaces/rest/03_requests/04_upload.py -->
 
-Validate a multipart upload with FastSprout schemas.
+Read an uploaded file in chunks with DataF.
 
 [Run this example](../../../../../guide/rest.md#run-an-example).
 

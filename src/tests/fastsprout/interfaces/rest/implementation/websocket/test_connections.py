@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends, Schema, dataclass
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -50,7 +50,7 @@ def test_native_websocket_runs_action_with_dependencies() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest(prefix="/service")
+    api = REST(prefix="/service")
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -75,7 +75,7 @@ def test_native_websocket_subprotocol_and_binary_messages() -> None:
     class Public(Facade):
         binary: Callable[..., Awaitable[None]] = exposed_binary
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect(
@@ -137,7 +137,7 @@ def test_class_websockets_use_module_settings_and_close_dependencies() -> None:
     class Gateway(Facade):
         sockets: PublicService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Gateway, Settings(value=7)))
     app = api.asgi(Boot(api))
 
@@ -171,7 +171,7 @@ def test_websocket_uses_replaced_fastapi_dependency_overrides() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -195,7 +195,7 @@ def test_websocket_enforces_global_fastapi_dependencies() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.dependencies.append(FastAPIDepends(require_token))

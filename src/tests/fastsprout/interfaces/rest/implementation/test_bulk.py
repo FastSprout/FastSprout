@@ -6,10 +6,10 @@ from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, FastSproutError
 from fastsprout.data import DataR
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import configure
 from .test_crud_join import (
@@ -33,7 +33,7 @@ async def test_bulk_create_uses_configured_chunk_size() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
     products = [
         {"name": name, "price": price, "description": None}
@@ -43,7 +43,7 @@ async def test_bulk_create_uses_configured_chunk_size() -> None:
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(f"{base}/bulk", json=products)
@@ -72,13 +72,13 @@ async def test_bulk_create_can_be_disabled() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         schema = (await client.get("/api/catalog/v0/openapi.json")).json()
 
@@ -97,12 +97,12 @@ async def test_bulk_delete_uses_identifiers_and_preserves_other_records() -> (
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -138,7 +138,7 @@ async def test_bulk_create_includes_configured_joins() -> None:
     class Catalog(Facade):
         books: BooksService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
@@ -147,7 +147,7 @@ async def test_bulk_create_includes_configured_joins() -> None:
             publisher = await DataS(PublisherEntity).create(
                 PublisherEntity(name="Press"), datar=datar
             )
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.post(
                 "/api/catalog/v0/books/bulk",
                 json=[
@@ -176,12 +176,12 @@ async def test_bulk_route_conflict_is_reported(route: str) -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     with pytest.raises(FastSproutError) as failure:
-        async with TestSQLite(ProductEntity), TestRest(api.asgi(Boot(api))):
+        async with TestSQLite(ProductEntity), TestREST(api.asgi(Boot(api))):
             pass
 
     # then

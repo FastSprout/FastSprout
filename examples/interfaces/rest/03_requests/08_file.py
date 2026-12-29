@@ -4,28 +4,28 @@ import asyncio
 from typing import Annotated
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import File, Rest, UploadFile, rest
+from fastsprout.core import BaseSchema, Path
+from fastsprout.interfaces.rest import REST, File, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class DocumentSchema(BaseSchema):
-    name: str | None
+    name: str
     bytes: int
 
 
 @rest.post("/documents")
 async def upload(
-    file: Annotated[UploadFile, File(alias="document")],
+    file: Annotated[Path, File(alias="document")],
 ) -> DocumentSchema:
-    return DocumentSchema(name=file.filename, bytes=len(await file.read()))
+    return DocumentSchema(name=file.name, bytes=file.stat().st_size)
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/08-file/v0/documents",
             files={"document": ("note.txt", b"Hello!")},

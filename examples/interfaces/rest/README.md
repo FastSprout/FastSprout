@@ -1,7 +1,7 @@
 # REST Examples
 
 Run the examples from the repository root. The HTTP examples use
-FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+FastSprout's `TestREST` to run the application lifespan and send requests in-process.
 The WebSocket example uses FastAPI's WebSocket test client.
 
 ```bash
@@ -40,7 +40,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | [03_requests/01_validate_request.py](03_requests/01_validate_request.py) | Validate a JSON request with a FastSprout schema and return a typed result. |
 | [03_requests/02_query.py](03_requests/02_query.py) | Validate query parameters on a REST action. |
 | [03_requests/03_form.py](03_requests/03_form.py) | Accept form fields with FastAPI validation. |
-| [03_requests/04_upload.py](03_requests/04_upload.py) | Validate a multipart upload with FastSprout schemas. |
+| [03_requests/04_upload.py](03_requests/04_upload.py) | Read an uploaded file in chunks with DataF. |
 | [03_requests/05_optional_upload.py](03_requests/05_optional_upload.py) | Accept an optional document as a multipart upload. |
 | [03_requests/06_cookies.py](03_requests/06_cookies.py) | Read and validate request cookies. |
 | [03_requests/07_body.py](03_requests/07_body.py) | Read an explicitly embedded request body. |
@@ -53,6 +53,7 @@ Open `http://127.0.0.1:8000/api/01-validate-request/v0/docs` for Swagger UI.
 | --- | --- |
 | [04_responses/01_response_types.py](04_responses/01_response_types.py) | Return typed data or a custom FastAPI response from one action. |
 | [04_responses/02_custom_response.py](04_responses/02_custom_response.py) | Return a custom FastAPI response from a versioned REST action. |
+| [04_responses/03_download.py](04_responses/03_download.py) | Return an uploaded document as a downloadable attachment. |
 
 ## 5. Dependencies
 

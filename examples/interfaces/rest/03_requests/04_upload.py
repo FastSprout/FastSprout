@@ -1,12 +1,13 @@
-"""Validate a multipart upload with FastSprout schemas."""
+"""Read an uploaded file in chunks with DataF."""
 
 import asyncio
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, ValidedUploadFile, rest
+from fastsprout.core import BaseSchema, Path
+from fastsprout.data.files import DataF
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class UploadedDocumentSchema(BaseSchema):
@@ -15,15 +16,21 @@ class UploadedDocumentSchema(BaseSchema):
 
 
 @rest.post("/documents")
-async def upload(file: ValidedUploadFile) -> UploadedDocumentSchema:
-    content = await file.read()
-    return UploadedDocumentSchema(name=file.filename, bytes=len(content))
+async def upload(file: Path) -> UploadedDocumentSchema:
+    size = 0
+    async with (
+        DataF.local(file.parent) as files,
+        files.open(file.name) as reader,
+    ):
+        async for chunk in reader:
+            size += len(chunk)
+    return UploadedDocumentSchema(name=file.name, bytes=size)
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/04-upload/v0/documents",
             files={"file": ("note.txt", b"Hello!")},

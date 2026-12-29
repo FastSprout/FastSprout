@@ -330,6 +330,106 @@ Boot SHALL distinguish successful startup from incomplete or failed initializati
 ### Requirement: One Boot entry point starts selected modules and interfaces
 Boot SHALL provide a Typer CLI to select an execution mode and start the application's interfaces under one Boot. The application SHALL declare its modules in Python code. Startup parameters SHALL use pydantic-settings, with server settings separate from module settings. REST startup SHALL launch an ASGI server without an application-specific FastAPI entrypoint.
 
+#### Scenario: Run one installed module independently
+- **WHEN** a module author supplies a package-local `boot.py` and a console script
+- **THEN** the command starts that Boot with the selected module and its installed dependencies
+- **AND** importing the module from a monolith or resolving it as a dependency neither imports nor starts its local Boot
+- **AND** packages without a local Boot remain valid
+
+#### Scenario: Launch installed terminal commands
+- **WHEN** a wheel declares one console script pointing to `boot.launch` for a Console group
+- **THEN** the installed command starts the selected interface over the same declared modules without a FastSprout command prefix
+- **AND** invalid CLI input reports an error on stderr and exits with status 2 after cleanup
+- **AND** async callers can still await `boot.run()` on their existing event loop
+
+#### Scenario: Share a module selection between groups
+- **WHEN** a project declares `Boot(console, network, modules=(catalog, orders))`
+- **THEN** each group selects its interfaces through `InterfaceGroupable`
+- **AND** both groups receive actions from the same activation without modifying reusable interface declarations
+- **AND** dependencies passed through `internal` remain private
+- **AND** a shared worker stops sibling interfaces before releasing its modules
+
+#### Scenario: Share a Network worker
+- **WHEN** Boot starts a Network with HTTP applications and native listeners
+- **THEN** each worker shares one activation of the selected modules across all interfaces
+- **AND** specific HTTP prefixes take precedence over a root application
+- **AND** startup failure and normal shutdown close listeners and applications in reverse order before releasing modules
+
+#### Scenario: Import an existing proto3 contract
+- **WHEN** a developer runs `fastsprout boot generate schema books.proto --output schemas.py`
+- **THEN** Boot SHALL compile the file and its imports and emit typed FastSprout schemas with the original field numbers and wire types
+- **AND** Boot SHALL reject unsupported oneof fields, ambiguous names and existing output files
+
+#### Scenario: Select groups with literal names
+- **WHEN** a service uses `@all_in` with no arguments
+- **THEN** each active compatible interface SHALL receive its actions without starting extra adapters
+- **WHEN** a service uses `@all_in("network", "console", exclude={"grpc"})`
+- **THEN** Common SHALL select REST, Web, MCP, CLI and TUI by default
+- **AND** explicit method declarations SHALL override generated defaults
+- **AND** mypy and Pyright SHALL reject unknown group and interface names
+- **AND** the messaging group SHALL infer subscriptions only from single Event arguments unless an explicit event subscription exists
+
+#### Scenario: Add service code to an existing project
+- **WHEN** a developer runs `fastsprout boot generate service` with an OpenAPI JSON or proto3 file
+- **THEN** Boot SHALL create a new Python package containing typed schemas and services with `@all_in` declarations
+- **AND** Boot SHALL leave existing files, startup settings, dependency metadata and Git configuration unchanged
+
+#### Scenario: Import an existing gRPC service
+- **WHEN** a developer runs `fastsprout boot new inventory --proto stock.proto`
+- **THEN** Boot SHALL package the generated service with a gRPC listener and tests
+- **AND** the service SHALL retain its original package, service name and RPC method names for unary and server-streaming calls
+- **AND** Boot SHALL reject client streaming, duplicate Python names and simultaneous OpenAPI and Protobuf inputs before writing files
+
+#### Scenario: Create a REST module from a local OpenAPI contract
+- **WHEN** a developer runs `fastsprout boot new inventory --openapi openapi.json`
+- **THEN** Boot SHALL generate an installable module with REST actions, schemas, tests and a Network boot declaration
+- **AND** unimplemented operations SHALL return HTTP 501 after request validation
+- **AND** Boot SHALL reject external schema references, conflicting names and unsupported operations before creating the destination
+
+#### Scenario: Generate a gRPC client from a selected Boot mode
+- **WHEN** a developer runs `fastsprout boot generate grpc` for a mode with one gRPC listener
+- **THEN** Boot SHALL emit a versioned Protobuf file and typed Python messages and stubs for each selected module with gRPC actions
+- **AND** generation SHALL leave listeners, console commands and sibling interfaces stopped
+- **AND** module dependencies SHALL stay out of request messages
+
+#### Scenario: Discover and call gRPC actions
+- **WHEN** a client inspects the server through gRPC reflection
+- **THEN** the service and method descriptors SHALL match the generated contract
+- **AND** generator actions SHALL return a server stream while single results use unary responses
+- **AND** a native-only Network SHALL run without opening an HTTP listener
+
+#### Scenario: Check an existing Protobuf contract
+- **WHEN** a developer runs the generator with `--check`
+- **THEN** it SHALL compare the selected declarations with the saved contracts without writing files
+- **AND** missing contracts, changed field numbers or types, removed fields or methods and incompatible method signatures SHALL fail the check
+- **AND** adding or reordering fields SHALL preserve the existing field numbers
+- **AND** removing a saved package or removing or renumbering an enum value SHALL fail the check
+
+#### Scenario: Preserve collection presence in generated gRPC messages
+- **WHEN** a caller omits a collection field with a default in a generated request
+- **THEN** the action SHALL receive the schema default without marking the field as supplied
+- **AND** an explicitly present empty collection SHALL remain empty and count as supplied
+- **AND** required collections and imported Protobuf fields SHALL retain their wire representation
+
+#### Scenario: Run Messaging with Network
+- **WHEN** Boot selects a module for both Messaging and Network
+- **THEN** both groups SHALL share the module activation and its event bus
+- **AND** Boot SHALL register handlers before starting brokers and accepting requests
+- **AND** a failed start SHALL close brokers already opened
+- **AND** shutdown SHALL wait for in-flight handlers before closing brokers and releasing modules
+
+#### Scenario: Reject conflicting Network bindings
+- **WHEN** two HTTP prefixes overlap outside the root fallback or two listeners claim the same port
+- **THEN** Network rejects the configuration before activating modules
+- **AND** Gunicorn rejects multiple workers or a conflicting HTTP port when a native listener is present
+
+#### Scenario: Choose a console interface
+- **WHEN** Boot runs a Console group with no arguments and both input and output attached to a terminal
+- **THEN** it starts only TUI, including any configured view
+- **AND** arguments, help or redirected input or output select only CLI
+- **AND** each run resolves its interfaces before module activation and rejects competing terminal owners
+- **AND** standalone CLI and TUI declarations remain supported
+
 #### Scenario: Start a directly declared Boot
 - **WHEN** the application exports a configured `Boot` instance
 - **THEN** the CLI starts it using its import path without requiring a mode name or a mapping
@@ -346,10 +446,10 @@ Boot SHALL provide a Typer CLI to select an execution mode and start the applica
 - **AND** a missing mode produces a configuration error
 
 #### Scenario: Configure the REST server
-- **WHEN** a mode contains `RestBoot(api)`
+- **WHEN** a mode contains `Boot(Network(api), modules=(catalog,))`
 - **THEN** the CLI starts Gunicorn using `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` or explicitly supplied server settings
 - **AND** an optional `before_start` callback runs once before Gunicorn starts
-- **AND** `Rest(configure=...)` can configure native routes and application lifespan in each worker
+- **AND** `REST(configure=...)` can configure native routes and application lifespan in each worker
 
 #### Scenario: Business code receives only module settings
 - **WHEN** Boot loads settings for an execution mode and activates a module

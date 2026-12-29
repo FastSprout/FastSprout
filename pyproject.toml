@@ -1,6 +1,6 @@
 [project]
 name = "fastsprout"
-version = "0.3.0"
+version = "0.4.0"
 description = "FastSprout - Python backend framework that grows from a seed. Modular monolith first. Async-native. Built on FastAPI."
 readme = "README.md"
 license = "Apache-2.0"
@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Application Frameworks",
     "Typing :: Typed",
 ]
-dependencies = ["pydantic>=2.13.5", "typing-extensions>=4.14"]
+dependencies = ["anyio>=4.11,<5", "pydantic>=2.13.5", "typing-extensions>=4.14"]
 
 
 [project.scripts]
@@ -38,7 +38,9 @@ fastsprout-settings = "fastsprout.modular.documentation:SettingsExportPlugin"
 
 [project.optional-dependencies]
 data-sql = ["sqlmodel==0.0.44", 'sqlalchemy[asyncio]']
-events = ["bubus>=1.5.6", "croniter>=6.2.4"]
+s3 = ["aiobotocore==3.10.0", "pydantic-settings>=2,<3", "types-aiobotocore[s3]==3.10.0"]
+
+events = ["fastsprout[boot]", "bubus>=1.5.6", "croniter>=6.2.4"]
 testing = ["httpx>=0.28,<1", "hypothesis>=6.0", "pytest>=9.0.3", "pytest-asyncio>=1.4.0", "typeguard>=4.4,<5"]
 standard = ["fastsprout[data-sql,events]"]
 testing-data = [
@@ -69,6 +71,19 @@ events-kafka = [
 ]
 
 modular = ["pydantic-settings>=2,<3", "packaging>=24"]
+dev = ["fastsprout[modular]", "pylint>=4.0.5,<5"]
+cli = ["fastsprout[boot]", "rich>=13.8"]
+tui = ["fastsprout[cli]", "textual>=8.2,<9", "textual-image>=0.14.4,<0.15"]
+grpc = [
+    "fastsprout[boot]",
+    "grpcio>=1.70,<2",
+    "grpcio-reflection>=1.70,<2",
+    "grpcio-tools>=1.70,<2",
+    "mypy-protobuf>=4,<6",
+    "starlette>=0.46",
+]
+web = ["fastsprout[boot]", "nicegui>=3.19,<4", "gunicorn>=24,<27"]
+mcp = ["fastsprout[boot]", "mcp>=1.30,<2", "gunicorn>=24,<27"]
 rest = ["fastsprout[boot]", "fastapi>=0.141,<1", "gunicorn>=24,<27", "python-multipart>=0.0.18,<1"]
 
 boot = [
@@ -89,7 +104,9 @@ docs = [
 
 [dependency-groups]
 dev = [
-    "fastsprout[testing]",
+    "fastsprout[grpc,mcp,s3,testing,tui,web]",
+    "types-grpcio>=1.70",
+    "types-grpcio-reflection>=1",
     "basedpyright>=1.39.3",
     "import-linter[ui]>=2.3",
     "ipython>=9.4.0",
@@ -108,6 +125,7 @@ dev = [
     "graphifyy>=0.9.93",
 ]
 docs = [
+    "fastsprout[grpc,mcp,s3,tui,web]",
     "aiosqlite>=0.22.1",
     "beautifulsoup4>=4.13,<5",
     "markdownify>=1.2,<2",
@@ -127,6 +145,9 @@ Issues = "https://github.com/FastSprout/fastsprout/issues"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/.codex_state.md", "/.impeccable", ".grimp_cache", ".import_linter_cache"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fastsprout"]
@@ -165,6 +186,10 @@ follow_untyped_imports = true
 module = ["astroid", "astroid.*"]
 follow_untyped_imports = true
 
+[[tool.mypy.overrides]]
+module = ["grpc_tools", "grpc_tools.*"]
+follow_untyped_imports = true
+
 [tool.pyright]
 include = ["src", "docs_src", "examples"]
 typeCheckingMode = "standard"
@@ -192,7 +217,7 @@ extraPaths = ["src", "examples/modular/module_service_a/src", "examples/modular/
 [tool.pylint.main]
 ignore = ["CVS", ".venv"]
 init-hook = "import sys; sys.path.insert(0, '.')"
-load-plugins = ["fastsprout.boot.lint", "tools.pylint.dataclasses", "tools.pylint.names", "tools.pylint.testing", "tools.pylint.exceptions", "tools.pylint.ascii_source", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes", "tools.pylint.imports"]
+load-plugins = ["fastsprout.dev.rules"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
@@ -216,6 +241,7 @@ enable = [
     "sync-action-async-dependency",
     "unmanaged-yield-stream",
     "invalid-datas-dependencies",
+    "invalid-datas-filter-schema",
     "invalid-datas-page-schema",
     "invalid-datas-schema",
     "invalid-datas-joins",
@@ -235,12 +261,14 @@ enable = [
     "protocol-name",
     "schema-class-name",
     "entity-class-name",
+    "event-class-name",
     "private-name",
     "private-module-name",
     "missing-package-init",
     "stdlib-dataclass",
     "conflicting-test-phases",
     "untyped-test-phase",
+    "missing-datas-test-config",
     "redundant-test-phase-comment",
     "combined-test-phase-comment",
     "invalid-all-format",

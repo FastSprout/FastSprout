@@ -12,11 +12,12 @@ from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.common.declaration import (
     GroupActionBinding,
     bindings,
+    prepare_action,
 )
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import ItemEntity, UnvalidatedEntity, configure
 
@@ -61,13 +62,13 @@ async def test_rest_uses_patch_schema_from_datas_options() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -96,13 +97,13 @@ async def test_rest_put_updates_only_supplied_fields() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -152,19 +153,20 @@ async def test_rest_put_preserves_configured_schema_alias_and_constraints(
     invalid: dict[str, str | dict[str, str]],
 ) -> None:
     # given
-    @rest.datas(ProductEntity, update_schema=update_schema)
-    class ProductsService: ...
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(update_schema=update_schema)
 
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -180,26 +182,30 @@ async def test_rest_put_preserves_configured_schema_alias_and_constraints(
         assert rejected.status_code == 422
 
 
-async def test_custom_put_replaces_the_generated_update_route() -> None:
-    # given
-    @rest.datas(ProductEntity)
-    class ProductsService:
-        @rest.put("/override/{id}")
-        async def update(
-            self, id: UUID, data: RenameProductSchema
-        ) -> RenameProductSchema:
-            return data
+async def test_custom_put_replaces_the_generated_update_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class ProductsService(DataS[ProductEntity]): ...
+
+    async def update(
+        self: ProductsService, id: UUID, data: RenameProductSchema
+    ) -> RenameProductSchema:
+        return data
+
+    action = prepare_action(update, rest.put("/override/{id}"))
+    monkeypatch.setattr(ProductsService, "update", action)
+    rest(ProductsService)
 
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0"
         created = await client.post(
@@ -245,11 +251,11 @@ async def test_rest_exposes_datas_subclasses() -> None:
         featured: FeaturedService
         empty: EmptyService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     # when
-    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(ItemEntity), TestREST(api.asgi(Boot(api))) as client:
         base = "/api/catalog/v0"
         created = await client.post(f"{base}/products", json={"name": "Book"})
         invalid = await client.put(

@@ -7,9 +7,9 @@ import pytest
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 def make_audit(
@@ -68,7 +68,7 @@ async def test_error_unwinds_dependencies_across_modules() -> None:
             orders: OrdersService
 
         module = Module(Orders)
-        api = Rest()
+        api = REST()
         api.include(module)
         async with module as orders:
             with pytest.raises(FastSproutError, match="failed"):
@@ -76,7 +76,7 @@ async def test_error_unwinds_dependencies_across_modules() -> None:
         assert events == expected
 
         events.clear()
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             with pytest.raises(FastSproutError, match="failed"):
                 await client.get("/api/orders/v0/orders")
         assert events == expected
@@ -117,10 +117,10 @@ async def test_cancellation_closes_nested_dependencies(via_rest: bool) -> None:
         prices: PricesService
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
     if via_rest:
-        async with TestRest(api.asgi(Boot(api))) as client:
+        async with TestREST(api.asgi(Boot(api))) as client:
             task = asyncio.create_task(
                 client.get("/api/catalog/v0/prices/outer")
             )

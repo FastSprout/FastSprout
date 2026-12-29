@@ -4,9 +4,9 @@ import asyncio
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Request, Rest, rest
+from fastsprout.interfaces.rest import REST, Request, rest
 from fastsprout.modular import BaseSettings, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class CatalogSettings(BaseSettings):
@@ -30,9 +30,9 @@ async def greet(result: GreetingSchema = Depends(greeting)) -> GreetingSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__, CatalogSettings(name="Books")))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/04-request-settings/v0/greet", headers={"x-visitor": "Ada"}
         )

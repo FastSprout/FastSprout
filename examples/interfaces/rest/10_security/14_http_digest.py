@@ -9,14 +9,14 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPAuthorizationCredentials,
     HTTPDigest,
-    Rest,
     Security,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 digest = HTTPDigest()
 
@@ -39,9 +39,9 @@ async def scheme(
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/14-http-digest/v0/scheme",
             headers={"Authorization": 'Digest username="reader"'},

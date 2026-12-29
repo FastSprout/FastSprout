@@ -7,7 +7,7 @@ from fastapi import Depends, Header, HTTPException
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -42,7 +42,7 @@ async def test_openapi_documents_errors_from_nested_fastapi_dependencies() -> (
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -89,7 +89,7 @@ async def test_callable_dependency_error_is_documented_and_configured_descriptio
 
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -127,7 +127,7 @@ async def test_application_and_parameter_dependency_errors_are_documented() -> (
     class Public(Facade):
         item: Callable[..., Awaitable[str]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.dependencies.append(Depends(app_guard))
@@ -166,7 +166,7 @@ async def test_partial_dependency_error_is_documented(wrapped: bool) -> None:
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -205,7 +205,7 @@ async def test_descriptor_callable_dependency_error_is_documented(
     class Public(Facade):
         item: Callable[..., Awaitable[int]] = exposed_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

@@ -13,7 +13,7 @@ from fastsprout.boot.implementation.module_graph import (
     unmatched_imports,
 )
 from fastsprout.boot.implementation.source_graph import SourceAnalysis
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 
 from .conftest import load_installed_module
 
@@ -24,7 +24,7 @@ def test_declared_dependency_reports_observed_source_import(
     # given
     provider = load_installed_module("example_a")
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -58,7 +58,7 @@ def test_distribution_graph_includes_imports_from_its_other_source_roots(
     (installed_modules / "example_b-1.0.dist-info/RECORD").write_text(
         "example_b.py,,\nexample_b_internal.py,,\n"
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -84,7 +84,7 @@ def test_declared_dependency_without_static_import_is_not_called_unused(
             "from example_a import Public as A\n", "A = object\n"
         )
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -109,7 +109,7 @@ def test_missing_source_does_not_claim_a_dependency_is_unused(
         return None if name == "example_a" else original(name)
 
     monkeypatch.setattr(source_graph_module, "source_file", unavailable)
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -128,7 +128,7 @@ def test_missing_distribution_file_records_do_not_attribute_imports(
     # given
     (installed_modules / f"example_{missing}-1.0.dist-info/RECORD").unlink()
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -153,7 +153,7 @@ def test_missing_file_records_do_not_report_undeclared_dependency(
     (installed_modules / "example_a-1.0.dist-info/RECORD").unlink()
     provider = load_installed_module("example_a")
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module, provider.module)
 
     # when
@@ -180,7 +180,7 @@ def test_missing_additional_source_root_does_not_claim_import_status(
         "source_file",
         lambda name: None if name == "example_b_missing" else original(name),
     )
-    api = Rest()
+    api = REST()
     api.include(consumer.module)
 
     # when
@@ -218,7 +218,7 @@ def test_observed_import_without_active_module_dependency_is_reported(
     )
     provider = load_installed_module("example_a")
     consumer = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(consumer.module, provider.module)
 
     # when

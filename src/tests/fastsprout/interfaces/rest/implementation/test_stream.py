@@ -14,13 +14,13 @@ from fastsprout.core import Depends, FastSproutError
 from fastsprout.core.action import IteratorTriggerActionable
 from fastsprout.core.types.schema import Schema
 from fastsprout.interfaces.rest import (
+    REST,
     EventSourceResponse,
-    Rest,
     ServerSentEventSchema,
     rest,
 )
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class Row(BaseModel):
@@ -49,11 +49,11 @@ async def test_rest_exposes_an_existing_iterator_action() -> None:
         items = rest.get("/items")(stream)
         slotted: IteratorTriggerActionable[Item] = SlottedStream()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/items")
         slotted = await client.get("/api/catalog/v0/slotted-items")
 
@@ -119,7 +119,7 @@ def stream_app() -> tuple[FastAPI, list[str]]:
             exposed_live_rows
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
     return api.asgi(Boot(api)), events
 
@@ -132,7 +132,7 @@ async def test_streams_use_native_json_lines(
     app, events = stream_app
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/catalog/v0/rows")
         sync_response = await client.get("/api/catalog/v0/sync-rows")
         schema = (await client.get("/api/catalog/v0/openapi.json")).json()
@@ -204,7 +204,7 @@ async def test_stream_requires_an_iterator(
     monkeypatch.setattr(f"{__name__}.items", lambda *_: Row(value=3))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         with pytest.raises(FastSproutError, match=r"iterator.*Row") as error:
             await client.get("/api/catalog/v0/rows")
 
@@ -233,12 +233,12 @@ async def test_native_sse_and_raw_stream_responses() -> None:
 
         raw: Callable[..., Awaitable[AsyncIterator[str]]] = exposed_raw
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         events = await client.get("/api/public/v0/events")
         raw = await client.get("/api/public/v0/raw")
         schema = (await client.get("/api/public/v0/openapi.json")).json()
@@ -268,9 +268,9 @@ async def test_native_sse_preserves_event_metadata() -> None:
             exposed_events
         )
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/public/v0/events")
 
     assert response.status_code == 200
@@ -290,7 +290,7 @@ async def test_stream_failure_closes_resources(
     monkeypatch.setattr(f"{__name__}.items", failing_items)
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         with pytest.raises(FastSproutError, match="stream failed") as error:
             await client.get("/api/catalog/v0/rows")
 

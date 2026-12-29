@@ -1,0 +1,38 @@
+from typing import assert_type
+
+from fastsprout.actions import Service, action
+from fastsprout.core import BaseSchema
+from fastsprout.interfaces.tui import ComposeResult, TUI, View
+from fastsprout.modular import Facade
+
+
+class CountSchema(BaseSchema):
+    value: int
+
+
+class CountsService(Service):
+    @action
+    async def today(self) -> CountSchema:
+        return CountSchema(value=5)
+
+
+class ReportFacade(Facade):
+    counts: CountsService
+
+
+class Report(View):
+    BINDINGS = (("f5", CountsService.today, "Refresh"), ("ctrl+s", CountsService.today, "Save"), ("dd", CountsService.today, "Double"))
+
+    def compose(self) -> ComposeResult:
+        counts = self.get(ReportFacade).counts
+        assert_type(counts, CountsService)
+        yield counts.today
+        yield counts.unknown  # error: reportAttributeAccessIssue; mypy: attr-defined
+
+
+class Invalid(View):
+    BINDINGS = (("ctrl+unknown", CountsService.today, "Invalid"),)  # error: reportAssignmentType; mypy: assignment
+
+
+TUI(Report)
+TUI(CountsService)  # error: reportArgumentType; mypy: arg-type

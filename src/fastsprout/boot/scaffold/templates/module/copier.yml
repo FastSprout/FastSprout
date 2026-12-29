@@ -17,6 +17,9 @@ python_default:
   type: str
 layers:
   type: yaml
+standalone:
+  type: bool
+  default: false
 has_actions:
   type: bool
 has_data:

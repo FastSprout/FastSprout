@@ -11,8 +11,8 @@ from fastsprout.core.exceptions import FastSproutError
 
 __all__ = [
     "HTTPException",
-    "RestRequestValidationError",
-    "RestWebSocketRequestValidationError",
+    "RESTRequestValidationError",
+    "RESTWebSocketRequestValidationError",
     "WebSocketException",
 ]
 
@@ -31,11 +31,11 @@ class WebSocketError(NativeWebSocketException, FastSproutError):
 WebSocketException = WebSocketError
 
 
-class RestRequestValidationError(RequestValidationError, FastSproutError):
+class RESTRequestValidationError(RequestValidationError, FastSproutError):
     """A generated REST endpoint could not validate the request body."""
 
 
-class RestWebSocketRequestValidationError(
+class RESTWebSocketRequestValidationError(
     WebSocketRequestValidationError, FastSproutError
 ):
     """A WebSocket action could not validate its request."""

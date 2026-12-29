@@ -12,6 +12,7 @@ uv run --no-sync pylint src
 uv run --no-sync ruff check src
 uv run --no-sync ruff format --check src
 uv run --no-sync basedpyright src
+uv run --no-sync basedpyright --verifytypes {{ package_name }} --ignoreexternal
 uv run --no-sync pytest
 uv build
 ```
@@ -25,10 +26,27 @@ on the active facade. The native action receives the settings through DI.
 {% else %}The facade namespace exports `calculate_total(3, settings.unit_price, settings.max_quantity)`
 for callers that only need the pricing rule.
 {% endif %}
-Base installation exposes the facade and contracts. Install `[runtime]` for
+{% if standalone %}## Run the package
+
+```bash
+uv run --locked --extra standalone {{ distribution_name }} calculate-price --quantity 3
+```
+
+Run `{{ distribution_name }}` without arguments in a terminal to open the TUI.
+The command loads `{{ package_name }}.boot:boot`. A monolith imports
+`{{ package_name }}.module:module` and chooses its own interfaces.
+
+{% endif %}Base installation exposes the facade and contracts. Install `[runtime]` for
 implementation dependencies. Other modules consume only public facade exports,
 including typing imports. Import-linter checks package boundaries and Pylint
 checks facade exports and detectable action re-exports.
+It also checks declaration files: use `consts.py` or `*_consts.py` for
+constants, `types.py` or `*_type.py` for type definitions, `schemas.py` or
+`*_schemas.py` for schemas, and `entities.py` or `*_entities.py` for entities.
+Put services in `service.py`, `services.py`, or their prefixed equivalents.
+Group three or more files with a shared prefix in a package. The type rule
+detects type variables, explicit aliases, and capitalized implicit aliases.
+Tests require 100% code coverage; BasedPyright checks public API type completeness.
 
 The public namespace and facade class live together in `facade/__init__.py`.
 

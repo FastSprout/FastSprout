@@ -10,7 +10,7 @@ from starlette.routing import Route
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.interfaces.rest.implementation.path_validation import (
     prepare_route,
 )
@@ -62,7 +62,7 @@ def test_native_connection_can_read_path_parameters() -> None:
     native = FastAPI()
     native.get("/items/{item_id:int}")(read)
     native.websocket("/rooms/{room_id:int}")(connect)
-    api = Rest()
+    api = REST()
     api.include(Module(ConnectionPaths))
 
     # when
@@ -125,7 +125,7 @@ async def test_path_parameters_can_be_declared_in_nested_dependencies() -> None:
     class Public(Facade):
         read: Callable[..., Awaitable[str]] = exposed_read
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -165,7 +165,7 @@ def test_websocket_path_parameter_in_dependency() -> None:
     class Public(Facade):
         connect: Callable[..., Awaitable[None]] = exposed_connect
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -195,7 +195,7 @@ async def test_path_parameter_in_route_dependency() -> None:
     class Public(Facade):
         read: Callable[..., Awaitable[bool]] = exposed_read
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 

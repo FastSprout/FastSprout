@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from testcontainers.core.container import DockerContainer
 
-from fastsprout.events.backend.implementation.transport_broker import (
+from fastsprout.interfaces.events.backend.implementation.transport_broker import (
     TransportBroker,
 )
 from fastsprout.testing.container import container_context

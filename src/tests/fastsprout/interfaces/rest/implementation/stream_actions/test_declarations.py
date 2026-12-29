@@ -7,9 +7,9 @@ from fastapi.routing import APIRoute
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.common import Binding, declare
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 type NumberStream[T] = AsyncIterator[T]
 
@@ -27,7 +27,7 @@ async def test_aliased_stream_is_exposed_and_documented() -> None:
     class Public(Facade):
         values: Callable[..., NumberStream[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -36,7 +36,7 @@ async def test_aliased_stream_is_exposed_and_documented() -> None:
         return route.name
 
     app.router.generate_unique_id_function = operation_id
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         response = await client.get("/api/public/v0/values")
         schema = (await client.get("/api/public/v0/openapi.json")).json()
 
@@ -128,9 +128,9 @@ async def test_generator_action_is_exposed_through_rest() -> None:
     class Public(Facade):
         values: Callable[..., AsyncIterator[int]] = exposed_values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/public/v0/values")
         schema = (await client.get("/api/public/v0/openapi.json")).json()
 
@@ -157,9 +157,9 @@ async def test_generator_action_in_a_rest_group() -> None:
         def __init__(self, values: ValuesService = Depends()) -> None:
             self.values = values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/public/v0/values")
 
     assert response.content == b'{"value":3}\n'
@@ -184,9 +184,9 @@ async def test_group_declaration_wraps_a_generator_without_method_decorator() ->
         def __init__(self, values: ValuesService = Depends()) -> None:
             self.values = values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post("/api/public/v0/values")
 
     assert response.content == b'{"value":3}\n'

@@ -9,14 +9,14 @@ See the [REST guide](../../guide/rest.md) for routes, prefixes, and OpenAPI URLs
       inherited_members:
         - include
       members:
-        - Rest
+        - REST
         - Serveable
 
 ## Decorators
 
 Import `rest` from `fastsprout.interfaces.rest`.
 
-::: fastsprout.interfaces.rest.declaration.RestDeclaration
+::: fastsprout.interfaces.rest.declaration.RESTDeclaration
     options:
       show_root_heading: false
       show_root_toc_entry: false

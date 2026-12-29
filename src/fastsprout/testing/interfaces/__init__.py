@@ -1,9 +1,16 @@
 """Testing layer for FastSprout interfaces."""
 
 from fastapi.testclient import TestClient
-from httpx import AsyncClient as RestClient
-from httpx import Response as RestResponse
+from httpx import AsyncClient as RESTClient
+from httpx import Response as RESTResponse
 
-from .rest import TestRest
+from .datas import BaseTestRESTDataS
+from .rest import TestREST
 
-__all__ = ["RestClient", "RestResponse", "TestClient", "TestRest"]
+__all__ = [
+    "BaseTestRESTDataS",
+    "RESTClient",
+    "RESTResponse",
+    "TestClient",
+    "TestREST",
+]

@@ -10,7 +10,7 @@ from fastsprout.data.backend.sql.capabilities import (
     SQLUpsertable,
 )
 from fastsprout.data.events import CreateEvent, UpdateEvent
-from fastsprout.events import EventBus
+from fastsprout.interfaces.events import EventBus
 from fastsprout.testing.core import given, then, when
 
 from .conftest import HeroEntity

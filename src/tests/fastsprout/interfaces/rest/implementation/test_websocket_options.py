@@ -9,7 +9,7 @@ from starlette.responses import Response
 
 from fastsprout.boot import Boot
 from fastsprout.core import FastSproutError, Schema, dataclass
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -41,7 +41,7 @@ async def test_invalid_websocket_input_reports_framework_error() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     with pytest.raises(FastSproutError, match="WebSocket /chat") as caught:
@@ -69,7 +69,7 @@ def test_websocket_route_name_and_dependencies() -> None:
     class Public(Facade):
         chat: Callable[..., Awaitable[None]] = exposed_chat
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/public/v0/chat") as websocket:
@@ -112,7 +112,7 @@ def test_websocket_inherits_and_overrides_service_dependencies(
         def __init__(self) -> None:
             self.chat = ChatService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     with TestClient(api.asgi(Boot(api))) as client:
         with client.websocket_connect("/api/public/v0/with"):

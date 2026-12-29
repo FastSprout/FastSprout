@@ -6,9 +6,9 @@ from functools import wraps
 import pytest
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 async def test_rest_exposes_wrapped_callable(
@@ -32,10 +32,10 @@ async def test_rest_exposes_wrapped_callable(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v1/price/6")
 
     assert response.status_code == 200

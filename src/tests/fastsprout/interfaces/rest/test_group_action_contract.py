@@ -6,9 +6,9 @@ import pytest
 from fastsprout.actions import Action, action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class PriceRequestSchema(BaseSchema):
@@ -94,9 +94,9 @@ async def test_rest_checks_resolved_alias(
         "fastsprout.modular.implementation.exposure.source_version",
         lambda facade: "1.0",
     )
-    api = Rest()
+    api = REST()
     api.include(Module(facade))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.post(
             "/api/catalog/v1/prices", json={"amount": 3}
         )
@@ -140,11 +140,11 @@ async def test_assigned_actions_keep_their_explicit_routes() -> None:
         direct = direct_price
         prices: PricesService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         direct = await client.get("/api/catalog/v0/direct-price")
         nested = await client.get("/api/catalog/v0/service-price")
 

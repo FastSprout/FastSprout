@@ -1,29 +1,18 @@
 import ast
-import os
-import re
-from itertools import groupby
 from pathlib import Path
 
-if __package__:
-    from .docs_nav import (  # type: ignore[import-not-found]
-        Navigation,
-        example_parts,
-        example_sections,
-        render_example_output,
-        run_python_example,
-        shared_name,
-        source_fence,
-    )
-else:
-    from docs_nav import (
-        Navigation,
-        example_parts,
-        example_sections,
-        render_example_output,
-        run_python_example,
-        shared_name,
-        source_fence,
-    )
+from docs_nav import (
+    example_setup,
+    render_example_output,
+    run_python_example,
+    source_fence,
+)
+from example_navigation import (
+    example_index,
+    example_parts,
+    layer_index,
+    slug,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = ROOT / "examples"
@@ -32,7 +21,6 @@ LEARN_DIR = ROOT / "docs/learn/examples"
 README_BRAND = (
     "# FastSprout\n\n"
     '<img src="https://fastsprout.dev/dev/assets/fastsprout-mark.svg" alt="FastSprout logo" width="100" height="100">\n\n'
-    "**Typed building blocks for Python backends.**\n\n"
 )
 DOCS_BRAND = (
     "# FastSprout { .fs-visually-hidden }\n\n"
@@ -40,12 +28,13 @@ DOCS_BRAND = (
     '  <img src="assets/fastsprout-mark.svg" alt="" width="100" height="100">\n'
     "  <span>FastSprout</span>\n"
     "</div>\n\n"
-    '<p class="fs-lead">Typed building blocks for Python backends.</p>\n\n'
 )
 project_readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if not project_readme.startswith(README_BRAND):
     raise ValueError("README.md brand header changed")
-home = project_readme[len(README_BRAND) :].replace(
+lead, home = project_readme[len(README_BRAND) :].split("\n\n", 1)
+DOCS_BRAND += f'<p class="fs-lead">{lead.strip("*")}</p>\n\n'
+home = home.replace(
     "[Runnable examples](https://fastsprout.dev/dev/learn/examples/)",
     "[Runnable examples](learn/examples/index.md)",
 )
@@ -83,17 +72,57 @@ Run from the repository root:
 ```bash
 uv run --extra data-sql --extra events python {example}
 ```
-""",
-    "events": """The events layer publishes events through EventBus, delivers them
-to subscribers, tracks results, and runs scheduled publishers and middleware.
-Run from the repository root with the events extra:
+
+Run the DataF examples locally. For the S3 chapter, set `FILES_BUCKET` to
+an existing test bucket. Examples 1 through 9 use local storage if you
+leave it unset. Examples 10 through 12 require credentials. For transfers
+between buckets, set `FILES_ARCHIVE_BUCKET` to a second test bucket.
+Examples 1 through 12 share [common.py](04_s3/common.py). Example 13
+reads `CATALOG_STORAGE__BUCKET` and `ORDERS_STORAGE__BUCKET` independently.
 
 ```bash
-uv run --extra events python {example}
+uv run python examples/data/03_dataf/01_standard.py
+uv run --extra modular python examples/data/03_dataf/12_service_settings.py
+uv run --extra modular --extra s3 python examples/data/04_s3/01_standard.py
 ```
 """,
+    "interfaces/cli": """Run a command with Pydantic validation and shell completion.
+```bash
+uv run --extra cli python {example} quote --item-count 2
+```
+
+[Redirect output with `>`, `>>`, `|` and `tee`](04_output/03_pipeline.sh) with Bash:
+
+```bash
+uv run --extra cli bash examples/interfaces/cli/04_output/03_pipeline.sh 7
+```""",
+    "interfaces/tui": "Run `uv run --extra tui fastsprout boot run --application examples.interfaces.tui.01_commands.01_stock:boot` from the repository root.",
+    "interfaces/events": """The Events interface publishes events through EventBus, delivers them
+to subscribers, tracks results, and runs scheduled publishers and middleware.
+The action publisher example also uses the modular extra. Run from the repository root:
+
+```bash
+uv run --extra events --extra modular python {example}
+```
+""",
+    "interfaces/grpc": """Generate Python clients and inspect the service on port 50051 with `grpcurl`.
+
+```bash
+uv run --extra grpc fastsprout boot generate grpc --application examples.interfaces.grpc.01_methods.02_service:boot
+uv run --extra grpc fastsprout boot run --application examples.interfaces.grpc.01_methods.02_service:boot
+```""",
+    "interfaces/web": """Start the server and open http://127.0.0.1:8000/web/.
+
+```bash
+uv run --extra web fastsprout boot run --application examples.interfaces.web.01_forms.01_price:boot
+```""",
+    "interfaces/mcp": """Call a tool through the MCP SDK without starting a server process.
+
+```bash
+uv run --extra mcp --extra testing python {example}
+```""",
     "interfaces/rest": """Run the examples from the repository root. The HTTP examples use
-FastSprout's `TestRest` to run the application lifespan and send requests in-process.
+FastSprout's `TestREST` to run the application lifespan and send requests in-process.
 The WebSocket example uses FastAPI's WebSocket test client.
 
 ```bash
@@ -123,13 +152,14 @@ Run the REST example without a server or a container:
 ```bash
 uv run --extra rest --extra testing pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/04_interfaces/01_rest.py
 ```
+
+Run the shared service contract examples:
+
+```bash
+uv run --extra rest --extra testing-data pytest -p fastsprout.testing.core.plugin -o addopts= examples/testing/05_contracts/*.py
+```
 """,
 }
-
-
-def summary(path: Path) -> str:
-    docstring = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
-    return (docstring or "").splitlines()[0] if docstring else ""
 
 
 def description(path: Path) -> str:
@@ -141,10 +171,6 @@ def description(path: Path) -> str:
     ).strip()
 
 
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9-]", "", name.lower().replace(" ", "-"))
-
-
 def example_page(layer: str, example: Path) -> tuple[Path, str]:
     parts = example_parts(example)
     folders = [f"{number}-{slug(title)}" for number, title in parts[:-1]]
@@ -152,10 +178,37 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     page = LEARN_DIR / layer / Path(*folders) / f"{number}-{slug(title)}.md"
     source = example.relative_to(ROOT).as_posix()
     fence = source_fence(example)
-    setup = []
-    if layer == "interfaces/rest":
-        guide = Path(os.path.relpath(ROOT / "docs/guide/rest.md", page.parent))
-        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
+    setup = example_setup(layer, example, page, ROOT)
+    shared = []
+    if example == EXAMPLES_DIR / "data/04_s3/13_module_buckets.py":
+        setup = [
+            f"Save the source as `{example.name}` and [configure AWS credentials](../../../../guide/s3.md#credentials).",
+            "The recorded output shows what to set when no buckets are configured.",
+            "",
+            "```bash",
+            "pip install 'fastsprout[modular,s3]'",
+            "export CATALOG_STORAGE__BUCKET=catalog-reports",
+            "export ORDERS_STORAGE__BUCKET=orders-reports",
+            f"python {example.name}",
+            "```",
+            "",
+        ]
+    elif example.parent == EXAMPLES_DIR / "data/04_s3":
+        setup = [
+            f"Save the two files below as `{example.name}` and `common.py` in the same directory.",
+            "Set `FILES_BUCKET` and [configure AWS credentials](../../../../guide/s3.md#credentials) to use S3.",
+            "The recorded output comes from a run without a bucket.",
+            "",
+            "```bash",
+            "pip install 'fastsprout[modular,s3]'",
+            f"python {example.name}",
+            "```",
+            "",
+        ]
+        shared = [
+            "## Shared setup\n\n`common.py`\n",
+            '```{.python}\n--8<-- "examples/data/04_s3/common.py"\n```\n',
+        ]
     content = [
         f"# {number}. {title}",
         "",
@@ -170,6 +223,7 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
         f'--8<-- "{source}"',
         fence,
         "",
+        *shared,
         "## Result",
         "",
         "```text",
@@ -180,26 +234,6 @@ def example_page(layer: str, example: Path) -> tuple[Path, str]:
     return page, "\n".join(content)
 
 
-def index_links(items: Navigation, depth: int = 0) -> list[str]:
-    lines = []
-    for item in items:
-        label, target = next(iter(item.items()))
-        indentation = "  " * depth
-        if isinstance(target, str):
-            url = target.removeprefix("learn/examples/")
-            lines.append(f"{indentation}- [{label}]({url})")
-        else:
-            lines.append(f"{indentation}- **{label}**")
-            lines.extend(index_links(target, depth + 1))
-    return lines
-
-
-learn = [
-    "# Examples",
-    "",
-    "Find an example by layer. Each page shows the code and its recorded output.",
-    "",
-]
 generated: dict[str, set[Path]] = {}
 readmes: dict[Path, str] = {}
 pages: dict[Path, str] = {}
@@ -217,38 +251,12 @@ for layer, layer_description in LAYER_DESCRIPTION.items():
     generated[layer] = set()
     if not examples:
         continue
-
     if layer != "actions":
-        first_example = examples[0].relative_to(ROOT).as_posix()
-        layer_readme = [
-            f"# {layer.rsplit('/', 1)[-1].upper()} Examples",
-            "",
-            layer_description.format(example=first_example).rstrip(),
-            "",
-        ]
-        for number, grouped in groupby(
-            examples, key=lambda path: example_parts(path)[0][0]
-        ):
-            variants = list(grouped)
-            title = shared_name(
-                [example_parts(path)[0][1] for path in variants]
-            )
-            layer_readme.extend(
-                (
-                    f"## {number}. {title or 'Examples'}",
-                    "",
-                    "| File | Shows |",
-                    "| --- | --- |",
-                )
-            )
-            for path in variants:
-                relative = path.relative_to(EXAMPLES_DIR / layer).as_posix()
-                layer_readme.append(
-                    f"| [{relative}]({relative}) | {summary(path)} |"
-                )
-            layer_readme.append("")
-        readmes[EXAMPLES_DIR / layer / "README.md"] = (
-            "\n".join(layer_readme).rstrip() + "\n"
+        readmes[EXAMPLES_DIR / layer / "README.md"] = layer_index(
+            ROOT,
+            layer,
+            layer_description,
+            {path: description(path).splitlines()[0] for path in examples},
         )
 
     for example in examples:
@@ -275,24 +283,9 @@ for path, content in pages.items():
     path.write_text(content, encoding="utf-8")
 
 generated_layers = (layer for layer in LAYER_DESCRIPTION if generated[layer])
-for label, items in example_sections(ROOT / "docs", generated_layers).items():
-    learn.extend((f"## {label}", ""))
-    learn.extend(index_links(items))
-    learn.append("")
-
-if (LEARN_DIR / "modular/index.md").is_file():
-    learn.extend(
-        (
-            "## Modular and Boot",
-            "",
-            "- [Run two modules with Boot](modular/index.md)",
-            "",
-        )
-    )
-
 LEARN_DIR.mkdir(parents=True, exist_ok=True)
 (LEARN_DIR / "index.md").write_text(
-    "\n".join(learn).rstrip() + "\n", encoding="utf-8"
+    example_index(ROOT / "docs", generated_layers), encoding="utf-8"
 )
 
 for page in sorted((ROOT / "docs").rglob("*.md")):

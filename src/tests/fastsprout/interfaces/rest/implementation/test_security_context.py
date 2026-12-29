@@ -11,14 +11,14 @@ from fastapi.testclient import TestClient
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Context, Depends
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
-    Rest,
     Security,
     WebSocket,
     rest,
 )
 from fastsprout.modular import BaseSettings, Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class AccountSettings(BaseSettings):
@@ -166,11 +166,11 @@ async def test_context_is_shared_with_action_and_cleaned_up(
 ) -> None:
     # given
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(Module(AccountFacade, AccountSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         path = f"/api/account/v0/{endpoint}"
         denied = await client.get(path)
         response = await client.get(path, auth=("Ada", "secret"))
@@ -195,12 +195,12 @@ async def test_context_is_shared_with_action_and_cleaned_up(
 async def test_context_with_native_security_override(endpoint: str) -> None:
     # given
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(Module(AccountFacade, AccountSettings(label="module")))
     app = api.asgi(Boot(api))
 
     # when
-    async with TestRest(app) as client:
+    async with TestREST(app) as client:
         app.dependency_overrides[guarded] = overridden_guard
         response = await client.get(
             f"/api/account/v0/{endpoint}", auth=("Ada", "secret")
@@ -220,14 +220,14 @@ async def test_context_with_native_security_override(endpoint: str) -> None:
 async def test_context_uses_each_hosts_settings() -> None:
     # given
     events.clear()
-    first = Rest()
+    first = REST()
     first.include(Module(AccountFacade, AccountSettings(label="first")))
-    second = Rest()
+    second = REST()
     second.include(Module(AccountFacade, AccountSettings(label="second")))
 
     # when
-    async def request(api: Rest) -> str:
-        async with TestRest(api.asgi(Boot(api))) as client:
+    async def request(api: REST) -> str:
+        async with TestREST(api.asgi(Boot(api))) as client:
             response = await client.get(
                 "/api/account/v0/native", auth=("Ada", "secret")
             )
@@ -247,11 +247,11 @@ async def test_context_uses_each_hosts_settings() -> None:
 async def test_context_is_closed_when_security_rejects() -> None:
     # given
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(Module(AccountFacade, AccountSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/account/v0/rejected", auth=("Ada", "secret")
         )
@@ -265,7 +265,7 @@ async def test_context_is_closed_when_security_rejects() -> None:
 def test_context_inside_websocket_security() -> None:
     # given
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(Module(AccountFacade, AccountSettings(label="module")))
 
     # when
@@ -284,11 +284,11 @@ def test_context_inside_websocket_security() -> None:
 async def test_context_stays_open_while_streaming() -> None:
     # given
     events.clear()
-    api = Rest()
+    api = REST()
     api.include(Module(AccountFacade, AccountSettings(label="module")))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/account/v0/stream", auth=("Ada", "secret")
         )

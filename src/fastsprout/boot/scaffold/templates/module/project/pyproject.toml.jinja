@@ -18,16 +18,21 @@ dependencies = {{ dependencies | to_json }}
 
 [project.optional-dependencies]
 runtime = {{ runtime_dependencies | to_json }}
+{% if standalone %}standalone = ["{{ distribution_name }}[runtime]", "fastsprout[tui]{{ fastsprout_bound }}"]
+
+[project.scripts]
+{{ distribution_name | to_json }} = "{{ package_name }}.boot:boot.launch"
+{% endif %}
 
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.3,<2",
     "import-linter>=2.3,<3",
     "prek>=0.5.3,<1",
-    "pylint>=4.0.5,<5",
+    "fastsprout[dev]{{ fastsprout_bound }}",
     "ruff>=0.12.1,<1",
 ]
-tests = ["fastsprout[testing]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
+tests = ["fastsprout[testing{% if standalone %},tui{% endif %}]{{ fastsprout_bound }}", "pytest-cov>=7.1,<8"]
 build = ["twine>=7,<8"]
 {% if docs %}docs = ["fastsprout[docs]{{ fastsprout_bound }}"]
 {% endif %}
@@ -56,11 +61,22 @@ include = ["src"]
 typeCheckingMode = "standard"
 
 [tool.pylint.main]
-load-plugins = ["fastsprout.boot.lint", "fastsprout.boot.lint.interfaces", "fastsprout.boot.lint.rest_routes"]
+load-plugins = ["fastsprout.dev.rules"]
 
 [tool.pylint.messages_control]
 disable = ["all"]
 enable = [
+    "non-ascii-source",
+    "disallowed-import",
+    "local-import",
+    "lazy-import",
+    "explicit-any",
+    "stdlib-dataclass",
+    "conflicting-test-phases",
+    "untyped-test-phase",
+    "missing-datas-test-config",
+    "redundant-test-phase-comment",
+    "combined-test-phase-comment",
     "missing-module-all",
     "import-outside-all",
     "module-boundary",
@@ -78,12 +94,23 @@ enable = [
     "sync-action-async-dependency",
     "unmanaged-yield-stream",
     "invalid-datas-dependencies",
+    "invalid-datas-filter-schema",
     "invalid-datas-page-schema",
     "invalid-datas-schema",
     "invalid-datas-joins",
     "missing-action-decorator",
     "missing-action-result",
     "service-class-name",
+    "schema-class-name",
+    "entity-class-name",
+    "event-class-name",
+    "protocol-name",
+    "related-file-prefix",
+    "constant-file",
+    "type-file",
+    "schema-file",
+    "entity-file",
+    "service-file",
     "incompatible-rest-decorators",
     "interface-decorator-order",
     "dataclass-action",
@@ -94,10 +121,13 @@ testpaths = ["src/tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--strict-config --strict-markers"
+addopts = "--strict-config --strict-markers --cov={{ package_name }} --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["{{ package_name }}"]
+
+[tool.coverage.report]
+fail_under = 100
 
 [tool.ruff]
 line-length = 80

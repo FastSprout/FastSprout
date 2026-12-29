@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from fastsprout.boot import Boot
 from fastsprout.core import Depends as ActionDepends
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 from .fixtures import Item
@@ -52,7 +52,7 @@ async def test_generated_error_responses_match_configured_range(
     class Public(Facade):
         item: Callable[[], Awaitable[None]] = read_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     if inherited:
@@ -105,7 +105,7 @@ async def test_custom_route_class_wraps_the_rest_action() -> None:
     class Public(Facade):
         read: Callable[[], Awaitable[int]] = read_limit
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -130,7 +130,7 @@ async def test_route_content_type_matches_native_fastapi(strict: bool) -> None:
     class Public(Facade):
         submit = rest.post("/submit", strict_content_type=strict)(create)
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     app.router.add_api_route(
@@ -172,7 +172,7 @@ async def test_custom_callbacks_and_operation_id_are_documented() -> None:
     class Public(Facade):
         create: Callable[[Item], Awaitable[Item]] = create_item
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (

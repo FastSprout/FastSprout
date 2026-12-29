@@ -3,10 +3,10 @@
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import uuid4
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import ItemEntity, configure
 from .test_datas_declaration import ProductEntity
@@ -21,11 +21,11 @@ async def test_bulk_upsert_creates_and_replaces_records() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -74,9 +74,9 @@ async def test_bulk_upsert_rejects_internal_fields() -> None:
     class Catalog(Facade):
         items: ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
-    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(ItemEntity), TestREST(api.asgi(Boot(api))) as client:
         # when
         response = await client.post(
             "/api/catalog/v0/items/bulk/upsert",

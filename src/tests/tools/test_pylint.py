@@ -4,10 +4,34 @@ import pytest
 from pylint.lint import Run
 from pylint.reporters import CollectingReporter
 
-import tools.pylint.exceptions as exceptions
-import tools.pylint.names as names
+import fastsprout.dev.rules.exceptions as exceptions
+import fastsprout.dev.rules.names as names
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_dataclass_rule_keeps_its_implementation_exception(
+    package: Path,
+) -> None:
+    # given
+    path = package / "models.py"
+    path.write_text("import dataclasses\nfrom dataclasses import dataclass\n")
+    implementation = (
+        PROJECT_ROOT / "src/fastsprout/core/decorators/dataclasses/dataclass.py"
+    )
+
+    # when
+    messages = lint(path, "--disable=all", "--enable=stdlib-dataclass")
+    internal = lint(
+        implementation, "--disable=all", "--enable=stdlib-dataclass"
+    )
+
+    # then
+    assert messages == [
+        ("stdlib-dataclass", 1),
+        ("stdlib-dataclass", 2),
+    ]
+    assert internal == []
 
 
 def lint(path: Path, *options: str) -> list[tuple[str, int]]:
@@ -75,15 +99,24 @@ def test_base_schema_requires_schema_suffix(package: Path) -> None:
         "from fastsprout.core import BaseSchema as Model\n"
         "class DocumentUpload(Model): pass\n"
         "class DocumentUploadSchema(Model): pass\n"
-        "class BaseSchema: pass\n"
-        "class Unrelated(BaseSchema): pass\n"
+        "class Nested(DocumentUploadSchema): pass\nclass NestedSchema(DocumentUploadSchema): pass\n"
+        "class BaseSchema: pass\nclass Unrelated(BaseSchema): pass\n"
+        "from fastsprout.data.backend.sql import SQLEntity\n"
+        "from fastsprout.core.dto import ReadDTO\n"
+        "class BookEntity(SQLEntity[int]): pass\n"
+        "class BookRead(ReadDTO, BookEntity): pass\n"
+        "from fastsprout.interfaces.events import Event\n"
+        "from fastsprout.actions.service.datas import Page\n"
+        "class Notice(Event): pass\n"
+        "class SpecificNotice(Notice): pass\n"
+        "class ItemPage(Page[int]): pass\n"
     )
 
     # when
     diagnostics = lint(path, "--disable=all", "--enable=schema-class-name")
 
     # then
-    assert diagnostics == [("schema-class-name", 2)]
+    assert diagnostics == [("schema-class-name", 2), ("schema-class-name", 4)]
 
 
 def test_entities_require_entity_suffix_through_generic_bases(
@@ -121,7 +154,7 @@ def test_public_names_discard_and_magic_methods_are_allowed(
         "    async def __aenter__(self): return self\n"
         "_, value = (1, 2)\n"
     )
-    assert lint(path) == []
+    assert lint(path, "--disable=all", "--enable=private-name") == []
 
 
 @pytest.mark.parametrize(

@@ -7,9 +7,9 @@ from pydantic_settings import BaseSettings
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class NameSchema(BaseSchema):
@@ -31,13 +31,13 @@ async def test_callable_facade_field_preserves_its_rest_declaration() -> None:
         items: GetItem
 
     module = Module(Catalog)
-    api = Rest()
+    api = REST()
     api.include(module)
 
     # when
     async with module as catalog:
         direct = await catalog.items(item_id=5)
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/items/5")
 
     # then
@@ -75,7 +75,7 @@ async def test_class_methods_preserve_class_binding_and_module_lifecycle() -> (
     with pytest.raises(FastSproutError):
         await saved()
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -105,7 +105,7 @@ async def test_service_class_method_is_exposed() -> None:
         def __init__(self) -> None:
             self.catalog = CatalogService()
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api))
     async with (
@@ -148,7 +148,7 @@ async def test_class_method_uses_module_settings_and_action_dependencies() -> (
     module = Module(Public, Settings(value=7))
     async with module as public:
         assert (await public.catalog.value()).value == 7
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -208,7 +208,7 @@ async def test_synchronous_class_methods_use_subclass_and_module_settings() -> (
     with pytest.raises(FastSproutError):
         saved()
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (
@@ -276,7 +276,7 @@ async def test_synchronous_service_class_method_and_ownership() -> None:
             async with Module(Orders):
                 pytest.fail("A foreign action was re-exported")
 
-    api = Rest()
+    api = REST()
     api.include(module)
     app = api.asgi(Boot(api))
     async with (

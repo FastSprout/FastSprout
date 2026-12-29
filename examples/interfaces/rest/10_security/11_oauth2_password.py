@@ -10,15 +10,15 @@ from typing import Annotated
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
 from fastsprout.interfaces.rest import (
+    REST,
     HTTPException,
     OAuth2PasswordBearer,
-    Rest,
     Security,
     SecurityScopes,
     rest,
 )
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 oauth2 = OAuth2PasswordBearer(
     tokenUrl="token", scopes={"read": "Read accounts"}
@@ -42,9 +42,9 @@ async def account() -> AccountSchema:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get(
             "/api/11-oauth-2-password/v0/account",
             headers={"Authorization": "Bearer demo-token"},

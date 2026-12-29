@@ -5,7 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -48,7 +48,7 @@ async def test_asgi_lifespan_opens_modules_and_removes_routes_on_exit(
     class Public(Facade):
         health: HealthService
 
-    api = Rest(prefix=prefix)
+    api = REST(prefix=prefix)
     api.include(Module(Public))
     app = api.asgi(Boot(api))
 
@@ -80,7 +80,7 @@ def test_rest_rejects_a_relative_prefix() -> None:
     with pytest.raises(
         FastSproutError, match="prefix must start with"
     ) as error:
-        Rest(prefix=prefix)
+        REST(prefix=prefix)
 
     # then
     assert error.type is FastSproutError
@@ -89,8 +89,8 @@ def test_rest_rejects_a_relative_prefix() -> None:
 @pytest.mark.asyncio
 async def test_asgi_lifespan_rejects_an_unrelated_boot() -> None:
     # given
-    api = Rest()
-    app = api.asgi(Boot(Rest()))
+    api = REST()
+    app = api.asgi(Boot(REST()))
 
     # when
     with pytest.raises(FastSproutError, match="needs its own Boot") as error:
@@ -105,7 +105,7 @@ async def test_asgi_lifespan_rejects_an_unrelated_boot() -> None:
 @pytest.mark.asyncio
 async def test_user_route_added_during_lifespan_survives_restart() -> None:
     # given
-    api = Rest()
+    api = REST()
     app = api.asgi(Boot(api))
 
     # when

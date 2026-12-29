@@ -14,7 +14,7 @@ from fastsprout.boot import Boot
 from fastsprout.boot.cli import boot
 from fastsprout.boot.implementation.module_graph import module_graph
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Module
 
 
@@ -36,7 +36,7 @@ def test_source_imports_show_modules_and_lines_without_importing_them(
         "raise RuntimeError('source was executed')\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace("fsgraph_consumer"),
         Module.from_namespace("fsgraph_provider"),
@@ -75,7 +75,7 @@ def test_source_import_cycle_is_reported_without_importing_modules(
     (package / "first.py").write_text("from . import second\n")
     (package / "second.py").write_text("from . import first\n")
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_cycle"))
 
     # when
@@ -110,7 +110,7 @@ def test_source_import_cycle_between_selected_packages(
         directory.mkdir()
         (directory / "__init__.py").write_text(f"import {imported}\n")
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(
         Module.from_namespace("fsgraph_left"),
         Module.from_namespace("fsgraph_right"),
@@ -169,7 +169,7 @@ def test_single_file_namespace_identifies_source(
     # given
     (tmp_path / "fsgraph_single.py").write_text("value = 1\n")
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_single"))
 
     # when
@@ -188,7 +188,7 @@ def test_dynamic_namespace_identifies_unavailable_analysis(
     monkeypatch.setitem(
         sys.modules, "fsgraph_dynamic", ModuleType("fsgraph_dynamic")
     )
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_dynamic"))
 
     # when
@@ -209,7 +209,7 @@ def test_bytecode_only_package_identifies_unavailable_analysis(
     py_compile.compile(str(source), cfile=str(package / "__init__.pyc"))
     source.unlink()
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_bytecode"))
 
     # when
@@ -227,7 +227,7 @@ def test_zip_imported_package_identifies_unavailable_analysis(
     with ZipFile(archive, "w") as package:
         package.writestr("fsgraph_zipped/__init__.py", "value = 1\n")
     monkeypatch.syspath_prepend(str(archive))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_zipped"))
 
     # when
@@ -246,7 +246,7 @@ def test_invalid_package_source_raises_fastsprout_error(
     (package / "__init__.py").write_text("")
     (package / "broken.py").write_text("def broken(:\n")
     monkeypatch.syspath_prepend(str(tmp_path))
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_invalid"))
 
     # when
@@ -277,7 +277,7 @@ def test_unreadable_source_raises_fastsprout_error(
         raise OSError("permission denied")
 
     monkeypatch.setattr(source_graph_module, "build_graph", deny_read)
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace("fsgraph_unreadable"))
 
     # when

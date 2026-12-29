@@ -52,6 +52,7 @@ from .request_scope import (
 __all__ = [
     "response_resources",
     "retain_body",
+    "shielded_resources",
     "stream_endpoint",
     "stream_resources",
 ]

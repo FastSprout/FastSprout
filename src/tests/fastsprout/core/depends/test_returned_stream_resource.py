@@ -11,9 +11,9 @@ from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema, Depends, FastSproutError
 from fastsprout.core.depends.fields import managed_stream
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class ValueSchema(BaseSchema):
@@ -268,11 +268,11 @@ async def test_rest_retains_yield_dependency_for_returned_stream() -> None:
     class Catalog(Facade):
         rows = values
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog))
 
     # when
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         response = await client.get("/api/catalog/v0/rows")
 
     # then

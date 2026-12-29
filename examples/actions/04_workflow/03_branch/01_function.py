@@ -11,10 +11,10 @@ class DocumentSchema(BaseSchema):
     content: str
 
 
-class TextDocument(DocumentSchema): ...
+class TextDocumentSchema(DocumentSchema): ...
 
 
-class EmptyDocument(DocumentSchema): ...
+class EmptyDocumentSchema(DocumentSchema): ...
 
 
 class IndexedDocumentSchema(BaseSchema):
@@ -28,16 +28,16 @@ class RejectedDocumentSchema(BaseSchema):
 @action
 async def classify(
     document: DocumentSchema,
-) -> TextDocument | EmptyDocument:
+) -> TextDocumentSchema | EmptyDocumentSchema:
     if document.content.strip():
-        return TextDocument(content=document.content)
+        return TextDocumentSchema(content=document.content)
 
-    return EmptyDocument(content=document.content)
+    return EmptyDocumentSchema(content=document.content)
 
 
 @action
 async def index(
-    document: TextDocument,
+    document: TextDocumentSchema,
 ) -> IndexedDocumentSchema:
     return IndexedDocumentSchema(
         content=document.content,
@@ -46,7 +46,7 @@ async def index(
 
 @action
 async def reject(
-    document: EmptyDocument,
+    document: EmptyDocumentSchema,
 ) -> RejectedDocumentSchema:
     return RejectedDocumentSchema(
         reason="Document is empty",
@@ -54,7 +54,9 @@ async def reject(
 
 
 workflow = (
-    Workflow(classify).branch(TextDocument, index).branch(EmptyDocument, reject)
+    Workflow(classify)
+    .branch(TextDocumentSchema, index)
+    .branch(EmptyDocumentSchema, reject)
 )
 
 

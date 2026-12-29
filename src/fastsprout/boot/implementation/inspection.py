@@ -14,7 +14,9 @@ def module_selection(
     boot: Boot,
 ) -> tuple[ModuleGraph, dict[str, NamespaceModuleable]]:
     selected = tuple(
-        module for adapter in boot.adapters for module in adapter.modules
+        module
+        for adapter in boot.adapters
+        for module in (adapter.modules or boot.modules)
     )
     namespaces = selected_namespaces(selected)
     graph = ModuleGraph(
@@ -23,6 +25,6 @@ def module_selection(
             for module in selected
             if not isinstance(module, NamespaceModuleable)
         ),
-        boot.modules,
+        boot.internal,
     )
     return graph, namespaces

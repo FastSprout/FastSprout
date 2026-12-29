@@ -18,7 +18,7 @@ from fastsprout.boot.implementation.module_graph import (
     module_graph,
 )
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import Rest
+from fastsprout.interfaces.rest import REST
 from fastsprout.modular import Facade, Module
 
 from .conftest import load_installed_module
@@ -31,7 +31,7 @@ def test_module_graph_is_deterministic_and_does_not_activate_modules(
 
     first = load_installed_module("example_a")
     second = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(
         second.module, Module(LocalFacade), Module.from_namespace("example_app")
     )
@@ -73,9 +73,9 @@ def test_cli_graph_runs_without_the_application_environment(
         "import os\nassert 'PRIVATE_TOKEN' not in os.environ\n"
         "assert not os.path.exists('.env')\n"
         "from fastsprout.boot import Boot\n"
-        "from fastsprout.interfaces.rest import Rest\n"
+        "from fastsprout.interfaces.rest import REST\n"
         "from example_b import module\n"
-        "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+        "api = REST()\napi.include(module)\napp = Boot(api)\n"
     )
     (installed_modules / ".env").write_text("PRIVATE_TOKEN=dotenv-secret\n")
     monkeypatch.setenv("PRIVATE_TOKEN", "secret")
@@ -118,9 +118,9 @@ def test_cli_graph_reports_a_missing_distribution_without_starting_modules(
     )
     (installed_modules / "missing_app.py").write_text(
         "from fastsprout.boot import Boot\n"
-        "from fastsprout.interfaces.rest import Rest\n"
+        "from fastsprout.interfaces.rest import REST\n"
         "from example_b import module\n"
-        "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+        "api = REST()\napi.include(module)\napp = Boot(api)\n"
     )
     monkeypatch.chdir(installed_modules)
 
@@ -143,7 +143,7 @@ def test_distinct_inline_facades_with_the_same_name_remain_distinct() -> None:
         return LocalFacade
 
     first, second = create_facade(), create_facade()
-    api = Rest()
+    api = REST()
     api.include(Module(first), Module(second))
 
     graph = module_graph(Boot(api))
@@ -161,7 +161,7 @@ def test_dependency_cycle_is_reported_without_starting_modules(
     metadata.write_text(metadata.read_text() + "Requires-Dist: example-b>=1\n")
     first = load_installed_module("example_a")
     second = load_installed_module("example_b")
-    api = Rest()
+    api = REST()
     api.include(second.module)
 
     graph = module_graph(Boot(api))
@@ -185,7 +185,7 @@ def test_module_graph_reports_a_self_dependency(
     metadata = installed_modules / "example_a-1.0.dist-info/METADATA"
     metadata.write_text(metadata.read_text() + "Requires-Dist: example-a>=1\n")
     selected = load_installed_module("example_a")
-    api = Rest()
+    api = REST()
     api.include(selected.module)
 
     # when

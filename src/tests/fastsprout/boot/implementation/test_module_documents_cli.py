@@ -22,9 +22,9 @@ def test_module_guides_follow_installed_packages(
     )
     (installed_modules / "guides_app.py").write_text(
         "from fastsprout.boot import Boot\n"
-        "from fastsprout.interfaces.rest import Rest\n"
+        "from fastsprout.interfaces.rest import REST\n"
         "from example_b import module\n"
-        "api = Rest()\napi.include(module)\napp = Boot(api)\n"
+        "api = REST()\napi.include(module)\napp = Boot(api)\n"
     )
     monkeypatch.chdir(installed_modules)
     runner = CliRunner()

@@ -12,7 +12,7 @@ from fastsprout.data.backend.sql import (
 )
 from fastsprout.data.backend.sql.entity import SQL_ENTITY_REGISTRY, SQLSignpost
 from fastsprout.data.events import CreateEvent
-from fastsprout.events import EventBus, sub
+from fastsprout.interfaces.events import EventBus, sub
 
 engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 

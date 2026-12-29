@@ -5,10 +5,10 @@ import pytest
 from fastsprout.actions import DataS
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.data import TestSQLite
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 from .test_crud import ItemEntity, configure
 from .test_datas_declaration import (
@@ -29,12 +29,12 @@ async def test_bulk_put_updates_only_submitted_fields() -> None:
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
 
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -84,17 +84,18 @@ async def test_bulk_put_preserves_configured_aliases(
     update_schema: type[BaseSchema], valid: dict[str, str | dict[str, str]]
 ) -> None:
     # given
-    @rest.datas(ProductEntity, update_schema=update_schema)
-    class ProductsService: ...
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(update_schema=update_schema)
 
     class Catalog(Facade):
         products: ProductsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
     async with (
         TestSQLite(ProductEntity),
-        TestRest(api.asgi(Boot(api))) as client,
+        TestREST(api.asgi(Boot(api))) as client,
     ):
         base = "/api/catalog/v0/products"
         created = await client.post(
@@ -120,9 +121,9 @@ async def test_bulk_put_preserves_entity_validation() -> None:
     class Catalog(Facade):
         items: ItemsService
 
-    api = Rest()
+    api = REST()
     api.include(Module(Catalog, configure=configure))
-    async with TestSQLite(ItemEntity), TestRest(api.asgi(Boot(api))) as client:
+    async with TestSQLite(ItemEntity), TestREST(api.asgi(Boot(api))) as client:
         base = "/api/catalog/v0/items"
         created = await client.post(base, json={"name": "Book"})
 

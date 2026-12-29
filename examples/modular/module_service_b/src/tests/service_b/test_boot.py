@@ -5,9 +5,11 @@ import asyncio
 from fastsprout.actions import action
 from fastsprout.boot import Boot
 from fastsprout.core import Context, Decimal
+from fastsprout.testing.core import pytest
 from service_a.facade import ServiceAFacade
 
-from service_b.facade import InvocationID, QuoteRequest, ServiceBFacade
+from service_b.boot import boot
+from service_b.facade import InvocationID, QuoteRequestSchema, ServiceBFacade
 from tests.service_b.conftest import QuoteInvocationSchema, RunServiceB
 
 
@@ -29,7 +31,7 @@ async def test_two_adapters_share_modules_but_not_request_context(
     ) -> None:
         await both_running.wait()
         result = await call.facade.prepare_quote(
-            QuoteRequest(quantity=3, budget=Decimal("40"))
+            QuoteRequestSchema(quantity=3, budget=Decimal("40"))
         )
         assert result.price.total == Decimal("21.75")
         assert (
@@ -60,3 +62,20 @@ async def test_two_adapters_share_modules_but_not_request_context(
     assert sorted(invocation_ids) == ["first", "second"]
     assert not first.host.active
     assert not second.host.active
+
+
+def test_standalone_command(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # given
+    monkeypatch.setenv("SERVICE_A_UNIT_PRICE", "5.25")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["service-b", "prepare-quote", "--quantity", "3", "--budget", "100"],
+    )
+
+    # when
+    boot.launch()
+
+    # then
+    assert '"total":"15.75"' in capsys.readouterr().out

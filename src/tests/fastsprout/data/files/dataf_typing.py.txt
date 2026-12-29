@@ -1,0 +1,97 @@
+import os
+from pathlib import Path
+from typing import assert_type
+
+from fastsprout.core import AnyHttpUrl
+from fastsprout.data.files.s3 import S3Settings
+from fastsprout.data.files import DataF, DataFable, LocalFiles, S3DataFable, StrOrPath
+
+
+async def file_contract() -> None:
+    files: DataFable = DataF(LocalFiles("."))
+    async with files.open("file", "wb") as target:
+        assert_type(await target.write(b"valid"), int)
+        await target.write("invalid")  # error: reportArgumentType; mypy: arg-type
+    async with files.open("file") as source:
+        assert_type(await source.read(), bytes)
+        assert_type(source.size, int | None)
+        async for chunk in source:
+            assert_type(chunk, bytes)
+        await source.write(b"invalid")  # error: reportAttributeAccessIssue; mypy: attr-defined
+    async with files.tempdir() as directory:
+        assert_type(directory, str)
+    await files.copy("file", 123)  # error: reportArgumentType; mypy: arg-type
+    await files.copy("file", "other", to=123)  # error: reportArgumentType; mypy: arg-type
+    await files.listdir().move("target", to="x")  # error: reportArgumentType; mypy: arg-type
+    files.transaction()  # error: reportAttributeAccessIssue; mypy: attr-defined
+    reports = await files.cd("reports")
+    assert_type(await reports.cwd(), str)
+    assert_type(await reports.listdir(), list[str])
+    assert_type(await reports.listdir().first(), str | None)
+    assert_type(await reports.listdir().take(2).to_list(), list[str])
+    assert_type(await reports.listdirp(), list[Path])
+    assert_type(await reports.listdirp("archive").first(), Path | None)
+    async for path in reports.listdirp(Path(".")):
+        assert_type(path, Path)
+        assert_type(await reports.read_bytes(path), bytes)
+    await reports.listdirp().filter(lambda p: p.suffix == ".csv").take(2).copy(Path("backup"))
+    await reports.listdir("inbox").drop(1).move("archive")
+    await reports.listdirp("temporary").remove()
+    await reports.listdir().move(1)  # error: reportArgumentType; mypy: arg-type
+    await reports.walk().copy("dir")  # error: reportAttributeAccessIssue; mypy: attr-defined
+    assert_type(await reports.walk(), list[tuple[str, list[str], list[str]]])
+    async for name in reports.listdir():
+        assert_type(name, str)
+    async for entry in reports.walk():
+        assert_type(entry, tuple[str, list[str], list[str]])
+    await reports.cd(123)  # error: reportArgumentType; mypy: arg-type
+
+async def path_contract(root: os.PathLike[str], path: StrOrPath, binary: os.PathLike[bytes]) -> None:
+    async with DataF.local(root) as files:
+        await files.mkdir(path)
+        view = await files.cd(root)
+        assert_type(await view.listdirp(path), list[Path])
+        await view.listdir(path).copy(root)
+        await view.move(root, path, to=files)
+        await files.listdirp().copy("copies", to=view)
+        assert_type(await files.read_bytes(binary), bytes)
+        assert_type(await files.listdir(b"inbox"), list[str])
+        assert_type(await files.listdirp(binary), list[Path])
+        await files.listdirp(b"inbox").move(binary)
+        await files.copy(binary, b"backup")
+
+        await files.presign("file")  # error: reportAttributeAccessIssue; mypy: attr-defined
+
+
+async def links() -> None:
+    async with DataF.s3("bucket") as files:
+        folder: S3DataFable = await files.cd("reports")
+        assert_type(await folder.presign(Path("file"), method="PUT"), str)
+        assert_type(await files.presign(b"file"), str)
+        await files.presign("file", method="POST")  # error: reportArgumentType; mypy: arg-type
+
+
+class Settings:
+    root: Path
+    bucket: str
+    region: str | None
+    endpoint: str | None
+
+
+class WrongSettings:
+    root: int
+    bucket: bytes
+
+
+class DocumentsService:
+    local: DataF = DataF.local(Settings)
+    remote: DataF = DataF.s3(Settings)
+    settings: DataF = DataF.s3(S3Settings)
+    instance: DataF = DataF.s3(S3Settings(bucket="documents"))
+    nested: DataF = DataF.s3(lambda: S3Settings(bucket="archive"))
+    custom: DataF = DataF.s3("bucket", endpoint=AnyHttpUrl("http://localhost:9000"))
+    invalid: DataF = DataF.s3("bucket", endpoint=123)  # error: reportArgumentType; mypy: arg-type
+    folder: DataF = DataF.local(lambda: Path("documents"))
+    archive: DataF = DataF.s3(lambda: "archive")
+    wrong_local: DataF = DataF.local(WrongSettings)  # error: reportArgumentType; mypy: arg-type
+    wrong_remote: DataF = DataF.s3(WrongSettings)  # error: reportArgumentType; mypy: arg-type

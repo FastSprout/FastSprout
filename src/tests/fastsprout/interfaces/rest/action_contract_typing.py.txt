@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated, assert_type
 from fastapi import Form
 from fastsprout.actions import action
-from fastsprout.core import Context, Depends, Schema
+from fastsprout.core import Context, Depends, Path, Schema
 from fastsprout.interfaces.common import Binding, Operation, declare, declare_action, operation
 from fastsprout.interfaces.rest import BackgroundTasks, WebSocket, rest
 from fastsprout.modular import Facade
@@ -12,6 +12,14 @@ class Output(Schema): ...
 
 @rest.post("/greeting")
 async def greet(payload: Annotated[Input, Form()]) -> Output:
+    return Output()
+
+@rest.post()
+async def document(file: Path) -> Path:
+    return file
+
+@action
+async def inspect_file(file: Path) -> Output:
     return Output()
 
 class Catalog(Facade):
@@ -42,6 +50,8 @@ async def schedule(payload: Input, background: BackgroundTasks) -> Output:
     return Output()
 
 async def use(catalog: Catalog, socket: WebSocket, background: BackgroundTasks) -> None:
+    assert_type(await document(Path("a.txt")), Path)
+    assert_type(await inspect_file(Path("a.txt")), Output)
     assert_type(await schedule(Input(), background), Output)
     assert_type(await chat(socket), None)
     assert_type(await catalog.greet(Input()), Output)

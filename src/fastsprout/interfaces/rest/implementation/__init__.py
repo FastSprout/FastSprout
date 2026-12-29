@@ -1,5 +1,5 @@
 """FastAPI implementation of REST."""
 
-from .adapter import Rest
+from .adapter import REST
 
-__all__ = ["Rest"]
+__all__ = ["REST"]

@@ -9,7 +9,7 @@ from starlette.routing import Mount
 from starlette.types import Receive, Scope, Send
 
 from fastsprout.boot import Boot
-from fastsprout.interfaces.rest import Rest, rest
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
 
 
@@ -55,7 +55,7 @@ def test_root_router_lifespan_wraps_version_lifespan(
     class Public(Facade):
         health: Callable[..., Awaitable[bool]] = exposed_health
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=configure))
     owner = app.router if include_on_router else app
@@ -107,7 +107,7 @@ def test_version_lifespan_state_does_not_replace_root_middleware_state() -> (
     class Public(Facade):
         sample: Callable[..., Awaitable[list[str]]] = exposed_sample
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=configure))
 
@@ -172,7 +172,7 @@ def test_router_default_uses_its_own_lifespan_state(
     class Public(Facade):
         detail: Callable[..., Awaitable[bool]] = exposed_detail
 
-    api = Rest()
+    api = REST()
     api.include(Module(Public))
     app = api.asgi(Boot(api), factory=lambda app: app(lifespan=configure))
     app.router.default = fallback

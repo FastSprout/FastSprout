@@ -10,9 +10,9 @@ from typing import Annotated
 
 from fastsprout.boot import Boot
 from fastsprout.core import UUID, BaseSchema, Field
-from fastsprout.interfaces.rest import Header, ResponseSchema, Rest, rest
+from fastsprout.interfaces.rest import REST, Header, ResponseSchema, rest
 from fastsprout.modular import Module
-from fastsprout.testing.interfaces import TestRest
+from fastsprout.testing.interfaces import TestREST
 
 
 class InventoryHeadersSchema(BaseSchema):
@@ -39,9 +39,9 @@ class InventoryService:
 
 
 async def main() -> None:
-    api = Rest()
+    api = REST()
     api.include(Module.from_namespace(__name__))
-    async with TestRest(api.asgi(Boot(api))) as client:
+    async with TestREST(api.asgi(Boot(api))) as client:
         request_id = "00000000-0000-4000-8000-000000000001"
         response = await client.get(
             "/api/02-custom-response/v0/inventory.csv",
