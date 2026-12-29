@@ -11,11 +11,11 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-dependencies = ["fastsprout[modular]>=0.2.0,<1"]
+dependencies = ["fastsprout[modular]>=0.4.0,<1"]
 
 [project.optional-dependencies]
 runtime = []
-standalone = ["fastsprout[tui]>=0.3.0,<1"]
+standalone = ["fastsprout[tui]>=0.4.0,<1"]
 
 [project.scripts]
 service-a = "service_a.boot:boot.launch"
@@ -24,12 +24,12 @@ service-a = "service_a.boot:boot.launch"
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.3,<2",
-    "fastsprout[dev]>=0.2.0,<1",
+    "fastsprout[dev]>=0.4.0,<1",
     "import-linter>=2.3,<3",
     "prek>=0.5.3,<1",
     "ruff>=0.12.1,<1",
 ]
-tests = ["fastsprout[testing,tui]>=0.2.0,<1", "pytest-cov>=7.1,<8"]
+tests = ["fastsprout[testing,tui]>=0.4.0,<1", "pytest-cov>=7.1,<8"]
 build = ["twine>=7,<8"]
 
 [build-system]
