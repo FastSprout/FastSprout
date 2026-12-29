@@ -14,7 +14,7 @@ from fastsprout.core import FastSproutError
 from ..declaration import BoundAction
 from ..terminal import CLIUsageError
 from .contract import publish_signature
-from .terminal import (
+from .inputs import (
     decode,
     needs_json,
     option_type,

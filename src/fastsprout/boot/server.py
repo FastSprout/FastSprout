@@ -1,97 +1,78 @@
-"""Run a REST interface under Gunicorn workers."""
+"""Recreate a worker from the same application declaration as the parent."""
 
+from __future__ import annotations
+
+import json
 import os
-import sys
-from collections.abc import Callable
-from typing import ClassVar
+from tempfile import TemporaryFile
+from typing import TYPE_CHECKING
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from fastsprout.core import FastSproutError, PositiveInt, ValidationError
-from fastsprout.interfaces.rest import REST, FastAPI
+from fastsprout.core import FastSproutError, TypeAdapter
+from fastsprout.interfaces.cli.declaration import arguments
+from fastsprout.interfaces.common.protocols.network import WorkerGroupable
 
 from .implementation import Boot
-from .startup import StartupSettings, current_startup, select_mode
+from .startup import StartupSettings, select_mode
 
-__all__ = ["RESTBoot", "RESTServerSettings", "create_app"]
+if TYPE_CHECKING:
+    from starlette.applications import Starlette
 
-
-class RESTServerSettings(BaseSettings):
-    """Gunicorn settings independent of module settings."""
-
-    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
-        env_prefix="FASTSPROUT_REST_"
-    )
-
-    bind: str = "127.0.0.1:8000"
-    workers: PositiveInt = 1
+__all__ = ["create_app", "start_workers", "worker_group"]
 
 
-class RESTBoot(Boot):
-    """Run one REST interface in independently activated Gunicorn workers."""
+def worker_group(boot: Boot) -> WorkerGroupable | None:
+    groups = [
+        item
+        for item in boot.adapters
+        if isinstance(item, WorkerGroupable) and item.requires_workers
+    ]
+    if not groups:
+        return None
+    if len(groups) > 1:
+        raise FastSproutError("Only one group can own the worker process")
+    return groups[0]
 
-    def __init__(
-        self,
-        api: REST,
-        *,
-        settings: RESTServerSettings | None = None,
-        before_start: Callable[[], None] | None = None,
-    ) -> None:
-        super().__init__(api)
-        self.api = api
-        self.settings = settings
-        self.before_start = before_start
 
-    async def run(self) -> None:
-        """Run the optional preparation once and start Gunicorn."""
-        startup = current_startup.get()
-        if startup is None:
-            raise FastSproutError(
-                "RESTBoot must be started through fastsprout boot run"
-            )
-        try:
-            settings = (
-                self.settings
-                if self.settings is not None
-                else RESTServerSettings()
-            )
-        except ValidationError as error:
-            fields = ", ".join(str(item["loc"][0]) for item in error.errors())
-            raise FastSproutError(
-                f"Invalid REST server settings: {fields}"
-            ) from error
-        if self.before_start is not None:
-            self.before_start()
-        environment = os.environ.copy()
-        environment["FASTSPROUT_BOOT_APPLICATION"] = startup.application
+def start_workers(
+    group: WorkerGroupable, startup: StartupSettings, *, shared: bool
+) -> None:
+    def environment() -> dict[str, str]:
+        values = os.environ.copy()
+        values["FASTSPROUT_BOOT_APPLICATION"] = startup.application
         if startup.mode is None:
-            environment.pop("FASTSPROUT_BOOT_MODE", None)
+            values.pop("FASTSPROUT_BOOT_MODE", None)
         else:
-            environment["FASTSPROUT_BOOT_MODE"] = startup.mode
-        os.execvpe(
-            sys.executable,
-            [
-                sys.executable,
-                "-m",
-                "gunicorn",
-                "--worker-class",
-                "asgi",
-                "--asgi-lifespan",
-                "on",
-                "--bind",
-                settings.bind,
-                "--workers",
-                str(settings.workers),
-                "fastsprout.boot.server:create_app()",
-            ],
-            environment,
+            values["FASTSPROUT_BOOT_MODE"] = startup.mode
+        values["FASTSPROUT_BOOT_COMMAND_FD"] = str(command.fileno())
+        return values
+
+    # Forked workers share the file offset. Only the first can read the command.
+    with TemporaryFile() as command:
+        command.write(json.dumps(arguments.get(())).encode())
+        command.seek(0)
+        os.set_inheritable(command.fileno(), True)
+        group.start_workers(
+            "fastsprout.boot.server:create_app()", environment, shared=shared
         )
 
 
-def create_app() -> FastAPI:
-    """Create the selected application in a Gunicorn worker."""
+def create_app() -> Starlette:
+    """Load the selected application in each worker."""
     options: dict[str, str] = {}
-    selected = select_mode(StartupSettings(**options))
-    if not isinstance(selected, RESTBoot):
-        raise FastSproutError("Selected Boot mode is not a RESTBoot")
-    return selected.api.asgi(selected)
+    startup = StartupSettings(**options)
+    selected = select_mode(startup)
+    group = worker_group(selected)
+    if group is None:
+        raise FastSproutError("Selected Boot has no worker group")
+    if descriptor := os.environ.pop("FASTSPROUT_BOOT_COMMAND_FD", None):
+        with os.fdopen(int(descriptor), "rb") as stream:
+            command = stream.read()
+        if command:
+            arguments.set(TypeAdapter(tuple[str, ...]).validate_json(command))
+        else:
+            selected.adapters = tuple(
+                item
+                for item in selected.adapters
+                if not getattr(item, "uses_terminal", False)
+            )
+    return group.asgi(selected)

@@ -8,7 +8,7 @@ from fastsprout.actions.service.datas.protocols.joinable import (
     JoinFieldReadable,
 )
 from fastsprout.core import UUID, FastSproutError
-from fastsprout.interfaces.rest.crud_schema import read_model
+from fastsprout.interfaces.common.implementation.datas.read import read_model
 
 from .test_crud_join import PublicationEntity, PublisherEntity
 
@@ -71,4 +71,4 @@ def test_invalid_join_target_is_a_framework_error(
         read_model(PublicationEntity, frozenset({"publisher_id"}), (join,))
 
     # then
-    assert "Invalid REST CRUD join" in str(error.value)
+    assert "Invalid DataS CRUD join" in str(error.value)

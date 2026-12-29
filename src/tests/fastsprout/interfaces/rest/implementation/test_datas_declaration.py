@@ -12,6 +12,7 @@ from fastsprout.data.backend.sql.helpers import PrimaryKey
 from fastsprout.interfaces.common.declaration import (
     GroupActionBinding,
     bindings,
+    prepare_action,
 )
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Facade, Module
@@ -152,8 +153,9 @@ async def test_rest_put_preserves_configured_schema_alias_and_constraints(
     invalid: dict[str, str | dict[str, str]],
 ) -> None:
     # given
-    @rest.datas(ProductEntity, update_schema=update_schema)
-    class ProductsService: ...
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(update_schema=update_schema)
 
     class Catalog(Facade):
         products: ProductsService
@@ -180,15 +182,19 @@ async def test_rest_put_preserves_configured_schema_alias_and_constraints(
         assert rejected.status_code == 422
 
 
-async def test_custom_put_replaces_the_generated_update_route() -> None:
-    # given
-    @rest.datas(ProductEntity)
-    class ProductsService:
-        @rest.put("/override/{id}")
-        async def update(
-            self, id: UUID, data: RenameProductSchema
-        ) -> RenameProductSchema:
-            return data
+async def test_custom_put_replaces_the_generated_update_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class ProductsService(DataS[ProductEntity]): ...
+
+    async def update(
+        self: ProductsService, id: UUID, data: RenameProductSchema
+    ) -> RenameProductSchema:
+        return data
+
+    action = prepare_action(update, rest.put("/override/{id}"))
+    monkeypatch.setattr(ProductsService, "update", action)
+    rest(ProductsService)
 
     class Catalog(Facade):
         products: ProductsService

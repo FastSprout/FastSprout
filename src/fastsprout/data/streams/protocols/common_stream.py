@@ -10,14 +10,14 @@ from fastsprout.data.types import (
     GetterCallable,
     PredicateCallable,
     ReducerCallable,
-    Valuable,
+    StreamValue,
 )
 
 __all__ = ["AsyncCommonStreamable"]
 
 
 @runtime_checkable
-class AsyncCommonStreamable[T: Valuable | Entitieable](Protocol):
+class AsyncCommonStreamable[T: StreamValue | Entitieable](Protocol):
     def to_list(self) -> LazyAwait[list[T]]: ...
     def to_set(self) -> LazyAwait[set[T]]: ...
     def to_dict[K: Hashable, V](

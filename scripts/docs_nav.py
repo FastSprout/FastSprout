@@ -106,22 +106,91 @@ def terminal_example(source: Path, root: Path) -> str:
     return match[1] if match else ""
 
 
-def run_python_example(source: Path, root: Path) -> str:
+def network_setup(extra: str) -> list[str]:
+    if extra == "mcp":
+        return [
+            "Install `fastsprout[mcp,testing]` and run the file with Python.",
+            "",
+        ]
+    return [
+        "Save the source as `prices.py`. Run the action directly or start the server.",
+        "",
+        "```bash",
+        f"pip install 'fastsprout[{extra}]'",
+        "python prices.py",
+        *(
+            ["fastsprout boot generate grpc --application prices:boot"]
+            if extra == "grpc"
+            else []
+        ),
+        "fastsprout boot run --application prices:boot",
+        "```",
+        "",
+        "Open `http://127.0.0.1:8000/web/`."
+        if extra == "web"
+        else "Inspect `generated/grpc/prices_v0.proto` or run `grpcurl -plaintext 127.0.0.1:50051 list`.",
+        "",
+    ]
+
+
+def example_setup(
+    layer: str, example: Path, page: Path, root: Path
+) -> list[str]:
+    setup = []
+    if layer in {"interfaces/grpc", "interfaces/web", "interfaces/mcp"}:
+        return network_setup(layer.split("/")[-1])
+    if layer == "interfaces/rest":
+        guide = Path(os.path.relpath(root / "docs/guide/rest.md", page.parent))
+        setup = [f"[Run this example]({guide.as_posix()}#run-an-example).", ""]
+    if command := terminal_example(example, root):
+        filename = command.split()[1]
+        setup = [f"Save the source as `{filename}`.", "", "```bash"]
+        if layer == "interfaces/cli":
+            setup.append("pip install 'fastsprout[cli]'")
+        setup.extend([command, "```", ""])
+    return setup
+
+
+def execute_example(
+    source: Path, root: Path, testing: bool
+) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     source_path = str(root / "src")
     if previous_path := environment.get("PYTHONPATH"):
         source_path += os.pathsep + previous_path
     environment["PYTHONPATH"] = source_path
+    file_example = source.parent in {
+        root / "examples/data/03_dataf",
+        root / "examples/data/04_s3",
+    }
+    if file_example:
+        environment["FILES_BUCKET"] = ""
+        environment = {
+            key: value
+            for key, value in environment.items()
+            if not key.upper().startswith(("CATALOG_STORAGE", "ORDERS_STORAGE"))
+        }
+
+    def execute(cwd: str | Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            example_command(source, root),
+            cwd=cwd,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=120 if testing else 30,
+            check=False,
+        )
+
+    if file_example:
+        with TemporaryDirectory() as directory:
+            return execute(directory)
+    return execute(root)
+
+
+def run_python_example(source: Path, root: Path) -> str:
     testing = source.is_relative_to(root / "examples/testing")
-    run = subprocess.run(
-        example_command(source, root),
-        cwd=root,
-        env=environment,
-        capture_output=True,
-        text=True,
-        timeout=120 if testing else 30,
-        check=False,
-    )
+    run = execute_example(source, root, testing)
     if run.returncode not in ((0, 5) if testing else (0,)):
         raise RuntimeError(
             f"{source.relative_to(root)} failed with exit code {run.returncode}:\n"

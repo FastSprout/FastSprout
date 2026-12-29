@@ -11,10 +11,15 @@ TITLE_WORDS = {
     "tui": "TUI",
     "crud": "CRUD",
     "datar": "DataR",
+    "dataf": "DataF",
+    "s3": "S3",
+    "urls": "URLs",
     "dto": "DTO",
     "orm": "ORM",
     "pyd": "Pydantic",
     "rest": "REST",
+    "mcp": "MCP",
+    "grpc": "gRPC",
     "sql": "SQL",
     "sqlite": "SQLite",
     "postgresql": "PostgreSQL",
@@ -30,7 +35,9 @@ type Navigation = list[dict[str, str | Navigation]]
 def example_parts(path: Path) -> tuple[tuple[int, str], ...]:
     """Read numbered chapters from parent directories and the filename."""
     chapters = [
-        name for name in path.parts[:-1] if re.fullmatch(r"\d+_[a-z_]+", name)
+        name
+        for name in path.parts[:-1]
+        if re.fullmatch(r"\d+_[a-z][a-z0-9_]*", name)
     ]
     return tuple(
         part for name in (*chapters, path.stem) for part in numbered_parts(name)
@@ -161,6 +168,9 @@ def on_config(config):
         "interfaces/tui",
         "interfaces/events",
         "interfaces/rest",
+        "interfaces/mcp",
+        "interfaces/grpc",
+        "interfaces/web",
         "testing",
     )
     examples.extend(
@@ -191,3 +201,60 @@ def index_links(items: Navigation, depth: int = 0) -> list[str]:
             lines.append(f"{indentation}- **{label}**")
             lines.extend(index_links(target, depth + 1))
     return lines
+
+
+def layer_index(
+    root: Path, layer: str, layer_description: str, examples: dict[Path, str]
+) -> str:
+    first_example = next(iter(examples)).relative_to(root).as_posix()
+    layer_readme = [
+        f"# {layer.rsplit('/', 1)[-1].upper()} Examples",
+        "",
+        layer_description.format(example=first_example).rstrip(),
+        "",
+    ]
+    for number, grouped in groupby(
+        examples, key=lambda path: example_parts(path)[0][0]
+    ):
+        variants = list(grouped)
+        title = shared_name([example_parts(path)[0][1] for path in variants])
+        layer_readme.extend(
+            (
+                f"## {number}. {title or 'Examples'}",
+                "",
+                "| File | Shows |",
+                "| --- | --- |",
+            )
+        )
+        for path in variants:
+            relative = path.relative_to(root / "examples" / layer).as_posix()
+            layer_readme.append(
+                f"| [{relative}]({relative}) | {examples[path]} |"
+            )
+        layer_readme.append("")
+    return "\n".join(layer_readme).rstrip() + "\n"
+
+
+def example_index(docs_dir: Path, layers: Iterable[str]) -> str:
+    learn = [
+        "# Examples",
+        "",
+        "Find an example by layer. Each page shows the code and its recorded output.",
+        "",
+    ]
+    for label, items in example_sections(docs_dir, layers).items():
+        learn.extend((f"## {label}", ""))
+        learn.extend(index_links(items))
+        learn.append("")
+
+    if (docs_dir / "learn/examples/modular/index.md").is_file():
+        learn.extend(
+            (
+                "## Modular and Boot",
+                "",
+                "- [Run two modules with Boot](modular/index.md)",
+                "",
+            )
+        )
+
+    return "\n".join(learn).rstrip() + "\n"

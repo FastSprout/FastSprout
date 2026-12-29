@@ -2,6 +2,7 @@
 
 from importlib.metadata import Distribution
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -128,6 +129,10 @@ def test_class_dependency_override_can_expose_group(
     assert isinstance(
         dict(exposure.members(OrdersService()))["items"], ItemsService
     )
+
+
+def test_in_memory_module_has_no_source_version() -> None:
+    assert exposure.source_version(ModuleType("inventory")) is None
 
 
 @pytest.mark.parametrize(

@@ -18,7 +18,7 @@ def test_invalid_static_joins(package: Path) -> None:
         "DataS.options(joins=join_factory)\n"
         "DataS.options(joins=[join_factory])\n"
         "DataS.options(joins=[Join])\n"
-        "@rest.datas(BookEntity, joins=(None,))\n"
+        "DataS.options(joins=(None,))\n"
         "class BadService: pass\n"
         "class BooksService(DataS[BookEntity]):\n"
         "    joins = [42]\n"

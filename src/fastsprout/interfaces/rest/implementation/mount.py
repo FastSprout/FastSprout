@@ -12,11 +12,12 @@ from collections.abc import (
 from functools import partial
 from http import HTTPMethod
 from inspect import isasyncgenfunction as is_stream
+from inspect import signature
 from re import fullmatch, sub
 
 from fastapi import Depends, FastAPI
 from fastapi.datastructures import Default
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 from packaging.utils import canonicalize_name
 from pydantic.alias_generators import to_snake
@@ -27,7 +28,7 @@ from fastsprout.interfaces.common import (
     BoundAction,
 )
 
-from ..crud import CRUD_ACTION
+from ...common.implementation.datas.actions import CRUD_ACTION
 from ..declaration import RouteOptions
 from .configuration import (
     document_native_errors,
@@ -37,13 +38,14 @@ from .configuration import (
     success_status,
 )
 from .deferred_core import deferred_endpoint
-from .execution import crud_endpoint, response_endpoint
+from .execution import crud_endpoint
 from .handler_docs import handler_errors
 from .nested_security import adapt_route_dependency
 from .path_validation import native_registration, prepare_route
 from .query_overrides import scoped_core_overrides
 from .refresh_docs import document_after_startup
 from .request_scope import preserve_parent_root_path
+from .responses import attachment_schema, response_endpoint
 from .routes import RouteSpec, route_for
 from .stream import stream_endpoint, stream_resources
 from .versioned import VersionedFastAPI, VersionedRouter
@@ -99,8 +101,14 @@ def register_route(
             Depends(stream_resources),
             *dependencies,
         ]
-    primary = success_status(status_code, response_class, app)
     custom_responses = route_options.pop("responses", None) or {}
+    if signature(handler).return_annotation is FileResponse:
+        response_class = FileResponse
+        custom_responses = {
+            status_code or 200: attachment_schema(),
+            **custom_responses,
+        }
+    primary = success_status(status_code, response_class, app)
     route_options["responses"] = documented_responses(
         app.router.responses, errors(), custom_responses, primary
     )
@@ -233,6 +241,7 @@ def versioned_app(
                     if CRUD_ACTION in action.bindings
                     else call,
                     action.action,
+                    route.status_code,
                 ),
                 status_code=route.status_code,
                 response_class=route.response_class,

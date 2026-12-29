@@ -1,13 +1,12 @@
 """Quote requests and results exposed through the public facade."""
 
-from fastsprout.core import Decimal, Schema, dataclass
+from fastsprout.core import BaseSchema, Decimal, Schema, dataclass
 from service_a.facade import InvocationID, Price
 
-__all__ = ["Quote", "QuoteRequest"]
+__all__ = ["Quote", "QuoteRequestSchema"]
 
 
-@dataclass(frozen=True, kw_only=True)
-class QuoteRequest(Schema):
+class QuoteRequestSchema(BaseSchema, frozen=True):
     quantity: int
     budget: Decimal
 

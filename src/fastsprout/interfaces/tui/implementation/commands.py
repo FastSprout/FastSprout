@@ -10,11 +10,16 @@ from rich.text import Text
 
 from fastsprout.core import FastSproutError
 from fastsprout.core.action import CallableActionable
+from fastsprout.interfaces.common.groups import includes
+from fastsprout.interfaces.common.implementation.datas.models import (
+    model_action,
+)
 
 from ...common import BoundAction
+from ...common.datas import selected_action
 from ...common.implementation.contract import action_contract
+from ...common.implementation.inputs import positional_input, request_model
 from ...common.implementation.options import parse_options
-from ...common.implementation.terminal import positional_input, request_model
 from ...common.implementation.views import ViewActions
 from ...common.terminal import cli_binding
 from .. import tui
@@ -24,6 +29,7 @@ __all__ = ["Command", "discover"]
 
 class Command:
     def __init__(self, action: BoundAction) -> None:
+        action = model_action(action)
         contract = action_contract(action)
         owner = getattr(action.action, "bound_owner", None)
         self.source: object = getattr(type(owner), action.name, action.action)
@@ -85,13 +91,16 @@ class Command:
         return self.invoke(**{self.key: request})
 
 
+def visible(action: BoundAction, actions: Iterable[BoundAction]) -> bool:
+    if isinstance(actions, ViewActions):
+        return selected_action(action, "tui", tui) is not False
+    return includes(action, "tui", tui, cli_binding)
+
+
 def discover(actions: Iterable[BoundAction]) -> dict[str, Command]:
     commands: dict[str, Command] = {}
     for action in actions:
-        if not isinstance(actions, ViewActions) and not any(
-            binding in (tui, cli_binding)
-            for binding in (*action.bindings, *action.group_bindings)
-        ):
+        if not visible(action, actions):
             continue
         if any(group.crud for group in action.groups) and not getattr(
             action.action, "bound_owner", None

@@ -12,6 +12,7 @@ from packaging.utils import canonicalize_name
 from fastsprout.core import FastSproutError, ValidationError
 from fastsprout.interfaces.cli.declaration import arguments
 
+from .generation import CommandArgumentError, export_startup, generate_commands
 from .implementation import Boot
 from .implementation.documentation_files import (
     check_directories,
@@ -21,6 +22,7 @@ from .implementation.documentation_files import (
 from .implementation.project_inspection import inspect_project
 from .implementation.project_skill import write_skill
 from .scaffold import Layer, ModuleDependency, generate_module
+from .server import start_workers, worker_group
 from .startup import StartupSettings, current_startup, select_mode
 
 __all__ = ["boot", "launch", "new"]
@@ -34,12 +36,9 @@ boot_commands: typer.Typer = typer.Typer(
 modular_commands: typer.Typer = typer.Typer(
     help="Modular layer: typed module facades."
 )
+boot_commands.add_typer(generate_commands, name="generate")
 boot.add_typer(boot_commands, name="boot")
 boot.add_typer(modular_commands, name="modular")
-
-
-class CommandArgumentError(typer.BadParameter, FastSproutError):
-    """Show a framework validation error as a Typer usage error."""
 
 
 @boot_commands.command("settings")
@@ -54,20 +53,6 @@ def export_settings(
     try:
         write_settings(settings, Path.cwd())
     except FastSproutError as error:
-        raise CommandArgumentError(str(error)) from error
-
-
-def export_startup(
-    application: str | None, mode: str | None
-) -> StartupSettings:
-    options: dict[str, str] = {}
-    if application is not None:
-        options["application"] = application
-    if mode is not None:
-        options["mode"] = mode
-    try:
-        return StartupSettings(**options)
-    except ValidationError as error:
         raise CommandArgumentError(str(error)) from error
 
 
@@ -136,6 +121,11 @@ def write_settings(settings: StartupSettings, project: Path) -> None:
 
 def launch(application: Boot) -> None:
     """Run a console entry point and report invalid input after shutdown."""
+    startup = current_startup.get()
+    group = worker_group(application)
+    if startup is not None and group is not None:
+        start_workers(group, startup, shared=len(application.adapters) > 1)
+        return
     application.launch()
 
 
@@ -175,6 +165,14 @@ def run(
 @boot_commands.command()
 def new(
     package: Annotated[str, typer.Argument(help="Python import package name")],
+    proto: Annotated[
+        Path | None,
+        typer.Option(help="Generate services from a local proto3 contract"),
+    ] = None,
+    openapi: Annotated[
+        Path | None,
+        typer.Option(help="Generate REST actions from local OpenAPI 3 JSON"),
+    ] = None,
     destination: Annotated[
         Path | None, typer.Option(help="Destination for the new module project")
     ] = None,
@@ -183,6 +181,9 @@ def new(
     ] = None,
     docs: Annotated[
         bool, typer.Option("--docs", help="Include optional docs tooling")
+    ] = False,
+    standalone: Annotated[
+        bool, typer.Option("--standalone", help="Add a CLI and TUI command")
     ] = False,
     fastsprout_source: Annotated[
         Path | None, typer.Option(help="Use a local FastSprout checkout")
@@ -244,8 +245,11 @@ def new(
         project = generate_module(
             package,
             destination or Path(package),
+            openapi=openapi,
+            proto=proto,
             distribution=distribution,
             docs=docs,
+            standalone=standalone,
             fastsprout_source=fastsprout_source,
             python=python,
             layers=layer if layer is not None else (Layer.CORE, Layer.ACTIONS),

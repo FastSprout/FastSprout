@@ -249,6 +249,21 @@ class InMemoryBroker(Brokerable):
         self.states.pop(event_id, None)
         return True
 
+    async def start(self) -> None:
+        """Local consumers start on the first dispatch."""
+
+    def pending(self) -> list[asyncio.Task[object]]:
+        return [
+            task
+            for batch in self.tasks.values()
+            for task in batch
+            if not task.done()
+        ]
+
+    async def drain(self) -> None:
+        while tasks := self.pending():
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def stop(self) -> None:
         tasks = [task for batch in self.tasks.values() for task in batch]
         tasks.extend(self.processing.values())

@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -17,7 +18,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastsprout.boot.server import RESTBoot
+from fastsprout.boot import Boot
+from fastsprout.interfaces.common import Console, Network
+from fastsprout.interfaces.cli import CLI, cli
+from fastsprout.interfaces.tui import TUI
 from fastsprout.core import BaseSchema, Depends
 from fastsprout.interfaces.rest import FastAPI, REST, rest
 from fastsprout.modular import BaseSettings, Facade, Module
@@ -49,7 +53,14 @@ async def item(settings: AppSettings = Depends()) -> ResultSchema:
     return ResultSchema(value=settings.message)
 
 
+@cli
+async def inspect() -> ResultSchema:
+    record("console")
+    return ResultSchema(value="ok")
+
+
 class Public(Facade):
+    inspect = inspect
     item = item
 
     def __init__(self, value: str = Depends(resource)) -> None:
@@ -66,7 +77,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 async def health() -> dict[str, str]:
-    return {"status": "ready"}
+    return {"status": os.environ["PREPARED"]}
 
 
 def configure(app: FastAPI) -> None:
@@ -75,24 +86,35 @@ def configure(app: FastAPI) -> None:
 
 
 api = REST(configure=configure)
-api.include(Module(Public, AppSettings))
-boot = RESTBoot(api, before_start=lambda: record("prepare"))
+def prepare() -> None:
+    record("prepare")
+    os.environ["PREPARED"] = "ready"
+
+
+network = Network(api, before_start=prepare)
+groups = (Console(CLI(), TUI()), network) if os.environ.get("TEST_CONSOLE") else (network,)
+boot = Boot(*groups, modules=(Module(Public, AppSettings),))
 """
 
 
-def wait_for_workers(process: subprocess.Popen[str], log: Path) -> None:
+def wait_for_workers(
+    process: subprocess.Popen[str], log: Path, workers: int
+) -> None:
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         assert process.poll() is None, (
             "Gunicorn exited before its workers started"
         )
-        if log.exists() and log.read_text().count("app-start ") == 2:
+        if log.exists() and log.read_text().count("app-start ") == workers:
             return
         time.sleep(0.1)
     pytest.fail("Gunicorn workers did not start")
 
 
-def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
+@pytest.mark.parametrize("workers", [1, 2])
+def test_cli_starts_and_closes_each_worker(
+    tmp_path: Path, workers: int
+) -> None:
     # given
     (tmp_path / "sample_app.py").write_text(PROJECT)
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.1.0"\n')
@@ -106,7 +128,8 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
     environment["SERVER_TEST_LOG"] = str(events)
     environment["MESSAGE"] = "configured"
     environment["FASTSPROUT_REST_BIND"] = f"127.0.0.1:{port}"
-    environment["FASTSPROUT_REST_WORKERS"] = "2"
+    environment["FASTSPROUT_REST_WORKERS"] = str(workers)
+    environment["TEST_CONSOLE"] = "1" if workers == 1 else ""
     command = [
         str(Path(sys.executable).parent / "fastsprout"),
         "boot",
@@ -114,6 +137,9 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
         "--application",
         "sample_app:boot",
     ]
+
+    if workers == 1:
+        command.extend(["--", "inspect"])
 
     # when
     with (tmp_path / "server.log").open("w") as log:
@@ -126,9 +152,12 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
             text=True,
         )
         try:
-            wait_for_workers(process, events)
+            wait_for_workers(process, events, workers)
+            if workers == 1:
+                process.send_signal(signal.SIGHUP)
+                wait_for_workers(process, events, 2)
             with urlopen(
-                f"http://127.0.0.1:{port}/health", timeout=5
+                f"http://127.0.0.1:{port}/api/health", timeout=5
             ) as response:
                 native = json.load(response)
             with urlopen(
@@ -144,10 +173,9 @@ def test_cli_starts_and_closes_each_worker(tmp_path: Path) -> None:
     assert native == {"status": "ready"}
     assert exposed == {"value": "configured"}
     records = [line.split() for line in events.read_text().splitlines()]
-    assert sum(event == "prepare" for event, _ in records) == 1
-    assert [pid for event, pid in records if event == "prepare"] == [
-        str(process.pid)
-    ]
+    prepared = [pid for event, pid in records if event == "prepare"]
+    assert prepared == [str(process.pid)]
+    assert sum(event == "console" for event, _ in records) == (workers == 1)
     for start, end in [
         ("module-start", "module-stop"),
         ("app-start", "app-stop"),

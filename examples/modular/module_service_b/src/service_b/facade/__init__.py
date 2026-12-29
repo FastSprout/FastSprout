@@ -6,7 +6,7 @@ from fastsprout.modular import Facade
 from service_a.facade import InvalidQuantity, InvocationID
 
 from ..contracts.events import QuotePreparedEvent
-from ..contracts.quote_schemas import Quote, QuoteRequest
+from ..contracts.quote_schemas import Quote, QuoteRequestSchema
 from ..domain.quote import QuoteRejected, QuoteRejectionReason
 from ..settings import ServiceBSettings
 
@@ -18,20 +18,20 @@ __all__ = [
     "QuotePreparedEvent",
     "QuoteRejected",
     "QuoteRejectionReason",
-    "QuoteRequest",
+    "QuoteRequestSchema",
     "ServiceBFacade",
     "ServiceBSettings",
 ]
 
 
 class PrepareQuoteable(Protocol):
-    async def __call__(self, request: QuoteRequest) -> Quote: ...
+    async def __call__(self, request: QuoteRequestSchema) -> Quote: ...
 
 
 class ServiceBFacade(Facade):
     """Public API of ServiceB.
 
-    Import QuoteRequest, Quote, QuoteRejected, InvalidQuantity, InvocationID
+    Import QuoteRequestSchema, Quote, QuoteRejected, InvalidQuantity, InvocationID
     and ServiceBSettings from service_b.facade.
     """
 

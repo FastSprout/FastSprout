@@ -120,6 +120,20 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** interface exposure alone does not make an action available to other modules
 - **AND** declarations for unselected interfaces are not published
 
+#### Scenario: A client discovers MCP tools
+- **WHEN** a client initializes a Streamable HTTP session on a Network mount or a stdio session through Console
+- **THEN** the SDK SHALL expose selected `@mcp` actions and services with module-qualified names, public inputs and descriptions
+- **AND** Boot SHALL supply dependencies from the active module and keep them out of the tool schema
+- **AND** the client SHALL receive structured results or tool errors
+- **AND** duplicate names and streaming results SHALL fail registration
+
+#### Scenario: Messaging delivers an event to a schema action
+- **WHEN** a selected action declares `@event(OrderEvent)` and the broker delivers a matching event
+- **THEN** Messaging SHALL preserve an accepted event instance or validate the payload against the action request schema
+- **AND** a trigger without a request SHALL receive no positional payload
+- **AND** the bound action SHALL run with its module dependencies and report results and errors through the existing event state
+- **AND** importing a passive declaration SHALL NOT subscribe it to a process-wide bus
+
 #### Scenario: An included module depends on another module
 - **WHEN** an included module's REST action uses an installed dependency's facade
 - **THEN** Boot activates the dependency and the action uses it
@@ -243,8 +257,22 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** each interface SHALL support selecting which enabled DataS operations it exposes
 - **AND** an Events declaration SHALL explicitly bind the event and its payload to a DataS operation
 
+#### Scenario: Only DataS subclasses support operation selection
+- **WHEN** a service uses `@rest.datas(operations=...)`, `@web.datas(...)`, `@grpc.datas(...)`, `@cli.datas(...)`, `@mcp.datas(...)` or `@tui.datas(...)`
+- **THEN** the decorator SHALL preserve the concrete DataS subclass and narrow its enabled operations only on that interface
+- **AND** ordinary interface decorators SHALL reject `operations`
+- **AND** Pyright, mypy, Pylint and runtime validation SHALL reject selections on ordinary services
+- **AND** the service SHALL specify the entity via DataS inheritance and shared settings via DataS.options, without a positional entity on the decorator
+
+#### Scenario: Select DataS operations by interface group
+- **WHEN** a DataS service declares `@all_in.datas("network", operations={"list"}, exclude={"mcp"})` and `@all_in.datas("console", operations={"create"})`
+- **THEN** REST, Web and gRPC expose list, CLI and TUI expose create, and MCP receives no operations from these declarations
+- **AND** an explicit interface selection overrides the group for that interface within the enabled service operations
+- **AND** omitting group names selects both network and console without creating event subscriptions
+- **AND** Pylint SHALL reject statically known overlapping group selections and runtime SHALL reject overlaps before registration
+
 #### Scenario: REST selects DataS operations independently
-- **WHEN** a DataS service declares `@rest(operations={"get", "list"})`
+- **WHEN** a DataS service declares `@rest.datas(operations={"get", "list"})`
 - **THEN** REST exposes only those enabled DataS operations, including overrides
 - **AND** other custom actions remain available through their REST declarations
 - **AND** the service's native operations and settings remain unchanged
@@ -330,10 +358,13 @@ Modular SHALL discover interface-declared native actions in included modules ind
 - **AND** a FastAPI `Path` alias is used in generated routes and accepted in explicit routes
 - **AND** generic sequence aliases in explicit `Query` declarations accept repeated query values, including nullable aliases
 - **AND** generic aliases of uploaded files retain implicit and explicit multipart handling, including optional files and aliases nested in repeated files
-- **AND** an unmarked `BaseSchema` request with top-level `UploadFile` fields is decoded and documented as multipart, while explicit request markers retain precedence
+- **AND** an unmarked `BaseSchema` request with top-level `Path` or `list[Path]` fields is decoded and documented as multipart
 - **AND** an unmarked upload schema with a default of `None` accepts its multipart fields, returns `None` when the body is absent, and documents the optional multipart body
 - **AND** inferred multipart schemas retain `Annotated` field metadata and validators for required and optional uploads
-- **AND** an action accepts a single multipart file directly through FastSprout's dedicated `UploadFile` type, which implements the schema contract
+- **AND** an action uses `fastsprout.core.Path` (the standard `pathlib.Path`) for a file and keeps its signature when called directly
+- **AND** REST accepts file parts, rejects client-supplied server paths, and keeps `UploadFile` internal
+- **AND** each file has an isolated temporary directory and remains available through the response and background tasks, including cleanup on failure or disconnect
+- **AND** a `Path` return type produces a binary attachment with the basename and OpenAPI describes the file response
 - **AND** explicit HTTP and WebSocket path parameters may be declared by FastAPI dependencies, including nested and route-level dependencies
 - **AND** when `Annotated` contains multiple FastAPI parameter markers, generated paths and aliases follow the last applicable marker
 - **AND** discriminated request unions and union response types retain their validation and OpenAPI schemas

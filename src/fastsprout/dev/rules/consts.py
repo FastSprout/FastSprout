@@ -34,6 +34,7 @@ TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 IMPLEMENTATION_IMPORTS = {
     "fastsprout": frozenset({"typing_extensions"}),
     "fastsprout.actions": frozenset({"annotated_types", "pydantic"}),
+    "fastsprout.boot.server": frozenset({"starlette"}),
     "fastsprout.boot": frozenset({"packaging", "pydantic_settings", "typer"}),
     "fastsprout.boot.implementation.settings_export": frozenset(
         {"pydantic", "pydantic_settings_export"}
@@ -47,6 +48,13 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.core.fields": frozenset({"sqlalchemy"}),
     "fastsprout.core.depends.marker": frozenset({"fastapi"}),
     "fastsprout.data": frozenset({"annotated_types"}),
+    "tests.fastsprout.data.files": frozenset({"aiobotocore"}),
+    "fastsprout.data.files.implementation.local": frozenset({"anyio"}),
+    "fastsprout.data.files.implementation.batch": frozenset({"anyio"}),
+    "fastsprout.data.files.s3.settings": frozenset({"pydantic_settings"}),
+    "fastsprout.data.files.s3": frozenset(
+        {"aiobotocore", "anyio", "botocore", "types_aiobotocore_s3"}
+    ),
     "fastsprout.data.relationship": frozenset({"pydantic_core", "sqlmodel"}),
     "fastsprout.data.backend.sql": frozenset(
         {"pydantic_core", "sqlalchemy", "sqlmodel"}
@@ -58,10 +66,35 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.interfaces.cli": frozenset(
         {"pydantic", "pydantic_core", "rich", "typer"}
     ),
+    "fastsprout.interfaces.grpc.implementation": frozenset(
+        {
+            "grpc",
+            "google",
+            "grpc_reflection",
+            "grpc_tools",
+            "pydantic",
+            "pydantic_core",
+        }
+    ),
+    "fastsprout.interfaces.web.implementation": frozenset(
+        {"nicegui", "fastapi", "starlette"}
+    ),
+    "tests.fastsprout.interfaces.grpc": frozenset(
+        {"grpc", "google", "grpc_reflection"}
+    ),
+    "tests.fastsprout.interfaces.web": frozenset({"httpx", "nicegui"}),
+    "fastsprout.interfaces.mcp.implementation": frozenset({"mcp", "starlette"}),
     "fastsprout.interfaces.events": frozenset({"croniter", "pydantic"}),
     "fastsprout.interfaces.events.backend.implementation": frozenset(
         {"bubus", "faststream"}
     ),
+    "fastsprout.interfaces.common.implementation.server": frozenset(
+        {"pydantic_settings"}
+    ),
+    "fastsprout.interfaces.common.implementation.network": frozenset(
+        {"starlette"}
+    ),
+    "fastsprout.interfaces.common.protocols.network": frozenset({"starlette"}),
     "fastsprout.interfaces.common.implementation.options": frozenset(
         {"typer", "pydantic"}
     ),
@@ -86,6 +119,7 @@ IMPLEMENTATION_IMPORTS = {
     "fastsprout.testing.core": frozenset(
         {"hypothesis", "pytest", "pytest_asyncio", "typeguard"}
     ),
+    "fastsprout.testing.mcp": frozenset({"httpx", "mcp", "starlette"}),
     "fastsprout.testing.tui": frozenset({"textual"}),
     "fastsprout.testing.data": frozenset({"sqlalchemy", "sqlmodel"}),
     "fastsprout.testing.events": frozenset({"aio_pika", "faststream"}),
@@ -161,9 +195,13 @@ IMPLEMENTATION_IMPORTS = {
     "tests.fastsprout.core": frozenset({"pydantic", "sqlalchemy", "sqlmodel"}),
     "tests.fastsprout.data": frozenset({"sqlalchemy", "sqlmodel"}),
     "tests.fastsprout.dev": frozenset({"astroid", "pylint"}),
+    "tests.fastsprout.interfaces.common.implementation.test_network": frozenset(
+        {"starlette"}
+    ),
     "tests.fastsprout.interfaces.events.backend": frozenset(
         {"aiokafka", "bubus", "faststream", "pydantic"}
     ),
+    "tests.fastsprout.interfaces.mcp": frozenset({"mcp", "httpx"}),
     "tests.fastsprout.interfaces.tui": frozenset({"textual", "rich"}),
     "tests.fastsprout.interfaces.rest": frozenset(
         {"httpx", "pydantic_settings"}

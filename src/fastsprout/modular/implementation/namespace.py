@@ -195,7 +195,9 @@ async def namespace_actions(
 
     module_name = namespace_module_name(namespace)
     return tuple(
-        action._replace(read_module_major=major, module_name=module_name)
+        action._replace(
+            read_module_major=major, module_name=module_name, module_key=name
+        )
         for action in found
     )
 
@@ -286,13 +288,13 @@ async def facade_namespace_actions(
     def major() -> int | None:
         return module_major(facade, distribution)
 
-    name = (
-        distribution.name
-        if distribution is not None
-        else facade.__name__.removesuffix("Facade") or facade.__name__
-    )
+    name = facade.__name__.removesuffix("Facade") or facade.__name__
+    if distribution is not None:
+        name = distribution.name
     read_major = public[0].read_module_major if public else major
     return tuple(
-        action._replace(read_module_major=read_major, module_name=name)
+        action._replace(
+            read_module_major=read_major, module_name=name, module_key=facade
+        )
         for action in discovered
     )

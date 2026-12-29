@@ -8,7 +8,6 @@ from pylint.checkers.utils import only_required_for_messages
 from pylint.lint import PyLinter
 from pylint.typing import MessageDefinitionTuple
 
-from fastsprout.interfaces.rest.options import DataSOptions
 from fastsprout.interfaces.rest.rules import REST_MODES, valid_rest_stack
 
 from .dataclass_checks import action_dataclass
@@ -21,24 +20,18 @@ from .interface_decorators import (
     configured_decorator,
     decorator_path,
     inherited_bases,
-    inherits_datas,
     interface_name,
     is_service,
     missing_action_return,
     needs_action,
     rest_mode,
 )
+from .rest_selection import group_targets
 from .returned_stream import ReturnedStreamChecker
 from .sync_dependency_calls import SyncDependencyCallChecker
 
 __all__ = ["InterfaceOrderChecker", "register"]
 
-DATAS_ATTRIBUTES = {
-    *DataSOptions.__annotations__,
-    "entity",
-    "entity_type",
-    "page_schema",
-}
 ROUTER_METHODS = REST_MODES | {
     "add_api_route",
     "add_api_websocket_route",
@@ -80,9 +73,9 @@ class InterfaceOrderChecker(BaseChecker):
                 "Do not construct or register native routers inside a FastSprout service. Custom APIRouter instances belong at the application level.",
             ),
             "C9526": (
-                "Declare the entity and DataS settings for %r once in the REST decorator",
+                "Use .datas(operations=...) once per interface on %r",
                 "rest-datas-declaration",
-                "Use one @rest.datas(Entity, ...) on a class without a DataS base or class-level DataS settings.",
+                "Inherit DataS[Entity] and set service options with DataS.options(...).",
             ),
             "E9515": (
                 "Decorate public method %r with @action or an interface decorator",
@@ -157,7 +150,8 @@ class InterfaceOrderChecker(BaseChecker):
         self.check_order(node)
         if (decorator := action_dataclass(node)) is not None:
             self.add_message("dataclass-action", node=decorator)
-        self.check_datas_declaration(node)
+        if node.decorators is not None:
+            self.check_datas_declaration(node, node.decorators.nodes)
         if node.qname() not in {SERVICE_BASE, CRUD_BASE} and self.is_service(
             node
         ):
@@ -168,35 +162,40 @@ class InterfaceOrderChecker(BaseChecker):
                 )
             self.check_methods(node)
 
-    def check_datas_declaration(self, node: nodes.ClassDef) -> None:
-        if node.decorators is None:
-            return
-        seen = False
-        for decorator in node.decorators.nodes:
+    def check_datas_declaration(
+        self, node: nodes.ClassDef, decorators: list[nodes.NodeNG]
+    ) -> None:
+        seen: set[str] = set()
+        grouped: set[str] = set()
+        for decorator in decorators:
             call = configured_decorator(decorator)
             path, reexport = decorator_path(
                 call if call is not None else decorator
             )
-            if interface_name(path, reexport) != "rest" or path[-1] != "datas":
-                continue
-            if (
-                seen
-                or call is None
-                or len(call.args) != 1
-                or isinstance(call.args[0], nodes.Starred)
-                or any(option.arg == "entity" for option in call.keywords)
-                or DATAS_ATTRIBUTES.intersection(node.locals)
-                or any(
-                    option.arg in DATAS_ATTRIBUTES and option.arg in base.locals
-                    for option in call.keywords
-                    for base in inherited_bases(node)
+            name = interface_name(path, reexport)
+            keys = {item.arg for item in call.keywords} if call else set()
+            if path[-1:] == ("datas",) and name == "all_in" and call:
+                targets = group_targets(call)
+                invalid = keys - {"exclude"} != {"operations"} or (
+                    targets is not None
+                    and (not targets or bool(grouped & targets))
                 )
-                or inherits_datas(node)
-            ):
+                grouped.update(targets or ())
+            elif name and path[-1] == "datas":
+                invalid = (
+                    name in seen
+                    or call is None
+                    or bool(call.args)
+                    or keys != {"operations"}
+                )
+                seen.add(name)
+            else:
+                invalid = name is not None and "operations" in keys
+            if invalid:
                 self.add_message(
                     "rest-datas-declaration", node=node, args=(node.name,)
                 )
-            seen = True
+                return
 
     def check_methods(self, node: nodes.ClassDef) -> None:
         for method in node.mymethods():

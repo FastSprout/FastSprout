@@ -1,5 +1,4 @@
 from collections.abc import Awaitable, Callable
-from io import BytesIO
 from typing import Annotated
 
 import pytest
@@ -7,9 +6,8 @@ from fastapi import FastAPI, Form, UploadFile
 from httpx import ASGITransport, AsyncClient
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema, TypeAdapter
+from fastsprout.core import BaseSchema, Path
 from fastsprout.interfaces.rest import REST, File, rest
-from fastsprout.interfaces.rest import UploadFile as ActionUploadFile
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestREST
 
@@ -17,14 +15,8 @@ type OptionalUpload = UploadFile | None
 type RepeatedUploads = list[UploadFile]
 type FormValue[T] = Annotated[T, Form()]
 type FormTitle = FormValue[str]
-type Attachment = Annotated[UploadFile, File(alias="attachment")]
+type Attachment = Annotated[Path, File(alias="attachment")]
 type UploadAttachment = Attachment
-
-
-def test_upload_schema_preserves_an_existing_upload() -> None:
-    with BytesIO(b"contents") as content:
-        upload = ActionUploadFile(content, filename="document.txt")
-        assert TypeAdapter(ActionUploadFile).validate_python(upload) is upload
 
 
 async def upload(file: OptionalUpload) -> str:
@@ -40,24 +32,22 @@ async def test_action_upload_types_infer_multipart() -> None:
     # given
     class DocumentUploadSchema(BaseSchema):
         title: str
-        files: list[UploadFile]
+        files: list[Path]
 
     class DocumentSchema(BaseSchema):
         title: str
         contents: list[str]
 
-    received: list[ActionUploadFile] = []
+    received: list[Path] = []
 
     @rest.post("/files")
-    async def create_file(file: ActionUploadFile) -> DocumentSchema:
+    async def create_file(file: Path) -> DocumentSchema:
         received.append(file)
-        return DocumentSchema(
-            title=file.filename or "", contents=[(await file.read()).decode()]
-        )
+        return DocumentSchema(title=file.name, contents=[file.read_text()])
 
     @rest.post("/documents")
     async def create(request: DocumentUploadSchema) -> DocumentSchema:
-        contents = [(await file.read()).decode() for file in request.files]
+        contents = [file.read_text() for file in request.files]
         return DocumentSchema(title=request.title, contents=contents)
 
     class Public(Facade):
@@ -85,7 +75,7 @@ async def test_action_upload_types_infer_multipart() -> None:
     # then
     assert single.status_code == 200
     assert single.json() == {"title": "note.txt", "contents": ["one"]}
-    assert isinstance(received[0], ActionUploadFile) and received[0].file.closed
+    assert isinstance(received[0], Path) and not received[0].exists()
     assert response.status_code == 200
     assert response.json() == {"title": "Notes", "contents": ["one", "two"]}
     assert invalid.status_code == 422
@@ -98,12 +88,13 @@ async def test_action_upload_types_infer_multipart() -> None:
 async def test_generated_path_keeps_native_implicit_file_upload() -> None:
     # given
     @rest.post()
-    async def exposed_submit(file: OptionalUpload) -> str:
-        return await upload(file)
+    async def exposed_submit(file: Path | None) -> str:
+        assert file is not None
+        return file.read_text()
 
     @rest.post()
-    async def exposed_submit_many(files: RepeatedUploads) -> list[str]:
-        return await upload_many(files)
+    async def exposed_submit_many(files: list[Path]) -> list[str]:
+        return [file.read_text() for file in files]
 
     class Public(Facade):
         submit: Callable[..., Awaitable[str]] = exposed_submit
@@ -162,7 +153,7 @@ async def test_multipart_form_and_file() -> None:
         title: FormTitle,
         file: UploadAttachment,
     ) -> dict[str, str]:
-        return {"title": title, "content": (await file.read()).decode()}
+        return {"title": title, "content": file.read_text()}
 
     class Public(Facade):
         upload: Callable[..., Awaitable[dict[str, str]]] = exposed_upload
@@ -195,16 +186,16 @@ async def test_multipart_form_and_file() -> None:
 @pytest.mark.asyncio
 async def test_multiple_uploaded_files_are_closed_after_response() -> None:
     # given
-    received: list[UploadFile] = []
+    received: list[Path] = []
 
     @rest.post("/upload")
     async def exposed_upload(
-        files: Annotated[list[UploadFile], File()],
+        files: Annotated[list[Path], File()],
         labels: Annotated[list[str], Form()],
     ) -> dict[str, object]:
         received.extend(files)
         return {
-            "content": [(await file.read()).decode() for file in files],
+            "content": [file.read_text() for file in files],
             "labels": labels,
         }
 
@@ -239,4 +230,4 @@ async def test_multiple_uploaded_files_are_closed_after_response() -> None:
         "labels": ["first", "second"],
     }
     assert len(received) == 2
-    assert all(file.file.closed for file in received)
+    assert all(not file.exists() for file in received)

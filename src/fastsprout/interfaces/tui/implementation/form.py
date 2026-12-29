@@ -13,7 +13,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static
 
-from ...common.implementation.terminal import decode, needs_json, option_type
+from ...common.implementation.inputs import decode, form_json, option_type
 
 __all__ = ["RequestForm"]
 
@@ -35,7 +35,7 @@ def editor(field: FieldInfo) -> Input | Select[object]:
             [(Text(str(item)), item) for item in values],
             prompt="Choose a value",
         )
-    structured = needs_json(annotation) or get_origin(annotation) is list
+    structured = form_json(annotation)
     return Input(
         placeholder="JSON"
         if structured
@@ -47,9 +47,7 @@ def editor(field: FieldInfo) -> Input | Select[object]:
 def read(field: FieldInfo, widget: Input | Select[object]) -> object:
     value = widget.value
     annotation = option_type(field.annotation)
-    if isinstance(value, str) and (
-        needs_json(annotation) or get_origin(annotation) is list
-    ):
+    if isinstance(value, str) and form_json(annotation):
         return decode(value)
     return value
 

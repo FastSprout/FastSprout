@@ -53,10 +53,10 @@ verify that a second interface can reuse the same business logic unchanged.
 - Do not require people, AI-generated code, or generators to add boilerplate
   solely to accommodate framework internals. For example, action groups must
   not need manual `__weakref__` declarations for module lifecycle tracking.
-- Use the dedicated FastSprout type for a single value when one exists. For a
-  REST upload, import `UploadFile` from `fastsprout.interfaces.rest` and declare
-  `file: UploadFile` directly. Use a custom `BaseSchema` for a request with
-  multiple fields.
+- Use `from fastsprout.core import Path` for file inputs and downloads.
+  Declare a single upload as `file: Path`. Use a `BaseSchema` when a request
+  also needs other fields. Keep `UploadFile` inside the REST implementation.
+  Use DataF for chunked file access.
 - Assess designs from the caller's perspective, including ordinary Python
   classes, typing, object identity, and compatibility. Explain unavoidable
   restrictions or observable changes before asking for a design decision.

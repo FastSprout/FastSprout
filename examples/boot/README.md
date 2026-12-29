@@ -64,6 +64,17 @@ each selected Python version. They retain test reports, coverage and built
 packages. They run on merge/pull requests and skip validated development-to-main
 merges and tags. Package publishing is not configured.
 
+`--standalone` adds a package-local `boot.py` and a console script. To try it,
+generate a module with the flag and run its pricing command.
+
+```bash
+uv run --extra boot fastsprout boot new inventory --standalone --fastsprout-source .
+uv run --directory inventory --locked --extra standalone inventory calculate-price --quantity 3
+```
+
+The `standalone` extra installs the module's runtime requirements and terminal
+support. Omit the arguments after `inventory` to open the TUI.
+
 `--docs` adds Material assets, API and development pages, and an optional docs
 group. The configured MkDocs plugin invokes `pydantic-settings-export` to create
 `docs/configuration.md` and `.env.example`; the template never writes them.
@@ -109,7 +120,7 @@ async def run(adapter: Adapterable) -> None:
 ```
 
 Inside `__call__`, the adapter uses `host.get(OrdersFacade)` and calls
-`await facade.calculate_price(PriceRequest(quantity=3))`. Each Boot run creates
+`await facade.calculate_price(PriceRequestSchema(quantity=3))`. Each Boot run creates
 a host and closes the modules when its adapters finish.
 
 Installed modules expose lightweight facade entry points in `fastsprout.modules`
@@ -151,10 +162,55 @@ uv run --extra rest fastsprout boot run --application examples.boot.rest:boot
 
 Set `FASTSPROUT_REST_BIND` and `FASTSPROUT_REST_WORKERS` to configure the
 server. `REST(configure=...)` configures the native FastAPI application in
-each worker. `RESTBoot(api, before_start=...)` runs an optional synchronous
+each worker. `Network(api, before_start=...)` runs an optional synchronous
 callback once before Gunicorn starts its workers.
 
 See the [REST examples](../interfaces/rest/README.md) for request and response examples.
+
+## Run a command once and keep the API running
+
+[warehouse_api.py](warehouse_api.py) exposes one stock check through CLI and
+REST. Run the server, then use a second terminal for the HTTP request.
+
+```bash
+WAREHOUSE_REGION=west uv run --extra rest --extra tui fastsprout boot run --application examples.boot.warehouse_api:boot -- stock
+curl http://127.0.0.1:8000/api/warehouse-api/v0/stock
+```
+
+Both return the stock level of 12 for region `west`. Replacing the Gunicorn
+worker keeps the API available without repeating the startup command.
+
+## Use the same action from MCP, REST and Events
+
+[catalog.py](catalog.py) exposes one quote calculation through three interfaces.
+
+```bash
+UNIT_PRICE=18 uv run --extra rest --extra events --extra mcp fastsprout boot run --application examples.boot.catalog:boot
+```
+
+Connect to `http://127.0.0.1:8000/mcp/` and call `catalog.quote` with
+`{"request":{"quantity":2}}`. Expect `{"total":36}`.
+
+For a subprocess client, [prices.py](prices.py) exposes a tool over stdio.
+Configure the client to run `fastsprout boot run --application examples.boot.prices:boot`
+from the repository root. Call `prices.quote` with the same arguments.
+
+## Publish from HTTP or CLI
+
+[messaging.py](messaging.py) accepts an order over HTTP. Send the request
+from a second terminal and look for `Ordered 3 items` in the worker log.
+
+```bash
+uv run --extra rest --extra events fastsprout boot run --application examples.boot.messaging:boot
+curl -H 'Content-Type: application/json' -d '{"quantity":3}' http://127.0.0.1:8000/api/messaging/v0/submit
+```
+
+[dispatch.py](dispatch.py) sends an order through two local queues.
+The second queue prints `Receipt for order 42` before the command exits.
+
+```bash
+uv run --extra tui --extra events python examples/boot/dispatch.py submit --order-id 42
+```
 
 ## Run CLI and TUI with one command
 

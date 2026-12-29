@@ -10,7 +10,7 @@ from fastsprout.core import DependencyInjector
 from .facadeable import Facadeable
 from .helpable import Helpable
 
-__all__ = ["Moduleable", "NamespaceModuleable", "SelectedModule"]
+__all__ = ["Moduleable", "NamespaceModuleable", "SelectedModule", "module_key"]
 
 
 class Moduleable[F: Facadeable, S: BaseSettings](Helpable, Protocol):
@@ -37,3 +37,11 @@ class NamespaceModuleable(Protocol):
 
 
 type SelectedModule = Moduleable[Facadeable, BaseSettings] | NamespaceModuleable
+
+
+def module_key(module: SelectedModule) -> str | type[object]:
+    return (
+        module.namespace
+        if isinstance(module, NamespaceModuleable)
+        else module.facade
+    )

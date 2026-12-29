@@ -11,8 +11,11 @@ from fastsprout.actions.action.group_ownership import is_native_group
 from fastsprout.actions.service import DataS
 from fastsprout.core import FastSproutError
 
+from ...common import bindings
+from ...common.datas import selected_operations
 from ...common.implementation.views import ViewActions
 from ...common.protocols.facadeable import Facadeable
+from .. import tui
 from ..protocols.recordable import Recordable
 from .crud import Records
 
@@ -184,6 +187,11 @@ def select_operation(item: object, view: View, vim: bool) -> Iterator[Widget]:
 def include_operation(
     view: View, group: Recordable, name: str, vim: bool
 ) -> Iterator[Widget]:
+    selected = selected_operations(bindings(type(group)), "tui", tui)
+    if selected is not None and name not in selected:
+        raise FastSproutError(
+            f"TUI operation {name} is disabled on {type(group).__name__}"
+        )
     records = view.selections.get(id(group))
     if records is None:
         records = Records(group, vim)

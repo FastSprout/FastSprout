@@ -1,0 +1,19 @@
+"""Run the package command with the module's own settings."""
+
+from fastsprout.testing.core import pytest
+
+from {{ package_name }}.boot import boot
+
+
+def test_standalone_command(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # given
+    monkeypatch.setenv("{{ package_name | upper }}_UNIT_PRICE", "5.25")
+    monkeypatch.setattr("sys.argv", ["{{ distribution_name }}", "calculate-price", "--quantity", "3"])
+
+    # when
+    boot.launch()
+
+    # then
+    assert '"total":"15.75"' in capsys.readouterr().out

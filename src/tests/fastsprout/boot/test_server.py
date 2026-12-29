@@ -1,4 +1,4 @@
-"""REST server configuration and worker startup."""
+"""Network server configuration and worker startup."""
 
 import os
 import sys
@@ -6,52 +6,46 @@ import sys
 import pytest
 
 from fastsprout.boot import Boot
-from fastsprout.boot.server import RESTBoot, RESTServerSettings, create_app
+from fastsprout.boot.cli import launch
+from fastsprout.boot.server import create_app
 from fastsprout.boot.startup import StartupSettings, current_startup
 from fastsprout.core import FastSproutError
-from fastsprout.interfaces.rest import REST, FastAPI
+from fastsprout.interfaces.common import Network, NetworkSettings
+from fastsprout.interfaces.rest import REST
 
 
-@pytest.mark.asyncio
-async def test_rest_boot_requires_cli_context() -> None:
-    # given
-    mode = RESTBoot(REST())
-
-    # when
-    # then
-    with pytest.raises(FastSproutError, match="fastsprout boot run"):
-        await mode.run()
-
-
-@pytest.mark.asyncio
-async def test_rest_boot_executes_gunicorn_after_preparation(
+def test_network_executes_gunicorn_after_preparation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
     calls: list[str] = []
-    launch: list[tuple[str, list[str], dict[str, str]]] = []
+    commands: list[tuple[str, list[str], dict[str, str]]] = []
 
     def execute(path: str, args: list[str], env: dict[str, str]) -> None:
         calls.append("exec")
-        launch.append((path, args, env))
+        commands.append((path, args, env))
 
     monkeypatch.setattr(os, "execvpe", execute)
-    settings = RESTServerSettings(bind="127.0.0.1:8123", workers=2)
-    mode = RESTBoot(
-        REST(), settings=settings, before_start=lambda: calls.append("prepare")
+    settings = NetworkSettings(bind="127.0.0.1:8123", workers=2)
+    mode = Boot(
+        Network(
+            REST(),
+            settings=settings,
+            before_start=lambda: calls.append("prepare"),
+        )
     )
     startup = StartupSettings(application="project:modes", mode="rest")
     token = current_startup.set(startup)
 
     # when
     try:
-        await mode.run()
+        launch(mode)
     finally:
         current_startup.reset(token)
 
     # then
     assert calls == ["prepare", "exec"]
-    executable, arguments, environment = launch[0]
+    executable, arguments, environment = commands[0]
     assert executable == sys.executable
     assert arguments == [
         sys.executable,
@@ -71,8 +65,7 @@ async def test_rest_boot_executes_gunicorn_after_preparation(
     assert environment["FASTSPROUT_BOOT_MODE"] == "rest"
 
 
-@pytest.mark.asyncio
-async def test_rest_boot_reads_environment_settings(
+def test_network_reads_environment_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
@@ -88,7 +81,7 @@ async def test_rest_boot_reads_environment_settings(
 
     # when
     try:
-        await RESTBoot(REST()).run()
+        launch(Boot(Network(REST())))
     finally:
         current_startup.reset(token)
 
@@ -97,8 +90,7 @@ async def test_rest_boot_reads_environment_settings(
     assert captured[0][captured[0].index("--workers") + 1] == "3"
 
 
-@pytest.mark.asyncio
-async def test_direct_rest_boot_does_not_pass_an_unrelated_mode(
+def test_direct_network_does_not_pass_an_unrelated_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
@@ -113,7 +105,7 @@ async def test_direct_rest_boot_does_not_pass_an_unrelated_mode(
 
     # when
     try:
-        await RESTBoot(REST()).run()
+        launch(Boot(Network(REST())))
     finally:
         current_startup.reset(token)
 
@@ -122,8 +114,7 @@ async def test_direct_rest_boot_does_not_pass_an_unrelated_mode(
     assert "FASTSPROUT_BOOT_MODE" not in environments[0]
 
 
-@pytest.mark.asyncio
-async def test_rest_boot_reports_invalid_server_settings(
+def test_network_reports_invalid_server_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
@@ -135,7 +126,7 @@ async def test_rest_boot_reports_invalid_server_settings(
     # when
     try:
         with pytest.raises(FastSproutError, match="workers") as error:
-            await RESTBoot(REST()).run()
+            launch(Boot(Network(REST())))
     finally:
         current_startup.reset(token)
 
@@ -143,8 +134,7 @@ async def test_rest_boot_reports_invalid_server_settings(
     assert "input_value" not in str(error.value)
 
 
-@pytest.mark.asyncio
-async def test_failed_preparation_does_not_start_gunicorn(
+def test_failed_preparation_does_not_start_gunicorn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
@@ -163,7 +153,7 @@ async def test_failed_preparation_does_not_start_gunicorn(
     # when
     try:
         with pytest.raises(FastSproutError, match="preparation failed"):
-            await RESTBoot(REST(), before_start=prepare).run()
+            launch(Boot(Network(REST(), before_start=prepare)))
     finally:
         current_startup.reset(token)
 
@@ -175,7 +165,7 @@ def test_create_app_loads_selected_rest_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
-    mode = RESTBoot(REST())
+    mode = Boot(Network(REST()))
     monkeypatch.setattr(
         sys.modules[__name__], "modes", {"rest": mode}, raising=False
     )
@@ -186,15 +176,18 @@ def test_create_app_loads_selected_rest_mode(
     app = create_app()
 
     # then
-    assert isinstance(app, FastAPI)
+    assert not app.routes
 
 
-def test_create_app_loads_direct_rest_boot(
+def test_create_app_loads_direct_network(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # given
     monkeypatch.setattr(
-        sys.modules[__name__], "direct_boot", RESTBoot(REST()), raising=False
+        sys.modules[__name__],
+        "direct_boot",
+        Boot(Network(REST())),
+        raising=False,
     )
     monkeypatch.setenv("FASTSPROUT_BOOT_APPLICATION", f"{__name__}:direct_boot")
     monkeypatch.delenv("FASTSPROUT_BOOT_MODE", raising=False)
@@ -203,7 +196,7 @@ def test_create_app_loads_direct_rest_boot(
     app = create_app()
 
     # then
-    assert isinstance(app, FastAPI)
+    assert not app.routes
 
 
 def test_create_app_rejects_non_rest_mode(
@@ -218,5 +211,5 @@ def test_create_app_rejects_non_rest_mode(
 
     # when
     # then
-    with pytest.raises(FastSproutError, match="not a RESTBoot"):
+    with pytest.raises(FastSproutError, match="no worker group"):
         create_app()

@@ -64,13 +64,14 @@ def test_datas_declaration_check(
     target = project / f"src/{module_case.package}/domain/services.py"
     target.write_text(
         "from fastsprout.interfaces.rest import rest\n"
-        "@rest.datas(BookEntity)\n"
-        "class BooksService: pass\n"
+        "from fastsprout.actions import DataS\n"
+        "@rest.datas(operations={'list'})\n"
+        "class BooksService(DataS[BookEntity]): pass\n"
         "@rest.datas\n"
         "class InvalidService: pass\n"
-        "@rest.datas(BookEntity, chunk_size=4)\n"
-        "@rest.datas(BookEntity, chunk_size=8)\n"
-        "class DuplicateService: pass\n"
+        "@rest.datas(operations={'get'})\n"
+        "@rest.datas(operations={'list'})\n"
+        "class DuplicateService(DataS[BookEntity]): pass\n"
     )
 
     # when
@@ -78,9 +79,9 @@ def test_datas_declaration_check(
 
     # then
     assert checked.returncode == 16, checked.stdout + checked.stderr
-    assert ":5:0: C9526:" in checked.stdout
-    assert ":8:0: C9526:" in checked.stdout
-    assert "'DuplicateService' once in the REST decorator" in checked.stdout
+    assert ":6:0: C9526:" in checked.stdout
+    assert ":9:0: C9526:" in checked.stdout
+    assert "once per interface on 'DuplicateService'" in checked.stdout
     assert "BooksService" not in checked.stdout
 
 
@@ -117,7 +118,7 @@ def test_generated_project_checks_datas_chunk_size(
         "class BookEntity: pass\n"
         "DataS.options(chunk_size=0)\n"
         "DataS.options(chunk_size=500)\n"
-        "@rest.datas(BookEntity, chunk_size=-1)\n"
+        "DataS.options(chunk_size=-1)\n"
         "class BooksService: pass\n"
         "class ConfiguredService(DataS[BookEntity]):\n"
         "    chunk_size = 0\n"
@@ -128,7 +129,7 @@ def test_generated_project_checks_datas_chunk_size(
 
     # then
     assert ":4:25: E9529:" in checked.stdout
-    assert ":6:35: E9529:" in checked.stdout
+    assert ":6:25: E9529:" in checked.stdout
     assert ":9:17: E9529:" in checked.stdout
     assert ":5:" not in checked.stdout
 
@@ -140,7 +141,7 @@ def test_generated_project_checks_rest_selection_target(
     target = project / f"src/{module_case.package}/domain/__init__.py"
     target.write_text(
         "from fastsprout.interfaces.rest import rest\n"
-        "@rest(operations={'get'})\n"
+        "@rest.datas(operations={'get'})\n"
         "class PricesService: pass\n"
     )
 

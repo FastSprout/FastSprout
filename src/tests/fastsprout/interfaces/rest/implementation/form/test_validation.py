@@ -16,7 +16,8 @@ from pydantic import (
 
 from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import REST, Path, UploadFile, rest
+from fastsprout.core import Path as FilePath
+from fastsprout.interfaces.rest import REST, Path, rest
 from fastsprout.modular import Facade, Module
 from fastsprout.testing.interfaces import TestREST
 
@@ -105,7 +106,7 @@ async def test_optional_upload_preserves_field_metadata_and_validators() -> (
 
     class DocumentUploadSchema(BaseSchema):
         title: str
-        file: UploadFile
+        file: FilePath
 
     def observe(value: object) -> object:
         observed.append(value)

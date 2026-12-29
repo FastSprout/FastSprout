@@ -21,7 +21,6 @@ from .interface_decorators import (
 )
 from .rest_selection import (
     RESTSelectionTargetChecker,
-    datas_declaration,
     rest_selection_value,
 )
 
@@ -64,7 +63,7 @@ def configured_operations(binding: object) -> set[str] | None:
 
 
 def call_operations(call: nodes.Call) -> set[str] | None:
-    operations: set[str] = {route.operation for route in ROUTES}
+    operations: set[str] = set(ROUTES)
     for keyword in call.keywords:
         if keyword.arg == "operations":
             if (
@@ -98,7 +97,7 @@ def data_options(node: nodes.ClassDef) -> set[str] | None:
             break
         if bindings := cls.locals.get("config"):
             return configured_operations(bindings[-1])
-    return {route.operation for route in ROUTES}
+    return set(ROUTES)
 
 
 def service_methods(node: nodes.ClassDef) -> list[nodes.FunctionDef]:
@@ -118,25 +117,22 @@ def rest_selection(node: nodes.ClassDef) -> set[str] | None:
     for cls in (node, *inherited_bases(node)):
         if cls.decorators is None:
             continue
-        for decorator in cls.decorators.nodes:
+        for decorator in reversed(cls.decorators.nodes):
             if (value := rest_selection_value(decorator)) is not None:
                 return literal_operations(value)
-    return {route.operation for route in ROUTES}
+    return set(ROUTES)
 
 
 def rest_options(node: nodes.ClassDef) -> set[str] | None:
     if node.decorators is None or not any(
         interface_name(*decorator_path(item)) == "rest"
+        or rest_selection_value(item) is not None
         for item in node.decorators.nodes
     ):
         return None
-    declaration = datas_declaration(node.decorators.nodes)
-    if declaration is not None:
-        operations = call_operations(declaration)
-    elif inherits_datas(node):
-        operations = data_options(node)
-    else:
+    if not inherits_datas(node):
         return None
+    operations = data_options(node)
     selected = rest_selection(node)
     return (
         None
@@ -213,17 +209,16 @@ class ReservedBulkRouteChecker(BaseChecker):
         self, method: nodes.FunctionDef, prefix: str, operations: set[str]
     ) -> None:
         for declared in declared_routes(method):
-            for route in ROUTES:
+            for operation, (verb, suffix, _) in ROUTES.items():
                 if (
-                    route.suffix.startswith("/bulk")
-                    and route.operation in operations
-                    and declared
-                    == (route.method.value.lower(), prefix + route.suffix)
+                    suffix.startswith("/bulk")
+                    and operation in operations
+                    and declared == (verb.value.lower(), prefix + suffix)
                 ):
                     self.add_message(
                         "reserved-bulk-route",
                         node=method,
-                        args=(declared[1], route.operation),
+                        args=(declared[1], operation),
                     )
 
 

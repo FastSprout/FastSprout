@@ -30,6 +30,7 @@ def test_standalone_rules(tmp_path: Path) -> None:
         "    config = DataS.options(chunk_size=0)\n"
         "    @rest.post('/products/bulk')\n"
         "    async def duplicate(self): pass\n"
+        "    def _helper(self): pass\n"
         "from dataclasses import dataclass\n"
         "from typing import Any\n"
         "def helper():\n"
@@ -60,9 +61,9 @@ def test_standalone_rules(tmp_path: Path) -> None:
         ("missing-action-decorator", 9),
         ("invalid-datas-chunk-size", 13),
         ("reserved-bulk-route", 15),
-        ("stdlib-dataclass", 16),
-        ("explicit-any", 17),
-        ("local-import", 19),
+        ("stdlib-dataclass", 17),
+        ("explicit-any", 18),
+        ("local-import", 20),
     }
 
 

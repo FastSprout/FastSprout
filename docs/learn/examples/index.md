@@ -127,6 +127,33 @@ Find an example by layer. Each page shows the code and its recorded output.
   - [5. Query Joins](data/2-stream/5-query-joins.md)
   - [6. Sqlalchemy Query](data/2-stream/6-sqlalchemy-query.md)
   - [7. Mixed Join Stages](data/2-stream/7-mixed-join-stages.md)
+- **3. DataF**
+  - [1. Standard](data/3-dataf/1-standard.md)
+  - [2. Paths](data/3-dataf/2-paths.md)
+  - [3. Binary Stream](data/3-dataf/3-binary-stream.md)
+  - [4. Directories](data/3-dataf/4-directories.md)
+  - [5. Directory Listing](data/3-dataf/5-directory-listing.md)
+  - [6. Walk](data/3-dataf/6-walk.md)
+  - [7. Copy Move Remove](data/3-dataf/7-copy-move-remove.md)
+  - [8. Stream Actions](data/3-dataf/8-stream-actions.md)
+  - [9. Temporary Directory](data/3-dataf/9-temporary-directory.md)
+  - [10. Transaction](data/3-dataf/10-transaction.md)
+  - [11. Rollback](data/3-dataf/11-rollback.md)
+  - [12. Service Settings](data/3-dataf/12-service-settings.md)
+- **4. S3**
+  - [1. Standard](data/4-s3/1-standard.md)
+  - [2. Upload](data/4-s3/2-upload.md)
+  - [3. Download](data/4-s3/3-download.md)
+  - [4. Object Reader](data/4-s3/4-object-reader.md)
+  - [5. Prefixes](data/4-s3/5-prefixes.md)
+  - [6. Archive Objects](data/4-s3/6-archive-objects.md)
+  - [7. Multipart Upload](data/4-s3/7-multipart-upload.md)
+  - [8. Interrupted Upload](data/4-s3/8-interrupted-upload.md)
+  - [9. Temporary Prefix](data/4-s3/9-temporary-prefix.md)
+  - [10. Module Settings](data/4-s3/10-module-settings.md)
+  - [11. Presigned URLs](data/4-s3/11-presigned-urls.md)
+  - [12. Between Buckets](data/4-s3/12-between-buckets.md)
+  - [13. Module Buckets](data/4-s3/13-module-buckets.md)
 
 ## Interfaces
 
@@ -175,9 +202,20 @@ Find an example by layer. Each page shows the code and its recorded output.
     - [2. Custom Event Bus](interfaces/events/3-bus/2-custom-event-bus.md)
     - [3. Result Schema](interfaces/events/3-bus/3-result-schema.md)
     - [4. Action Publisher](interfaces/events/3-bus/4-action-publisher.md)
+    - [5. Action Input](interfaces/events/3-bus/5-action-input.md)
   - **4. Brokers**
     - [1. In Memory](interfaces/events/4-brokers/1-in-memory.md)
     - [2. Async Queue](interfaces/events/4-brokers/2-async-queue.md)
+- **gRPC**
+  - **1. Methods**
+    - [1. Price](interfaces/grpc/1-methods/1-price.md)
+    - [2. Service](interfaces/grpc/1-methods/2-service.md)
+- **Web**
+  - **1. Forms**
+    - [1. Price](interfaces/web/1-forms/1-price.md)
+- **MCP**
+  - **1. Tools**
+    - [1. Service](interfaces/mcp/1-tools/1-service.md)
 - **REST**
   - **1. Decorators**
     - [1. Action](interfaces/rest/1-decorators/1-action.md)
@@ -201,6 +239,7 @@ Find an example by layer. Each page shows the code and its recorded output.
   - **4. Responses**
     - [1. Response Types](interfaces/rest/4-responses/1-response-types.md)
     - [2. Custom Response](interfaces/rest/4-responses/2-custom-response.md)
+    - [3. Download](interfaces/rest/4-responses/3-download.md)
   - **5. Dependencies**
     - [1. Errors And Dependencies](interfaces/rest/5-dependencies/1-errors-and-dependencies.md)
     - [2. Request Check](interfaces/rest/5-dependencies/2-request-check.md)

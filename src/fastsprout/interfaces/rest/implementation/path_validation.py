@@ -38,9 +38,10 @@ from fastsprout.core.types.aliases import (
     resolve_type_parameters,
 )
 
-from .input_types import prepare_upload, resolve_input_type
+from .input_types import resolve_input_type
 from .query_models import prepare_query_fields, prepare_query_model
 from .stream import response_resources
+from .uploads import prepare_upload
 
 __all__ = [
     "dependency_paths",
@@ -133,7 +134,7 @@ def prepare_query(parameter: Parameter, marker: object) -> Parameter:
 
 
 def prepare_parameter(parameter: Parameter) -> Parameter:
-    value, generics, metadata = resolve_alias(parameter.annotation)
+    _, _, metadata = resolve_alias(parameter.annotation)
     marker = next(
         (
             item
@@ -148,7 +149,12 @@ def prepare_parameter(parameter: Parameter) -> Parameter:
         raise FastSproutError(
             f"Parameter {parameter.name!r} cannot combine a dependency or field default with an Annotated FastAPI marker"
         )
-    parameter = prepare_upload(prepare_query(parameter, marker), marker)
+    return prepare_upload(parameter, marker) or prepare_input(parameter, marker)
+
+
+def prepare_input(parameter: Parameter, marker: object) -> Parameter:
+    value, generics, metadata = resolve_alias(parameter.annotation)
+    parameter = prepare_query(parameter, marker)
     location = marker if marker is not None else parameter.default
     model = resolve_type_parameters(value, generics)
     parameter = prepare_query_model(parameter, location, model, metadata)

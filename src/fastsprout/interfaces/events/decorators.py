@@ -13,13 +13,15 @@ from fastsprout.core.action import (
 )
 from fastsprout.core.depends import DependsClass, inject_depends
 from fastsprout.core.schema import Schema
+from fastsprout.interfaces.common.declaration import prepare_action
 from fastsprout.interfaces.events.backend.protocols.brokerable import (
     EventHandler,
 )
-from fastsprout.interfaces.events.bus import EventBus
+from fastsprout.interfaces.events.bus import IN_MEMORY_EVENT_BUS, EventBus
+from fastsprout.interfaces.events.declaration import Subscription
 from fastsprout.interfaces.events.event import Event, ScheduleEvent
 
-__all__ = ["pub", "sub"]
+__all__ = ["Subscription", "pub", "sub"]
 
 
 class PubDecoratorable(Protocol):
@@ -144,14 +146,21 @@ def sub[T: Event](
     bus: EventBus = Depends(),
 ) -> SubDecoratorable:
     def wrapper(func: EventHandler[T]) -> EventHandler[T]:
-        injected_func = inject_depends(func)
         selected_bus = (
             inject_depends.resolve(bus, EventBus)
             if isinstance(bus, DependsClass)
             else bus
         )
+        injected_func = inject_depends(func)
         for event_type in event_types:
             selected_bus.subscribe(event_type, injected_func)
+        if (
+            isinstance(bus, DependsClass)
+            and selected_bus is IN_MEMORY_EVENT_BUS
+        ):
+            return cast(
+                EventHandler[T], prepare_action(func, Subscription(event_types))
+            )
         return injected_func
 
     return cast(SubDecoratorable, wrapper)

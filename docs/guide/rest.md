@@ -50,11 +50,40 @@ modules at startup and closes them at shutdown. REST receives only the bound
 actions and their metadata. The [request validation example](../learn/examples/interfaces/rest/3-requests/1-validate-request.md)
 shows how to run the same app with Gunicorn.
 
+## Send and receive files
+
+Import `Path` from `fastsprout.core`. It is Python's `pathlib.Path`. A Python
+caller passes a local file. An HTTP client sends a multipart field named
+`document` and receives the file as an attachment.
+
+```python
+from fastsprout.core import Path
+from fastsprout.interfaces.rest import rest
+
+
+@rest.post()
+async def download(document: Path) -> Path:
+    return document
+```
+
+REST gives each upload a temporary directory and keeps the file available
+until the response and its background tasks finish. To keep the file, copy it
+before returning. A text field containing a server path fails validation.
+A download uses the file name and leaves the server directory private.
+Only return files the caller may read.
+
+Use [DataF to read chunks](../learn/examples/interfaces/rest/3-requests/4-upload.md)
+or declare a [schema with a title and a file](../learn/examples/interfaces/rest/3-requests/5-optional-upload.md).
+Use `list[Path]` for repeated files. To rename a multipart field, see the
+[File alias example](../learn/examples/interfaces/rest/3-requests/8-file.md).
+The [download example](../learn/examples/interfaces/rest/4-responses/3-download.md)
+shows the request and response headers.
+
 ## Configure an internal dependency
 
-If Orders depends on Catalog through its package metadata, select Orders with
-`api.include(orders)`. Pass a configured Catalog declaration to
-`Boot(api, modules=(catalog,))` to use its settings for this host. Catalog's
+If Orders depends on Catalog through its package metadata, use
+`Boot(network, modules=(orders,), internal=(catalog,))` to provide Catalog's
+settings while exposing only Orders. Catalog's
 routes stay private. Omit the declaration to load the installed default.
 Boot rejects unused declarations before starting the modules.
 
@@ -78,8 +107,9 @@ Save this declaration as `server.py` in a project with a `[project]` version
 in `pyproject.toml`.
 
 ```python
-from fastsprout.boot.server import RESTBoot
+from fastsprout.boot import Boot
 from fastsprout.core import BaseSchema
+from fastsprout.interfaces.common import Network
 from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 
@@ -94,8 +124,8 @@ async def greeting() -> GreetingSchema:
 
 
 api = REST()
-api.include(Module.from_namespace(__name__))
-boot = RESTBoot(api)
+network = Network(api)
+boot = Boot(network, modules=(Module.from_namespace(__name__),))
 ```
 
 Start the application from the project directory.
@@ -112,7 +142,33 @@ remain on the module declaration.
 To add native routes or configure the FastAPI lifespan, pass a callback to
 `REST(configure=...)`. The callback receives the application in each worker.
 For work that must run once before workers start, pass a synchronous callback
-to `RESTBoot(api, before_start=...)`.
+to `Network(api, before_start=...)`.
+
+## Share a worker with Network
+
+Use `Network` when several interfaces need the same running modules. For
+example, to serve the greeting above under both `/api` and `/preview`,
+replace the network declaration in `server.py`.
+
+```python
+network = Network(api, REST(prefix="/preview"))
+```
+
+Run `fastsprout boot run --application server:boot` as before. Both prefixes
+expose the same actions. Each worker opens the module once. The module name
+and major version still follow the prefix. Native routes added with
+`configure` also live under that interface's prefix.
+
+Each HTTP interface supplies a `prefix` and a `build_asgi(actions)` method
+that returns a Starlette application with relative routes. A site at `/`
+handles requests left over after the other mounts. Duplicate or nested
+non-root prefixes fail at startup.
+
+A native listener supplies a `port` and an async context manager
+`listen(actions)`. Use one Gunicorn worker for this setup. Each listener
+needs its own port, separate from HTTP. If a listener fails to start,
+Network closes the earlier listeners and HTTP applications before Boot
+releases the modules.
 
 ## Run an example
 
@@ -348,7 +404,8 @@ Use `fastsprout.core.Depends` for dependencies, including those that need the
 HTTP request. Use `fastsprout.interfaces.rest.Security` for FastAPI security
 dependencies.
 `Body`, `Cookie`, `File`, and `Path` are available from the same package for
-native FastAPI parameter declarations. See the
+native FastAPI parameter declarations. Use `fastsprout.interfaces.rest.Path`
+for URL parameters and `fastsprout.core.Path` for files. See the
 [cookies example](../learn/examples/interfaces/rest/3-requests/6-cookies.md).
 Security schemes such as `HTTPBasic`, `OAuth2PasswordBearer`, and
 `APIKeyHeader` are also available from `fastsprout.interfaces.rest`.
@@ -506,7 +563,7 @@ from the entity and `DataS` settings. A custom `patch_schema` enables a PATCH
 endpoint that invokes `DataS.patch`. The URLs are relative to the module's
 versioned mount.
 
-Use `@rest(operations={"get", "list"})` to expose only those DataS operations
+Use `@rest.datas(operations={"get", "list"})` to expose only those DataS operations
 through REST. This selection also applies to overridden CRUD methods; custom
 actions remain available. It does not change the service's own operations or
 enable operations disabled by `DataS.options(...)`.
@@ -563,7 +620,7 @@ The `operations` option accepts a `frozenset` of
 `DataSOperation` names; an unknown name raises `FastSproutError` during
 configuration.
 The `invalid-datas-chunk-size` Pylint rule reports statically known invalid
-chunk sizes in DataS settings and `@rest.datas(...)`. Values determined at
+chunk sizes in DataS settings. Values determined at
 runtime are checked during configuration.
 The `invalid-datas-operations` rule also reports statically known invalid
 operation names and collection types. `invalid-datas-dependencies` catches
@@ -580,17 +637,19 @@ entries.
 An explicit REST decorator on an overridden `DataS` operation takes precedence.
 Inside a service, expose custom routes through `@rest` decorators. Keep a
 native `APIRouter` at the application level.
-Alternatively, pass the entity as the first positional argument to
-`@rest.datas(...)`.
-The decorator accepts `read_schema`, `create_schema`, `update_schema`,
-`patch_schema`, `page`, `dependencies`, `operations`, `chunk_size`, and `joins`.
-Pass DataS operation dependencies as `dependencies=(Depends(callback),)`.
-Invalid dependency markers are rejected during configuration.
-Joins must implement `Joinable`; objects missing its members are rejected
-during configuration. REST checks join names, source fields, and target models
-when it registers routes.
-The `rest-datas-declaration` lint rule checks that the entity and these
-settings live on a single decorator. Generated modules enable the interface rules.
+Declare the entity on `DataS[BookEntity]`. Put shared settings such as
+`chunk_size`, `joins` and `dependencies` in `DataS.options(...)`. Use
+`@rest.datas(operations=...)` to restrict the HTTP routes.
+
+```python
+@rest.datas(operations={"get", "list"})
+class BooksService(DataS[BookEntity]):
+    config = DataS.options(chunk_size=500)
+```
+
+The `rest-datas-declaration` rule reports repeated selections, positional
+entities and service settings passed to the decorator. Generated modules
+enable these checks.
 For an existing project, install `fastsprout[dev]` and configure Pylint:
 
 ```toml
@@ -640,3 +699,75 @@ it in the configured write schema. DELETE returns `204 No Content`.
 See the [REST API reference](../api/interfaces/rest.md) for the public entry points.
 Use the [REST pytest example](../learn/examples/testing/4-interfaces/1-rest.md)
 to test the API without opening a port.
+
+## Start a module from OpenAPI
+
+Save this OpenAPI 3 document as `openapi.json`.
+
+```json
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Inventory", "version": "0.1.0"},
+  "paths": {
+    "/items/{id}": {
+      "get": {
+        "operationId": "getItem",
+        "parameters": [
+          {"in": "path", "name": "id", "required": true,
+           "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {
+            "description": "One item",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Item": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
+    }
+  }
+}
+```
+
+```bash
+fastsprout boot new inventory --openapi openapi.json
+cd inventory
+uv sync --extra runtime
+uv run --no-sync fastsprout boot run --application inventory.boot:boot
+```
+
+Open `/api/inventory/v0/openapi.json` to inspect the generated routes.
+`GET /api/inventory/v0/items/0` fails validation with HTTP 422.
+`GET /api/inventory/v0/items/1` returns HTTP 501 until you implement
+`get_item` in `src/inventory/actions/service.py`. Replace its placeholder
+test in `src/tests/test_operations.py` when you implement the action.
+
+The generated `InventoryService` uses [`@all_in`](../api/interfaces/common.md#share-a-service-across-interfaces).
+Its methods retain the HTTP paths from the contract. Other interfaces see
+the same request schemas. The generated Boot configuration starts REST only.
+
+This command creates a server package once. It accepts local OpenAPI 3.0
+and 3.1 JSON with object schemas, local schema references, path and query
+parameters, required JSON object bodies and one success response per action
+(200, 201, 202 or 204). Boot uses the package name and major version for
+the route prefix. It does not import server URLs, error handlers or
+authentication. Documents requiring security schemes are rejected.
+
+### Add only the service to an existing project
+
+Use the same [OpenAPI document](#start-a-module-from-openapi) to generate a
+Python package inside your source tree.
+
+```bash
+fastsprout boot generate service openapi.json --output src/inventory
+```
+
+The package contains `inventory/actions/service.py` and
+`inventory/contracts/schemas.py`. Boot uses the destination name for
+`InventoryService`. Your existing project supplies the entry point and
+chooses which interfaces to run. The command refuses to overwrite an existing
+directory. Without `--output`, it writes to `generated/openapi`.

@@ -15,8 +15,8 @@ from typing import (
 
 from typing_extensions import TypeVar
 
-from fastsprout.actions.service.datas.types import DataSOperation
 from fastsprout.core.action import (
+    ActionPayload,
     ActionReturn,
     CallableActionable,
     DeclaredActionable,
@@ -36,8 +36,6 @@ from ..common.declaration import (
 from .options import (
     RouteOptions,
     WebSocketOptions,
-    require_group,
-    rest_operations,
 )
 from .status import HttpStatus
 
@@ -46,7 +44,6 @@ if TYPE_CHECKING:
     from starlette.responses import Response
     from starlette.websockets import WebSocket
 
-    from .declaration import RESTDeclaration
 
 __all__ = ["UNSET", "RouteBinding", "Unset"]
 
@@ -61,6 +58,13 @@ UNSET = Unset.TOKEN
 WebSocketT = TypeVar("WebSocketT", bound=bool, default=bool, covariant=True)
 
 
+def reject_operations(options: RouteOptions) -> None:
+    if "operations" in options:
+        raise FastSproutError(
+            "Use @rest.datas(operations=...) on a DataS service"
+        )
+
+
 class RouteBinding(Binding, Generic[WebSocketT]):
     def __init__(
         self,
@@ -71,11 +75,9 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         status_code: HttpStatus | Unset | None = UNSET,
         response_class: type[Response] | Unset | None = UNSET,
         websocket: bool = False,
-        operations: set[DataSOperation]
-        | frozenset[DataSOperation]
-        | None = None,
         **options: Unpack[RouteOptions],
     ) -> None:
+        reject_operations(options)
         if websocket:
             unknown = options.keys() - WebSocketOptions.__annotations__.keys()
             if status_code is not UNSET:
@@ -92,9 +94,6 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         self.status_code: HttpStatus | Unset | None = status_code
         self.response_class = response_class
         self.is_websocket = websocket
-        self.operations: frozenset[DataSOperation] | None = rest_operations(
-            operations, method, kind, websocket
-        )
         self.route_options: RouteOptions = options
 
     def prepare_group(self, target: type) -> None:
@@ -108,7 +107,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> DeclaredActionable[[WebSocket], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[I, BackgroundTasks], R], /
     ) -> DeclaredActionable[[I, BackgroundTasks], R]: ...
 
@@ -121,7 +120,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     def __call__[T](self, target: type[T], /) -> type[T]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: classmethod[Owner, [I], R], /
     ) -> CallableActionable[[I], R]: ...
 
@@ -131,17 +130,17 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> CallableActionable[[], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[type[Owner], I], R], /
     ) -> DeclaredActionable[[type[Owner], I], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[I], R], /
     ) -> DeclaredActionable[[I], R]: ...
 
     @overload
-    def __call__[Owner, I: Schema, R: ActionReturn](
+    def __call__[Owner, I: ActionPayload, R: ActionReturn](
         self, target: FunctionActionable[[Owner, I], R], /
     ) -> Callable[[Owner, I], R]: ...
 
@@ -156,7 +155,7 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> DeclaredActionable[[], R]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: staticmethod[[I], R], /
     ) -> staticmethod[[I], R]: ...
 
@@ -166,12 +165,12 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     ) -> staticmethod[[], R]: ...
 
     @overload
-    def __call__[I: Schema, O: Schema](
+    def __call__[I: ActionPayload, O: Schema](
         self, target: IteratorActionable[I, O], /
     ) -> IteratorActionable[I, O]: ...
 
     @overload
-    def __call__[I: Schema, R: ActionReturn](
+    def __call__[I: ActionPayload, R: ActionReturn](
         self, target: CallableActionable[[I], R], /
     ) -> CallableActionable[[I], R]: ...
 
@@ -179,17 +178,6 @@ class RouteBinding(Binding, Generic[WebSocketT]):
     def __call__[R: ActionReturn](
         self, target: CallableActionable[[], R], /
     ) -> CallableActionable[[], R]: ...
-
-    @overload
-    def __call__(
-        self: RESTDeclaration,
-        /,
-        *,
-        operations: set[DataSOperation] | frozenset[DataSOperation],
-        status_code: HttpStatus | None = None,
-        response_class: type[Response] | None = None,
-        **options: Unpack[RouteOptions],
-    ) -> RESTDeclaration: ...
 
     @overload
     def __call__(
@@ -208,9 +196,6 @@ class RouteBinding(Binding, Generic[WebSocketT]):
         *,
         status_code: HttpStatus | Unset | None = UNSET,
         response_class: type[Response] | Unset | None = UNSET,
-        operations: set[DataSOperation]
-        | frozenset[DataSOperation]
-        | None = None,
         **options: Unpack[RouteOptions],
     ) -> object:
         if target is None:
@@ -225,12 +210,8 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 if response_class is UNSET
                 else response_class,
                 websocket=self.is_websocket,
-                operations=self.operations
-                if operations is None
-                else operations,
                 **(self.route_options | options),
             )
-        require_group(target, self.operations)
         if isinstance(target, type):
             self.prepare_group(target)
         if self.kind is not None:
@@ -244,7 +225,6 @@ class RouteBinding(Binding, Generic[WebSocketT]):
                 status_code=self.status_code,
                 response_class=self.response_class,
                 websocket=self.is_websocket,
-                operations=self.operations,
                 **(self.route_options | options),
             ),
         )

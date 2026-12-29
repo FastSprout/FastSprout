@@ -99,6 +99,13 @@ Generated projects SHALL provide GitLab CI and GitHub Actions for appropriate Py
 - **THEN** it reports the existing module, service, and REST diagnostics
 - **AND** projects upgrading from 0.3 replace the removed `fastsprout.boot.lint` plugin paths with `fastsprout.dev.rules`
 
+#### Scenario: Generate a package with its own optional Boot
+- **WHEN** a developer runs `fastsprout boot new inventory --standalone`
+- **THEN** the generated package includes a local Console Boot and a wheel command named after its distribution
+- **AND** the standalone extra includes the runtime requirements and terminal dependencies
+- **AND** the module works without importing its Boot when used by a monolith
+- **AND** generation without the flag omits the Boot file, script and standalone extra
+
 #### Scenario: Check imports in a standalone module
 - **WHEN** the import rule checks a project using its own Python package and an installed FastSprout module dependency
 - **THEN** it permits those imports and continues to report disallowed third-party imports

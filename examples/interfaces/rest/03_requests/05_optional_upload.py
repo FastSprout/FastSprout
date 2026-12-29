@@ -3,15 +3,15 @@
 import asyncio
 
 from fastsprout.boot import Boot
-from fastsprout.core import BaseSchema
-from fastsprout.interfaces.rest import REST, ValidedUploadFile, rest
+from fastsprout.core import BaseSchema, Path
+from fastsprout.interfaces.rest import REST, rest
 from fastsprout.modular import Module
 from fastsprout.testing.interfaces import TestREST
 
 
 class DocumentUploadSchema(BaseSchema):
     title: str
-    file: ValidedUploadFile
+    file: Path
 
 
 class UploadedDocumentSchema(BaseSchema):
@@ -26,7 +26,7 @@ async def upload(
     if request is None:
         return None
     return UploadedDocumentSchema(
-        title=request.title, bytes=len(await request.file.read())
+        title=request.title, bytes=request.file.stat().st_size
     )
 
 

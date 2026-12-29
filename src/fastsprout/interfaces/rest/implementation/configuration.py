@@ -49,6 +49,7 @@ __all__ = [
     "response_model",
     "route_options",
     "route_signature",
+    "status_number",
     "success_status",
 ]
 
@@ -125,8 +126,7 @@ def response_model(
         and not is_body_allowed_for_status_code(status_code)
     ):
         return None
-    model = Union[data]  # noqa: UP007
-    model = specialize_alias(model, generics)
+    model = specialize_alias(Union[data], generics)  # noqa: UP007
     return Annotated[model, *metadata] if metadata else model
 
 
@@ -140,6 +140,19 @@ def route_options(action: BoundAction) -> RouteOptions:
             if inherited:
                 options["dependencies"] = (*inherited, *(declared or ()))
     return options
+
+
+def status_number(name: HttpStatus | None) -> int | None:
+    if name is None:
+        return None
+    code = (
+        getattr(status, name, None)
+        if name in get_args(HttpStatus.__value__)
+        else None
+    )
+    if isinstance(code, int):
+        return code
+    raise FastSproutError(f"Unknown REST HTTP status {name!r}")
 
 
 def response_defaults(
@@ -206,7 +219,7 @@ def documented_responses(
     custom: dict[int | str, dict[str, object]],
     success: int,
 ) -> dict[int | str, dict[str, object]]:
-    documented = {
+    documented: dict[int | str, dict[str, object]] = {
         code: inherited.get(
             code,
             inherited.get(

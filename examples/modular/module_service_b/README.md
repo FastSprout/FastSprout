@@ -39,6 +39,16 @@ including typing imports; import-linter enforces these boundaries.
 The host installs each selected provider’s `[runtime]` extra explicitly. A
 consumer depends on public contracts without choosing the provider implementation.
 
+## Run this package on its own
+
+```bash
+uv run --locked --extra standalone service-b prepare-quote --quantity 3 --budget 100
+```
+
+With no arguments in an interactive terminal, `service-b` opens the TUI.
+The command loads `service_b.boot:boot`. A monolith imports
+`service_b.module:module` and chooses its own interfaces.
+
 ## Hooks and CI
 
 Boot initializes Git and installs the standard prek hooks automatically.

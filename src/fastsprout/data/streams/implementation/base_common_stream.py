@@ -20,7 +20,7 @@ from fastsprout.data.types import (
     GetterCallable,
     PredicateCallable,
     ReducerCallable,
-    Valuable,
+    StreamValue,
 )
 from fastsprout.data.utils.callable import resolve_any_callable
 from fastsprout.data.utils.iterable import chunked, resolve_any_iterable
@@ -28,9 +28,9 @@ from fastsprout.data.utils.iterable import chunked, resolve_any_iterable
 __all__ = ["BaseCommonStream"]
 
 
-class BaseCommonStream[T: Valuable | Entitieable]:
+class BaseCommonStream[T: StreamValue | Entitieable]:
     @staticmethod
-    def as_stream[S: Valuable | Entitieable, **P](
+    def as_stream[S: StreamValue | Entitieable, **P](
         function: Callable[P, AsyncIterable[S]],
     ) -> Callable[P, AsyncCommonStreamable[S]]:
         @wraps(function)

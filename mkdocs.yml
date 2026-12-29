@@ -113,7 +113,9 @@ nav:
       - Core:
           - Dependencies: guide/dependencies.md
       - Actions: guide/actions.md
-      - Data: guide/data.md
+      - Data:
+          - Overview: guide/data.md
+          - S3: guide/s3.md
       - Events: guide/events.md
       - Modular: guide/modular.md
       - Terminal:
@@ -121,6 +123,9 @@ nav:
           - TUI: guide/tui.md
           - Console: guide/console.md
       - REST: guide/rest.md
+      - gRPC: guide/grpc.md
+      - Web: guide/web.md
+      - MCP: guide/mcp.md
       - Boot: reference/modular-boot.md
       - Testing: guide/testing.md
   - Examples: learn/examples/index.md
@@ -136,6 +141,9 @@ nav:
           - CLI: api/interfaces/cli.md
           - TUI: api/interfaces/tui.md
           - REST: api/interfaces/rest.md
+          - gRPC: api/interfaces/grpc.md
+          - Web: api/interfaces/web.md
+          - MCP: api/interfaces/mcp.md
           - Events: api/interfaces/events.md
       - Modular: api/modular.md
       - Boot: api/boot.md

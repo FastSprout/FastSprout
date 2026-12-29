@@ -1,14 +1,13 @@
 """Pricing inputs and results shared through the public facade."""
 
-from fastsprout.core import Decimal, Schema, dataclass
+from fastsprout.core import BaseSchema, Decimal, Schema, dataclass
 
 from .invocation_schemas import InvocationID
 
-__all__ = ["Price", "PriceRequest"]
+__all__ = ["Price", "PriceRequestSchema"]
 
 
-@dataclass(frozen=True, kw_only=True)
-class PriceRequest(Schema):
+class PriceRequestSchema(BaseSchema, frozen=True):
     quantity: int
 
 

@@ -26,8 +26,7 @@ from .test_pylint import lint
             [("disallowed-import", 1)],
         ),
         (
-            "from fastsprout.core import PositiveInt\n"
-            "from fastsprout.interfaces.rest import UploadFile\n",
+            "from fastsprout.core import Path, PositiveInt\n",
             [],
         ),
         ("import fastsprout_other\n", [("disallowed-import", 1)]),

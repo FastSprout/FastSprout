@@ -47,8 +47,9 @@ async def test_bulk_patch_preserves_unmodified_fields() -> None:
 
 async def test_bulk_patch_uses_configured_patch_schema() -> None:
     # given
-    @rest.datas(ProductEntity, patch_schema=RenameProductSchema)
-    class ProductsService: ...
+    @rest
+    class ProductsService(DataS[ProductEntity]):
+        config = DataS.options(patch_schema=RenameProductSchema)
 
     class Catalog(Facade):
         products: ProductsService
