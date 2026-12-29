@@ -3,6 +3,12 @@
 # Release on tag, ordered by stage: Nexus -> TestPyPI -> PyPI.
 stages: [static-analysis, test, release-nexus, release-testpypi, release-pypi, docs]
 
+variables:
+  KUBERNETES_CPU_REQUEST: "300m"
+  KUBERNETES_MEMORY_REQUEST: "512Mi"
+  KUBERNETES_HELPER_CPU_REQUEST: "50m"
+  KUBERNETES_HELPER_MEMORY_REQUEST: "128Mi"
+
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "development" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
@@ -108,7 +114,6 @@ python-quality:
   interruptible: true
   variables:
     KUBERNETES_CPU_REQUEST: "500m"
-    KUBERNETES_MEMORY_REQUEST: "512Mi"
   dependencies: []
   image: harbor.3dcra.net/github-proxy/astral-sh/uv:python$UV_PYTHON-bookworm-slim
   script:
