@@ -1,6 +1,6 @@
 # Tasks
 
-## 1. Typed S3 access for 0.4.0
+## 1. Typed S3 access
 
 - [ ] 1.1 Resolve the SDK and its published types together from PyPI, then verify async S3 access and type checking on the supported Python versions. Keep the dependency optional.
 - [ ] 1.2 Add the module-scoped storage dependency and typed upload/download contract. Verify a streamed round trip, available metadata, and the missing-object error against an isolated S3-compatible endpoint.

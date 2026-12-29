@@ -2,7 +2,7 @@
 
 ## Why
 
-Target 0.4.0. FastSprout modules need a simple, typed way to upload and download
+Deferred until after 0.4.0. FastSprout modules need a simple, typed way to upload and download
 files from S3 without buffering entire files or managing SDK lifetimes in each
 action.
 
