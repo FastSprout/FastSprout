@@ -293,6 +293,7 @@ docs-check:
         - overrides/**/*
         - mkdocs.yml
         - scripts/build_docs.py
+        - scripts/docs_landing.py
         - scripts/example_navigation.py
         - scripts/docs_nav.py
         - scripts/rest_example_names.py

@@ -36,7 +36,34 @@ def write_landing(output: Path) -> None:
     (output / "index.md").write_text(markdown, encoding="utf-8")
 
 
-def write_index(output: Path, releases: list[tuple[Version, str, str]]) -> None:
+def write_latest(output: Path, latest: str, *, gitlab_pages: bool) -> None:
+    source = output / latest
+    alias = output / "latest"
+    if gitlab_pages:
+        alias.mkdir()
+        (output / "_redirects").write_text(
+            f"/latest /{latest}/ 302\n/latest/* /{latest}/:splat 302\n",
+            encoding="utf-8",
+        )
+        shutil.copyfile(source / "index.md", alias / "index.md")
+    else:
+        shutil.copytree(source, alias)
+    for name in ("llms.txt", "llms-full.txt"):
+        (alias / name).write_text(
+            (source / name)
+            .read_text(encoding="utf-8")
+            .replace(f"{SITE_URL}/{latest}/", f"{SITE_URL}/latest/"),
+            encoding="utf-8",
+        )
+    shutil.copyfile(alias / "llms-full.txt", output / "llms-full.txt")
+
+
+def write_index(
+    output: Path,
+    releases: list[tuple[Version, str, str]],
+    *,
+    gitlab_pages: bool = False,
+) -> None:
     latest = releases[0][1] if releases else "dev"
     versions = [
         {
@@ -53,22 +80,7 @@ def write_index(output: Path, releases: list[tuple[Version, str, str]]) -> None:
             "aliases": ["latest"] if not releases else [],
         }
     )
-    shutil.copytree(output / latest, output / "latest")
-    latest_llms = output / "latest" / "llms.txt"
-    latest_llms.write_text(
-        latest_llms.read_text(encoding="utf-8").replace(
-            f"{SITE_URL}/{latest}/", f"{SITE_URL}/latest/"
-        ),
-        encoding="utf-8",
-    )
-    latest_full = output / "latest" / "llms-full.txt"
-    latest_full.write_text(
-        latest_full.read_text(encoding="utf-8").replace(
-            f"{SITE_URL}/{latest}/", f"{SITE_URL}/latest/"
-        ),
-        encoding="utf-8",
-    )
-    shutil.copyfile(latest_full, output / "llms-full.txt")
+    write_latest(output, latest, gitlab_pages=gitlab_pages)
     (output / "versions.json").write_text(
         json.dumps(versions, indent=2) + "\n", encoding="utf-8"
     )
