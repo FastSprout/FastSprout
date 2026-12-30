@@ -261,7 +261,7 @@ def main() -> None:
             snapshot(args.dev_ref, dev_source)
         build(dev_source, output / "dev", "dev")
 
-    write_index(output, releases)
+    write_index(output, releases, gitlab_pages=os.getenv("GITLAB_CI") == "true")
 
 
 if __name__ == "__main__":
